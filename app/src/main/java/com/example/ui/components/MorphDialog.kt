@@ -46,7 +46,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.animation.IosMotion
 import com.example.ui.theme.GlassStyle
+import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -194,9 +196,12 @@ fun MorphAlertDialog(
 ) {
     val isDark = isAppInDarkMode()
     val glassConfig = LocalLiquidGlassConfig.current
-    val backdrop = LocalMorphMenuBackdrop.current
+    val dropdownBackdrop = LocalDropdownGlassBackdrop.current
+    val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
+    val backdrop = LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
+    val effectiveHazeState: HazeState? = LocalAppGlassHazeState.current
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: RoundedCornerShape(28.dp)
-    val glassEnabled = isGlassSupported() && glassConfig.chatGlassEnabled
+    val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && glassConfig.chatGlassEnabled
     val glassOn = glassEnabled && backdrop != null
 
     val surfaceOpacity = glassConfig.surfaceOpacity.coerceIn(0f, 1f)
@@ -214,9 +219,10 @@ fun MorphAlertDialog(
 
     val dialogGlassModifier = when {
         glassOn && backdrop != null -> Modifier
-            .navLiquidGlass(shape = cornerShape, backdrop = backdrop)
+            .navLiquidGlass(shape = cornerShape, backdrop = backdrop, isMenu = true)
             .border(0.5.dp, Color.White.copy(alpha = 0.15f), cornerShape)
-            .clip(cornerShape)
+        glassEnabled && effectiveHazeState != null -> Modifier
+            .profileMenuLiquidGlass(hazeState = effectiveHazeState, shape = cornerShape)
         glassEnabled -> Modifier
             .clip(cornerShape)
             .then(

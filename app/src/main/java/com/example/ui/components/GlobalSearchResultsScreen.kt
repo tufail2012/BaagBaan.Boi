@@ -67,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -79,6 +80,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +94,11 @@ import com.example.data.GardenPlanningEntry
 import com.example.data.GlobalSearchResult
 import com.example.ui.CropViewModel
 import com.example.ui.GardenPlanningViewModel
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
+import com.example.ui.theme.getAppDimBackgroundBrush
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -104,11 +111,13 @@ fun GlobalSearchResultsScreen(
 ) {
     var selectedDetailCropRecord by remember { mutableStateOf<CropRecord?>(null) }
     var selectedDetailGardenEntry by remember { mutableStateOf<GardenPlanningEntry?>(null) }
+    var itemToDelete by remember { mutableStateOf<GlobalSearchResult?>(null) }
     var selectedCategoryFilter by remember { mutableStateOf("All Categories") }
     var dropdownExpanded by remember { mutableStateOf(false) }
 
     BackHandler {
         when {
+            itemToDelete != null -> itemToDelete = null
             selectedDetailCropRecord != null -> selectedDetailCropRecord = null
             selectedDetailGardenEntry != null -> selectedDetailGardenEntry = null
             else -> onBack()
@@ -117,10 +126,42 @@ fun GlobalSearchResultsScreen(
 
     val searchResults by viewModel.globalSearchResults.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
+    val accentColorHex by viewModel.accentColorHex.collectAsState()
     val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
     val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
     val animatedItemIds = remember(searchQuery, selectedCategoryFilter) { mutableSetOf<Any>() }
+
+    val fallbackAccent = MaterialTheme.colorScheme.primary
+    val searchAccentColor = remember(accentColorHex, fallbackAccent) {
+        runCatching { Color(android.graphics.Color.parseColor(accentColorHex)) }.getOrDefault(fallbackAccent)
+    }
+    val rootBgBrush = remember(isDark, isAmoled, searchAccentColor) {
+        getAppDimBackgroundBrush(searchAccentColor, isDark = isDark, isAmoled = isAmoled)
+    }
+
+    val searchHazeState = remember { HazeState() }
+    val windowBackground = MaterialTheme.colorScheme.surface
+    val paintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(windowBackground) {
+            {
+                drawRect(windowBackground)
+                drawContent()
+            }
+        }
+    val searchGlassBackdrop = rememberNavGlassBackdrop(onDraw = paintBackdrop)
+    val searchScreenBackdrop = remember(searchGlassBackdrop) { searchGlassBackdrop.asKyantBackdrop() }
+    val searchBackdropCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val searchBackdropCoordinatesProvider = remember { { searchBackdropCoordinates.value } }
+    val searchPopupVendoredBackdrop = rememberPopupBackdrop(
+        backdrop = searchGlassBackdrop,
+        sourceCoordinatesProvider = searchBackdropCoordinatesProvider
+    )
+    val searchPopupKyantBackdrop = rememberPopupBackdrop(
+        backdrop = searchScreenBackdrop,
+        sourceCoordinatesProvider = searchBackdropCoordinatesProvider
+    )
 
     var isInitialLoading by remember { mutableStateOf(true) }
     LaunchedEffect(searchResults) {
@@ -166,11 +207,31 @@ fun GlobalSearchResultsScreen(
         } catch (_: Exception) {}
     }
 
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+    CompositionLocalProvider(
+        LocalAppGlassHazeState provides searchHazeState,
+        LocalMorphMenuBackdrop provides searchPopupVendoredBackdrop,
+        LocalDropdownGlassBackdrop provides searchPopupKyantBackdrop
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords -> searchBackdropCoordinates.value = coords }
+                .navGlassLayerBackdrop(searchGlassBackdrop)
+                .background(rootBgBrush)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = searchHazeState)
+            ) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = searchAccentColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxSize()) {
             // Header Bar
             Box(
                 modifier = Modifier
@@ -436,6 +497,7 @@ fun GlobalSearchResultsScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
+                        .hazeSource(state = searchHazeState)
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp)
@@ -459,19 +521,9 @@ fun GlobalSearchResultsScreen(
                             animatedItemIds = animatedItemIds,
                             modifier = Modifier.animateItem()
                         ) {
-                            val onDeleteItem: () -> Unit = {
-                                when (item) {
-                                    is GlobalSearchResult.Crop -> viewModel.deleteRecord(item.record)
-                                    is GlobalSearchResult.Garden -> {
-                                        gardenPlanningViewModel?.deleteEntry(item.entry)
-                                        Unit
-                                    }
-                                }
-                            }
-
                             SwipeableSearchResultItem(
                                 item = item,
-                                onDelete = onDeleteItem
+                                onDelete = { itemToDelete = item }
                             ) {
                                 GlobalSearchResultCard(
                                     item = item,
@@ -498,7 +550,7 @@ fun GlobalSearchResultsScreen(
                                             }
                                         }
                                     },
-                                    onDelete = onDeleteItem,
+                                    onDelete = { itemToDelete = item },
                                     onOpenDetail = {
                                         when (item) {
                                             is GlobalSearchResult.Crop -> selectedDetailCropRecord = item.record
@@ -512,6 +564,22 @@ fun GlobalSearchResultsScreen(
                 }
             }
         }
+    }
+
+    itemToDelete?.let { target ->
+        DeleteBookingConfirmationDialog(
+            title = "Delete this booking?",
+            farmerName = target.farmerName,
+            identifier = if (target.serialNumber.isNotBlank()) target.serialNumber else target.serviceType,
+            onConfirm = {
+                when (target) {
+                    is GlobalSearchResult.Crop -> viewModel.deleteRecord(target.record)
+                    is GlobalSearchResult.Garden -> gardenPlanningViewModel?.deleteEntry(target.entry)
+                }
+                itemToDelete = null
+            },
+            onDismiss = { itemToDelete = null }
+        )
     }
 
     selectedDetailCropRecord?.let { record ->
@@ -531,7 +599,8 @@ fun GlobalSearchResultsScreen(
                 selectedDetailCropRecord = updatedRec
                 viewModel.updateRecordSync(updatedRec)
             },
-            backdrop = null
+            hazeState = searchHazeState,
+            backdrop = searchScreenBackdrop
         )
     }
 
@@ -547,9 +616,11 @@ fun GlobalSearchResultsScreen(
                     gardenPlanningViewModel.loadEntryForEdit(edited)
                     viewModel.selectServiceCategory("Garden Planning")
                     onBack()
-                }
+                },
+                hazeState = searchHazeState
             )
         }
+    }
     }
 }
 
@@ -728,7 +799,6 @@ private fun GlobalSearchResultCard(
 ) {
     val context = LocalContext.current
     var showWhatsAppConfirm by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val totalAmount = item.totalAmount
     val initial = item.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
@@ -1129,7 +1199,8 @@ private fun GlobalSearchResultCard(
                                 .size(36.dp)
                                 .clip(CircleShape)
                                 .background(if (isDark) Color(0xFF451A1A) else Color(0xFFFFE4E6))
-                                .clickable { showDeleteConfirm = true },
+                                .clickable { onDelete() }
+                                .testTag("global_search_delete_btn_${item.id}"),
                             contentAlignment = Alignment.Center
                         ) {
                             ThemedIcon(
@@ -1164,19 +1235,6 @@ private fun GlobalSearchResultCard(
                     Text("Cancel")
                 }
             }
-        )
-    }
-
-    if (showDeleteConfirm) {
-        DeleteBookingConfirmationDialog(
-            title = "Delete this booking?",
-            farmerName = item.farmerName,
-            identifier = item.serialNumber,
-            onConfirm = {
-                showDeleteConfirm = false
-                onDelete()
-            },
-            onDismiss = { showDeleteConfirm = false }
         )
     }
 }
