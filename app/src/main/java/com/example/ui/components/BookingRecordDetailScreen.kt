@@ -236,6 +236,12 @@ fun Modifier.bookingDetailLiquidGlass(
     backdrop: Backdrop?,
     shape: Shape = RoundedCornerShape(24.dp)
 ): Modifier {
+    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        return this
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shape)
+    }
     if (backdrop == null || !isGlassSupported()) {
         val isDark = isAppInDarkMode()
         val fallbackBg = if (isDark) Color(0xFF1E293B).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.70f)

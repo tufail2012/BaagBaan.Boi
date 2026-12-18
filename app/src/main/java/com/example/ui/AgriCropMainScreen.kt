@@ -277,7 +277,7 @@ fun AgriCropMainScreen(
     }
 
     CompositionLocalProvider(
-        com.example.ui.components.LocalAppGlassHazeState provides hazeState
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState)
     ) {
     if (showNotificationCenter && notificationViewModel != null) {
         NotificationCenterSheet(
@@ -697,7 +697,7 @@ fun AgriCropMainScreen(
                 }
 
                 CompositionLocalProvider(
-                    com.example.ui.components.LocalAppGlassHazeState provides hazeState,
+                    com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState),
                     LocalMorphMenuBackdrop provides navPopupBackdrop,
                     LocalDropdownGlassBackdrop provides profileMenuBackdrop
                 ) {

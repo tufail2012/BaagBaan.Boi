@@ -19,6 +19,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +75,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -118,6 +121,7 @@ import com.example.ui.components.getSectionAccentColor
 import com.kyant.backdrop.Backdrop
 import com.example.ui.components.glassCardBackground
 import com.example.ui.components.frostedGlassChrome
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundBrush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -445,20 +449,24 @@ fun SettingsScreen(
                         modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                     )
 
+                    val isMaterialLook = MaterialLookPreference.enabled
+                    val appearanceCardCorner = if (isMaterialLook) 28.dp else 20.dp
+                    val appearanceCardShape = RoundedCornerShape(appearanceCardCorner)
+
                     Card(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = appearanceCardShape,
                         colors = CardDefaults.cardColors(
                             containerColor = Color.Transparent
                         ),
                         border = null,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .liquidGlassNav(shape = RoundedCornerShape(20.dp), backdrop = settingsBackdrop)
+                            .clip(appearanceCardShape)
+                            .liquidGlassNav(shape = appearanceCardShape, backdrop = settingsBackdrop)
                             .then(
                                 if (!isGlassSupported()) {
                                     Modifier.glassCardBackground(
-                                        cornerRadius = 20.dp,
+                                        cornerRadius = appearanceCardCorner,
                                         accentColor = Color(0xFF8B5CF6),
                                         isDark = isDark,
                                         themeMode = themeMode,
@@ -468,7 +476,7 @@ fun SettingsScreen(
                                     Modifier
                                 }
                             )
-                            .glassEdge(RoundedCornerShape(20.dp))
+                            .glassEdge(appearanceCardShape)
                     ) {
                         Column(
                             modifier = Modifier
@@ -490,6 +498,65 @@ fun SettingsScreen(
                                 onClick = onOpenThemeDialog,
                                 testTag = "settings_theme_row"
                             )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        MaterialLookPreference.setEnabled(context, !isMaterialLook)
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Palette,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "Material look",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Material 3 Expressive: rounder shapes, springy motion and solid surfaces in your wallpaper's colours, with no glass or blur. Turning it off brings back your look",
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = isMaterialLook,
+                                    onCheckedChange = { checked ->
+                                        MaterialLookPreference.setEnabled(context, checked)
+                                    },
+                                    thumbContent = if (isMaterialLook) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(SwitchDefaults.IconSize)
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    modifier = Modifier.testTag("material_look_switch")
+                                )
+                            }
                         }
                     }
                 }

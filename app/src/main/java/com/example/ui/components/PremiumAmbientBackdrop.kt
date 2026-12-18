@@ -69,7 +69,7 @@ fun PremiumGlassAmbientBackdrop(accentColor: Color, isDark: Boolean, isAmoled: B
         return
     }
 
-    if (!LiquidGlassPreference.enabled) {
+    if (!LiquidGlassPreference.enabled || com.example.ui.theme.MaterialLookPreference.enabled) {
         val solid = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
         Box(modifier = modifier.fillMaxSize().background(solid))
         return

@@ -1109,6 +1109,12 @@ fun Modifier.frostedLiquidGlassMenuBackground(
     accentColor: Color = Color(0xFF10B981),
     shape: Shape = RoundedCornerShape(22.dp)
 ): Modifier {
+    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        return this
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shape)
+    }
     val isAmoled = themeMode == AppThemeMode.AMOLED || (themeMode == AppThemeMode.SYSTEM && isAppInAmoledMode())
 
     // Crisp neutral liquid-glass rim reflection (no colored wash)
@@ -1215,6 +1221,9 @@ fun Modifier.frostedLiquidGlassMenuItem(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     shape: Shape = RoundedCornerShape(14.dp)
 ): Modifier {
+    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        return this.clip(shape)
+    }
     val hazeStyle = if (hazeState != null) {
         HazeStyle(
             backgroundColor = if (isDark || isAmoled) Color(0xFF14121A).copy(alpha = 0.35f) else Color.White.copy(alpha = 0.45f),
@@ -1343,9 +1352,14 @@ fun Modifier.profileMenuLiquidGlass(
     )
 
     if (!LiquidGlassPreference.enabled || !isGlassSupported()) {
+        val solidColor = if (com.example.ui.theme.MaterialLookPreference.enabled) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
         return this
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface, shape)
+            .background(solidColor, shape)
             .border(
                 width = 0.5.dp,
                 color = MaterialTheme.colorScheme.outlineVariant,

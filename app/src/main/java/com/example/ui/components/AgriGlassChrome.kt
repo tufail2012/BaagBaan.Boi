@@ -226,6 +226,12 @@ fun Modifier.frostedLiquidGlassSurface(
     isAmoled: Boolean = isAppInAmoledMode(),
     elevation: Dp = 1.dp
 ): Modifier {
+    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        return this
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), shape)
+    }
     val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
 
     val hazeStyle = remember(isDark, isAmoled) {
@@ -347,6 +353,12 @@ fun Modifier.frostedGlassChrome(
     highlightStrength: Float = 0f,
     innerDepthStrength: Float = 0f
 ): Modifier {
+    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        return this
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), shape)
+    }
     val hazeState = LocalAppGlassHazeState.current
 
     val bgBrush = if (isDark || isAmoled) {
@@ -470,7 +482,9 @@ fun GlassSectionHeaderLabel(
             .clip(GLASS_SECTION_HEADER_SHAPE)
             .liquidGlassNav(shape = GLASS_SECTION_HEADER_SHAPE, backdrop = backdrop)
             .then(
-                if (backdrop == null || !isGlassSupported()) {
+                if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, GLASS_SECTION_HEADER_SHAPE)
+                } else if (backdrop == null || !isGlassSupported()) {
                     if (hazeState != null) {
                         Modifier
                             .hazeEffect(state = hazeState, style = HazeMaterials.regular(container))

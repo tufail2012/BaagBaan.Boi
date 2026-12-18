@@ -58,6 +58,12 @@ fun Modifier.recordsDropdownLiquidGlass(
     hazeState: HazeState? = null,
     shape: Shape = RoundedCornerShape(20.dp)
 ): Modifier {
+    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        return this
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), shape)
+    }
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
 

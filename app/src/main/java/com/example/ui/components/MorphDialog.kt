@@ -217,6 +217,9 @@ fun MorphAlertDialog(
         ),
     )
 
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
+    val solidContainerColor = if (isMaterialLook) MaterialTheme.colorScheme.surfaceContainerHigh else containerColor
+
     val dialogGlassModifier = when {
         glassOn && backdrop != null -> Modifier
             .navLiquidGlass(shape = cornerShape, backdrop = backdrop, isMenu = true)
@@ -234,11 +237,11 @@ fun MorphAlertDialog(
             .border(0.5.dp, edgeBrush, cornerShape)
         else -> Modifier
             .clip(cornerShape)
-            .background(containerColor, cornerShape)
+            .background(solidContainerColor, cornerShape)
             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, cornerShape)
     }
 
-    val effectiveContainerColor = if (glassOn || glassEnabled) Color.Transparent else containerColor
+    val effectiveContainerColor = if (glassOn || glassEnabled) Color.Transparent else solidContainerColor
     val effectiveTonalElevation = if (glassOn || glassEnabled) 0.dp else tonalElevation
 
     val iconColor = if (glassOn || glassEnabled) {

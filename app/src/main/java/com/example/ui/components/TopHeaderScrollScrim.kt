@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,10 +73,12 @@ fun TopHeaderScrollScrim(
 
     val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
 
+    val isMaterialLook = MaterialLookPreference.enabled
     val themeBgColor = MaterialTheme.colorScheme.background
     val scrimAccent = accentColor ?: MaterialTheme.colorScheme.primary
-    val baseColor = remember(isDark, isAmoled, themeBgColor, scrimAccent, pageColorOverride) {
+    val baseColor = remember(isDark, isAmoled, themeBgColor, scrimAccent, pageColorOverride, isMaterialLook) {
         pageColorOverride ?: when {
+            isMaterialLook -> themeBgColor
             isAmoled -> Color.Black
             isDark -> getAppDimBackgroundColor(scrimAccent, isDark = true, isAmoled = false)
             else -> themeBgColor
@@ -83,15 +86,26 @@ fun TopHeaderScrollScrim(
     }
     val pageColor = baseColor
 
-    val scrim = remember(baseColor) {
-        Brush.verticalGradient(
-            colorStops = Array(12) { i ->
-                val t = i / 11f
-                t to baseColor.copy(
-                    alpha = 0.42f * (1f - EaseOutCubic.transform(t))
-                )
-            }
-        )
+    val scrim = remember(baseColor, isMaterialLook) {
+        if (isMaterialLook) {
+            Brush.verticalGradient(
+                colorStops = Array(12) { i ->
+                    val t = i / 11f
+                    t to baseColor.copy(
+                        alpha = 0.96f * (1f - EaseOutCubic.transform(t))
+                    )
+                }
+            )
+        } else {
+            Brush.verticalGradient(
+                colorStops = Array(12) { i ->
+                    val t = i / 11f
+                    t to baseColor.copy(
+                        alpha = 0.42f * (1f - EaseOutCubic.transform(t))
+                    )
+                }
+            )
+        }
     }
 
     val effectiveIsScrolling = isScrolling || scrollOffset > 0f || ((scrollOffsetProvider?.invoke() ?: 0f) > 0f)
@@ -101,7 +115,7 @@ fun TopHeaderScrollScrim(
             .fillMaxWidth()
             .height(height)
             .then(
-                if (effectiveHazeState != null && effectiveIsScrolling) {
+                if (!isMaterialLook && effectiveHazeState != null && effectiveIsScrolling) {
                     Modifier.hazeEffect(
                         state = effectiveHazeState,
                         style = HazeMaterials.ultraThin(pageColor),
@@ -121,7 +135,9 @@ fun TopHeaderScrollScrim(
                 }
             )
             .drawBehind {
-                drawRect(brush = scrim)
+                if (!isMaterialLook || effectiveIsScrolling) {
+                    drawRect(brush = scrim)
+                }
             }
     )
 }

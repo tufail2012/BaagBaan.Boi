@@ -48,6 +48,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -73,6 +75,7 @@ import com.example.ui.components.glassCardBackground
 import com.example.ui.components.security.CustomBackgroundPickerRow
 import com.example.ui.theme.AppPalette
 import com.example.ui.theme.IconPresetSettings
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.PredefinedThemePalettes
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -672,8 +675,9 @@ fun ThemeColoursContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // SECTION 3: Liquid Glass Toggle Card
-        val liquidGlassCardShape = RoundedCornerShape(20.dp)
+        // SECTION 3: Material Look & Liquid Glass Toggle Card
+        val isMaterialLook = MaterialLookPreference.enabled
+        val liquidGlassCardShape = RoundedCornerShape(if (isMaterialLook) 28.dp else 20.dp)
         Card(
             shape = liquidGlassCardShape,
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -685,13 +689,75 @@ fun ThemeColoursContent(
                 .liquidGlassNav(shape = liquidGlassCardShape, backdrop = backdrop)
                 .then(
                     if (!isGlassSupported()) {
-                        Modifier.background(MaterialTheme.colorScheme.surface, liquidGlassCardShape)
+                        Modifier.background(
+                            if (isMaterialLook) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
+                            liquidGlassCardShape
+                        )
                     } else Modifier
                 )
                 .glassEdge(liquidGlassCardShape)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 val bgContext = androidx.compose.ui.platform.LocalContext.current
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable {
+                            MaterialLookPreference.setEnabled(bgContext, !isMaterialLook)
+                        }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Material look",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Material 3 Expressive: rounder shapes, springy motion and solid surfaces in your wallpaper's colours, with no glass or blur. Turning it off brings back your look",
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = isMaterialLook,
+                        onCheckedChange = { checked ->
+                            MaterialLookPreference.setEnabled(bgContext, checked)
+                        },
+                        thumbContent = if (isMaterialLook) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.testTag("theme_material_look_switch")
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

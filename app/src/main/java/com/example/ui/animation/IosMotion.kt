@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -84,12 +85,28 @@ object IosMotion {
      * iOS forward screen transition: new screen slides in from right (100%),
      * outgoing screen slides left by 30% (parallax) and dims slightly.
      */
+    val ExpressivePressSpring = spring<Float>(
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+
+    val ExpressiveEnterSpring = spring<Float>(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+
+    val ExpressiveSlideSpring = spring<IntOffset>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+
     fun forwardTransition(reducedMotion: Boolean = false): ContentTransform {
         if (reducedMotion) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        val enter = slideInHorizontally(animationSpec = ScreenSlideSpec) { fullWidth -> fullWidth }
-        val exit = slideOutHorizontally(animationSpec = ScreenSlideSpec) { fullWidth -> -(fullWidth * 0.30f).toInt() } +
+        val slideSpec = if (MaterialLookPreference.enabled) ExpressiveSlideSpring else ScreenSlideSpec
+        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth }
+        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> -(fullWidth * 0.30f).toInt() } +
                 fadeOut(animationSpec = ScreenFadeSpec, targetAlpha = 0.70f)
         return (enter togetherWith exit).apply {
             targetContentZIndex = 1f
@@ -105,9 +122,10 @@ object IosMotion {
         if (reducedMotion) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        val enter = slideInHorizontally(animationSpec = ScreenSlideSpec) { fullWidth -> -(fullWidth * 0.30f).toInt() } +
+        val slideSpec = if (MaterialLookPreference.enabled) ExpressiveSlideSpring else ScreenSlideSpec
+        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> -(fullWidth * 0.30f).toInt() } +
                 fadeIn(animationSpec = ScreenFadeSpec, initialAlpha = 0.70f)
-        val exit = slideOutHorizontally(animationSpec = ScreenSlideSpec) { fullWidth -> fullWidth }
+        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth }
         return (enter togetherWith exit).apply {
             targetContentZIndex = -1f
         }
@@ -120,8 +138,13 @@ object IosMotion {
         if (reducedMotion) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        return fadeIn(animationSpec = tween(220, easing = ScreenTransitionEasing)) togetherWith
-                fadeOut(animationSpec = tween(180, easing = ScreenTransitionEasing))
+        return if (MaterialLookPreference.enabled) {
+            fadeIn(animationSpec = ExpressiveEnterSpring) togetherWith
+                    fadeOut(animationSpec = tween(160, easing = ScreenTransitionEasing))
+        } else {
+            fadeIn(animationSpec = tween(220, easing = ScreenTransitionEasing)) togetherWith
+                    fadeOut(animationSpec = tween(180, easing = ScreenTransitionEasing))
+        }
     }
 }
 
@@ -144,7 +167,7 @@ fun Modifier.iosPressable(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (!reducedMotion && enabled && isPressed) scaleDown else 1f,
-        animationSpec = IosMotion.PressSpring,
+        animationSpec = if (MaterialLookPreference.enabled) IosMotion.ExpressivePressSpring else IosMotion.PressSpring,
         label = "iosPressableScale"
     )
     return this
@@ -189,7 +212,7 @@ fun Modifier.iosPressScale(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (!reducedMotion && enabled && isPressed) scaleDown else 1f,
-        animationSpec = IosMotion.PressSpring,
+        animationSpec = if (MaterialLookPreference.enabled) IosMotion.ExpressivePressSpring else IosMotion.PressSpring,
         label = "iosPressScaleOnly"
     )
     return this.graphicsLayer {
@@ -231,16 +254,17 @@ fun Modifier.iosListEntrance(
             delay(delayMillis)
         }
         animatedKeys?.add(itemKey)
+        val enterSpring = if (MaterialLookPreference.enabled) IosMotion.ExpressiveEnterSpring else IosMotion.EnterSpring
         launch {
             alphaAnim.animateTo(
                 targetValue = 1f,
-                animationSpec = IosMotion.EnterSpring
+                animationSpec = enterSpring
             )
         }
         launch {
             offsetAnim.animateTo(
                 targetValue = 0f,
-                animationSpec = IosMotion.EnterSpring
+                animationSpec = enterSpring
             )
         }
     }

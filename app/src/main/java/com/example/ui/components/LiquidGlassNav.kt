@@ -18,14 +18,15 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.components.backdrop.Backdrop as NavBackdrop
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
 
 /** RenderEffect/RenderNode backdrop blur requires Android 12 (API 31). */
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
-    sdkInt >= Build.VERSION_CODES.S && LiquidGlassPreference.enabled
+    sdkInt >= Build.VERSION_CODES.S && LiquidGlassPreference.enabled && !MaterialLookPreference.enabled
 
 fun Modifier.glassEdge(shape: CornerBasedShape): Modifier =
-    border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    if (MaterialLookPreference.enabled) this else border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 
 internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR: Brush = Brush.verticalGradient(
@@ -37,6 +38,7 @@ internal val GLASS_EDGE_COLOR: Brush = Brush.verticalGradient(
 
 @Composable
 fun glassContentColor(): Color {
+    if (MaterialLookPreference.enabled) return MaterialTheme.colorScheme.onSurface
     val config = LocalLiquidGlassConfig.current
     return if (config.adaptiveContrast) {
         if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF1A1A1A) else Color.White

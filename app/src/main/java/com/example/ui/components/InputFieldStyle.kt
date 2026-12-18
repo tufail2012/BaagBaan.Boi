@@ -613,6 +613,14 @@ fun Modifier.glassCardBackground(
     hazeState: HazeState? = null
 ): Modifier {
     val effectiveShape = shape ?: RoundedCornerShape(cornerRadius ?: 16.dp)
+    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        val m3Shape = if (cornerRadius != null && shape == null) RoundedCornerShape(maxOf(cornerRadius, 24.dp)) else effectiveShape
+        val m3BorderColor = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        return this
+            .clip(m3Shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer, m3Shape)
+            .border(if (isFocused) 1.5.dp else 0.5.dp, m3BorderColor, m3Shape)
+    }
 
     val effectiveIsAmoled = when (themeMode) {
         AppThemeMode.AMOLED -> true

@@ -149,13 +149,14 @@ fun AgriBottomNav(
     val container = MaterialTheme.colorScheme.surface
     val n = navItems.size
 
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val config = LocalLiquidGlassConfig.current
-    val contentColor = glassContentColor()
-    val selectedTabColor = accentColor ?: MaterialTheme.colorScheme.primary
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
-    val indicatorColor = config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
+    val contentColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurface else glassContentColor()
+    val selectedTabColor = if (isMaterialLook) MaterialTheme.colorScheme.onSecondaryContainer else (accentColor ?: MaterialTheme.colorScheme.primary)
+    val unselectedColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else contentColor.copy(alpha = 0.65f)
+    val indicatorColor = if (isMaterialLook) MaterialTheme.colorScheme.secondaryContainer else config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
 
-    val navGlassEnabled = config.navBarGlassEnabled
+    val navGlassEnabled = config.navBarGlassEnabled && !isMaterialLook
     val useGlass = navGlassEnabled && glassBackdrop != null && isGlassSupported()
 
     // --- Pill geometry (reference ExpandedTabs) -------------------------------------
@@ -231,7 +232,11 @@ fun AgriBottomNav(
                 modifier = Modifier
                     .clip(pillShape)
                     .then(
-                        if (!navGlassEnabled) {
+                        if (isMaterialLook) {
+                            Modifier
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, pillShape)
+                                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), pillShape)
+                        } else if (!navGlassEnabled) {
                             Modifier
                                 .background(container.copy(alpha = 0.92f), pillShape)
                                 .border(0.5.dp, contentColor.copy(alpha = 0.12f), pillShape)

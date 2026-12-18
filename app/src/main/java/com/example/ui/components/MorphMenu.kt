@@ -480,7 +480,11 @@ private fun MorphPanel(
         )
         !LiquidGlassPreference.enabled || !isGlassSupported() -> Modifier
             .clip(panelShape)
-            .background(MaterialTheme.colorScheme.surface, panelShape)
+            .background(
+                if (com.example.ui.theme.MaterialLookPreference.enabled) MaterialTheme.colorScheme.surfaceContainerHigh
+                else MaterialTheme.colorScheme.surface,
+                panelShape
+            )
             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, panelShape)
         effectiveHazeState != null ->
             Modifier.profileMenuLiquidGlass(hazeState = effectiveHazeState, shape = panelShape)
