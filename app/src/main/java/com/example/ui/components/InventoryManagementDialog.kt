@@ -214,8 +214,17 @@ fun InventoryManagementDialog(
                         .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                         .clip(RoundedCornerShape(percent = 50))
-                        .liquidGlassNav(shape = RoundedCornerShape(percent = 50), backdrop = inventoryBackdrop)
-                        .glassEdge(RoundedCornerShape(percent = 50))
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                Modifier
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(percent = 50))
+                                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(percent = 50))
+                            } else {
+                                Modifier
+                                    .liquidGlassNav(shape = RoundedCornerShape(percent = 50), backdrop = inventoryBackdrop)
+                                    .glassEdge(RoundedCornerShape(percent = 50))
+                            }
+                        )
                 ) {
                     Row(
                         modifier = Modifier

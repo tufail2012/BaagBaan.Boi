@@ -118,13 +118,19 @@ fun PruningSubTabs(
         SolidColor(Color(0xFF000000).copy(alpha = 0.08f))
     }
 
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .height(48.dp)
             .then(
-                if (useRealGlass) {
+                if (isMaterialLook) {
+                    Modifier
+                        .clip(containerShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape = containerShape)
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, containerShape)
+                } else if (useRealGlass) {
                     Modifier.recordsLiquidGlass(
                         backdrop = glassBackdrop,
                         shape = containerShape
@@ -158,8 +164,8 @@ fun PruningSubTabs(
             )
             .padding(4.dp)
     ) {
-        val activeTextColor = accentColor
-        val inactiveTextColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.60f) else Color.Black.copy(alpha = 0.60f)
+        val activeTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSecondaryContainer else accentColor
+        val inactiveTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark || isAmoled) Color.White.copy(alpha = 0.60f) else Color.Black.copy(alpha = 0.60f)
 
         AgriMotionTabs(
             titles = subTabs,
@@ -284,13 +290,19 @@ fun RootstockSubTabs(
         SolidColor(Color(0xFF000000).copy(alpha = 0.08f))
     }
 
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .height(48.dp)
             .then(
-                if (useRealGlass) {
+                if (isMaterialLook) {
+                    Modifier
+                        .clip(containerShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape = containerShape)
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, containerShape)
+                } else if (useRealGlass) {
                     Modifier.recordsLiquidGlass(
                         backdrop = glassBackdrop,
                         shape = containerShape
@@ -325,8 +337,8 @@ fun RootstockSubTabs(
             .padding(4.dp)
     ) {
         val rootstockTitles = listOf("M9-T337", "MM111", activeGenevaLabel)
-        val activeTextColor = accentColor
-        val inactiveTextColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.60f) else Color.Black.copy(alpha = 0.60f)
+        val activeTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSecondaryContainer else accentColor
+        val inactiveTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark || isAmoled) Color.White.copy(alpha = 0.60f) else Color.Black.copy(alpha = 0.60f)
 
         AgriMotionTabs(
             titles = rootstockTitles,

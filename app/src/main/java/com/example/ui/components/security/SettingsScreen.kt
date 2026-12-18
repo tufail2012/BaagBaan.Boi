@@ -1068,7 +1068,12 @@ fun SettingsScreen(
                         modifier = Modifier
                             .size(32.dp)
                             .then(
-                                if (isGlassSupported()) {
+                                if (MaterialLookPreference.enabled) {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                } else if (isGlassSupported()) {
                                     Modifier.liquidGlassNav(shape = CircleShape, backdrop = settingsBackdrop)
                                 } else {
                                     Modifier
@@ -1104,7 +1109,12 @@ fun SettingsScreen(
                         .align(Alignment.CenterStart)
                         .size(44.dp)
                         .then(
-                            if (isGlassSupported()) {
+                            if (MaterialLookPreference.enabled) {
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                            } else if (isGlassSupported()) {
                                 Modifier.liquidGlassNav(shape = CircleShape, backdrop = settingsBackdrop)
                             } else {
                                 Modifier

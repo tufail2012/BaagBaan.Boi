@@ -107,6 +107,7 @@ fun LiquidGlassSegmentedSwitcher(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     backdrop: Backdrop? = null
 ) {
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val indicatorAccent = com.example.ui.theme.paletteSecondaryAccent()
     val haptic = LocalHapticFeedback.current
     val isDark = isAppInDarkMode()
@@ -141,8 +142,10 @@ fun LiquidGlassSegmentedSwitcher(
         SolidColor(Color(0xFF000000).copy(alpha = 0.08f))
     }
 
-    val activeTextColor = accentColor
-    val inactiveTextColor = if (isDark || isAmoled) {
+    val activeTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSecondaryContainer else accentColor
+    val inactiveTextColor = if (isMaterialLook) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else if (isDark || isAmoled) {
         Color.White.copy(alpha = 0.60f)
     } else {
         Color.Black.copy(alpha = 0.55f)
@@ -154,36 +157,45 @@ fun LiquidGlassSegmentedSwitcher(
             .padding(vertical = 4.dp)
             .height(48.dp)
             .clip(containerShape)
-            .liquidGlassNav(shape = containerShape, backdrop = glassBackdrop)
             .then(
-                if (!isGlassSupported() || glassBackdrop == null) {
+                if (isMaterialLook) {
                     Modifier
-                        .shadow(
-                            elevation = 3.dp,
-                            shape = containerShape,
-                            spotColor = Color.Black.copy(alpha = if (isDark) 0.12f else 0.04f),
-                            ambientColor = Color.Black.copy(alpha = if (isDark) 0.06f else 0.02f)
-                        )
-                        .clip(containerShape)
-                        .then(
-                            Modifier.hazeEffect(
-                                state = hazeState,
-                                style = HazeStyle(
-                                    blurRadius = 12.dp,
-                                    tints = listOf(
-                                        HazeTint(color = accentColor.copy(alpha = if (isDark) 0.08f else 0.05f))
-                                    ),
-                                    backgroundColor = Color.Transparent
-                                )
-                            )
-                        )
-                        .background(trackBgBrush, shape = containerShape)
-                        .border(BorderStroke(1.dp, trackBorderBrush), shape = containerShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape = containerShape)
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape = containerShape)
                 } else {
                     Modifier
+                        .liquidGlassNav(shape = containerShape, backdrop = glassBackdrop)
+                        .then(
+                            if (!isGlassSupported() || glassBackdrop == null) {
+                                Modifier
+                                    .shadow(
+                                        elevation = 3.dp,
+                                        shape = containerShape,
+                                        spotColor = Color.Black.copy(alpha = if (isDark) 0.12f else 0.04f),
+                                        ambientColor = Color.Black.copy(alpha = if (isDark) 0.06f else 0.02f)
+                                    )
+                                    .clip(containerShape)
+                                    .then(
+                                        Modifier.hazeEffect(
+                                            state = hazeState,
+                                            style = HazeStyle(
+                                                blurRadius = 12.dp,
+                                                tints = listOf(
+                                                    HazeTint(color = accentColor.copy(alpha = if (isDark) 0.08f else 0.05f))
+                                                ),
+                                                backgroundColor = Color.Transparent
+                                            )
+                                        )
+                                    )
+                                    .background(trackBgBrush, shape = containerShape)
+                                    .border(BorderStroke(1.dp, trackBorderBrush), shape = containerShape)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .glassEdge(containerShape)
                 }
             )
-            .glassEdge(containerShape)
             .padding(4.dp)
     ) {
         AgriMotionTabs(
@@ -239,6 +251,11 @@ fun Modifier.bubblyGlassCapsuleIndicator(
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode()
 ): Modifier {
+    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        return this
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.secondaryContainer, shape)
+    }
     val surfaceGradient = if (isDark || isAmoled) {
         Brush.verticalGradient(
             colorStops = arrayOf(

@@ -240,8 +240,17 @@ fun ThemeColoursDialog(
                 .padding(horizontal = 16.dp, vertical = 6.dp)
                 .align(Alignment.TopCenter)
                 .clip(headerShape)
-                .liquidGlassNav(shape = headerShape, backdrop = themeBackdrop)
-                .glassEdge(headerShape)
+                .then(
+                    if (MaterialLookPreference.enabled) {
+                        Modifier
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, headerShape)
+                            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, headerShape)
+                    } else {
+                        Modifier
+                            .liquidGlassNav(shape = headerShape, backdrop = themeBackdrop)
+                            .glassEdge(headerShape)
+                    }
+                )
         ) {
             Row(
                 modifier = Modifier

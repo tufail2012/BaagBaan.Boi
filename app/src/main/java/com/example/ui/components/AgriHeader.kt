@@ -397,7 +397,12 @@ fun AgriHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
-                        if (backdrop != null && isGlassSupported()) {
+                        if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                            Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(percent = 50))
+                                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(percent = 50))
+                        } else if (backdrop != null && isGlassSupported()) {
                             Modifier.liquidGlassNav(shape = RoundedCornerShape(percent = 50), backdrop = backdrop)
                         } else {
                             Modifier

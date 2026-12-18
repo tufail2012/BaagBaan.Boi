@@ -1268,18 +1268,25 @@ fun AgriDashboardScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(dashboardAccent.copy(alpha = 0.16f))
-                            .border(
-                                1.dp,
-                                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.70f), dashboardAccent.copy(alpha = 0.40f))),
-                                CircleShape
+                            .then(
+                                if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                    Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                                } else {
+                                    Modifier
+                                        .background(dashboardAccent.copy(alpha = 0.16f))
+                                        .border(
+                                            1.dp,
+                                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.70f), dashboardAccent.copy(alpha = 0.40f))),
+                                            CircleShape
+                                        )
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Dashboard,
                             contentDescription = "Dashboard Icon",
-                            tint = dashboardAccent,
+                            tint = if (com.example.ui.theme.MaterialLookPreference.enabled) MaterialTheme.colorScheme.onPrimaryContainer else dashboardAccent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
