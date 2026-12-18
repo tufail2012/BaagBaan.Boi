@@ -18,8 +18,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.example.ui.components.BrandedPullToRefreshBox
@@ -3632,6 +3635,52 @@ fun GardenBookingRecordDetailDialog(
     val totalPaidSoFar = installments.sumOf { it.amount }
     val remainingBalance = maxOf(0.0, totalRecordValue - totalPaidSoFar)
 
+    val detailHazeState = remember { HazeState() }
+    val detailSurfaceColor = MaterialTheme.colorScheme.surface
+    val detailPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(detailSurfaceColor) {
+            {
+                drawRect(detailSurfaceColor)
+                drawContent()
+            }
+        }
+    val detailGlassBackdrop = rememberNavGlassBackdrop(onDraw = detailPaintBackdrop)
+    val detailBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val detailBackdropCoordsProvider = remember { { detailBackdropCoords.value } }
+    val detailPopupVendoredBackdrop = rememberPopupBackdrop(
+        backdrop = detailGlassBackdrop,
+        sourceCoordinatesProvider = detailBackdropCoordsProvider
+    )
+    val detailPopupKyantBackdrop = rememberPopupBackdrop(
+        backdrop = remember(detailGlassBackdrop) { detailGlassBackdrop.asKyantBackdrop() },
+        sourceCoordinatesProvider = detailBackdropCoordsProvider
+    )
+
+    val receiptCardBg = if (isDark) Color(0xFF1E293B) else Color.White
+    val receiptPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(receiptCardBg) {
+            {
+                drawRect(receiptCardBg)
+                drawContent()
+            }
+        }
+    val receiptGlassBackdrop = rememberNavGlassBackdrop(onDraw = receiptPaintBackdrop)
+    val receiptBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val receiptBackdropCoordsProvider = remember { { receiptBackdropCoords.value } }
+    val receiptPopupVendoredBackdrop = rememberPopupBackdrop(
+        backdrop = receiptGlassBackdrop,
+        sourceCoordinatesProvider = receiptBackdropCoordsProvider
+    )
+    val receiptPopupKyantBackdrop = rememberPopupBackdrop(
+        backdrop = remember(receiptGlassBackdrop) { receiptGlassBackdrop.asKyantBackdrop() },
+        sourceCoordinatesProvider = receiptBackdropCoordsProvider
+    )
+
+    CompositionLocalProvider(
+        LocalAppGlassHazeState provides detailHazeState,
+        LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
+        LocalDropdownGlassBackdrop provides detailPopupKyantBackdrop
+    ) {
     MorphDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -3649,11 +3698,18 @@ fun GardenBookingRecordDetailDialog(
         }
 
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { detailBackdropCoords.value = it }
+                .navGlassLayerBackdrop(detailGlassBackdrop),
             color = if (isDark) Color(0xFF121212).copy(alpha = 0.55f) else Color(0xFFF8FAFC).copy(alpha = 0.65f)
         ) {
-            CompositionLocalProvider(LocalAppGlassHazeState provides hazeState) {
-                Box(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalAppGlassHazeState provides detailHazeState) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(state = detailHazeState)
+                ) {
                 if (currentEntry.paymentStatus.equals("Cancelled", ignoreCase = true)) {
                     CancelledWatermark(isDark = isDark)
                 }
@@ -4687,10 +4743,12 @@ fun GardenBookingRecordDetailDialog(
         MorphDialog(onDismissRequest = { receiptPreviewBitmap = null }) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = if (isDark) Color(0xFF1E293B) else Color.White,
+                color = receiptCardBg,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
+                    .onGloballyPositioned { receiptBackdropCoords.value = it }
+                    .navGlassLayerBackdrop(receiptGlassBackdrop)
             ) {
                 Column(
                     modifier = Modifier
@@ -4792,78 +4850,87 @@ fun GardenBookingRecordDetailDialog(
     }
 
     // Share Receipt Confirmation Dialog
-    if (showShareReceiptConfirm) {
-        MorphAlertDialog(
-            onDismissRequest = { showShareReceiptConfirm = false },
-            title = { Text("Share Digital Receipt", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to share the digital receipt image to ${currentEntry.farmerName} (${currentEntry.contactNumber.ifBlank { "N/A" }}) on WhatsApp?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showShareReceiptConfirm = false
-                        val caption = "Dear ${if (currentEntry.farmerName.isBlank()) "Farmer" else currentEntry.farmerName}, here is your official digital receipt from Baagbaan Boi (Serial #${currentEntry.serialNumber})."
-                        val bitmapToSend = receiptPreviewBitmap ?: run {
-                            val rData = ReceiptData(
-                                serialNumber = currentEntry.serialNumber,
-                                bookingDate = currentEntry.bookingDate.ifBlank { todayStr },
-                                farmerName = currentEntry.farmerName,
-                                contactNumber = currentEntry.contactNumber,
-                                address = currentEntry.farmerAddress,
-                                orchardLocation = currentEntry.farmerAddress,
-                                serviceCategory = "Garden Planning",
-                                plantVariety = currentEntry.plantVariety.ifBlank { "Apple Plants" },
-                                quantity = "$totalPlants",
-                                totalAmount = totalRecordValue,
-                                amountPaid = totalPaidSoFar,
-                                remainingBalance = remainingBalance,
-                                paymentStatus = currentEntry.paymentStatus,
-                                expectedDelivery = currentEntry.expectedDelivery.ifBlank { "Not set" },
-                                plantOrigin = currentEntry.plantOrigin.ifBlank { "Local Plants" },
-                                feathers = currentEntry.feathers,
-                                rootstock = currentEntry.rootStock,
-                                recordType = "gardenplanning",
-                                recordId = currentEntry.id,
-                                totalKanalArea = currentEntry.totalKanalArea,
-                                costPerPlant = currentEntry.costPerPlant,
-                                varietyLinesJson = currentEntry.varietyLinesJson
-                            )
-                            val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
-                            receiptPreviewBitmap = bmp
-                            bmp
-                        }
+    val shareReceiptVendoredBackdrop = if (receiptPreviewBitmap != null) receiptPopupVendoredBackdrop else detailPopupVendoredBackdrop
+    val shareReceiptKyantBackdrop = if (receiptPreviewBitmap != null) receiptPopupKyantBackdrop else detailPopupKyantBackdrop
+    CompositionLocalProvider(
+        LocalMorphMenuBackdrop provides shareReceiptVendoredBackdrop,
+        LocalDropdownGlassBackdrop provides shareReceiptKyantBackdrop,
+        LocalAppGlassHazeState provides detailHazeState
+    ) {
+        if (showShareReceiptConfirm) {
+            MorphAlertDialog(
+                onDismissRequest = { showShareReceiptConfirm = false },
+                title = { Text("Share Digital Receipt", fontWeight = FontWeight.Bold) },
+                text = { Text("Are you sure you want to share the digital receipt image to ${currentEntry.farmerName} (${currentEntry.contactNumber.ifBlank { "N/A" }}) on WhatsApp?") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showShareReceiptConfirm = false
+                            val caption = "Dear ${if (currentEntry.farmerName.isBlank()) "Farmer" else currentEntry.farmerName}, here is your official digital receipt from Baagbaan Boi (Serial #${currentEntry.serialNumber})."
+                            val bitmapToSend = receiptPreviewBitmap ?: run {
+                                val rData = ReceiptData(
+                                    serialNumber = currentEntry.serialNumber,
+                                    bookingDate = currentEntry.bookingDate.ifBlank { todayStr },
+                                    farmerName = currentEntry.farmerName,
+                                    contactNumber = currentEntry.contactNumber,
+                                    address = currentEntry.farmerAddress,
+                                    orchardLocation = currentEntry.farmerAddress,
+                                    serviceCategory = "Garden Planning",
+                                    plantVariety = currentEntry.plantVariety.ifBlank { "Apple Plants" },
+                                    quantity = "$totalPlants",
+                                    totalAmount = totalRecordValue,
+                                    amountPaid = totalPaidSoFar,
+                                    remainingBalance = remainingBalance,
+                                    paymentStatus = currentEntry.paymentStatus,
+                                    expectedDelivery = currentEntry.expectedDelivery.ifBlank { "Not set" },
+                                    plantOrigin = currentEntry.plantOrigin.ifBlank { "Local Plants" },
+                                    feathers = currentEntry.feathers,
+                                    rootstock = currentEntry.rootStock,
+                                    recordType = "gardenplanning",
+                                    recordId = currentEntry.id,
+                                    totalKanalArea = currentEntry.totalKanalArea,
+                                    costPerPlant = currentEntry.costPerPlant,
+                                    varietyLinesJson = currentEntry.varietyLinesJson
+                                )
+                                val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
+                                receiptPreviewBitmap = bmp
+                                bmp
+                            }
 
-                        val uri = bitmapToSend?.let {
-                            com.example.util.ReceiptGenerator.saveReceiptImageAndGetUri(context, it, currentEntry.serialNumber)
-                        }
+                            val uri = bitmapToSend?.let {
+                                com.example.util.ReceiptGenerator.saveReceiptImageAndGetUri(context, it, currentEntry.serialNumber)
+                            }
 
-                        if (uri != null) {
-                            com.example.util.WhatsAppHelper.sendWhatsAppMedia(
-                                context = context,
-                                rawPhone = currentEntry.contactNumber,
-                                mediaUri = uri,
-                                messageText = caption
-                            )
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "Unable to generate the digital receipt. Please try again.",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            if (uri != null) {
+                                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                    context = context,
+                                    rawPhone = currentEntry.contactNumber,
+                                    mediaUri = uri,
+                                    messageText = caption
+                                )
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "Unable to generate the digital receipt. Please try again.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
+                    ) {
+                        Text("Share", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
                     }
-                ) {
-                    Text("Share", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
+                },
+                dismissButton = {
+                    TextButton(onClick = { showShareReceiptConfirm = false }) {
+                        Text("Cancel")
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showShareReceiptConfirm = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-            }
+            )
         }
     }
+        }
+    }
+}
 
 @Composable
 private fun DetailSectionCard(

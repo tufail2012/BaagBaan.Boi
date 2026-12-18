@@ -201,7 +201,7 @@ fun MorphAlertDialog(
     val backdrop = LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
     val effectiveHazeState: HazeState? = LocalAppGlassHazeState.current
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: RoundedCornerShape(28.dp)
-    val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && glassConfig.chatGlassEnabled
+    val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled
     val glassOn = glassEnabled && backdrop != null
 
     val surfaceOpacity = glassConfig.surfaceOpacity.coerceIn(0f, 1f)

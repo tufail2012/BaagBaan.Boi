@@ -165,9 +165,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -3544,6 +3547,27 @@ fun FarmerFormScreen(
     }
 
     // Receipt Image Dialog
+    val formReceiptSurfaceBg = if (isDark) Color(0xFF1E293B).copy(alpha = 0.75f) else Color.White.copy(alpha = 0.85f)
+    val formReceiptWindowBg = MaterialTheme.colorScheme.surface
+    val formReceiptPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(formReceiptWindowBg) {
+            {
+                drawRect(formReceiptWindowBg)
+                drawContent()
+            }
+        }
+    val formReceiptGlassBackdrop = rememberNavGlassBackdrop(onDraw = formReceiptPaintBackdrop)
+    val formReceiptBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val formReceiptBackdropCoordsProvider = remember { { formReceiptBackdropCoords.value } }
+    val formReceiptPopupVendoredBackdrop = rememberPopupBackdrop(
+        backdrop = formReceiptGlassBackdrop,
+        sourceCoordinatesProvider = formReceiptBackdropCoordsProvider
+    )
+    val formReceiptPopupKyantBackdrop = rememberPopupBackdrop(
+        backdrop = remember(formReceiptGlassBackdrop) { formReceiptGlassBackdrop.asKyantBackdrop() },
+        sourceCoordinatesProvider = formReceiptBackdropCoordsProvider
+    )
+
     if (showReceiptDialog && generatedReceiptBitmap != null) {
         MorphDialog(onDismissRequest = { showReceiptDialog = false }) {
             Surface(
@@ -3552,8 +3576,10 @@ fun FarmerFormScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(8.dp)
+                    .onGloballyPositioned { formReceiptBackdropCoords.value = it }
+                    .navGlassLayerBackdrop(formReceiptGlassBackdrop)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(if (isDark) Color(0xFF1E293B).copy(alpha = 0.75f) else Color.White.copy(alpha = 0.85f))
+                    .background(formReceiptSurfaceBg)
             ) {
                 Column(
                     modifier = Modifier
@@ -3771,76 +3797,86 @@ fun FarmerFormScreen(
         )
     }
 
-    // Confirmation Modal 3: Share Receipt Image Dialog
-    if (showShareFormReceiptConfirmDialog) {
-        MorphAlertDialog(
-            onDismissRequest = { showShareFormReceiptConfirmDialog = false },
-            title = { Text("Share Digital Receipt", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to share the digital receipt image to ${farmerName.ifBlank { "the farmer" }} (${contactNumber.ifBlank { "N/A" }})?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showShareFormReceiptConfirmDialog = false
-                        if (generatedReceiptUri != null) {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "image/png"
-                                putExtra(Intent.EXTRA_STREAM, generatedReceiptUri)
-                                putExtra(Intent.EXTRA_TEXT, "Dear ${if (farmerName.isBlank()) "Farmer" else farmerName}, here is your official digital receipt from Baagbaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}.")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share Digital Receipt"))
-                        } else {
-                            Toast.makeText(context, "Failed to load receipt file", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                ) {
-                    Text("Share", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showShareFormReceiptConfirmDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
+    val parentMorphBackdrop = LocalMorphMenuBackdrop.current
+    val parentDropdownBackdrop = LocalDropdownGlassBackdrop.current
+    val receiptDialogVendoredBackdrop = if (showReceiptDialog && generatedReceiptBitmap != null) formReceiptPopupVendoredBackdrop else parentMorphBackdrop
+    val receiptDialogKyantBackdrop = if (showReceiptDialog && generatedReceiptBitmap != null) formReceiptPopupKyantBackdrop else parentDropdownBackdrop
 
-    // Confirmation Modal 4: Send Receipt via WhatsApp Dialog
-    if (showWaFormReceiptConfirmDialog) {
-        MorphAlertDialog(
-            onDismissRequest = { showWaFormReceiptConfirmDialog = false },
-            title = { Text("Send Receipt via WhatsApp", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to send the digital receipt to ${farmerName.ifBlank { "the farmer" }} (${contactNumber}) on WhatsApp?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showWaFormReceiptConfirmDialog = false
-                        val caption = "Dear ${if (farmerName.isBlank()) "Farmer" else farmerName}, here is your official digital receipt from Baagbaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}."
-                        if (generatedReceiptUri != null) {
-                            com.example.util.WhatsAppHelper.sendWhatsAppMedia(
-                                context = context,
-                                rawPhone = contactNumber,
-                                mediaUri = generatedReceiptUri!!,
-                                messageText = caption
-                            )
-                        } else {
-                            com.example.util.WhatsAppHelper.openWhatsAppChat(
-                                context = context,
-                                rawPhone = contactNumber,
-                                messageText = caption
-                            )
+    CompositionLocalProvider(
+        LocalMorphMenuBackdrop provides receiptDialogVendoredBackdrop,
+        LocalDropdownGlassBackdrop provides receiptDialogKyantBackdrop
+    ) {
+        // Confirmation Modal 3: Share Receipt Image Dialog
+        if (showShareFormReceiptConfirmDialog) {
+            MorphAlertDialog(
+                onDismissRequest = { showShareFormReceiptConfirmDialog = false },
+                title = { Text("Share Digital Receipt", fontWeight = FontWeight.Bold) },
+                text = { Text("Are you sure you want to share the digital receipt image to ${farmerName.ifBlank { "the farmer" }} (${contactNumber.ifBlank { "N/A" }})?") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showShareFormReceiptConfirmDialog = false
+                            if (generatedReceiptUri != null) {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "image/png"
+                                    putExtra(Intent.EXTRA_STREAM, generatedReceiptUri)
+                                    putExtra(Intent.EXTRA_TEXT, "Dear ${if (farmerName.isBlank()) "Farmer" else farmerName}, here is your official digital receipt from Baagbaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}.")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share Digital Receipt"))
+                            } else {
+                                Toast.makeText(context, "Failed to load receipt file", Toast.LENGTH_SHORT).show()
+                            }
                         }
+                    ) {
+                        Text("Share", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
                     }
-                ) {
-                    Text("Send", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
+                },
+                dismissButton = {
+                    TextButton(onClick = { showShareFormReceiptConfirmDialog = false }) {
+                        Text("Cancel")
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showWaFormReceiptConfirmDialog = false }) {
-                    Text("Cancel")
+            )
+        }
+
+        // Confirmation Modal 4: Send Receipt via WhatsApp Dialog
+        if (showWaFormReceiptConfirmDialog) {
+            MorphAlertDialog(
+                onDismissRequest = { showWaFormReceiptConfirmDialog = false },
+                title = { Text("Send Receipt via WhatsApp", fontWeight = FontWeight.Bold) },
+                text = { Text("Are you sure you want to send the digital receipt to ${farmerName.ifBlank { "the farmer" }} (${contactNumber}) on WhatsApp?") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showWaFormReceiptConfirmDialog = false
+                            val caption = "Dear ${if (farmerName.isBlank()) "Farmer" else farmerName}, here is your official digital receipt from Baagbaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}."
+                            if (generatedReceiptUri != null) {
+                                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                    context = context,
+                                    rawPhone = contactNumber,
+                                    mediaUri = generatedReceiptUri!!,
+                                    messageText = caption
+                                )
+                            } else {
+                                com.example.util.WhatsAppHelper.openWhatsAppChat(
+                                    context = context,
+                                    rawPhone = contactNumber,
+                                    messageText = caption
+                                )
+                            }
+                        }
+                    ) {
+                        Text("Send", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showWaFormReceiptConfirmDialog = false }) {
+                        Text("Cancel")
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 
     if (showManualDateDialog) {

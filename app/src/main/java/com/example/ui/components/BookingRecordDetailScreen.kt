@@ -106,6 +106,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -307,11 +311,55 @@ fun BookingRecordDetailDialog(
     val remainingBalance = maxOf(0.0, totalRecordValue - totalPaidSoFar)
     val sectionAccentColor = customPaletteColor ?: MaterialTheme.colorScheme.primary
 
-    val internalBackdrop = if (backdrop == null) rememberLayerBackdrop() else null
     val effectiveBackdrop: Backdrop? = null
+    val detailHazeState = remember { HazeState() }
+    val detailSurfaceColor = MaterialTheme.colorScheme.surface
+    val detailPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(detailSurfaceColor) {
+            {
+                drawRect(detailSurfaceColor)
+                drawContent()
+            }
+        }
+    val detailGlassBackdrop = rememberNavGlassBackdrop(onDraw = detailPaintBackdrop)
+    val detailBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val detailBackdropCoordsProvider = remember { { detailBackdropCoords.value } }
+    val detailPopupVendoredBackdrop = rememberPopupBackdrop(
+        backdrop = detailGlassBackdrop,
+        sourceCoordinatesProvider = detailBackdropCoordsProvider
+    )
+    val detailPopupKyantBackdrop = rememberPopupBackdrop(
+        backdrop = remember(detailGlassBackdrop) { detailGlassBackdrop.asKyantBackdrop() },
+        sourceCoordinatesProvider = detailBackdropCoordsProvider
+    )
+
+    val receiptCardBg = if (isDark) Color(0xFF1E293B) else Color.White
+    val receiptPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(receiptCardBg) {
+            {
+                drawRect(receiptCardBg)
+                drawContent()
+            }
+        }
+    val receiptGlassBackdrop = rememberNavGlassBackdrop(onDraw = receiptPaintBackdrop)
+    val receiptBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val receiptBackdropCoordsProvider = remember { { receiptBackdropCoords.value } }
+    val receiptPopupVendoredBackdrop = rememberPopupBackdrop(
+        backdrop = receiptGlassBackdrop,
+        sourceCoordinatesProvider = receiptBackdropCoordsProvider
+    )
+    val receiptPopupKyantBackdrop = rememberPopupBackdrop(
+        backdrop = remember(receiptGlassBackdrop) { receiptGlassBackdrop.asKyantBackdrop() },
+        sourceCoordinatesProvider = receiptBackdropCoordsProvider
+    )
 
     val scrollState = rememberScrollState()
 
+    CompositionLocalProvider(
+        LocalAppGlassHazeState provides detailHazeState,
+        LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
+        LocalDropdownGlassBackdrop provides detailPopupKyantBackdrop
+    ) {
     MorphDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -329,11 +377,18 @@ fun BookingRecordDetailDialog(
         }
 
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { detailBackdropCoords.value = it }
+                .navGlassLayerBackdrop(detailGlassBackdrop),
             color = if (isDark) Color(0xFF121212).copy(alpha = 0.55f) else Color(0xFFF8FAFC).copy(alpha = 0.65f)
         ) {
-            CompositionLocalProvider(LocalAppGlassHazeState provides hazeState) {
-                Box(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalAppGlassHazeState provides detailHazeState) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(state = detailHazeState)
+                ) {
                     // Dedicated backdrop capture layer for fallback when no external backdrop is passed
                     if (backdrop == null && effectiveBackdrop is LayerBackdrop) {
                         Box(
@@ -1709,10 +1764,12 @@ fun BookingRecordDetailDialog(
         MorphDialog(onDismissRequest = { receiptPreviewBitmap = null }) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = if (isDark) Color(0xFF1E293B) else Color.White,
+                color = receiptCardBg,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
+                    .onGloballyPositioned { receiptBackdropCoords.value = it }
+                    .navGlassLayerBackdrop(receiptGlassBackdrop)
             ) {
                 Column(
                     modifier = Modifier
@@ -1814,25 +1871,39 @@ fun BookingRecordDetailDialog(
     }
 
     // Share Receipt Confirmation Dialog
-    if (showShareReceiptConfirm) {
-        MorphAlertDialog(
-            onDismissRequest = { showShareReceiptConfirm = false },
-            title = { Text("Share Digital Receipt", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to share the digital receipt to ${record.farmerName} (${record.contactNumber.ifBlank { "N/A" }}) on WhatsApp?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showShareReceiptConfirm = false
-                        val caption = "Dear ${if (record.farmerName.isBlank()) "Farmer" else record.farmerName}, here is your official digital receipt from Baagbaan Boi (Serial #${record.serialNumber})."
-                        if (receiptPreviewBitmap != null) {
-                            val uri = com.example.util.ReceiptGenerator.saveReceiptImageAndGetUri(context, receiptPreviewBitmap!!, record.serialNumber)
-                            if (uri != null) {
-                                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
-                                    context = context,
-                                    rawPhone = record.contactNumber,
-                                    mediaUri = uri,
-                                    messageText = caption
-                                )
+    val shareReceiptVendoredBackdrop = if (receiptPreviewBitmap != null) receiptPopupVendoredBackdrop else detailPopupVendoredBackdrop
+    val shareReceiptKyantBackdrop = if (receiptPreviewBitmap != null) receiptPopupKyantBackdrop else detailPopupKyantBackdrop
+    CompositionLocalProvider(
+        LocalMorphMenuBackdrop provides shareReceiptVendoredBackdrop,
+        LocalDropdownGlassBackdrop provides shareReceiptKyantBackdrop,
+        LocalAppGlassHazeState provides detailHazeState
+    ) {
+        if (showShareReceiptConfirm) {
+            MorphAlertDialog(
+                onDismissRequest = { showShareReceiptConfirm = false },
+                title = { Text("Share Digital Receipt", fontWeight = FontWeight.Bold) },
+                text = { Text("Are you sure you want to share the digital receipt to ${record.farmerName} (${record.contactNumber.ifBlank { "N/A" }}) on WhatsApp?") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showShareReceiptConfirm = false
+                            val caption = "Dear ${if (record.farmerName.isBlank()) "Farmer" else record.farmerName}, here is your official digital receipt from Baagbaan Boi (Serial #${record.serialNumber})."
+                            if (receiptPreviewBitmap != null) {
+                                val uri = com.example.util.ReceiptGenerator.saveReceiptImageAndGetUri(context, receiptPreviewBitmap!!, record.serialNumber)
+                                if (uri != null) {
+                                    com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                        context = context,
+                                        rawPhone = record.contactNumber,
+                                        mediaUri = uri,
+                                        messageText = caption
+                                    )
+                                } else {
+                                    com.example.util.WhatsAppHelper.openWhatsAppChat(
+                                        context = context,
+                                        rawPhone = record.contactNumber,
+                                        messageText = caption
+                                    )
+                                }
                             } else {
                                 com.example.util.WhatsAppHelper.openWhatsAppChat(
                                     context = context,
@@ -1840,27 +1911,22 @@ fun BookingRecordDetailDialog(
                                     messageText = caption
                                 )
                             }
-                        } else {
-                            com.example.util.WhatsAppHelper.openWhatsAppChat(
-                                context = context,
-                                rawPhone = record.contactNumber,
-                                messageText = caption
-                            )
                         }
+                    ) {
+                        Text("Send", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
                     }
-                ) {
-                    Text("Send", color = Color(0xFF25D366), fontWeight = FontWeight.Bold)
+                },
+                dismissButton = {
+                    TextButton(onClick = { showShareReceiptConfirm = false }) {
+                        Text("Cancel")
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showShareReceiptConfirm = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-            }
+            )
         }
     }
+        }
+    }
+}
 
 @Composable
 private fun DetailRowItem(
