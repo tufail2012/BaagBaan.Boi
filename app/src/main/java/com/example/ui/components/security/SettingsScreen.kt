@@ -379,10 +379,16 @@ fun SettingsScreen(
         AppThemeMode.DARK, AppThemeMode.AMOLED -> true
     }
 
-    val settingsAccent = customPaletteColor ?: MaterialTheme.colorScheme.primary
+    val isMaterialLookScreen = MaterialLookPreference.enabled
+    val settingsAccent = if (isMaterialLookScreen) MaterialTheme.colorScheme.primary else (customPaletteColor ?: MaterialTheme.colorScheme.primary)
     val isAmoled = themeMode == AppThemeMode.AMOLED || (isDark && MaterialTheme.colorScheme.background == Color(0xFF000000))
-    val settingsBgBrush = remember(isDark, isAmoled, settingsAccent) {
-        getAppDimBackgroundBrush(settingsAccent, isDark = isDark, isAmoled = isAmoled)
+    val materialSettingsBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val settingsBgBrush = remember(isDark, isAmoled, settingsAccent, isMaterialLookScreen, materialSettingsBg) {
+        if (isMaterialLookScreen) {
+            androidx.compose.ui.graphics.SolidColor(materialSettingsBg)
+        } else {
+            getAppDimBackgroundBrush(settingsAccent, isDark = isDark, isAmoled = isAmoled)
+        }
     }
 
     Box(

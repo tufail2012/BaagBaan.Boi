@@ -509,12 +509,17 @@ fun ContactDirectoryDialog(
     }
 
     val isDark = isAppInDarkMode()
-    val contactAccent = getSectionAccentColor("Contact Directory", customPaletteColor = customPaletteColor)
-    val contactsBgBrush = remember(isDark, contactAccent) {
-        getAppDimBackgroundBrush(contactAccent, isDark = isDark)
-    }
-
     val contactsIsAmoled = isAppInAmoledMode()
+    val isMaterialLookContacts = com.example.ui.theme.MaterialLookPreference.enabled
+    val contactAccent = if (isMaterialLookContacts) MaterialTheme.colorScheme.primary else getSectionAccentColor("Contact Directory", customPaletteColor = customPaletteColor)
+    val materialContactsBg = if (contactsIsAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val contactsBgBrush = remember(isDark, contactAccent, isMaterialLookContacts, materialContactsBg) {
+        if (isMaterialLookContacts) {
+            androidx.compose.ui.graphics.SolidColor(materialContactsBg)
+        } else {
+            getAppDimBackgroundBrush(contactAccent, isDark = isDark)
+        }
+    }
     val contactsHazeState = remember { HazeState() }
     val contactsWindowBackground = MaterialTheme.colorScheme.surface
     val contactsPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =

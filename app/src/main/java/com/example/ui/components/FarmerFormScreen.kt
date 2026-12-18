@@ -829,17 +829,28 @@ fun FarmerFormScreen(
     }
     val accentColorHex by viewModel.accentColorHex.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
-    val parsedPaletteColor = remember(accentColorHex) {
-        try {
-            Color(android.graphics.Color.parseColor(accentColorHex))
-        } catch (e: Exception) {
-            null
+    val isMaterialLookForm = com.example.ui.theme.MaterialLookPreference.enabled
+    val materialFormPrimary = MaterialTheme.colorScheme.primary
+    val parsedPaletteColor = remember(accentColorHex, isMaterialLookForm, materialFormPrimary) {
+        if (isMaterialLookForm) {
+            materialFormPrimary
+        } else {
+            try {
+                Color(android.graphics.Color.parseColor(accentColorHex))
+            } catch (e: Exception) {
+                null
+            }
         }
     }
     val formAccent = getSectionAccentColor(selectedService, customPaletteColor = parsedPaletteColor)
     val isAmoled = themeMode == com.example.ui.AppThemeMode.AMOLED
-    val backgroundBrush = remember(isDark, isAmoled, formAccent) {
-        getAppDimBackgroundBrush(formAccent, isDark = isDark, isAmoled = isAmoled)
+    val materialFormBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val backgroundBrush = remember(isDark, isAmoled, formAccent, isMaterialLookForm, materialFormBg) {
+        if (isMaterialLookForm) {
+            androidx.compose.ui.graphics.SolidColor(materialFormBg)
+        } else {
+            getAppDimBackgroundBrush(formAccent, isDark = isDark, isAmoled = isAmoled)
+        }
     }
 
     Box(

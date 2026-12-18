@@ -65,6 +65,7 @@ import com.example.ui.components.RootstockSubTabs
 import com.example.ui.theme.AgriRedPrimary
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.ui.theme.getSectionAccentColor
+import com.example.ui.theme.toHexRgb
 
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -173,13 +174,20 @@ fun AgriCropMainScreen(
         com.example.ui.AppThemeMode.LIGHT -> false
         com.example.ui.AppThemeMode.DARK, com.example.ui.AppThemeMode.AMOLED -> true
     }
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
+    val materialDynamicPrimary = MaterialTheme.colorScheme.primary
     val accentColorHex by viewModel.accentColorHex.collectAsState()
+    val effectiveAccentHex = if (isMaterialLook) materialDynamicPrimary.toHexRgb() else accentColorHex
     val selectedPaletteId by viewModel.selectedPaletteId.collectAsState()
-    val parsedPaletteColor = remember(accentColorHex) {
-        try {
-            Color(android.graphics.Color.parseColor(accentColorHex))
-        } catch (e: Exception) {
-            null
+    val parsedPaletteColor = remember(accentColorHex, isMaterialLook, materialDynamicPrimary) {
+        if (isMaterialLook) {
+            materialDynamicPrimary
+        } else {
+            try {
+                Color(android.graphics.Color.parseColor(accentColorHex))
+            } catch (e: Exception) {
+                null
+            }
         }
     }
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -508,7 +516,7 @@ fun AgriCropMainScreen(
                     viewModel = attendanceViewModel,
                     onNavigateBackToMain = { isAttendanceActive = false },
                     themeMode = themeMode,
-                    selectedColorHex = accentColorHex,
+                    selectedColorHex = effectiveAccentHex,
                     onSelectThemeMode = { mode -> viewModel.setThemeMode(context, mode) },
                     onSelectColorHex = { hex -> viewModel.setAccentColorHex(context, hex) },
                     searchQuery = searchQuery,
@@ -562,7 +570,7 @@ fun AgriCropMainScreen(
                     db = db,
                     isDark = isDark,
                     viewModel = viewModel,
-                    selectedColorHex = accentColorHex,
+                    selectedColorHex = effectiveAccentHex,
                     modifier = modifier
                 )
             }
@@ -632,19 +640,26 @@ fun AgriCropMainScreen(
                     else -> selectedService
                 }
 
-                val parsedPaletteColor = remember(accentColorHex) {
-                    try {
-                        Color(android.graphics.Color.parseColor(accentColorHex))
-                    } catch (e: Exception) {
-                        AgriRedPrimary
+                val sectionAccentColor = if (isMaterialLook) {
+                    materialDynamicPrimary
+                } else {
+                    remember(accentColorHex) {
+                        try {
+                            Color(android.graphics.Color.parseColor(accentColorHex))
+                        } catch (e: Exception) {
+                            AgriRedPrimary
+                        }
                     }
                 }
 
-                val sectionAccentColor = parsedPaletteColor
-
                 val isAmoled = themeMode == AppThemeMode.AMOLED
-                val rootBgBrush = remember(isDark, isAmoled, sectionAccentColor) {
-                    getAppDimBackgroundBrush(sectionAccentColor, isDark = isDark, isAmoled = isAmoled)
+                val materialBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+                val rootBgBrush = remember(isDark, isAmoled, sectionAccentColor, isMaterialLook, materialBg) {
+                    if (isMaterialLook) {
+                        androidx.compose.ui.graphics.SolidColor(materialBg)
+                    } else {
+                        getAppDimBackgroundBrush(sectionAccentColor, isDark = isDark, isAmoled = isAmoled)
+                    }
                 }
 
                 val mainTabs = remember {
@@ -728,7 +743,7 @@ fun AgriCropMainScreen(
                                 scrollOffset = activeHeaderScrollOffset,
                                 themeMode = themeMode,
                                 accentColor = sectionAccentColor,
-                                selectedColorHex = accentColorHex,
+                                selectedColorHex = effectiveAccentHex,
                                 onSelectThemeMode = { mode -> viewModel.setThemeMode(context, mode) },
                                 onSelectColorHex = { hex -> viewModel.setAccentColorHex(context, hex) },
                                 searchQuery = searchQuery,
@@ -909,7 +924,7 @@ fun AgriCropMainScreen(
                                                         recordsListState = recordsListState,
                                                         isDark = isDark,
                                                         themeMode = themeMode,
-                                                        selectedColorHex = accentColorHex,
+                                                        selectedColorHex = effectiveAccentHex,
                                                         hazeState = hazeState,
                                                         backdrop = recordsBackdrop,
                                                         contentBackdrop = gardenContentBackdrop,

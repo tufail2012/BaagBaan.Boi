@@ -86,11 +86,17 @@ fun InventoryManagementDialog(
     val vmAccentHex by (viewModel?.accentColorHex ?: kotlinx.coroutines.flow.MutableStateFlow(selectedColorHex)).collectAsState()
     val effectiveColorHex = vmAccentHex ?: selectedColorHex
 
-    val parsedPaletteColor = remember(effectiveColorHex) {
-        try {
-            Color(android.graphics.Color.parseColor(effectiveColorHex))
-        } catch (e: Exception) {
-            null
+    val isMaterialLookInv = com.example.ui.theme.MaterialLookPreference.enabled
+    val materialInvPrimary = MaterialTheme.colorScheme.primary
+    val parsedPaletteColor = remember(effectiveColorHex, isMaterialLookInv, materialInvPrimary) {
+        if (isMaterialLookInv) {
+            materialInvPrimary
+        } else {
+            try {
+                Color(android.graphics.Color.parseColor(effectiveColorHex))
+            } catch (e: Exception) {
+                null
+            }
         }
     }
 

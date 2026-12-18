@@ -133,12 +133,22 @@ fun GlobalSearchResultsScreen(
     val focusRequester = remember { FocusRequester() }
     val animatedItemIds = remember(searchQuery, selectedCategoryFilter) { mutableSetOf<Any>() }
 
+    val isMaterialLookSearch = com.example.ui.theme.MaterialLookPreference.enabled
     val fallbackAccent = MaterialTheme.colorScheme.primary
-    val searchAccentColor = remember(accentColorHex, fallbackAccent) {
-        runCatching { Color(android.graphics.Color.parseColor(accentColorHex)) }.getOrDefault(fallbackAccent)
+    val searchAccentColor = remember(accentColorHex, fallbackAccent, isMaterialLookSearch) {
+        if (isMaterialLookSearch) {
+            fallbackAccent
+        } else {
+            runCatching { Color(android.graphics.Color.parseColor(accentColorHex)) }.getOrDefault(fallbackAccent)
+        }
     }
-    val rootBgBrush = remember(isDark, isAmoled, searchAccentColor) {
-        getAppDimBackgroundBrush(searchAccentColor, isDark = isDark, isAmoled = isAmoled)
+    val materialSearchBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val rootBgBrush = remember(isDark, isAmoled, searchAccentColor, isMaterialLookSearch, materialSearchBg) {
+        if (isMaterialLookSearch) {
+            androidx.compose.ui.graphics.SolidColor(materialSearchBg)
+        } else {
+            getAppDimBackgroundBrush(searchAccentColor, isDark = isDark, isAmoled = isAmoled)
+        }
     }
 
     val searchHazeState = remember { HazeState() }

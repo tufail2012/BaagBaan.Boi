@@ -137,11 +137,16 @@ fun ThemeColoursDialog(
             AppThemeMode.DARK, AppThemeMode.AMOLED -> true
             AppThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
         }
-        val accentForGlass = remember(selectedColorHex) {
-            try {
-                Color(android.graphics.Color.parseColor(selectedColorHex))
-            } catch (e: Exception) {
-                Color(0xFFD32F2F)
+        val materialPrimaryForGlass = MaterialTheme.colorScheme.primary
+        val accentForGlass = remember(selectedColorHex, materialPrimaryForGlass, MaterialLookPreference.enabled) {
+            if (MaterialLookPreference.enabled) {
+                materialPrimaryForGlass
+            } else {
+                try {
+                    Color(android.graphics.Color.parseColor(selectedColorHex))
+                } catch (e: Exception) {
+                    Color(0xFFD32F2F)
+                }
             }
         }
         LiquidGlassSettingsScreen(
@@ -162,11 +167,16 @@ fun ThemeColoursDialog(
     }
     val isAmoled = themeMode == AppThemeMode.AMOLED
 
-    val currentAccentColor = remember(selectedColorHex) {
-        try {
-            Color(android.graphics.Color.parseColor(selectedColorHex))
-        } catch (e: Exception) {
-            Color(0xFFD32F2F)
+    val materialPrimary = MaterialTheme.colorScheme.primary
+    val currentAccentColor = remember(selectedColorHex, materialPrimary, MaterialLookPreference.enabled) {
+        if (MaterialLookPreference.enabled) {
+            materialPrimary
+        } else {
+            try {
+                Color(android.graphics.Color.parseColor(selectedColorHex))
+            } catch (e: Exception) {
+                Color(0xFFD32F2F)
+            }
         }
     }
 

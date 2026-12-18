@@ -94,7 +94,10 @@ fun SeasonalRemindersDialog(
     val isDark = isAppInDarkMode()
 
     val vmAccentHex by (viewModel?.accentColorHex ?: kotlinx.coroutines.flow.MutableStateFlow(null)).collectAsState()
-    val parsedPaletteColor = remember(vmAccentHex, customPaletteColor) {
+    val isMaterialLookSeasonal = com.example.ui.theme.MaterialLookPreference.enabled
+    val materialSeasonalPrimary = MaterialTheme.colorScheme.primary
+    val parsedPaletteColor = remember(vmAccentHex, customPaletteColor, isMaterialLookSeasonal, materialSeasonalPrimary) {
+        if (isMaterialLookSeasonal) return@remember materialSeasonalPrimary
         if (customPaletteColor != null) return@remember customPaletteColor
         val hex = vmAccentHex
         if (hex != null) {
@@ -109,8 +112,13 @@ fun SeasonalRemindersDialog(
     }
 
     val seasonalAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary
-    val seasonalBgBrush = remember(isDark, seasonalAccent) {
-        getAppDimBackgroundBrush(seasonalAccent, isDark = isDark)
+    val materialSeasonalBg = if (isAppInAmoledMode()) Color.Black else MaterialTheme.colorScheme.background
+    val seasonalBgBrush = remember(isDark, seasonalAccent, isMaterialLookSeasonal, materialSeasonalBg) {
+        if (isMaterialLookSeasonal) {
+            androidx.compose.ui.graphics.SolidColor(materialSeasonalBg)
+        } else {
+            getAppDimBackgroundBrush(seasonalAccent, isDark = isDark)
+        }
     }
 
     BackHandler(onBack = onDismiss)

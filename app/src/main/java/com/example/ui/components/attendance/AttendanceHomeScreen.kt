@@ -178,8 +178,14 @@ fun AttendanceHomeScreen(
 
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    val accentColor = remember(selectedColorHex) {
-        runCatching { Color(android.graphics.Color.parseColor(selectedColorHex)) }.getOrDefault(Color(0xFFD32F2F))
+    val isMaterialLookAtt = com.example.ui.theme.MaterialLookPreference.enabled
+    val materialAttPrimary = MaterialTheme.colorScheme.primary
+    val accentColor = remember(selectedColorHex, isMaterialLookAtt, materialAttPrimary) {
+        if (isMaterialLookAtt) {
+            materialAttPrimary
+        } else {
+            runCatching { Color(android.graphics.Color.parseColor(selectedColorHex)) }.getOrDefault(Color(0xFFD32F2F))
+        }
     }
     val attendanceWindowBackground = MaterialTheme.colorScheme.surface
     val attendancePaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =

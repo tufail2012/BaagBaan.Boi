@@ -113,7 +113,10 @@ fun PaymentRemindersDialog(
     val isDark = isAppInDarkMode()
 
     val vmAccentHex by (viewModel?.accentColorHex ?: kotlinx.coroutines.flow.MutableStateFlow(null)).collectAsState()
-    val parsedPaletteColor = remember(vmAccentHex, customPaletteColor) {
+    val isMaterialLookPay = com.example.ui.theme.MaterialLookPreference.enabled
+    val materialPayPrimary = MaterialTheme.colorScheme.primary
+    val parsedPaletteColor = remember(vmAccentHex, customPaletteColor, isMaterialLookPay, materialPayPrimary) {
+        if (isMaterialLookPay) return@remember materialPayPrimary
         if (customPaletteColor != null) return@remember customPaletteColor
         val hex = vmAccentHex
         if (hex != null) {

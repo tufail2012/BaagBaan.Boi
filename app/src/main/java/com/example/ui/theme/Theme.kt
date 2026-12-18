@@ -30,6 +30,13 @@ private fun getContrastingOnColor(color: Color): Color {
     return if (color.luminance() > 0.55f) Color.Black else Color.White
 }
 
+fun Color.toHexRgb(): String {
+    val r = (red * 255f).toInt().coerceIn(0, 255)
+    val g = (green * 255f).toInt().coerceIn(0, 255)
+    val b = (blue * 255f).toInt().coerceIn(0, 255)
+    return String.format("#%02X%02X%02X", r, g, b)
+}
+
 @Composable
 fun MyApplicationTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
@@ -48,13 +55,14 @@ fun MyApplicationTheme(
     val isAmoled = themeMode == AppThemeMode.AMOLED
 
     // Derive effective palette: if explicit palette is provided use it, otherwise wrap accentColor
+    val accentHex = accentColor.toHexRgb()
     val effectivePalette = palette ?: AppPalette(
         id = "solid_active",
         name = "Solid Accent",
         isTwoColor = false,
-        primaryHex = String.format("#%06X", (0xFFFFFF and accentColor.value.toInt())),
-        secondaryHex = String.format("#%06X", (0xFFFFFF and accentColor.value.toInt())),
-        tertiaryHex = String.format("#%06X", (0xFFFFFF and accentColor.value.toInt())),
+        primaryHex = accentHex,
+        secondaryHex = accentHex,
+        tertiaryHex = accentHex,
         neutralHex = "#E2E8F0",
         primaryName = "Primary",
         secondaryName = "Secondary",
@@ -173,10 +181,28 @@ fun MyApplicationTheme(
         }
     }
 
+    val localPalette = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        AppPalette(
+            id = "material_you_dynamic",
+            name = "Material You",
+            isTwoColor = false,
+            primaryHex = colorScheme.primary.toHexRgb(),
+            secondaryHex = colorScheme.secondary.toHexRgb(),
+            tertiaryHex = colorScheme.tertiary.toHexRgb(),
+            neutralHex = colorScheme.outlineVariant.toHexRgb(),
+            primaryName = "Wallpaper Primary",
+            secondaryName = "Wallpaper Secondary",
+            tertiaryName = "Wallpaper Tertiary",
+            neutralName = "Wallpaper Neutral"
+        )
+    } else {
+        effectivePalette
+    }
+
     val liquidGlassConfig = LiquidGlassSettings.resolveConfig(isDark = isDark)
 
     CompositionLocalProvider(
-        LocalAppPalette provides effectivePalette,
+        LocalAppPalette provides localPalette,
         LocalLiquidGlassConfig provides liquidGlassConfig
     ) {
         MaterialTheme(

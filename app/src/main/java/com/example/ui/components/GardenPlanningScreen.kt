@@ -479,14 +479,20 @@ fun GardenPlanningScreen(
                 )
                 }
 
-                val parsedPaletteColor = remember(selectedColorHex) {
-                    try {
-                        Color(android.graphics.Color.parseColor(selectedColorHex))
-                    } catch (e: Exception) {
-                        null
+                val isMaterialLookGarden = com.example.ui.theme.MaterialLookPreference.enabled
+                val materialGardenPrimary = MaterialTheme.colorScheme.primary
+                val parsedPaletteColor = remember(selectedColorHex, isMaterialLookGarden, materialGardenPrimary) {
+                    if (isMaterialLookGarden) {
+                        materialGardenPrimary
+                    } else {
+                        try {
+                            Color(android.graphics.Color.parseColor(selectedColorHex))
+                        } catch (e: Exception) {
+                            null
+                        }
                     }
                 }
-                val gardenAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary
+                val gardenAccent = parsedPaletteColor ?: materialGardenPrimary
 
                 // Integrated container without cutout borders
                 Box(

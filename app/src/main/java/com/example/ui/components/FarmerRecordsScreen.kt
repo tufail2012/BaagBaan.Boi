@@ -198,9 +198,15 @@ fun FarmerRecordsScreen(
     val isSiteVisit = selectedService.equals("Site Visit", ignoreCase = true)
 
     val accentColorHex by viewModel.accentColorHex.collectAsState()
-    val paletteColor = remember(accentColorHex) {
-        runCatching { Color(android.graphics.Color.parseColor(accentColorHex)) }.getOrNull()
-            ?: Color(0xFF10B981)
+    val isMaterialLookRecords = com.example.ui.theme.MaterialLookPreference.enabled
+    val materialRecordsPrimary = MaterialTheme.colorScheme.primary
+    val paletteColor = remember(accentColorHex, isMaterialLookRecords, materialRecordsPrimary) {
+        if (isMaterialLookRecords) {
+            materialRecordsPrimary
+        } else {
+            runCatching { Color(android.graphics.Color.parseColor(accentColorHex)) }.getOrNull()
+                ?: Color(0xFF10B981)
+        }
     }
 
     val animatedItemIds = remember(bookTitle, selectedPaymentFilter, searchQuery, selectedRootstockFilter) { mutableSetOf<Any>() }

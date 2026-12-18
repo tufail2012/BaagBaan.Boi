@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.ui.theme.IconPresetSettings
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.presetIconColor
 
 val LocalSolidIconTileState = compositionLocalOf<MutableState<ImageVector?>?> { null }
@@ -28,7 +29,7 @@ fun ThemedIcon(
         solidTileState.value = imageVector
     }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    if (!keepTint && IconPresetSettings.enabled) {
+    if (!keepTint && IconPresetSettings.enabled && !MaterialLookPreference.enabled) {
         Icon(
             imageVector = imageVector,
             contentDescription = contentDescription,
@@ -61,6 +62,6 @@ fun PresetPreviewIcon(
 }
 
 fun iconTileColor(icon: ImageVector, fallback: Color, isDark: Boolean): Color {
-    if (!IconPresetSettings.enabled) return fallback
+    if (!IconPresetSettings.enabled || MaterialLookPreference.enabled) return fallback
     return presetIconColor(icon, isDark).copy(alpha = fallback.alpha)
 }
