@@ -14,15 +14,6 @@
 }
 -keep class com.example.data.UserBooking { *; }
 -keep class com.example.data.UserAttendance { *; }
--keep class com.example.chat.model.** { *; }
-
-# ZegoCloud UIKit
--keep class im.zego.** { *; }
--keep interface im.zego.** { *; }
--keep class com.zegocloud.** { *; }
--keep interface com.zegocloud.** { *; }
--dontwarn im.zego.**
--dontwarn com.zegocloud.**
 
 # Room Database
 -keep class * extends androidx.room.RoomDatabase
@@ -59,12 +50,6 @@
 # Reflection-based Code: Kyant AndroidLiquidGlass in PopupBackdrop
 -keep class com.kyant.backdrop.** { *; }
 -keepclassmembers class com.kyant.backdrop.backdrops.LayerBackdrop { *; }
-
-# BuildConfig Fields (Ensure ZEGO_APP_ID & ZEGO_APP_SIGN survive minify)
--keep class com.example.BuildConfig {
-    public static final java.lang.String ZEGO_APP_ID;
-    public static final java.lang.String ZEGO_APP_SIGN;
-}
 
 # OkHttp & Coroutines
 -dontwarn okhttp3.**

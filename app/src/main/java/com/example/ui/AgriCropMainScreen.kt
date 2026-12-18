@@ -100,13 +100,7 @@ import com.example.data.MessageTemplateRepository
 import com.example.security.AppLockManager
 import com.example.ui.components.security.AppLockScreen
 import com.example.ui.components.security.SettingsScreen
-import com.example.chat.ui.ChatSectionScreen
-import com.example.chat.ui.ChatViewModel
-import com.example.chat.ui.ChatViewModelFactory
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.messaging.FirebaseMessaging
-import kotlinx.coroutines.tasks.await
 import androidx.credentials.CredentialManager
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.exceptions.ClearCredentialException
@@ -131,7 +125,6 @@ fun AgriCropMainScreen(
     var isGardenPlanningActive by remember { mutableStateOf(false) }
     var isDashboardActive by remember { mutableStateOf(false) }
     var isSettingsActive by remember { mutableStateOf(false) }
-    var isChatActive by remember { mutableStateOf(false) }
 
     val effectiveAppLockManager = remember { appLockManager ?: AppLockManager.getInstance(context.applicationContext) }
     val isAppLockEnabled by effectiveAppLockManager.isAppLockEnabled.collectAsState()
@@ -241,53 +234,12 @@ fun AgriCropMainScreen(
     val userDashboardViewModel = remember { UserDashboardViewModel() }
     val dashboardUserMsg by userDashboardViewModel.userMessage.collectAsState()
 
-    val chatViewModel: ChatViewModel = viewModel(factory = ChatViewModelFactory(context))
-    val pendingOpenChatId by chatViewModel.pendingOpenChatId.collectAsState()
-
-    LaunchedEffect(pendingOpenChatId, currentUser) {
-        if (!pendingOpenChatId.isNullOrBlank() && currentUser != null) {
-            isSettingsActive = false
-            isDashboardActive = false
-            isAttendanceActive = false
-            isMessageTemplatesActive = false
-            showInventoryDialog = false
-            showPaymentRemindersDialog = false
-            showSeasonalRemindersDialog = false
-            showContactDirectoryDialog = false
-            showQrScannerDialog = false
-            showThemePreferencesDialog = false
-            isChatActive = true
-        }
-    }
-
     LaunchedEffect(currentUser) {
         userDashboardViewModel.refreshUser()
-        if (currentUser != null) {
-            chatViewModel.checkUserSession()
-        }
     }
 
     val performLogout: () -> Unit = {
-        val uidBeforeSignOut = auth?.currentUser?.uid
-            ?: com.example.chat.data.ChatPreferences(context).lastUid
-        com.example.chat.call.ZegoCallManager.unInit()
-        com.example.chat.data.ChatPreferences(context).apply {
-            lastUid = null
-            lastUsername = null
-            pendingFcmToken = null
-        }
         coroutineScope.launch {
-            if (!uidBeforeSignOut.isNullOrBlank()) {
-                try {
-                    val token = FirebaseMessaging.getInstance().token.await()
-                    if (!token.isNullOrBlank()) {
-                        com.example.chat.data.ChatRepository(context).removeFcmToken(uidBeforeSignOut, token)
-                    }
-                } catch (e: Throwable) {
-                    android.util.Log.w("AgriCropMainScreen", "Failed to remove FCM token before sign-out: ${e.message}", e)
-                }
-            }
-            chatViewModel.logout()
             auth?.signOut()
             try {
                 val credentialManager = CredentialManager.create(context)
@@ -423,7 +375,6 @@ fun AgriCropMainScreen(
         showSeasonalRemindersDialog || showSeasonalRemindersFromVm -> "SEASONAL_REMINDERS"
         isMessageTemplatesActive -> "TEMPLATES"
         isSettingsActive -> "SETTINGS"
-        isChatActive -> "CHAT"
         isDashboardActive -> "DASHBOARD"
         isAttendanceActive -> "ATTENDANCE"
         isGlobalSearchActive -> "SEARCH"
@@ -435,7 +386,7 @@ fun AgriCropMainScreen(
             targetState = currentRootScreen,
         transitionSpec = {
             val isReduced = IosMotion.isReducedMotion(context)
-            val topLevelScreens = setOf("MAIN", "DASHBOARD", "ATTENDANCE", "CHAT")
+            val topLevelScreens = setOf("MAIN", "DASHBOARD", "ATTENDANCE")
             val isTopLevelTransition = initialState in topLevelScreens && targetState in topLevelScreens
 
             if (isTopLevelTransition) {
@@ -448,7 +399,6 @@ fun AgriCropMainScreen(
                         "MAIN" -> 0
                         "DASHBOARD" -> 0
                         "ATTENDANCE" -> 0
-                        "CHAT" -> 0
                         "SEARCH" -> 1
                         "SETTINGS" -> 2
                         "TEMPLATES" -> 3
@@ -522,15 +472,6 @@ fun AgriCropMainScreen(
             "TEMPLATES" -> {
                 MessageTemplateManagerScreen(
                     onNavigateBack = { isMessageTemplatesActive = false },
-                    modifier = modifier
-                )
-            }
-            "CHAT" -> {
-                ChatSectionScreen(
-                    onBack = { isChatActive = false },
-                    accentColor = parsedPaletteColor ?: MaterialTheme.colorScheme.primary,
-                    hazeState = hazeState,
-                    backdrop = recordsBackdrop,
                     modifier = modifier
                 )
             }
@@ -865,16 +806,6 @@ fun AgriCropMainScreen(
                                 onNavigateToQrScanner = {
                                     showQrScannerDialog = true
                                 },
-                                onNavigateToChat = {
-                                    coroutineScope.launch {
-                                        kotlinx.coroutines.yield()
-                                        if (currentUser == null) {
-                                            isLoginActive = true
-                                        } else {
-                                            isChatActive = true
-                                        }
-                                    }
-                                },
                                 unreadNotificationCount = unreadCount,
                                 onOpenNotifications = {
                                     showNotificationCenter = true
@@ -1083,25 +1014,6 @@ fun AgriCropMainScreen(
         }
         }
     }
-
-        val activeCallState by com.example.chat.call.ZegoCallManager.activeCallState.collectAsState()
-        activeCallState?.let { call ->
-            if (call.isMinimized && currentRootScreen != "CHAT") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .align(Alignment.TopCenter)
-                        .zIndex(20f)
-                ) {
-                    com.example.chat.ui.call.MinimizedCallBar(
-                        state = call,
-                        accentColor = parsedPaletteColor ?: MaterialTheme.colorScheme.primary,
-                        isDark = isDark
-                    )
-                }
-            }
-        }
 
         // Production-ready App Lock authentication overlay when enabled and locked
         if (isAppLockEnabled && isAppLocked) {

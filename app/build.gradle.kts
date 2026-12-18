@@ -1,5 +1,4 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
-import java.util.Properties
 
 plugins {
   id("com.android.application")
@@ -22,43 +21,6 @@ android {
     versionName = "1.7.11"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-    val localEnvProps = Properties().apply {
-      listOf(".env", "local.properties").forEach { fileName ->
-        val propFile = rootProject.file(fileName)
-        if (propFile.exists()) {
-          propFile.inputStream().use { load(it) }
-        }
-      }
-    }
-
-    val zegoAppIdProp = ((project.findProperty("ZEGO_APP_ID") as? String)
-        ?: (project.findProperty("zego.app.id") as? String)
-        ?: localEnvProps.getProperty("ZEGO_APP_ID")
-        ?: localEnvProps.getProperty("zego.app.id")
-        ?: System.getenv("ZEGO_APP_ID")
-        ?: "").replace("\\s+".toRegex(), "").trim()
-
-    val zegoAppSignRaw = (project.findProperty("ZEGO_APP_SIGN") as? String)
-        ?: (project.findProperty("zego.app.sign") as? String)
-        ?: localEnvProps.getProperty("ZEGO_APP_SIGN")
-        ?: localEnvProps.getProperty("zego.app.sign")
-        ?: System.getenv("ZEGO_APP_SIGN")
-        ?: ""
-
-    val zegoAppSignProp = zegoAppSignRaw.replace("\\s+".toRegex(), "").trim()
-
-    buildConfigField("String", "ZEGO_APP_ID", "\"$zegoAppIdProp\"")
-    buildConfigField("String", "ZEGO_APP_SIGN", "\"$zegoAppSignProp\"")
-
-    val agoraAppIdProp = ((project.findProperty("AGORA_APP_ID") as? String)
-        ?: (project.findProperty("agora.app.id") as? String)
-        ?: localEnvProps.getProperty("AGORA_APP_ID")
-        ?: localEnvProps.getProperty("agora.app.id")
-        ?: System.getenv("AGORA_APP_ID")
-        ?: "").replace("\\s+".toRegex(), "").trim()
-
-    buildConfigField("String", "AGORA_APP_ID", "\"$agoraAppIdProp\"")
   }
 
   signingConfigs {
@@ -118,7 +80,6 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
-  ignoreList.add("ZEGO_.*")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -165,11 +126,6 @@ dependencies {
   // Firebase Firestore:
   implementation(libs.firebase.firestore)
   implementation("com.google.firebase:firebase-storage")
-  implementation(libs.firebase.messaging)
-
-  // ZegoCloud Call Kit with Invitation
-  implementation("im.zego:zego_uikit_prebuilt_call_android:3.0.3")
-  implementation("io.agora.rtc:full-sdk:4.7.0")
   implementation("androidx.appcompat:appcompat:1.7.0")
   implementation("com.google.android.material:material:1.12.0")
 

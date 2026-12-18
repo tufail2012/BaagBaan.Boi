@@ -2,6 +2,4 @@
 <resources>
 
     <style name="Theme.MyApplication" parent="Theme.MaterialComponents.Light.NoActionBar" />
-
-    <style name="Theme.ZegoCallActivity" parent="Theme.MaterialComponents.Light.NoActionBar" />
 </resources>
