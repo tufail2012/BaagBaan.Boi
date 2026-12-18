@@ -3676,6 +3676,9 @@ fun GardenBookingRecordDetailDialog(
         sourceCoordinatesProvider = receiptBackdropCoordsProvider
     )
 
+    val gardenScrollState = rememberScrollState()
+    val scrollUnderTop = rememberScrollUnderHeaderTopPadding(extraPadding = 96.dp)
+
     CompositionLocalProvider(
         LocalAppGlassHazeState provides detailHazeState,
         LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
@@ -3705,6 +3708,7 @@ fun GardenBookingRecordDetailDialog(
             color = if (isDark) Color(0xFF121212).copy(alpha = 0.55f) else Color(0xFFF8FAFC).copy(alpha = 0.65f)
         ) {
             CompositionLocalProvider(LocalAppGlassHazeState provides detailHazeState) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -3717,113 +3721,12 @@ fun GardenBookingRecordDetailDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(gardenScrollState)
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                        .padding(top = scrollUnderTop),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                // Top Drag Indicator Handle (44px width)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 44.dp, height = 5.dp)
-                            .background(
-                                color = if (isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
-                                shape = RoundedCornerShape(percent = 50)
-                            )
-                    )
-                }
-
-                // 1. Header Bar: Serial No. Pill on Left | Edit, Delete, Close Icons on Right
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = paletteAccent
-                        ) {
-                            Text(
-                                text = "Serial No. ${currentEntry.serialNumber.ifBlank { "01" }}",
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                            )
-                        }
-
-                        if (currentEntry.paymentStatus.equals("Cancelled", ignoreCase = true)) {
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (isDark) Color(0xFF450A0A) else Color(0xFFFEE2E2),
-                                border = BorderStroke(1.dp, if (isDark) Color(0xFF991B1B) else Color(0xFFFCA5A5))
-                            ) {
-                                Text(
-                                    text = "CANCELLED",
-                                    color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onDismiss()
-                                onEdit(currentEntry)
-                            },
-                            modifier = Modifier.testTag("edit_record_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit Record",
-                                tint = paletteAccent,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-
-                        IconButton(
-                            onClick = { showDeleteConfirm = true },
-                            modifier = Modifier.testTag("delete_record_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "Delete Record",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("close_detail_dialog")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close View",
-                                tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    }
-                }
 
                 // 2. Farmer Header Card (Profile Avatar in Theme Color + Category + Name in bold + Phone + Address)
                 Box(
@@ -4516,10 +4419,127 @@ fun GardenBookingRecordDetailDialog(
 
                 // Generous bottom spacer so the last button can be scrolled up clearly and comfortably
                 Spacer(modifier = Modifier.height(32.dp))
-            }
+                }
+                }
+                TopHeaderScrollScrim(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    scrollOffset = gardenScrollState.value.toFloat(),
+                    hazeState = detailHazeState,
+                    isDark = isDark,
+                    isAmoled = isAppInAmoledMode()
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    // Top Drag Indicator Handle (44px width)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 44.dp, height = 5.dp)
+                                .background(
+                                    color = if (isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
+                                    shape = RoundedCornerShape(percent = 50)
+                                )
+                        )
+                    }
+
+                    // 1. Header Bar: Serial No. Pill on Left | Edit, Delete, Close Icons on Right
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = paletteAccent
+                            ) {
+                                Text(
+                                    text = "Serial No. ${currentEntry.serialNumber.ifBlank { "01" }}",
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                            }
+
+                            if (currentEntry.paymentStatus.equals("Cancelled", ignoreCase = true)) {
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = if (isDark) Color(0xFF450A0A) else Color(0xFFFEE2E2),
+                                    border = BorderStroke(1.dp, if (isDark) Color(0xFF991B1B) else Color(0xFFFCA5A5))
+                                ) {
+                                    Text(
+                                        text = "CANCELLED",
+                                        color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    onDismiss()
+                                    onEdit(currentEntry)
+                                },
+                                modifier = Modifier.testTag("edit_record_button")
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit Record",
+                                    tint = paletteAccent,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = { showDeleteConfirm = true },
+                                modifier = Modifier.testTag("delete_record_button")
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Delete Record",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.testTag("close_detail_dialog")
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Close View",
+                                    tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                }
             }
         }
-    }
 
     // Delete Record Confirmation Dialog
     if (showDeleteConfirm) {
