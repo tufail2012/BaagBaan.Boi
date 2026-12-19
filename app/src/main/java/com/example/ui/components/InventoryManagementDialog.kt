@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +36,8 @@ import com.example.data.FirestoreSyncManager
 import com.example.data.InventoryItem
 import com.example.data.InventoryStockManager
 import com.example.ui.CropViewModel
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.ui.theme.getSectionAccentColor
 import kotlinx.coroutines.delay
@@ -50,6 +53,8 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.unit.Dp
 
 private val LocalInventoryBackdrop = staticCompositionLocalOf<Backdrop?> { null }
@@ -57,14 +62,35 @@ private val LocalInventoryBackdrop = staticCompositionLocalOf<Backdrop?> { null 
 @Composable
 private fun Modifier.inventoryGlass(cornerRadius: Dp, accentColor: Color, isDark: Boolean): Modifier {
     val backdrop = LocalInventoryBackdrop.current
+    val isAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isDark || isAmoled
+    val isMaterialLook = MaterialLookPreference.enabled
+    val isLiquidGlass = LiquidGlassPreference.enabled
     val shape = RoundedCornerShape(cornerRadius)
-    return if (backdrop != null && isGlassSupported()) {
-        this
+    return when {
+        isMaterialLook -> this.material3SoftBlurCard(backdrop = backdrop, shape = shape)
+        isLiquidGlass && backdrop != null && isGlassSupported() -> this
             .clip(shape)
             .liquidGlassNav(shape = shape, backdrop = backdrop)
             .glassEdge(shape)
-    } else {
-        this.glassCardBackground(cornerRadius = cornerRadius, accentColor = accentColor, isDark = isDark)
+        isLiquidGlass -> this.glassCardBackground(
+            cornerRadius = cornerRadius,
+            accentColor = accentColor,
+            isDark = isDarkOrAmoled
+        )
+        else -> this
+            .clip(shape)
+            .background(
+                color = (if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
+                    .copy(alpha = if (isDarkOrAmoled) 0.76f else 0.80f),
+                shape = shape
+            )
+            .border(
+                width = 0.75.dp,
+                color = (if (isDarkOrAmoled) Color.White else Color.Black)
+                    .copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                shape = shape
+            )
     }
 }
 
@@ -86,7 +112,9 @@ fun InventoryManagementDialog(
     val vmAccentHex by (viewModel?.accentColorHex ?: kotlinx.coroutines.flow.MutableStateFlow(selectedColorHex)).collectAsState()
     val effectiveColorHex = vmAccentHex ?: selectedColorHex
 
-    val isMaterialLookInv = com.example.ui.theme.MaterialLookPreference.enabled
+    val isMaterialLookInv = MaterialLookPreference.enabled
+    val isLiquidGlassInv = LiquidGlassPreference.enabled
+    val useRealGlassInv = !isMaterialLookInv && isLiquidGlassInv && isGlassSupported()
     val materialInvPrimary = MaterialTheme.colorScheme.primary
     val parsedPaletteColor = remember(effectiveColorHex, isMaterialLookInv, materialInvPrimary) {
         if (isMaterialLookInv) {
@@ -159,21 +187,30 @@ fun InventoryManagementDialog(
     val lowStockCount = remember(allItems) { allItems.count { it.isLowStock() } }
     val totalSold = remember(allItems) { allItems.sumOf { it.getItemsSold() } }
 
-    val bgSurface = if (isDark) Color(0xFF0F172A) else Color(0xFFF8FAFC)
-    val cardBg = if (isDark) Color(0xFF1E293B) else Color.White
-    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val inventoryIsAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isDark || inventoryIsAmoled
+    val bgSurface = if (inventoryIsAmoled) Color.Black else if (isDark) Color(0xFF0F172A) else Color(0xFFF8FAFC)
+    val cardBg = if (inventoryIsAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White
+    val textPrimary = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+    val textSecondary = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
+    val fallbackCardColor = cardBg.copy(alpha = if (isDarkOrAmoled) 0.78f else 0.80f)
+    val fallbackBorderColor = (if (isDarkOrAmoled) Color.White else Color.Black)
+        .copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
 
     val inventoryAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary
+    val materialInvBg = if (inventoryIsAmoled) Color.Black else MaterialTheme.colorScheme.background
 
-    val inventoryBgBrush = remember(isDark, inventoryAccent) {
-        getAppDimBackgroundBrush(inventoryAccent, isDark = isDark)
+    val inventoryBgBrush = remember(isDark, inventoryIsAmoled, inventoryAccent, isMaterialLookInv, materialInvBg) {
+        if (isMaterialLookInv) {
+            SolidColor(materialInvBg)
+        } else {
+            getAppDimBackgroundBrush(inventoryAccent, isDark = isDark)
+        }
     }
 
-    val inventoryIsAmoled = isAppInAmoledMode()
     val inventoryHazeState = remember { HazeState() }
-    val inventoryWindowBackground = MaterialTheme.colorScheme.surface
-    val inventoryPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+    val inventoryWindowBackground = if (inventoryIsAmoled) Color.Black else MaterialTheme.colorScheme.surface
+    val inventoryPaintBackdrop: ContentDrawScope.() -> Unit =
         remember(inventoryWindowBackground) {
             {
                 drawRect(inventoryWindowBackground)
@@ -181,127 +218,50 @@ fun InventoryManagementDialog(
             }
         }
     val inventoryBackdrop = rememberLayerBackdrop(onDraw = inventoryPaintBackdrop)
+    val inventoryHeaderBackdrop = rememberLayerBackdrop(onDraw = inventoryPaintBackdrop)
+    val inventoryListState = rememberLazyListState()
+    val inventoryScrollOffset by remember {
+        derivedStateOf {
+            inventoryListState.firstVisibleItemIndex * 200f + inventoryListState.firstVisibleItemScrollOffset
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(inventoryBgBrush)
     ) {
+        // Single parent Box capturing ambient background + scrolling content for floating header pill and TopHeaderScrollScrim.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = inventoryHazeState)
-                .layerBackdrop(inventoryBackdrop)
+                .layerBackdrop(inventoryHeaderBackdrop)
         ) {
-            PremiumGlassAmbientBackdrop(
-                accentColor = inventoryAccent,
-                isDark = isDark,
-                isAmoled = inventoryIsAmoled
-            )
-        }
-
-        CompositionLocalProvider(
-            LocalInventoryBackdrop provides inventoryBackdrop,
-            LocalFieldGlassSpec provides FieldGlassSpec(inventoryBackdrop, inventoryHazeState, isDark)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize()
+            // 1. Ambient background captured ONLY into inventoryBackdrop (zero cycle for in-page cards, search bar, and chips).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(inventoryBackdrop)
             ) {
-                // Wide Pill-Shaped Glass Header (Matching Dashboard Header Style)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .clip(RoundedCornerShape(percent = 50))
-                        .then(
-                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                                Modifier
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(percent = 50))
-                                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(percent = 50))
-                            } else {
-                                Modifier
-                                    .liquidGlassNav(shape = RoundedCornerShape(percent = 50), backdrop = inventoryBackdrop)
-                                    .glassEdge(RoundedCornerShape(percent = 50))
-                            }
-                        )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f, fill = false)
-                        ) {
-                            IconButton(
-                                onClick = onDismissRequest,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .testTag("close_inventory_dialog_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = inventoryAccent
-                                )
-                            }
+                PremiumGlassAmbientBackdrop(
+                    accentColor = inventoryAccent,
+                    isDark = isDark,
+                    isAmoled = inventoryIsAmoled
+                )
+            }
 
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(inventoryAccent.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Inventory2,
-                                    contentDescription = "Inventory Icon",
-                                    tint = inventoryAccent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            Column {
-                                Text(
-                                    text = "Inventory Management",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (!isDataReady) "Loading catalog..." else "${allItems.size} item(s) in catalog",
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = onDismissRequest,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("close_inventory_header_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Scrollable Content Area with Pull to Refresh
+            // 2. Scrollable Content Area with Pull to Refresh
+            CompositionLocalProvider(
+                LocalInventoryBackdrop provides inventoryBackdrop,
+                LocalFieldGlassSpec provides FieldGlassSpec(
+                    backdrop = inventoryBackdrop,
+                    hazeState = inventoryHazeState,
+                    isDark = isDarkOrAmoled,
+                    accent = inventoryAccent,
+                    isAmoled = inventoryIsAmoled
+                )
+            ) {
                 BrandedPullToRefreshBox(
                     isRefreshing = isRefreshing,
                     onRefresh = {
@@ -319,13 +279,14 @@ fun InventoryManagementDialog(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
+                        state = inventoryListState,
+                        modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(
-                            top = 4.dp,
-                            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
                         )
                     ) {
                         // 1. Dashboard Summary Cards Row
@@ -462,8 +423,9 @@ fun InventoryManagementDialog(
                             }
                         }
 
-                        // 2. Compact Search Bar with Glass effect
+                        // 2. Compact Search Bar with Dual-Mode Soft Blur / Liquid Glass effect
                         item(key = "search_bar") {
+                            val searchShape = RoundedCornerShape(14.dp)
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
@@ -471,7 +433,9 @@ fun InventoryManagementDialog(
                                     Text(
                                         text = "Search by item name, variety, SKU, supplier...",
                                         fontSize = 13.sp,
-                                        color = textSecondary
+                                        color = textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 leadingIcon = {
@@ -500,20 +464,44 @@ fun InventoryManagementDialog(
                                         VoiceSearchIconButton(
                                             onQueryChange = { searchQuery = capitalizeWordsNaturally(it) },
                                             accentColor = inventoryAccent,
-                                            isDark = isDark,
+                                            isDark = isDarkOrAmoled,
                                             buttonSize = 34.dp,
                                             iconSize = 18.dp,
                                             testTag = "inventory_voice_btn"
                                         )
+                                        Spacer(modifier = Modifier.width(4.dp))
                                     }
                                 },
                                 singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = inventoryAccent),
+                                maxLines = 1,
+                                shape = searchShape,
+                                colors = elevatedInputFieldColors(isDark = isDarkOrAmoled, accentColor = inventoryAccent),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .fieldGlass(shape = RoundedCornerShape(14.dp))
-                                    .boundedFormFieldRipple(shape = RoundedCornerShape(14.dp), accentColor = inventoryAccent)
+                                    .clip(searchShape)
+                                    .then(
+                                        when {
+                                            isMaterialLookInv -> Modifier.material3SoftBlurSurface(
+                                                backdrop = inventoryBackdrop,
+                                                shape = searchShape,
+                                                blurRadius = 20.dp,
+                                                darkAlpha = 0.58f,
+                                                lightAlpha = 0.70f
+                                            )
+                                            useRealGlassInv -> Modifier
+                                                .recordsLiquidGlass(backdrop = inventoryBackdrop, shape = searchShape)
+                                                .glassEdge(searchShape)
+                                            isLiquidGlassInv -> Modifier.glassCardBackground(
+                                                cornerRadius = 14.dp,
+                                                accentColor = inventoryAccent,
+                                                isDark = isDarkOrAmoled
+                                            )
+                                            else -> Modifier
+                                                .background(color = fallbackCardColor, shape = searchShape)
+                                                .border(width = 0.75.dp, color = fallbackBorderColor, shape = searchShape)
+                                        }
+                                    )
+                                    .boundedFormFieldRipple(shape = searchShape, accentColor = inventoryAccent)
                                     .testTag("inventory_search_input")
                             )
                         }
@@ -602,6 +590,7 @@ fun InventoryManagementDialog(
                             ) {
                                 items(filterChips) { filterName ->
                                     val isSelected = selectedCategoryFilter == filterName
+                                    val chipShape = RoundedCornerShape(16.dp)
                                     FilterChip(
                                         selected = isSelected,
                                         onClick = { selectedCategoryFilter = filterName },
@@ -612,16 +601,50 @@ fun InventoryManagementDialog(
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                             )
                                         },
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = chipShape,
                                         border = null,
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = inventoryAccent,
-                                            selectedLabelColor = Color.White,
+                                            selectedLabelColor = if (isMaterialLookInv) MaterialTheme.colorScheme.onPrimary else Color.White,
                                             containerColor = Color.Transparent,
-                                            labelColor = if (isDark) Color.White else Color(0xFF334155)
+                                            labelColor = if (isDarkOrAmoled) Color.White else Color(0xFF334155)
                                         ),
                                         modifier = Modifier
-                                            .then(if (!isSelected) Modifier.inventoryGlass(cornerRadius = 16.dp, accentColor = inventoryAccent, isDark = isDark) else Modifier)
+                                            .then(
+                                                if (!isSelected) {
+                                                    when {
+                                                        isMaterialLookInv -> Modifier.material3SoftBlurSurface(
+                                                            backdrop = inventoryBackdrop,
+                                                            shape = chipShape,
+                                                            blurRadius = 20.dp,
+                                                            darkAlpha = 0.56f,
+                                                            lightAlpha = 0.68f
+                                                        )
+                                                        useRealGlassInv -> Modifier
+                                                            .clip(chipShape)
+                                                            .recordsLiquidGlass(backdrop = inventoryBackdrop, shape = chipShape)
+                                                            .glassEdge(chipShape)
+                                                        isLiquidGlassInv -> Modifier.glassCardBackground(
+                                                            cornerRadius = 16.dp,
+                                                            accentColor = inventoryAccent,
+                                                            isDark = isDarkOrAmoled
+                                                        )
+                                                        else -> Modifier
+                                                            .clip(chipShape)
+                                                            .background(
+                                                                color = fallbackCardColor.copy(alpha = if (isDarkOrAmoled) 0.68f else 0.76f),
+                                                                shape = chipShape
+                                                            )
+                                                            .border(
+                                                                width = 0.75.dp,
+                                                                color = fallbackBorderColor,
+                                                                shape = chipShape
+                                                            )
+                                                    }
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
                                             .testTag("inventory_filter_chip_${filterName.lowercase().replace(" ", "_")}")
                                     )
                                 }
@@ -693,6 +716,131 @@ fun InventoryManagementDialog(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Progressive top scroll blur scrim above scrollable list and below floating pill header.
+        TopHeaderScrollScrim(
+            isScrolling = inventoryListState.canScrollBackward,
+            scrollOffset = inventoryScrollOffset,
+            hazeState = inventoryHazeState,
+            isDark = isDark,
+            isAmoled = inventoryIsAmoled,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        // Wide Floating Pill Header sampling inventoryHeaderBackdrop so cards blur/refract live underneath.
+        val headerShape = RoundedCornerShape(percent = 50)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .align(Alignment.TopCenter)
+                .clip(headerShape)
+                .then(
+                    when {
+                        isMaterialLookInv -> Modifier.material3SoftBlurSurface(
+                            backdrop = inventoryHeaderBackdrop,
+                            shape = headerShape,
+                            blurRadius = 22.dp,
+                            darkAlpha = 0.64f,
+                            lightAlpha = 0.72f
+                        )
+                        useRealGlassInv -> Modifier
+                            .liquidGlassNav(shape = headerShape, backdrop = inventoryHeaderBackdrop)
+                            .glassEdge(headerShape)
+                        else -> Modifier
+                            .background(color = fallbackCardColor, shape = headerShape)
+                            .border(width = 0.75.dp, color = fallbackBorderColor, shape = headerShape)
+                    }
+                )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    IconButton(
+                        onClick = onDismissRequest,
+                        modifier = Modifier.testTag("close_inventory_dialog_button")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = inventoryAccent
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .then(
+                                if (isMaterialLookInv) {
+                                    Modifier.background(
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDarkOrAmoled) 0.82f else 0.90f),
+                                        CircleShape
+                                    )
+                                } else {
+                                    Modifier
+                                        .background(inventoryAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.16f), CircleShape)
+                                        .border(
+                                            1.dp,
+                                            Brush.verticalGradient(
+                                                listOf(Color.White.copy(alpha = 0.70f), inventoryAccent.copy(alpha = 0.40f))
+                                            ),
+                                            CircleShape
+                                        )
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Inventory2,
+                            contentDescription = "Inventory Icon",
+                            tint = if (isMaterialLookInv) MaterialTheme.colorScheme.onPrimaryContainer else inventoryAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Column {
+                        Text(
+                            text = "Inventory Management",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (!isDataReady) "Loading catalog..." else "${allItems.size} item(s) in catalog",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onDismissRequest,
+                    modifier = Modifier.testTag("close_inventory_header_button")
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -860,9 +1008,11 @@ fun InventoryItemCard(
         else -> "IN STOCK"
     }
 
-    val cardBg = if (isDark) Color(0xFF1E293B) else Color.White
-    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val isAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isDark || isAmoled
+    val cardBg = if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White
+    val textPrimary = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+    val textSecondary = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
 
     Card(
         modifier = Modifier
@@ -903,7 +1053,7 @@ fun InventoryItemCard(
                     if (item.variety.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFE2E8F0)
+                            color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color(0xFFE2E8F0)
                         ) {
                             Text(
                                 text = item.variety,
@@ -959,7 +1109,7 @@ fun InventoryItemCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFF1F5F9),
+                        if (isDarkOrAmoled) Color.White.copy(alpha = 0.06f) else Color(0xFFF1F5F9),
                         RoundedCornerShape(12.dp)
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1023,7 +1173,7 @@ fun InventoryItemCard(
                             .size(30.dp)
                             .testTag("decrease_stock_button_${item.id}"),
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFE2E8F0)
+                            containerColor = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color(0xFFE2E8F0)
                         )
                     ) {
                         Text("-", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textPrimary)
