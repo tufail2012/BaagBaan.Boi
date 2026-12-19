@@ -17,10 +17,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,11 +72,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -115,6 +116,8 @@ import com.example.data.AppDatabase
 import com.example.data.CropRecord
 import com.example.data.FarmerContact
 import com.example.data.GardenPlanningEntry
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.SerialNumberUtils
 import kotlinx.coroutines.Dispatchers
@@ -510,19 +513,28 @@ fun ContactDirectoryDialog(
 
     val isDark = isAppInDarkMode()
     val contactsIsAmoled = isAppInAmoledMode()
-    val isMaterialLookContacts = com.example.ui.theme.MaterialLookPreference.enabled
+    val isDarkOrAmoled = isDark || contactsIsAmoled
+    val isMaterialLookContacts = MaterialLookPreference.enabled
+    val isLiquidGlassContacts = LiquidGlassPreference.enabled
+    val useRealGlassContacts = !isMaterialLookContacts && isLiquidGlassContacts && isGlassSupported()
     val contactAccent = if (isMaterialLookContacts) MaterialTheme.colorScheme.primary else getSectionAccentColor("Contact Directory", customPaletteColor = customPaletteColor)
     val materialContactsBg = if (contactsIsAmoled) Color.Black else MaterialTheme.colorScheme.background
-    val contactsBgBrush = remember(isDark, contactAccent, isMaterialLookContacts, materialContactsBg) {
+    val contactsBgBrush = remember(isDark, contactsIsAmoled, contactAccent, isMaterialLookContacts, materialContactsBg) {
         if (isMaterialLookContacts) {
             androidx.compose.ui.graphics.SolidColor(materialContactsBg)
         } else {
             getAppDimBackgroundBrush(contactAccent, isDark = isDark)
         }
     }
+    val fallbackCardColor = (if (contactsIsAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
+        .copy(alpha = if (isDarkOrAmoled) 0.78f else 0.80f)
+    val fallbackBorderColor = (if (isDarkOrAmoled) Color.White else Color.Black)
+        .copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
+    val secondaryTextColor = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
+
     val contactsHazeState = remember { HazeState() }
-    val contactsWindowBackground = MaterialTheme.colorScheme.surface
-    val contactsPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+    val contactsWindowBackground = if (contactsIsAmoled) Color.Black else MaterialTheme.colorScheme.surface
+    val contactsPaintBackdrop: ContentDrawScope.() -> Unit =
         remember(contactsWindowBackground) {
             {
                 drawRect(contactsWindowBackground)
@@ -530,6 +542,7 @@ fun ContactDirectoryDialog(
             }
         }
     val contactsBackdrop = rememberLayerBackdrop(onDraw = contactsPaintBackdrop)
+    val contactsOverlayBackdrop = rememberLayerBackdrop(onDraw = contactsPaintBackdrop)
     val contactListState = rememberLazyListState()
     contactListState.rememberScrollHapticFeedback()
     val contactScrollOffset by remember {
@@ -541,42 +554,32 @@ fun ContactDirectoryDialog(
     BackHandler(onBack = onDismiss)
 
     Box(modifier = modifier.fillMaxSize().background(contactsBgBrush)) {
+        // Single parent Box capturing ambient background + scrolling content for floating pill header, FAB, and top scroll scrim.
         Box(
-            modifier = Modifier.fillMaxSize().hazeSource(state = contactsHazeState).layerBackdrop(contactsBackdrop)
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = contactsHazeState)
+                .layerBackdrop(contactsOverlayBackdrop)
         ) {
-            PremiumGlassAmbientBackdrop(accentColor = contactAccent, isDark = isDark, isAmoled = contactsIsAmoled)
-        }
+            // 1. Ambient background captured ONLY into contactsBackdrop (zero cycle for in-page search bar & contact cards).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(contactsBackdrop)
+            ) {
+                PremiumGlassAmbientBackdrop(accentColor = contactAccent, isDark = isDark, isAmoled = contactsIsAmoled)
+            }
 
-        CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(contactsBackdrop, contactsHazeState, isDark)) {
-            Scaffold(
-                containerColor = Color.Transparent,
-                floatingActionButton = {
-                    val fabShape = RoundedCornerShape(percent = 50)
-                    val fabInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    FloatingActionButton(
-                        onClick = { showAddDialog = true },
-                        interactionSource = fabInteractionSource,
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        shape = fabShape,
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .padding(bottom = 36.dp, end = 16.dp)
-                            .size(56.dp)
-                            .clip(fabShape)
-                            .liquidGlassNav(shape = fabShape, backdrop = contactsBackdrop)
-                            .glassEdge(fabShape)
-                            .pressScale(fabInteractionSource)
-                            .testTag("add_contact_fab")
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Add Contact",
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-            ) { innerPadding ->
+            // 2. Scrollable content layer
+            CompositionLocalProvider(
+                LocalFieldGlassSpec provides FieldGlassSpec(
+                    backdrop = contactsBackdrop,
+                    hazeState = contactsHazeState,
+                    isDark = isDarkOrAmoled,
+                    accent = contactAccent,
+                    isAmoled = contactsIsAmoled
+                )
+            ) {
                 BrandedPullToRefreshBox(
                     isRefreshing = isRefreshing,
                     onRefresh = {
@@ -606,7 +609,7 @@ fun ContactDirectoryDialog(
                 ) {
                     LazyColumn(
                         state = contactListState,
-                        modifier = Modifier.fillMaxSize().hazeSource(state = contactsHazeState),
+                        modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 16.dp, end = 16.dp,
                             top = rememberScrollUnderHeaderTopPadding(),
@@ -615,15 +618,40 @@ fun ContactDirectoryDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         item(key = "contact_search") {
+                            val searchShape = RoundedCornerShape(percent = 50)
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = capitalizeWordsNaturally(it) },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 6.dp)
-                                    .fieldGlass(shape = RoundedCornerShape(percent = 50)),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = contactAccent),
-                                placeholder = { Text("Search farmer name, phone, or address...") },
+                                    .height(54.dp)
+                                    .clip(searchShape)
+                                    .then(
+                                        when {
+                                            isMaterialLookContacts -> Modifier.material3SoftBlurSurface(
+                                                backdrop = contactsBackdrop,
+                                                shape = searchShape,
+                                                blurRadius = 20.dp,
+                                                darkAlpha = 0.58f,
+                                                lightAlpha = 0.70f
+                                            )
+                                            useRealGlassContacts -> Modifier
+                                                .recordsLiquidGlass(backdrop = contactsBackdrop, shape = searchShape)
+                                                .glassEdge(searchShape)
+                                            else -> Modifier
+                                                .background(color = fallbackCardColor, shape = searchShape)
+                                                .border(width = 0.75.dp, color = fallbackBorderColor, shape = searchShape)
+                                        }
+                                    ),
+                                colors = elevatedInputFieldColors(isDark = isDarkOrAmoled, accentColor = contactAccent),
+                                placeholder = {
+                                    Text(
+                                        text = "Search farmer name, phone, or address...",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
                                 leadingIcon = { ThemedIcon(imageVector = Icons.Default.Search, contentDescription = null) },
                                 trailingIcon = {
                                     Row(
@@ -638,14 +666,17 @@ fun ContactDirectoryDialog(
                                         VoiceSearchIconButton(
                                             onQueryChange = { searchQuery = capitalizeWordsNaturally(it) },
                                             accentColor = MaterialTheme.colorScheme.primary,
+                                            isDark = isDarkOrAmoled,
                                             buttonSize = 34.dp,
                                             iconSize = 18.dp,
                                             testTag = "contact_directory_voice_btn"
                                         )
+                                        Spacer(modifier = Modifier.width(6.dp))
                                     }
                                 },
-                                shape = RoundedCornerShape(percent = 50),
+                                shape = searchShape,
                                 singleLine = true,
+                                maxLines = 1,
                                 keyboardOptions = AppDefaultWordKeyboardOptions
                             )
                         }
@@ -684,16 +715,35 @@ fun ContactDirectoryDialog(
                                 val isSavedInPhone = remember(item.name, item.phone, item.serialNumber, savedPhoneKeys) {
                                     getContactKeys(item.name, item.phone, item.serialNumber).any { savedPhoneKeys.contains(it) }
                                 }
+                                val contactCardShape = RoundedCornerShape(18.dp)
 
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .liquidGlassNav(shape = RoundedCornerShape(16.dp), backdrop = contactsBackdrop)
-                                        .then(if (!isGlassSupported()) Modifier.glassCardBackground(cornerRadius = 16.dp, accentColor = contactAccent, isDark = isDark) else Modifier)
-                                        .glassEdge(RoundedCornerShape(16.dp))
+                                        .clip(contactCardShape)
+                                        .then(
+                                            when {
+                                                isMaterialLookContacts -> Modifier.material3SoftBlurCard(
+                                                    backdrop = contactsBackdrop,
+                                                    shape = contactCardShape
+                                                )
+                                                useRealGlassContacts -> Modifier
+                                                    .liquidGlassNav(shape = contactCardShape, backdrop = contactsBackdrop)
+                                                    .glassEdge(contactCardShape)
+                                                else -> Modifier
+                                                    .background(
+                                                        color = fallbackCardColor.copy(alpha = if (isDarkOrAmoled) 0.72f else 0.78f),
+                                                        shape = contactCardShape
+                                                    )
+                                                    .border(
+                                                        width = 0.75.dp,
+                                                        color = fallbackBorderColor.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                                                        shape = contactCardShape
+                                                    )
+                                            }
+                                        )
                                         .iosPressable { selectedContactForDetails = item },
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = contactCardShape,
                                     colors = CardDefaults.cardColors(
                                         containerColor = Color.Transparent
                                     ),
@@ -735,7 +785,7 @@ fun ContactDirectoryDialog(
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 16.sp,
                                                     color = MaterialTheme.colorScheme.onSurface,
-                                                    isDark = isDark
+                                                    isDark = isDarkOrAmoled
                                                 )
 
                                                 Spacer(modifier = Modifier.height(2.dp))
@@ -744,7 +794,7 @@ fun ContactDirectoryDialog(
                                                     ThemedIcon(
                                                         imageVector = Icons.Default.Phone,
                                                         contentDescription = null,
-                                                        tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
+                                                        tint = secondaryTextColor,
                                                         modifier = Modifier.size(13.dp)
                                                     )
                                                     Spacer(modifier = Modifier.width(4.dp))
@@ -752,8 +802,8 @@ fun ContactDirectoryDialog(
                                                         text = item.phone.ifEmpty { "No phone number" },
                                                         query = searchQuery,
                                                         fontSize = 13.sp,
-                                                        color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
-                                                        isDark = isDark
+                                                        color = secondaryTextColor,
+                                                        isDark = isDarkOrAmoled
                                                     )
                                                 }
 
@@ -762,7 +812,7 @@ fun ContactDirectoryDialog(
                                                         ThemedIcon(
                                                             imageVector = Icons.Default.LocationOn,
                                                             contentDescription = null,
-                                                            tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
+                                                            tint = secondaryTextColor,
                                                             modifier = Modifier.size(13.dp)
                                                         )
                                                         Spacer(modifier = Modifier.width(4.dp))
@@ -770,8 +820,8 @@ fun ContactDirectoryDialog(
                                                             text = item.address,
                                                             query = searchQuery,
                                                             fontSize = 12.sp,
-                                                            color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
-                                                            isDark = isDark
+                                                            color = secondaryTextColor,
+                                                            isDark = isDarkOrAmoled
                                                         )
                                                     }
                                                 }
@@ -836,17 +886,37 @@ fun ContactDirectoryDialog(
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
+        // Floating pill header sitting outside the overlay backdrop Box so cards refract/blur live behind it.
+        val headerShape = RoundedCornerShape(percent = 50)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
                 .align(Alignment.TopCenter)
+                .clip(headerShape)
+                .then(
+                    when {
+                        isMaterialLookContacts -> Modifier.material3SoftBlurSurface(
+                            backdrop = contactsOverlayBackdrop,
+                            shape = headerShape,
+                            blurRadius = 22.dp,
+                            darkAlpha = 0.64f,
+                            lightAlpha = 0.72f
+                        )
+                        useRealGlassContacts -> Modifier
+                            .liquidGlassNav(shape = headerShape, backdrop = contactsOverlayBackdrop)
+                            .glassEdge(headerShape)
+                        else -> Modifier
+                            .background(color = fallbackCardColor, shape = headerShape)
+                            .border(width = 0.75.dp, color = fallbackBorderColor, shape = headerShape)
+                    }
+                )
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -857,9 +927,7 @@ fun ContactDirectoryDialog(
                 ) {
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .testTag("contact_directory_back_button")
+                        modifier = Modifier.testTag("contact_directory_back_button")
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.ArrowBack,
@@ -872,18 +940,35 @@ fun ContactDirectoryDialog(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(contactAccent.copy(alpha = if (isDark) 0.25f else 0.15f)),
+                            .then(
+                                if (isMaterialLookContacts) {
+                                    Modifier.background(
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDarkOrAmoled) 0.82f else 0.90f),
+                                        CircleShape
+                                    )
+                                } else {
+                                    Modifier
+                                        .background(contactAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.16f), CircleShape)
+                                        .border(
+                                            1.dp,
+                                            Brush.verticalGradient(
+                                                listOf(Color.White.copy(alpha = 0.70f), contactAccent.copy(alpha = 0.40f))
+                                            ),
+                                            CircleShape
+                                        )
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Contacts,
                             contentDescription = "Contacts Icon",
-                            tint = contactAccent,
+                            tint = if (isMaterialLookContacts) MaterialTheme.colorScheme.onPrimaryContainer else contactAccent,
                             modifier = Modifier.size(20.dp)
                         )
                     }
 
-                    Column {
+                    Column(modifier = Modifier.padding(end = 12.dp)) {
                         Text(
                             text = "Contact Directory",
                             style = MaterialTheme.typography.titleMedium.copy(
@@ -908,6 +993,59 @@ fun ContactDirectoryDialog(
                     }
                 }
             }
+        }
+
+        // Refractive Liquid Glass / Material 3 Soft Blur floating '+' button reading contactsOverlayBackdrop.
+        val fabShape = CircleShape
+        val fabInteractionSource = remember { MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp, end = 16.dp)
+                .pressScale(fabInteractionSource)
+                .size(56.dp)
+                .clip(fabShape)
+                .then(
+                    when {
+                        isMaterialLookContacts -> Modifier.material3SoftBlurSurface(
+                            backdrop = contactsOverlayBackdrop,
+                            shape = fabShape,
+                            blurRadius = 22.dp,
+                            darkAlpha = 0.68f,
+                            lightAlpha = 0.78f
+                        )
+                        useRealGlassContacts -> Modifier
+                            .liquidGlassNav(shape = fabShape, backdrop = contactsOverlayBackdrop)
+                            .glassEdge(fabShape)
+                        else -> Modifier
+                            .background(
+                                color = (if (contactsIsAmoled) Color(0xFF16161B) else if (isDark) Color(0xFF1E293B) else Color.White)
+                                    .copy(alpha = if (isDarkOrAmoled) 0.82f else 0.86f),
+                                shape = fabShape
+                            )
+                            .border(
+                                width = 0.75.dp,
+                                color = (if (isDarkOrAmoled) Color.White else Color.Black)
+                                    .copy(alpha = if (isDarkOrAmoled) 0.18f else 0.12f),
+                                shape = fabShape
+                            )
+                    }
+                )
+                .clickable(
+                    interactionSource = fabInteractionSource,
+                    indication = LocalIndication.current,
+                    onClick = { showAddDialog = true }
+                )
+                .testTag("add_contact_fab"),
+            contentAlignment = Alignment.Center
+        ) {
+            ThemedIcon(
+                imageVector = Icons.Default.Add,
+                contentDescription = "Add Contact",
+                tint = if (isMaterialLookContacts) MaterialTheme.colorScheme.primary else contactAccent,
+                modifier = Modifier.size(28.dp)
+            )
         }
     }
 
@@ -1073,88 +1211,111 @@ fun ContactDetailsDialog(
     } + relatedGardenEntries.sumOf { it.totalCost }
     val totalPaid = relatedRecords.sumOf { it.amountPaid } + relatedGardenEntries.sumOf { it.amountPaid }
     val balanceDue = maxOf(0.0, totalAmount - totalPaid)
-    val isDark = isSystemInDarkTheme()
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isDark || isAmoled
+    val isMaterialLook = MaterialLookPreference.enabled
+    val isLiquidGlass = LiquidGlassPreference.enabled
+    val useRealGlass = !isMaterialLook && isLiquidGlass && isGlassSupported()
+    val detailAccent = if (isMaterialLook) MaterialTheme.colorScheme.primary else getSectionAccentColor("Contact Directory")
+    val detailBgBrush = remember(isDark, isAmoled, detailAccent, isMaterialLook) {
+        if (isMaterialLook) {
+            androidx.compose.ui.graphics.SolidColor(if (isAmoled) Color.Black else Color.Transparent)
+        } else {
+            getAppDimBackgroundBrush(detailAccent, isDark = isDark)
+        }
+    }
+    val detailFallbackCardColor = (if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
+        .copy(alpha = if (isDarkOrAmoled) 0.78f else 0.80f)
+    val detailFallbackBorderColor = (if (isDarkOrAmoled) Color.White else Color.Black)
+        .copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
+    val detailWindowBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.surface
+    val detailPaintBackdrop: ContentDrawScope.() -> Unit = remember(detailWindowBg) {
+        {
+            drawRect(detailWindowBg)
+            drawContent()
+        }
+    }
+    val detailAmbientBackdrop = rememberLayerBackdrop(onDraw = detailPaintBackdrop)
+    val detailOverlayBackdrop = rememberLayerBackdrop(onDraw = detailPaintBackdrop)
+    val detailHazeState = remember { HazeState() }
+    val detailListState = rememberLazyListState()
+    detailListState.rememberScrollHapticFeedback()
+    val detailScrollOffset by remember {
+        derivedStateOf {
+            detailListState.firstVisibleItemIndex * 200f + detailListState.firstVisibleItemScrollOffset
+        }
+    }
+
+    val cardModifier: @Composable (RoundedCornerShape) -> Modifier = { shape ->
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(
+                when {
+                    isMaterialLook -> Modifier.material3SoftBlurCard(
+                        backdrop = detailAmbientBackdrop,
+                        shape = shape
+                    )
+                    useRealGlass -> Modifier
+                        .liquidGlassNav(shape = shape, backdrop = detailAmbientBackdrop)
+                        .glassEdge(shape)
+                    else -> Modifier
+                        .background(
+                            color = detailFallbackCardColor.copy(alpha = if (isDarkOrAmoled) 0.72f else 0.78f),
+                            shape = shape
+                        )
+                        .border(
+                            width = 0.75.dp,
+                            color = detailFallbackBorderColor.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                            shape = shape
+                        )
+                }
+            )
+    }
 
     MorphDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(if (isAmoled) Color.Black else MaterialTheme.colorScheme.background)
+                .then(if (!isMaterialLook) Modifier.background(detailBgBrush) else Modifier)
         ) {
-            Scaffold(
-                containerColor = Color.Transparent,
-                topBar = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .glassCardBackground(
-                                isDark = isDark,
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(percent = 50)
-                            )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                IconButton(
-                                    onClick = onDismiss,
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.ArrowBack,
-                                        contentDescription = "Close",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Text(
-                                    text = "Contact Profile & Bookings",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            IconButton(
-                                onClick = onDeleteContact,
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete Contact",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    }
-                }
-            ) { innerPadding ->
-                LazyColumn(
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = detailHazeState)
+                    .layerBackdrop(detailOverlayBackdrop)
+            ) {
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .layerBackdrop(detailAmbientBackdrop)
+                ) {
+                    PremiumGlassAmbientBackdrop(accentColor = detailAccent, isDark = isDark, isAmoled = isAmoled)
+                }
+
+                LazyColumn(
+                    state = detailListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = rememberScrollUnderHeaderTopPadding() + 4.dp,
+                        bottom = 32.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item {
-                        Spacer(modifier = Modifier.height(8.dp))
                         // Header Profile Card
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            )
+                            modifier = cardModifier(RoundedCornerShape(22.dp)),
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                            border = null
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1166,14 +1327,14 @@ fun ContactDetailsDialog(
                                     modifier = Modifier
                                         .size(72.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                        .background(detailAccent.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = contact.name.take(1).uppercase(),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 32.sp,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = detailAccent
                                     )
                                 }
 
@@ -1182,17 +1343,18 @@ fun ContactDetailsDialog(
                                 Text(
                                     text = contact.name,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 22.sp
+                                    fontSize = 22.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
 
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                    color = detailAccent.copy(alpha = 0.15f),
                                     modifier = Modifier.padding(top = 4.dp)
                                 ) {
                                     Text(
                                         text = contact.category.ifEmpty { "Farmer" },
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = detailAccent,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 12.sp,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1216,7 +1378,8 @@ fun ContactDetailsDialog(
                                     Text(
                                         text = contact.phone.ifEmpty { "No phone number" },
                                         fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
 
@@ -1254,7 +1417,7 @@ fun ContactDetailsDialog(
                                         modifier = Modifier
                                             .size(48.dp)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primaryContainer)
+                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDarkOrAmoled) 0.85f else 0.92f))
                                     ) {
                                         ThemedIcon(
                                             imageVector = Icons.Default.Call,
@@ -1271,7 +1434,7 @@ fun ContactDetailsDialog(
                                             modifier = Modifier
                                                 .size(48.dp)
                                                 .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDarkOrAmoled) 0.85f else 0.92f))
                                         ) {
                                             ThemedIcon(
                                                 imageVector = Icons.Default.PersonAdd,
@@ -1288,18 +1451,17 @@ fun ContactDetailsDialog(
                     // Booking Summary Stats
                     item {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            modifier = cardModifier(RoundedCornerShape(18.dp)),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                            border = null
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = "Booking Overview",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
+                                    fontSize = 16.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
 
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -1309,22 +1471,27 @@ fun ContactDetailsDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column {
-                                        Text("Total Bookings", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
-                                        Text("$totalBookings", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                        Text("Total Bookings", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("$totalBookings", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
                                     }
 
                                     Column {
-                                        Text("Amount Paid", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
-                                        Text("₹${String.format("%.0f", totalPaid)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF2E7D32))
+                                        Text("Amount Paid", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            "₹${String.format("%.0f", totalPaid)}",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 18.sp,
+                                            color = if (isDarkOrAmoled) Color(0xFF81C784) else Color(0xFF2E7D32)
+                                        )
                                     }
 
                                     Column {
-                                        Text("Balance Due", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
+                                        Text("Balance Due", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(
                                             text = if (balanceDue > 0) "₹${String.format("%.0f", balanceDue)}" else "Cleared",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 18.sp,
-                                            color = if (balanceDue > 0) MaterialTheme.colorScheme.primary else Color(0xFF2E7D32)
+                                            color = if (balanceDue > 0) detailAccent else if (isDarkOrAmoled) Color(0xFF81C784) else Color(0xFF2E7D32)
                                         )
                                     }
                                 }
@@ -1338,18 +1505,18 @@ fun ContactDetailsDialog(
                             text = "Related Bookings & History ($totalBookings)",
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
-                            modifier = Modifier.padding(top = 8.dp)
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 6.dp)
                         )
                     }
 
                     if (relatedRecords.isEmpty() && relatedGardenEntries.isEmpty()) {
                         item {
                             Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                                )
+                                modifier = cardModifier(RoundedCornerShape(16.dp)),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                                border = null
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -1379,13 +1546,12 @@ fun ContactDetailsDialog(
                         }
                     } else {
                         items(relatedRecords, key = { "detail_booking_${it.id}" }) { record ->
+                            val isCleared = record.paymentStatus == "Cleared"
                             Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                modifier = cardModifier(RoundedCornerShape(16.dp)),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                                border = null
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Row(
@@ -1395,26 +1561,34 @@ fun ContactDetailsDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                            color = detailAccent.copy(alpha = 0.14f)
                                         ) {
                                             Text(
                                                 text = record.serialNumber.ifEmpty { "SL-#${record.id}" },
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = detailAccent,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                             )
                                         }
 
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (record.paymentStatus == "Cleared") Color(0xFFE8F5E9) else Color(0xFFFFF3E0)
+                                            color = if (isCleared) {
+                                                Color(0xFF2E7D32).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
+                                            } else {
+                                                Color(0xFFE65100).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
+                                            }
                                         ) {
                                             Text(
                                                 text = record.paymentStatus,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
-                                                color = if (record.paymentStatus == "Cleared") Color(0xFF2E7D32) else Color(0xFFE65100),
+                                                color = if (isCleared) {
+                                                    if (isDarkOrAmoled) Color(0xFF81C784) else Color(0xFF2E7D32)
+                                                } else {
+                                                    if (isDarkOrAmoled) Color(0xFFFFB74D) else Color(0xFFE65100)
+                                                },
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                             )
                                         }
@@ -1425,7 +1599,8 @@ fun ContactDetailsDialog(
                                     Text(
                                         text = "${record.serviceType} • ${record.plantVariety}",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
 
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -1444,7 +1619,7 @@ fun ContactDetailsDialog(
                                             text = "Paid: ₹${String.format("%.0f", record.amountPaid)}",
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = detailAccent
                                         )
                                     }
 
@@ -1461,13 +1636,12 @@ fun ContactDetailsDialog(
                         }
 
                         items(relatedGardenEntries, key = { "detail_garden_${it.id}" }) { entry ->
+                            val isCleared = entry.paymentStatus == "Cleared" || entry.paymentStatus == "Fully Paid"
                             Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                                modifier = cardModifier(RoundedCornerShape(16.dp)),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                                border = null
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Row(
@@ -1477,7 +1651,7 @@ fun ContactDetailsDialog(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
+                                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
                                         ) {
                                             Text(
                                                 text = entry.serialNumber.ifEmpty { "GP-#${entry.id}" },
@@ -1490,13 +1664,21 @@ fun ContactDetailsDialog(
 
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (entry.paymentStatus == "Cleared" || entry.paymentStatus == "Fully Paid") Color(0xFFE8F5E9) else Color(0xFFFFF3E0)
+                                            color = if (isCleared) {
+                                                Color(0xFF2E7D32).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
+                                            } else {
+                                                Color(0xFFE65100).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
+                                            }
                                         ) {
                                             Text(
                                                 text = entry.paymentStatus,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
-                                                color = if (entry.paymentStatus == "Cleared" || entry.paymentStatus == "Fully Paid") Color(0xFF2E7D32) else Color(0xFFE65100),
+                                                color = if (isCleared) {
+                                                    if (isDarkOrAmoled) Color(0xFF81C784) else Color(0xFF2E7D32)
+                                                } else {
+                                                    if (isDarkOrAmoled) Color(0xFFFFB74D) else Color(0xFFE65100)
+                                                },
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                             )
                                         }
@@ -1507,7 +1689,8 @@ fun ContactDetailsDialog(
                                     Text(
                                         text = "Garden Planning • ${entry.plantVariety.ifBlank { entry.plantOrigin }}",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp
+                                        fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
 
                                     Spacer(modifier = Modifier.height(4.dp))
@@ -1526,7 +1709,7 @@ fun ContactDetailsDialog(
                                             text = "Paid: ₹${String.format("%.0f", entry.amountPaid)}",
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = detailAccent
                                         )
                                     }
 
@@ -1545,6 +1728,78 @@ fun ContactDetailsDialog(
 
                     item {
                         Spacer(modifier = Modifier.height(24.dp))
+                    }
+                }
+            }
+
+            TopHeaderScrollScrim(
+                scrollOffset = detailScrollOffset,
+                hazeState = detailHazeState,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+
+            val detailHeaderShape = RoundedCornerShape(percent = 50)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .align(Alignment.TopCenter)
+                    .clip(detailHeaderShape)
+                    .then(
+                        when {
+                            isMaterialLook -> Modifier.material3SoftBlurSurface(
+                                backdrop = detailOverlayBackdrop,
+                                shape = detailHeaderShape,
+                                blurRadius = 22.dp,
+                                darkAlpha = 0.64f,
+                                lightAlpha = 0.72f
+                            )
+                            useRealGlass -> Modifier
+                                .liquidGlassNav(shape = detailHeaderShape, backdrop = detailOverlayBackdrop)
+                                .glassEdge(detailHeaderShape)
+                            else -> Modifier
+                                .background(color = detailFallbackCardColor, shape = detailHeaderShape)
+                                .border(width = 0.75.dp, color = detailFallbackBorderColor, shape = detailHeaderShape)
+                        }
+                    )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        IconButton(onClick = onDismiss) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.ArrowBack,
+                                contentDescription = "Close",
+                                tint = detailAccent
+                            )
+                        }
+                        Text(
+                            text = "Contact Profile & Bookings",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = onDeleteContact) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete Contact",
+                            tint = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
@@ -1574,6 +1829,24 @@ fun ManualAddContactModal(
     var isSavingContact by remember { mutableStateOf(false) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
+    val isMaterialLook = MaterialLookPreference.enabled
+    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
+    val fieldColors = if (isMaterialLook) {
+        OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.45f)
+        )
+    } else {
+        OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = (if (isDarkOrAmoled) Color.White else Color.Black).copy(alpha = 0.22f),
+            focusedContainerColor = (if (isDarkOrAmoled) Color.White else Color.Black).copy(alpha = if (isDarkOrAmoled) 0.08f else 0.04f),
+            unfocusedContainerColor = (if (isDarkOrAmoled) Color.White else Color.Black).copy(alpha = if (isDarkOrAmoled) 0.05f else 0.03f)
+        )
+    }
+
     MorphAlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -1597,7 +1870,8 @@ fun ManualAddContactModal(
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
                     modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors
                 )
 
                 OutlinedTextField(
@@ -1626,7 +1900,8 @@ fun ManualAddContactModal(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors
                 )
 
                 OutlinedTextField(
@@ -1636,7 +1911,8 @@ fun ManualAddContactModal(
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
                     modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors
                 )
 
                 OutlinedTextField(
@@ -1646,13 +1922,15 @@ fun ManualAddContactModal(
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
                     modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors
                 )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { autoSavePhoneContacts = !autoSavePhoneContacts }
                         .padding(top = 4.dp)
                 ) {
@@ -1688,7 +1966,7 @@ fun ManualAddContactModal(
                 },
                 enabled = !isSavingContact && name.trim().isNotEmpty() && phoneDigits.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(14.dp)
             ) {
                 if (isSavingContact) {
                     androidx.compose.material3.CircularProgressIndicator(
@@ -1706,6 +1984,6 @@ fun ManualAddContactModal(
                 Text(text = "Cancel")
             }
         },
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(28.dp)
     )
 }
