@@ -1,54 +1,36 @@
 package com.example.ui.components.attendance
 
-
-import com.example.ui.components.MorphDialog
-import com.example.ui.components.ThemedIcon
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.LocalFlorist
+import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.example.ui.components.AppBrandLogo
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -56,10 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.AdvancePayment
+import com.example.data.MessageTemplateRepository
 import com.example.data.Worker
+import com.example.ui.components.AppBrandLogo
+import com.example.ui.components.MorphDialog
+import com.example.ui.components.ThemedIcon
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,65 +55,46 @@ fun DigitalReceiptDialog(
     presentDays: Int,
     absentDays: Int,
     advancePayments: List<AdvancePayment>,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    halfDayDays: Int = 0
 ) {
     val context = LocalContext.current
+    val palette = rememberAttendancePalette()
     val dailyRate = worker.dailyRate
-    val grossEarnings = presentDays * dailyRate
+    val effectiveDays = effectiveWorkedDays(presentDays, halfDayDays)
+    val grossEarnings = effectiveDays * dailyRate
     val totalAdvance = worker.advancePaid
-    val remainingBalance = grossEarnings - totalAdvance
+    val remainingBalance = (grossEarnings - totalAdvance).coerceAtLeast(0.0)
     val currentDateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())
 
     val advanceText = if (advancePayments.isNotEmpty()) {
         buildString {
             append("\n📝 *RECORDED ADVANCE PAYMENTS*\n")
             advancePayments.take(5).forEach { payment ->
-                append("• ${payment.date}: ₹${payment.amount.toInt()}\n")
+                append("• ${payment.date}: ${formatRupees(payment.amount)}")
+                if (payment.note.isNotBlank()) append(" (${payment.note})")
+                append("\n")
             }
         }
     } else ""
 
-    val formattedReceiptText = com.example.data.MessageTemplateRepository.renderTemplate(
+    val formattedReceiptText = MessageTemplateRepository.renderTemplate(
         templateId = "worker_payroll_receipt",
         data = mapOf(
             "date" to currentDateStr,
             "workerName" to worker.name,
             "phoneNumber" to worker.phoneNumber,
             "presentDays" to presentDays.toString(),
+            "halfDayDays" to halfDayDays.toString(),
             "absentDays" to absentDays.toString(),
-            "dailyRate" to "₹${dailyRate.toInt()}/day",
-            "grossEarnings" to "₹${grossEarnings.toInt()}",
-            "totalAdvance" to "₹${totalAdvance.toInt()}",
-            "netBalance" to "₹${if (remainingBalance > 0) remainingBalance.toInt() else 0}",
+            "effectiveDays" to formatEffectiveDays(effectiveDays),
+            "dailyRate" to "${formatRupees(dailyRate)}/day",
+            "grossEarnings" to formatRupees(grossEarnings),
+            "totalAdvance" to formatRupees(totalAdvance),
+            "netBalance" to formatRupees(remainingBalance),
             "advancePaymentsHistory" to advanceText
         )
     )
-
-    val shareViaWhatsApp = {
-        try {
-            val cleanPhone = worker.phoneNumber.replace("[^0-9]".toRegex(), "")
-            val targetPhone = if (cleanPhone.length == 10) "91$cleanPhone" else cleanPhone
-            val encodedText = Uri.encode(formattedReceiptText)
-            
-            val intent = if (targetPhone.isNotBlank()) {
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$targetPhone&text=$encodedText"))
-            } else {
-                Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, formattedReceiptText)
-                    setPackage("com.whatsapp")
-                }
-            }
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            // Fallback to general text share intent
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, formattedReceiptText)
-            }
-            context.startActivity(Intent.createChooser(shareIntent, "Share Digital Receipt via"))
-        }
-    }
 
     MorphDialog(
         onDismissRequest = onDismiss,
@@ -137,14 +103,13 @@ fun DigitalReceiptDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.75f))
+                .background(Color.Black.copy(alpha = 0.72f))
                 .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
-            // 9:16 Aspect Ratio Frame Card
             Card(
                 modifier = Modifier
-                    .fillMaxWidth(0.92f)
+                    .fillMaxWidth(0.94f)
                     .aspectRatio(9f / 16f)
                     .testTag("digital_receipt_9_16_card"),
                 shape = RoundedCornerShape(24.dp),
@@ -164,10 +129,11 @@ fun DigitalReceiptDialog(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             AppBrandLogo(
-                                size = 36.dp,
+                                size = 38.dp,
                                 shape = RoundedCornerShape(10.dp),
                                 elevation = 1.dp,
                                 contentDescription = "Baagbaan Boi Logo"
@@ -196,14 +162,13 @@ fun DigitalReceiptDialog(
 
                         IconButton(
                             onClick = onDismiss,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .testTag("close_receipt_button")
+                            modifier = Modifier.testTag("close_receipt_button")
                         ) {
                             ThemedIcon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = Icons.Rounded.Close,
                                 contentDescription = "Close Receipt",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -220,15 +185,14 @@ fun DigitalReceiptDialog(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Date & Worker Header Badge
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
                         ) {
                             Column(
-                                modifier = Modifier.padding(10.dp),
+                                modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
@@ -249,7 +213,7 @@ fun DigitalReceiptDialog(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         ThemedIcon(
-                                            imageVector = Icons.Default.Phone,
+                                            imageVector = Icons.Rounded.Phone,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(12.dp)
@@ -264,7 +228,6 @@ fun DigitalReceiptDialog(
                             }
                         }
 
-                        // Attendance Summary Block
                         Text(
                             text = "ATTENDANCE SUMMARY",
                             fontSize = 10.sp,
@@ -277,39 +240,11 @@ fun DigitalReceiptDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Text("Present Days", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("$presentDays Days", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Text("Absent Days", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("$absentDays Days", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Text("Daily Wage", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("₹${dailyRate.toInt()}/day", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
-                                }
-                            }
+                            ReceiptStatCell("Present", "$presentDays", palette.presentColor, palette.presentContainer, Modifier.weight(1f))
+                            ReceiptStatCell("Half-Day", "$halfDayDays", palette.halfDayColor, palette.halfDayContainer, Modifier.weight(1f))
+                            ReceiptStatCell("Absent", "$absentDays", palette.absentColor, palette.absentContainer, Modifier.weight(1f))
                         }
 
-                        // Financial Breakdown Block
                         Text(
                             text = "PAYROLL BREAKDOWN",
                             fontSize = 10.sp,
@@ -322,57 +257,39 @@ fun DigitalReceiptDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                                    shape = RoundedCornerShape(12.dp)
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f),
+                                    shape = RoundedCornerShape(14.dp)
                                 )
-                                .padding(10.dp),
+                                .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Total Gross Earnings", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
-                                Text("₹${grossEarnings.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Total Advances Paid", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
-                                Text("₹${totalAdvance.toInt()}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Account No", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("0018010100007537", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("IFSC Code", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("JAKA0SHOPAN", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                            ReceiptRow("Daily Wage Rate", "${formatRupees(dailyRate)}/day", MaterialTheme.colorScheme.onSurface)
+                            ReceiptRow("Effective Days Worked", "${formatEffectiveDays(effectiveDays)} days", palette.presentColor)
+                            ReceiptRow("Total Gross Earnings", formatRupees(grossEarnings), MaterialTheme.colorScheme.onSurface)
+                            ReceiptRow("Total Advances Paid", formatRupees(totalAdvance), palette.halfDayColor)
+                            ReceiptRow("Account No", "0018010100007537", MaterialTheme.colorScheme.onSurfaceVariant)
+                            ReceiptRow("IFSC Code", "JAKA0SHOPAN", MaterialTheme.colorScheme.onSurfaceVariant)
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Remaining Net Balance", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 Text(
-                                    text = "₹${if (remainingBalance > 0) remainingBalance.toInt() else 0}",
-                                    fontSize = 15.sp,
+                                    "Remaining Net Balance",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = formatRupees(remainingBalance),
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (remainingBalance > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                    color = if (remainingBalance > 0.0) MaterialTheme.colorScheme.primary else palette.presentColor
                                 )
                             }
                         }
 
-                        // Recorded Advances List
                         if (advancePayments.isNotEmpty()) {
                             Text(
                                 text = "RECENT ADVANCE PAYMENTS",
@@ -381,22 +298,31 @@ fun DigitalReceiptDialog(
                                 color = MaterialTheme.colorScheme.primary,
                                 letterSpacing = 0.5.sp
                             )
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                advancePayments.take(4).forEach { payment ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                advancePayments.take(5).forEach { payment ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(
-                                                color = MaterialTheme.colorScheme.surface,
-                                                shape = RoundedCornerShape(6.dp)
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                shape = RoundedCornerShape(8.dp)
                                             )
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(payment.date, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("₹${payment.amount.toInt()}", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(payment.date, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface)
+                                            if (payment.note.isNotBlank()) {
+                                                Text(payment.note, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        Text(
+                                            formatRupees(payment.amount),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.halfDayColor
+                                        )
                                     }
                                 }
                             }
@@ -408,7 +334,6 @@ fun DigitalReceiptDialog(
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
 
-                    // Official Footer Label
                     Text(
                         text = "This is an official receipt of Baagbaan Boi.",
                         style = MaterialTheme.typography.bodySmall.copy(
@@ -423,36 +348,70 @@ fun DigitalReceiptDialog(
                             .testTag("official_receipt_footer")
                     )
 
-                    // Share Button
                     Button(
-                        onClick = shareViaWhatsApp,
+                        onClick = { openWorkerWhatsApp(context, worker.phoneNumber, formattedReceiptText) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
+                            .height(48.dp)
                             .testTag("share_receipt_whatsapp_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.whatsappColor)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             ThemedIcon(
-                                imageVector = Icons.Default.Share,
+                                imageVector = Icons.Rounded.Chat,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = "Share via WhatsApp",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                fontSize = 13.5.sp
                             )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReceiptStatCell(
+    label: String,
+    value: String,
+    fg: Color,
+    bg: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = bg
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(label, fontSize = 10.sp, color = fg, fontWeight = FontWeight.Medium)
+            Text("$value d", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = fg)
+        }
+    }
+}
+
+@Composable
+private fun ReceiptRow(label: String, value: String, valueColor: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = valueColor)
     }
 }

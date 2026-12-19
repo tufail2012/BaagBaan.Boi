@@ -1,68 +1,92 @@
 package com.example.ui.components.attendance
 
-
-import com.example.ui.components.ThemedIcon
+import android.app.DatePickerDialog
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.Timelapse
+import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.frostedGlassChrome
-import com.example.data.AttendanceRecord
 import com.example.data.AttendanceStatus
 import com.example.data.Worker
 import com.example.ui.AttendanceViewModel
-import androidx.compose.ui.graphics.Color
+import com.example.ui.components.MorphAlertDialog
+import com.example.ui.components.PremiumGlassAmbientBackdrop
+import com.example.ui.components.ThemedIcon
+import com.example.ui.components.TopHeaderScrollScrim
+import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import com.example.util.rememberScrollHapticFeedback
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import com.example.ui.components.glassCardBackground
+private enum class DailyFilter {
+    ALL, PRESENT, HALF_DAY, ABSENT, UNMARKED
+}
 
 @Composable
 fun DailyMarkingScreen(
@@ -71,441 +95,752 @@ fun DailyMarkingScreen(
 ) {
     val activeWorkers by viewModel.activeWorkers.collectAsState()
     val selectedDate by viewModel.selectedDailyDate.collectAsState()
+    val dateRecords by viewModel.attendanceForSelectedDate.collectAsState()
     val todayDate = viewModel.getTodayString()
     val isToday = selectedDate == todayDate
 
-    val dateRecords by viewModel.attendanceForSelectedDate.collectAsState()
+    val palette = rememberAttendancePalette()
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+    listState.rememberScrollHapticFeedback()
 
-    val formattedDisplayDate = remember(selectedDate) {
-        try {
-            val sdfIn = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            val sdfOut = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault())
-            val date = sdfIn.parse(selectedDate)
-            if (date != null) sdfOut.format(date) else selectedDate
-        } catch (_: Exception) {
-            selectedDate
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+    var activeFilter by remember { mutableStateOf(DailyFilter.ALL) }
+
+    val formattedDisplayDate = remember(selectedDate) { formatFullDateDisplay(selectedDate) }
+    val recordsByWorker = remember(dateRecords) { dateRecords.associateBy { it.workerId } }
+
+    val presentCount = activeWorkers.count { recordsByWorker[it.workerId]?.status == AttendanceStatus.PRESENT }
+    val halfDayCount = activeWorkers.count { recordsByWorker[it.workerId]?.status == AttendanceStatus.HALF_DAY }
+    val absentCount = activeWorkers.count { recordsByWorker[it.workerId]?.status == AttendanceStatus.ABSENT }
+    val unmarkedCount = (activeWorkers.size - (presentCount + halfDayCount + absentCount)).coerceAtLeast(0)
+
+    val filteredWorkers = remember(activeWorkers, recordsByWorker, activeFilter) {
+        when (activeFilter) {
+            DailyFilter.ALL -> activeWorkers
+            DailyFilter.PRESENT -> activeWorkers.filter { recordsByWorker[it.workerId]?.status == AttendanceStatus.PRESENT }
+            DailyFilter.HALF_DAY -> activeWorkers.filter { recordsByWorker[it.workerId]?.status == AttendanceStatus.HALF_DAY }
+            DailyFilter.ABSENT -> activeWorkers.filter { recordsByWorker[it.workerId]?.status == AttendanceStatus.ABSENT }
+            DailyFilter.UNMARKED -> activeWorkers.filter { recordsByWorker[it.workerId]?.status == null }
         }
     }
 
-    val presentCount = dateRecords.count { it.status == AttendanceStatus.PRESENT }
-    val absentCount = dateRecords.count { it.status == AttendanceStatus.ABSENT }
-    val unmarkedCount = (activeWorkers.size - (presentCount + absentCount)).coerceAtLeast(0)
-
-    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-
-    Scaffold(
-        topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .frostedGlassChrome(
-                        isDark = isDark,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(percent = 50)
-                    )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("daily_marking_back_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        Column {
-                            Text(
-                                text = "Daily Attendance",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Mark Present / Absent",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    if (activeWorkers.isNotEmpty()) {
-                        Button(
-                            onClick = { viewModel.markAllPresent(selectedDate, activeWorkers) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            modifier = Modifier.testTag("mark_all_present_button")
-                        ) {
-                            ThemedIcon(imageVector = Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Mark All Present", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
+    val hazeState = remember { HazeState() }
+    val windowBackground = MaterialTheme.colorScheme.surface
+    val paintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(windowBackground) {
+            {
+                drawRect(windowBackground)
+                drawContent()
             }
         }
-    ) { innerPadding ->
-        Column(
+    val screenBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+
+    fun openDatePicker() {
+        val cal = Calendar.getInstance()
+        try {
+            val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(selectedDate)
+            if (parsed != null) cal.time = parsed
+        } catch (_: Exception) {}
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val dateStr = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
+                viewModel.setSelectedDailyDate(dateStr)
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).apply {
+            datePicker.maxDate = System.currentTimeMillis()
+        }.show()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Dedicated non-cyclic ambient backdrop
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+                .layerBackdrop(screenBackdrop)
         ) {
-            // Date Picker Header with Navigation
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            ) {
+            PremiumGlassAmbientBackdrop(
+                accentColor = MaterialTheme.colorScheme.primary,
+                isDark = palette.isDark,
+                isAmoled = palette.isAmoled
+            )
+        }
+
+        // Scrollable edge-to-edge list
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState)
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                bottom = 36.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Interactive Date Navigator Card
+            item(key = "date_navigator") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .attendanceCardSurface(
+                            backdrop = screenBackdrop,
+                            cornerRadius = 22.dp,
+                            accentColor = MaterialTheme.colorScheme.primary
+                        )
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         IconButton(
-                            onClick = {
-                                viewModel.setSelectedDailyDate(getPreviousDay(selectedDate))
-                            },
-                            modifier = Modifier.size(36.dp)
+                            onClick = { viewModel.setSelectedDailyDate(attendancePreviousDay(selectedDate)) }
                         ) {
                             ThemedIcon(
-                                imageVector = Icons.Default.ChevronLeft,
+                                imageVector = Icons.Rounded.ChevronLeft,
                                 contentDescription = "Previous Day",
-                                tint = MaterialTheme.colorScheme.onSurface
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable { openDatePicker() }
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .testTag("daily_date_picker_trigger")
                         ) {
                             ThemedIcon(
-                                imageVector = Icons.Default.Event,
-                                contentDescription = null,
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = "Pick Date",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = formattedDisplayDate,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                ),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            if (isToday) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = MaterialTheme.colorScheme.primary
-                                ) {
-                                    Text(
-                                        text = "Today",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
                         }
 
                         val isNextDisabled = selectedDate >= todayDate
                         IconButton(
                             onClick = {
                                 if (!isNextDisabled) {
-                                    viewModel.setSelectedDailyDate(getNextDay(selectedDate))
+                                    viewModel.setSelectedDailyDate(attendanceNextDay(selectedDate))
                                 }
                             },
-                            enabled = !isNextDisabled,
-                            modifier = Modifier.size(36.dp)
+                            enabled = !isNextDisabled
                         ) {
                             ThemedIcon(
-                                imageVector = Icons.Default.ChevronRight,
+                                imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = "Next Day",
-                                tint = if (isNextDisabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else MaterialTheme.colorScheme.onSurface
+                                tint = if (isNextDisabled) {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Daily Status Bar Summary
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        StatusSummaryChip(
-                            label = "$presentCount Present",
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatusSummaryChip(
-                            label = "$absentCount Absent",
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatusSummaryChip(
-                            label = "$unmarkedCount Unmarked",
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
+                    if (!isToday) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Surface(
+                                onClick = { viewModel.setSelectedDailyDate(todayDate) },
+                                shape = RoundedCornerShape(percent = 50),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .height(34.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.Today,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Jump to Today",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            if (activeWorkers.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
+            // 4-Column Compact Live Status Counter Row (tappable to filter)
+            item(key = "status_counters") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "No active workers found. Add workers first from the Attendance home screen.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
+                    DailyCounterTile(
+                        count = presentCount,
+                        label = "Present",
+                        isSelected = activeFilter == DailyFilter.PRESENT,
+                        fg = palette.presentColor,
+                        bg = palette.presentContainer,
+                        border = palette.presentBorder,
+                        onClick = {
+                            activeFilter = if (activeFilter == DailyFilter.PRESENT) DailyFilter.ALL else DailyFilter.PRESENT
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    DailyCounterTile(
+                        count = halfDayCount,
+                        label = "Half-Day",
+                        isSelected = activeFilter == DailyFilter.HALF_DAY,
+                        fg = palette.halfDayColor,
+                        bg = palette.halfDayContainer,
+                        border = palette.halfDayBorder,
+                        onClick = {
+                            activeFilter = if (activeFilter == DailyFilter.HALF_DAY) DailyFilter.ALL else DailyFilter.HALF_DAY
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    DailyCounterTile(
+                        count = absentCount,
+                        label = "Absent",
+                        isSelected = activeFilter == DailyFilter.ABSENT,
+                        fg = palette.absentColor,
+                        bg = palette.absentContainer,
+                        border = palette.absentBorder,
+                        onClick = {
+                            activeFilter = if (activeFilter == DailyFilter.ABSENT) DailyFilter.ALL else DailyFilter.ABSENT
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    DailyCounterTile(
+                        count = unmarkedCount,
+                        label = "Unmarked",
+                        isSelected = activeFilter == DailyFilter.UNMARKED,
+                        fg = palette.unmarkedColor,
+                        bg = palette.unmarkedContainer,
+                        border = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        onClick = {
+                            activeFilter = if (activeFilter == DailyFilter.UNMARKED) DailyFilter.ALL else DailyFilter.UNMARKED
+                        },
+                        modifier = Modifier.weight(1f)
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(activeWorkers, key = { it.workerId }) { worker ->
-                        val record = dateRecords.find { it.workerId == worker.workerId }
-                        val status = record?.status
+            }
 
-                        WorkerDailyMarkingRow(
-                            worker = worker,
-                            status = status,
-                            onSetStatus = { newStatus ->
-                                viewModel.setAttendanceStatus(worker.workerId, selectedDate, newStatus)
-                            },
-                            onClearStatus = {
-                                viewModel.deleteAttendanceRecord(worker.workerId, selectedDate)
+            if (activeWorkers.isEmpty()) {
+                item(key = "no_workers") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .attendanceCardSurface(
+                                backdrop = screenBackdrop,
+                                cornerRadius = 22.dp,
+                                accentColor = MaterialTheme.colorScheme.primary
+                            )
+                            .padding(28.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Groups,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Text(
+                                text = "No Active Workers",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Add workers from the Attendance home screen first to begin daily roll-call.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            } else if (filteredWorkers.isEmpty()) {
+                item(key = "empty_filter") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .attendanceCardSurface(
+                                backdrop = screenBackdrop,
+                                cornerRadius = 22.dp,
+                                accentColor = MaterialTheme.colorScheme.primary
+                            )
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "No workers in this status",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            TextButton(onClick = { activeFilter = DailyFilter.ALL }) {
+                                Text("Show All Workers", fontWeight = FontWeight.Bold)
                             }
+                        }
+                    }
+                }
+            } else {
+                items(filteredWorkers, key = { it.workerId }) { worker ->
+                    val status = recordsByWorker[worker.workerId]?.status
+                    WorkerDailyMarkingRow(
+                        worker = worker,
+                        status = status,
+                        palette = palette,
+                        backdrop = screenBackdrop,
+                        onSetStatus = { newStatus ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.setAttendanceStatus(worker.workerId, selectedDate, newStatus)
+                        },
+                        onClearStatus = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.deleteAttendanceRecord(worker.workerId, selectedDate)
+                        }
+                    )
+                }
+            }
+        }
+
+        // Floating Pill Header Overlay with Scroll Scrim
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+        ) {
+            TopHeaderScrollScrim(
+                isScrolling = listState.canScrollBackward,
+                hazeState = hazeState
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .attendanceHeaderPillSurface(
+                        backdrop = screenBackdrop,
+                        shape = RoundedCornerShape(percent = 50),
+                        accentColor = MaterialTheme.colorScheme.primary
+                    )
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier.testTag("daily_marking_back_button")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Daily Roll-Call",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (isToday) "Today • $formattedDisplayDate" else formattedDisplayDate,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
 
-                    item {
-                        Spacer(modifier = Modifier.height(32.dp))
+                if (activeWorkers.isNotEmpty()) {
+                    Box {
+                        IconButton(
+                            onClick = { showOverflowMenu = true },
+                            modifier = Modifier.testTag("daily_roll_call_menu_button")
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "Roll-Call Actions",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Mark All Present", fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.DoneAll,
+                                        contentDescription = null,
+                                        tint = palette.presentColor
+                                    )
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.markAllPresent(selectedDate, activeWorkers)
+                                },
+                                modifier = Modifier.testTag("mark_all_present_button")
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Clear Day",
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                leadingIcon = {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.RestartAlt,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showClearConfirm = true
+                                },
+                                modifier = Modifier.testTag("clear_day_menu_item")
+                            )
+                        }
                     }
                 }
             }
         }
     }
+
+    if (showClearConfirm) {
+        MorphAlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text("Clear Attendance?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("This will remove all attendance marks for $formattedDisplayDate so you can start fresh.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearConfirm = false
+                        viewModel.clearAllForDate(selectedDate, activeWorkers)
+                    }
+                ) {
+                    Text("Clear Day", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
 
 @Composable
-fun StatusSummaryChip(
+private fun DailyCounterTile(
+    count: Int,
     label: String,
-    containerColor: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color,
+    isSelected: Boolean,
+    fg: Color,
+    bg: Color,
+    border: Color,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tileBg by animateColorAsState(
+        targetValue = if (isSelected) fg.copy(alpha = 0.22f) else bg,
+        animationSpec = tween(180),
+        label = "CounterTileBg"
+    )
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        color = containerColor
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = tileBg,
+        border = BorderStroke(if (isSelected) 1.5.dp else 0.75.dp, if (isSelected) fg else border),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .testTag("daily_counter_${label.lowercase().replace("-", "_")}")
     ) {
-        Box(
-            modifier = Modifier.padding(vertical = 6.dp),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
+                text = "$count",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = fg
+            )
+            Text(
                 text = label,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = contentColor
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
 @Composable
-fun WorkerDailyMarkingRow(
+private fun WorkerDailyMarkingRow(
     worker: Worker,
     status: AttendanceStatus?,
+    palette: AttendancePalette,
+    backdrop: Backdrop?,
     onSetStatus: (AttendanceStatus) -> Unit,
     onClearStatus: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        shape = RoundedCornerShape(14.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    val statusColor by animateColorAsState(
+        targetValue = when (status) {
+            AttendanceStatus.PRESENT -> palette.presentColor
+            AttendanceStatus.HALF_DAY -> palette.halfDayColor
+            AttendanceStatus.ABSENT -> palette.absentColor
+            null -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(200),
+        label = "WorkerDailyStatusColor"
+    )
+    val statusText = when (status) {
+        AttendanceStatus.PRESENT -> "Present"
+        AttendanceStatus.HALF_DAY -> "Half-Day (0.5)"
+        AttendanceStatus.ABSENT -> "Absent"
+        null -> "Unmarked"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .attendanceCardSurface(
+                backdrop = backdrop,
+                cornerRadius = 22.dp,
+                accentColor = MaterialTheme.colorScheme.primary
+            )
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
+        // Avatar + Name + Rate/Status
+        Box(modifier = Modifier.size(44.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                statusColor.copy(alpha = 0.22f),
+                                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+                            )
+                        )
+                    ),
+                contentAlignment = Alignment.Center
             ) {
+                Text(
+                    text = workerInitials(worker.name),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            if (status != null) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .align(Alignment.BottomEnd)
+                        .size(13.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = worker.name.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-
-                Column {
-                    Text(
-                        text = worker.name,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = when (status) {
-                            AttendanceStatus.PRESENT -> "Marked Present"
-                            AttendanceStatus.ABSENT -> "Marked Absent"
-                            null -> "Unmarked"
-                        },
-                        fontSize = 11.sp,
-                        color = when (status) {
-                            AttendanceStatus.PRESENT -> Color(0xFF2E7D32)
-                            AttendanceStatus.ABSENT -> MaterialTheme.colorScheme.error
-                            null -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        fontWeight = if (status != null) FontWeight.Bold else FontWeight.Normal
-                    )
-                }
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .background(statusColor)
+                )
             }
+        }
 
-            // Present / Absent Toggle Buttons
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = worker.name,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.5.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // PRESENT Button
-                val isPresent = status == AttendanceStatus.PRESENT
-                Button(
-                    onClick = {
-                        if (isPresent) onClearStatus() else onSetStatus(AttendanceStatus.PRESENT)
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = if (isPresent) {
-                        ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF2E7D32),
-                            contentColor = Color.White
-                        )
-                    } else {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    if (isPresent) {
-                        ThemedIcon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                    }
-                    Text("Present", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (worker.dailyRate > 0) {
+                    Text(
+                        text = "${formatRupees(worker.dailyRate)}/d",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "•",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-
-                // ABSENT Button
-                val isAbsent = status == AttendanceStatus.ABSENT
-                Button(
-                    onClick = {
-                        if (isAbsent) onClearStatus() else onSetStatus(AttendanceStatus.ABSENT)
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = if (isAbsent) {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
-                    } else {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    if (isAbsent) {
-                        ThemedIcon(imageVector = Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                    }
-                    Text("Absent", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
+                Text(
+                    text = statusText,
+                    fontSize = 11.sp,
+                    fontWeight = if (status != null) FontWeight.Bold else FontWeight.Normal,
+                    color = statusColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+        }
+
+        // Compact 3-Segment Pill Toggle: P | ½ | A
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(
+                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                        alpha = if (palette.isDarkOrAmoled) 0.55f else 0.72f
+                    )
+                )
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MarkingSegmentButton(
+                label = "P",
+                contentDescription = "Mark Present",
+                isActive = status == AttendanceStatus.PRESENT,
+                activeColor = palette.presentColor,
+                activeContentColor = if (palette.isDarkOrAmoled) Color(0xFF052E16) else Color.White,
+                onClick = {
+                    if (status == AttendanceStatus.PRESENT) onClearStatus() else onSetStatus(AttendanceStatus.PRESENT)
+                },
+                testTag = "mark_present_${worker.workerId}"
+            )
+            MarkingSegmentButton(
+                label = "½",
+                contentDescription = "Mark Half-Day",
+                isActive = status == AttendanceStatus.HALF_DAY,
+                activeColor = palette.halfDayColor,
+                activeContentColor = if (palette.isDarkOrAmoled) Color(0xFF2B1800) else Color.White,
+                onClick = {
+                    if (status == AttendanceStatus.HALF_DAY) onClearStatus() else onSetStatus(AttendanceStatus.HALF_DAY)
+                },
+                testTag = "mark_half_day_${worker.workerId}"
+            )
+            MarkingSegmentButton(
+                label = "A",
+                contentDescription = "Mark Absent",
+                isActive = status == AttendanceStatus.ABSENT,
+                activeColor = palette.absentColor,
+                activeContentColor = MaterialTheme.colorScheme.onError,
+                onClick = {
+                    if (status == AttendanceStatus.ABSENT) onClearStatus() else onSetStatus(AttendanceStatus.ABSENT)
+                },
+                testTag = "mark_absent_${worker.workerId}"
+            )
         }
     }
 }
 
-private fun getPreviousDay(dateStr: String): String {
-    return try {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val date = sdf.parse(dateStr) ?: Date()
-        val cal = Calendar.getInstance()
-        cal.time = date
-        cal.add(Calendar.DAY_OF_MONTH, -1)
-        sdf.format(cal.time)
-    } catch (_: Exception) {
-        dateStr
-    }
-}
+@Composable
+private fun MarkingSegmentButton(
+    label: String,
+    contentDescription: String,
+    isActive: Boolean,
+    activeColor: Color,
+    activeContentColor: Color,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val bg by animateColorAsState(
+        targetValue = if (isActive) activeColor else Color.Transparent,
+        animationSpec = tween(180),
+        label = "SegmentBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (isActive) activeContentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(180),
+        label = "SegmentFg"
+    )
 
-private fun getNextDay(dateStr: String): String {
-    return try {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val date = sdf.parse(dateStr) ?: Date()
-        val cal = Calendar.getInstance()
-        cal.time = date
-        cal.add(Calendar.DAY_OF_MONTH, 1)
-        sdf.format(cal.time)
-    } catch (_: Exception) {
-        dateStr
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(width = 40.dp, height = 36.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = if (label == "½") 14.sp else 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = fg
+        )
     }
 }

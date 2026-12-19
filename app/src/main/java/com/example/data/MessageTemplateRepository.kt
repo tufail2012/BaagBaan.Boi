@@ -444,7 +444,9 @@ object MessageTemplateRepository {
 
                 📊 *ATTENDANCE SUMMARY*
                 • Present Days: {{presentDays}}
+                • Half-Days: {{halfDayDays}}
                 • Absent Days: {{absentDays}}
+                • Effective Days Worked: {{effectiveDays}}
                 • Daily Rate: {{dailyRate}}
 
                 💰 *PAYROLL BREAKDOWN*
@@ -459,15 +461,18 @@ object MessageTemplateRepository {
             """.trimIndent(),
             supportedPlaceholders = listOf(
                 "businessName", "registrationNumber", "date", "workerName", "phoneNumber",
-                "presentDays", "absentDays", "dailyRate", "grossEarnings", "totalAdvance",
-                "netBalance", "accountNumber", "ifscCode", "advancePaymentsHistory"
+                "presentDays", "halfDayDays", "absentDays", "effectiveDays", "dailyRate",
+                "grossEarnings", "totalAdvance", "netBalance", "accountNumber", "ifscCode",
+                "advancePaymentsHistory"
             ),
             sampleData = mapOf(
                 "date" to "15 Aug 2026, 10:00 AM",
                 "workerName" to "Tariq Ahmad",
                 "phoneNumber" to "+919876543210",
-                "presentDays" to "24",
+                "presentDays" to "23",
+                "halfDayDays" to "2",
                 "absentDays" to "2",
+                "effectiveDays" to "24",
                 "dailyRate" to "₹600/day",
                 "grossEarnings" to "₹14,400",
                 "totalAdvance" to "₹4,000",

@@ -34,6 +34,9 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
 
     // Today's date string
     fun getTodayString(): String = dateFormat.format(Date())
+    fun getCurrentMonthString(): String = monthFormat.format(Date())
+
+    private val _todayDate = MutableStateFlow(getTodayString())
 
     // Selected Date for Daily Marking (Default: Today)
     private val _selectedDailyDate = MutableStateFlow(getTodayString())
@@ -54,6 +57,12 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
     // Attendance records for the selected daily date
     @OptIn(ExperimentalCoroutinesApi::class)
     val attendanceForSelectedDate: StateFlow<List<AttendanceRecord>> = _selectedDailyDate
+        .flatMapLatest { date -> repository.getAttendanceForDate(date) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Live attendance records for today (used for Home KPIs and quick status badges)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val todayAttendanceRecords: StateFlow<List<AttendanceRecord>> = _todayDate
         .flatMapLatest { date -> repository.getAttendanceForDate(date) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -94,6 +103,13 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
 
     fun setSelectedMonthYear(monthYearStr: String) {
         _selectedMonthYear.value = monthYearStr
+    }
+
+    fun jumpToToday() {
+        val today = getTodayString()
+        _todayDate.value = today
+        _selectedDailyDate.value = today
+        _selectedMonthYear.value = getCurrentMonthString()
     }
 
     fun setSelectedWorker(worker: Worker?) {
@@ -228,12 +244,16 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
 
     fun toggleAttendance(workerId: Long, date: String, currentStatus: AttendanceStatus?) {
         val nextStatus = when (currentStatus) {
-            AttendanceStatus.PRESENT -> AttendanceStatus.ABSENT
+            AttendanceStatus.PRESENT -> AttendanceStatus.HALF_DAY
+            AttendanceStatus.HALF_DAY -> AttendanceStatus.ABSENT
             AttendanceStatus.ABSENT -> AttendanceStatus.PRESENT
             null -> AttendanceStatus.PRESENT
         }
         setAttendanceStatus(workerId, date, nextStatus)
     }
+
+    fun effectiveDays(presentCount: Int, halfDayCount: Int): Double =
+        presentCount + (halfDayCount * 0.5)
 
     fun markAllPresent(date: String, workers: List<Worker>) {
         if (date > getTodayString()) {
@@ -252,6 +272,16 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
             }
             repository.insertOrUpdateAttendanceList(records)
             _userMessage.value = "All active workers marked Present for $date"
+        }
+    }
+
+    fun clearAllForDate(date: String, workers: List<Worker>) {
+        if (workers.isEmpty()) return
+        viewModelScope.launch {
+            workers.forEach { worker ->
+                repository.deleteAttendanceForWorkerAndDate(worker.workerId, date)
+            }
+            _userMessage.value = "Cleared attendance for $date"
         }
     }
 

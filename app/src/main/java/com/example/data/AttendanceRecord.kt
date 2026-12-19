@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 
 enum class AttendanceStatus {
     PRESENT,
+    HALF_DAY,
     ABSENT
 }
 
