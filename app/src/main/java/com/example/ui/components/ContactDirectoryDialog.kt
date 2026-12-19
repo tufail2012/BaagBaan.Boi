@@ -17,6 +17,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,10 +48,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.example.util.rememberScrollHapticFeedback
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -1047,32 +1055,231 @@ fun ContactDirectoryDialog(
                 modifier = Modifier.size(28.dp)
             )
         }
-    }
+        // In-window ManualAddContactModal overlay sampling contactsOverlayBackdrop (never separate-window transparent).
+        BackHandler(enabled = showAddDialog) { showAddDialog = false }
+        AnimatedVisibility(
+            visible = showAddDialog,
+            enter = fadeIn(animationSpec = tween(200)),
+            exit = fadeOut(animationSpec = tween(160)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { showAddDialog = false }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                ManualAddContactModal(
+                    backdrop = contactsOverlayBackdrop,
+                    modifier = Modifier.animateEnterExit(
+                        enter = scaleIn(initialScale = 0.94f, animationSpec = tween(220)),
+                        exit = scaleOut(targetScale = 0.95f, animationSpec = tween(160))
+                    ),
+                    onDismiss = { showAddDialog = false },
+                    onSave = { name, phone, address, category, autoSavePhone ->
+                        scope.launch(Dispatchers.IO) {
+                            val newContact = FarmerContact(
+                                name = name,
+                                phone = phone,
+                                address = address,
+                                category = category
+                            )
+                            db.farmerContactDao().insertContact(newContact)
 
-    // Modal to Enter Contact Details Manually
-    if (showAddDialog) {
-        ManualAddContactModal(
-            onDismiss = { showAddDialog = false },
-            onSave = { name, phone, address, category, autoSavePhone ->
-                scope.launch(Dispatchers.IO) {
-                    val newContact = FarmerContact(
-                        name = name,
-                        phone = phone,
-                        address = address,
-                        category = category
-                    )
-                    db.farmerContactDao().insertContact(newContact)
-
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Contact '$name' saved to directory!", Toast.LENGTH_SHORT).show()
-                        if (autoSavePhone) {
-                            saveToSystemPhoneContacts(name, phone, address)
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(context, "Contact '$name' saved to directory!", Toast.LENGTH_SHORT).show()
+                                if (autoSavePhone) {
+                                    saveToSystemPhoneContacts(name, phone, address)
+                                }
+                                showAddDialog = false
+                            }
                         }
-                        showAddDialog = false
+                    }
+                )
+            }
+        }
+
+        // In-window Delete Confirmation overlay sampling contactsOverlayBackdrop (never transparent).
+        var lastDeleteTarget by remember { mutableStateOf<ContactDisplayItem?>(null) }
+        if (contactToDelete != null) {
+            lastDeleteTarget = contactToDelete
+        }
+        BackHandler(enabled = contactToDelete != null) { contactToDelete = null }
+        AnimatedVisibility(
+            visible = contactToDelete != null,
+            enter = fadeIn(animationSpec = tween(180)),
+            exit = fadeOut(animationSpec = tween(150)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            val target = contactToDelete ?: lastDeleteTarget
+            if (target != null) {
+                val deleteModalShape = RoundedCornerShape(28.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { contactToDelete = null }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .animateEnterExit(
+                                enter = scaleIn(initialScale = 0.94f, animationSpec = tween(200)),
+                                exit = scaleOut(targetScale = 0.95f, animationSpec = tween(150))
+                            )
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .widthIn(max = 420.dp)
+                            .clip(deleteModalShape)
+                            .then(
+                                when {
+                                    isMaterialLookContacts -> Modifier
+                                        .material3SoftBlurSurface(
+                                            backdrop = contactsOverlayBackdrop,
+                                            shape = deleteModalShape,
+                                            blurRadius = 26.dp,
+                                            darkAlpha = 0.72f,
+                                            lightAlpha = 0.78f
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                            shape = deleteModalShape
+                                        )
+                                    useRealGlassContacts -> Modifier
+                                        .liquidGlassNav(shape = deleteModalShape, backdrop = contactsOverlayBackdrop)
+                                        .background(
+                                            color = if (isDarkOrAmoled) Color(0xFF0F172A).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.55f),
+                                            shape = deleteModalShape
+                                        )
+                                        .glassEdge(deleteModalShape)
+                                    else -> Modifier
+                                        .background(
+                                            color = if (contactsIsAmoled) Color(0xFF141418) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            shape = deleteModalShape
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                            shape = deleteModalShape
+                                        )
+                                }
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {}
+                            )
+                            .padding(24.dp)
+                            .testTag("delete_contact_modal_card")
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.error.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Delete,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Delete Contact",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 19.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            Text(
+                                text = "Are you sure you want to remove '${target.name}' from your contacts directory?",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = { contactToDelete = null },
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                ) {
+                                    Text(text = "Cancel", fontWeight = FontWeight.SemiBold)
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(
+                                    onClick = {
+                                        val cleanPhone = target.phone.replace(Regex("[^0-9]"), "")
+                                        val key = if (cleanPhone.isNotEmpty()) cleanPhone else target.name.trim().lowercase()
+                                        deletedContactKeys = deletedContactKeys + key
+
+                                        scope.launch(Dispatchers.IO) {
+                                            if (target.id != 0L && !target.isFromCropRecords) {
+                                                db.farmerContactDao().deleteContactById(target.id)
+                                                com.example.data.FirestoreSyncManager().deleteFarmerContact(target.id)
+                                            }
+                                            db.farmerContactDao().deleteContactByPhoneOrName(target.phone, target.name)
+
+                                            val binItem = com.example.data.RecycleBinEntity(
+                                                itemType = "CONTACT",
+                                                title = "Contact: ${target.name}",
+                                                subtitle = "Phone: ${target.phone} • ${target.category}",
+                                                jsonPayload = com.example.data.RecycleBinConverter.contactToJson(
+                                                    com.example.data.FarmerContact(
+                                                        id = target.id,
+                                                        name = target.name,
+                                                        phone = target.phone,
+                                                        address = target.address,
+                                                        category = target.category
+                                                    )
+                                                ),
+                                                deletedAt = System.currentTimeMillis()
+                                            )
+                                            val insertedId = db.recycleBinDao().insert(binItem)
+                                            com.example.data.FirestoreSyncManager().saveRecycleBinItem(binItem.copy(id = insertedId))
+
+                                            withContext(Dispatchers.Main) {
+                                                Toast.makeText(context, "Contact '${target.name}' deleted", Toast.LENGTH_SHORT).show()
+                                                contactToDelete = null
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError
+                                    ),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(text = "Delete", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
             }
-        )
+        }
     }
 
     // Expanded Contact Details Dialog on Tap
@@ -1090,72 +1297,6 @@ fun ContactDirectoryDialog(
                 contactToDelete = contactItem
                 selectedContactForDetails = null
             }
-        )
-    }
-
-    // Delete Confirmation Dialog
-    contactToDelete?.let { target ->
-        MorphAlertDialog(
-            onDismissRequest = { contactToDelete = null },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ThemedIcon(imageVector = Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Delete Contact", fontWeight = FontWeight.Bold)
-                }
-            },
-            text = {
-                Text(text = "Are you sure you want to remove '${target.name}' from your contacts directory?")
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val cleanPhone = target.phone.replace(Regex("[^0-9]"), "")
-                        val key = if (cleanPhone.isNotEmpty()) cleanPhone else target.name.trim().lowercase()
-                        deletedContactKeys = deletedContactKeys + key
-
-                        scope.launch(Dispatchers.IO) {
-                            if (target.id != 0L && !target.isFromCropRecords) {
-                                db.farmerContactDao().deleteContactById(target.id)
-                                com.example.data.FirestoreSyncManager().deleteFarmerContact(target.id)
-                            }
-                            db.farmerContactDao().deleteContactByPhoneOrName(target.phone, target.name)
-
-                            val binItem = com.example.data.RecycleBinEntity(
-                                itemType = "CONTACT",
-                                title = "Contact: ${target.name}",
-                                subtitle = "Phone: ${target.phone} • ${target.category}",
-                                jsonPayload = com.example.data.RecycleBinConverter.contactToJson(
-                                    com.example.data.FarmerContact(
-                                        id = target.id,
-                                        name = target.name,
-                                        phone = target.phone,
-                                        address = target.address,
-                                        category = target.category
-                                    )
-                                ),
-                                deletedAt = System.currentTimeMillis()
-                            )
-                            val insertedId = db.recycleBinDao().insert(binItem)
-                            com.example.data.FirestoreSyncManager().saveRecycleBinItem(binItem.copy(id = insertedId))
-
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(context, "Contact '${target.name}' deleted", Toast.LENGTH_SHORT).show()
-                                contactToDelete = null
-                            }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(text = "Delete", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { contactToDelete = null }) {
-                    Text(text = "Cancel")
-                }
-            },
-            shape = RoundedCornerShape(16.dp)
         )
     }
 }
@@ -1810,7 +1951,9 @@ fun ContactDetailsDialog(
 @Composable
 fun ManualAddContactModal(
     onDismiss: () -> Unit,
-    onSave: (name: String, phone: String, address: String, category: String, autoSavePhone: Boolean) -> Unit
+    onSave: (name: String, phone: String, address: String, category: String, autoSavePhone: Boolean) -> Unit,
+    backdrop: Backdrop? = null,
+    modifier: Modifier = Modifier
 ) {
     val prefix = "+91 "
     var name by remember { mutableStateOf("") }
@@ -1827,40 +1970,126 @@ fun ManualAddContactModal(
     var category by remember { mutableStateOf("Farmer") }
     var autoSavePhoneContacts by remember { mutableStateOf(true) }
     var isSavingContact by remember { mutableStateOf(false) }
-    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    val coroutineScope = rememberCoroutineScope()
 
     val isMaterialLook = MaterialLookPreference.enabled
-    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
-    val fieldColors = if (isMaterialLook) {
-        OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.45f)
-        )
-    } else {
-        OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = (if (isDarkOrAmoled) Color.White else Color.Black).copy(alpha = 0.22f),
-            focusedContainerColor = (if (isDarkOrAmoled) Color.White else Color.Black).copy(alpha = if (isDarkOrAmoled) 0.08f else 0.04f),
-            unfocusedContainerColor = (if (isDarkOrAmoled) Color.White else Color.Black).copy(alpha = if (isDarkOrAmoled) 0.05f else 0.03f)
-        )
-    }
+    val isLiquidGlass = LiquidGlassPreference.enabled
+    val useRealGlass = !isMaterialLook && isLiquidGlass && isGlassSupported() && backdrop != null
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isDark || isAmoled
+    val modalShape = RoundedCornerShape(28.dp)
 
-    MorphAlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ThemedIcon(imageVector = Icons.Default.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "New Contact Details", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            }
+    val fieldContainerFocused = MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+        alpha = if (isDarkOrAmoled) 0.52f else 0.72f
+    )
+    val fieldContainerUnfocused = MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+        alpha = if (isDarkOrAmoled) 0.45f else 0.65f
+    )
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = fieldContainerFocused,
+        unfocusedContainerColor = fieldContainerUnfocused,
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = if (isMaterialLook) {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+        } else {
+            (if (isDarkOrAmoled) Color.White else Color.Black).copy(alpha = if (isDarkOrAmoled) 0.28f else 0.18f)
         },
-        text = {
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+    )
+
+    val phoneDigits = phone.removePrefix("+91").filter { it.isDigit() }
+    val isSaveEnabled = !isSavingContact && name.trim().isNotEmpty() && phoneDigits.isNotEmpty()
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .widthIn(max = 520.dp)
+            .imePadding()
+            .clip(modalShape)
+            .then(
+                when {
+                    isMaterialLook -> Modifier
+                        .material3SoftBlurSurface(
+                            backdrop = backdrop,
+                            shape = modalShape,
+                            blurRadius = 26.dp,
+                            darkAlpha = 0.72f,
+                            lightAlpha = 0.78f
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            shape = modalShape
+                        )
+                    useRealGlass -> Modifier
+                        .liquidGlassNav(shape = modalShape, backdrop = backdrop)
+                        .background(
+                            color = if (isDarkOrAmoled) Color(0xFF0F172A).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.55f),
+                            shape = modalShape
+                        )
+                        .glassEdge(modalShape)
+                    else -> Modifier
+                        .background(
+                            color = if (isAmoled) Color(0xFF141418) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = modalShape
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            shape = modalShape
+                        )
+                }
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
+            .padding(22.dp)
+            .testTag("add_contact_modal_card")
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.PersonAdd,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Text(
+                    text = "New Contact Details",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 19.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
             Column(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .imePadding(),
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -1932,7 +2161,7 @@ fun ManualAddContactModal(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { autoSavePhoneContacts = !autoSavePhoneContacts }
-                        .padding(top = 4.dp)
+                        .padding(vertical = 2.dp)
                 ) {
                     Checkbox(
                         checked = autoSavePhoneContacts,
@@ -1941,49 +2170,64 @@ fun ManualAddContactModal(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Automatically add to device Phone Contacts",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
-        },
-        confirmButton = {
-            val phoneDigits = phone.removePrefix("+91").filter { it.isDigit() }
-            Button(
-                onClick = {
-                    if (name.trim().isNotEmpty() && phoneDigits.isNotEmpty() && !isSavingContact) {
-                        isSavingContact = true
-                        coroutineScope.launch {
-                            try {
-                                onSave(name.trim(), phone.trim(), address.trim(), category.trim(), autoSavePhoneContacts)
-                            } catch (t: Throwable) {
-                                android.util.Log.e("ManualAddContact", "Error saving contact", t)
-                            } finally {
-                                isSavingContact = false
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    modifier = Modifier.testTag("cancel_contact_button")
+                ) {
+                    Text(text = "Cancel", fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Button(
+                    onClick = {
+                        if (isSaveEnabled) {
+                            isSavingContact = true
+                            coroutineScope.launch {
+                                try {
+                                    onSave(name.trim(), phone.trim(), address.trim(), category.trim(), autoSavePhoneContacts)
+                                } catch (t: Throwable) {
+                                    android.util.Log.e("ManualAddContact", "Error saving contact", t)
+                                } finally {
+                                    isSavingContact = false
+                                }
                             }
                         }
+                    },
+                    enabled = isSaveEnabled,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.12f),
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDarkOrAmoled) 0.55f else 0.45f)
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.testTag("save_contact_button")
+                ) {
+                    if (isSavingContact) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text(text = "Save Contact", fontWeight = FontWeight.Bold)
                     }
-                },
-                enabled = !isSavingContact && name.trim().isNotEmpty() && phoneDigits.isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                if (isSavingContact) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(text = "Save Contact", fontWeight = FontWeight.Bold)
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = "Cancel")
-            }
-        },
-        shape = RoundedCornerShape(28.dp)
-    )
+        }
+    }
 }
