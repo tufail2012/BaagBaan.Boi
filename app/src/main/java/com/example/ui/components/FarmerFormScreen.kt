@@ -915,17 +915,17 @@ fun FarmerFormScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .flatSheetBackground(isDark = isDark, isAmoled = isAmoled)
-                .then(
-                    if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                        Modifier.hazeSource(state = segmentedHazeState)
-                    } else Modifier
-                )
         ) {
             CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, hazeState, isDark, flat = true, accent = formAccent, isAmoled = isAmoled)) {
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                            Modifier.hazeSource(state = segmentedHazeState)
+                        } else Modifier
+                    )
                     .scrollGlassSource()
                     .imePadding(),
                 contentPadding = PaddingValues(

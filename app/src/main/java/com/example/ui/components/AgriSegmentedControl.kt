@@ -168,12 +168,14 @@ fun LiquidGlassSegmentedSwitcher(
                             .hazeEffect(
                                 state = hazeState,
                                 style = HazeStyle(
-                                    backgroundColor = Color.Transparent,
-                                    blurRadius = 18.dp,
+                                    backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                        alpha = if (isDark || isAmoled) 0.68f else 0.76f
+                                    ),
+                                    blurRadius = 20.dp,
                                     tints = listOf(
                                         HazeTint(
                                             MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                                alpha = if (isDark || isAmoled) 0.55f else 0.62f
+                                                alpha = if (isDark || isAmoled) 0.58f else 0.65f
                                             )
                                         )
                                     ),
@@ -243,7 +245,7 @@ fun LiquidGlassSegmentedSwitcher(
                                 .clip(itemShape)
                                 .background(
                                     MaterialTheme.colorScheme.secondaryContainer.copy(
-                                        alpha = if (isDark || isAmoled) 0.78f else 0.85f
+                                        alpha = if (isDark || isAmoled) 0.82f else 0.88f
                                     ),
                                     itemShape
                                 )
@@ -300,7 +302,7 @@ fun Modifier.bubblyGlassCapsuleIndicator(
             .clip(shape)
             .background(
                 MaterialTheme.colorScheme.secondaryContainer.copy(
-                    alpha = if (isDarkOrAmoled) 0.78f else 0.85f
+                    alpha = if (isDarkOrAmoled) 0.82f else 0.88f
                 ),
                 shape
             )

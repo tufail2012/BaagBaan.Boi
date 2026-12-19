@@ -834,7 +834,11 @@ fun AgriCropMainScreen(
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .layerBackdrop(recordsBackdrop)
+                                                .then(
+                                                    if (!com.example.ui.theme.MaterialLookPreference.enabled) {
+                                                        Modifier.layerBackdrop(recordsBackdrop)
+                                                    } else Modifier
+                                                )
                                                 .hazeSource(state = backgroundHazeState)
                                         ) {
                                             // Ambient background canvas: provides rich texture, ambient lighting, and depth

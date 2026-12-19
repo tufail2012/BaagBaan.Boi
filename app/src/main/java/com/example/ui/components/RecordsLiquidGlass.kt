@@ -136,31 +136,40 @@ fun Modifier.material3SoftBlurCard(
     val isDarkOrAmoled = isDark || isAmoled
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-        alpha = if (isDarkOrAmoled) 0.35f else 0.45f
+        alpha = if (isDarkOrAmoled) 0.38f else 0.48f
     )
     return this
         .clip(shape)
         .then(
             if (hazeState != null && supportsBlur) {
-                Modifier.hazeEffect(
-                    state = hazeState,
-                    style = HazeStyle(
-                        backgroundColor = Color.Transparent,
-                        blurRadius = 20.dp,
-                        tints = listOf(
-                            HazeTint(
-                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                    alpha = if (isDarkOrAmoled) 0.58f else 0.66f
+                Modifier
+                    .hazeEffect(
+                        state = hazeState,
+                        style = HazeStyle(
+                            backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                alpha = if (isDarkOrAmoled) 0.70f else 0.78f
+                            ),
+                            blurRadius = 22.dp,
+                            tints = listOf(
+                                HazeTint(
+                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                        alpha = if (isDarkOrAmoled) 0.58f else 0.66f
+                                    )
                                 )
-                            )
-                        ),
-                        noiseFactor = 0.02f
+                            ),
+                            noiseFactor = 0.02f
+                        )
                     )
-                )
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                            alpha = if (isDarkOrAmoled) 0.48f else 0.56f
+                        ),
+                        shape = shape
+                    )
             } else {
                 Modifier.background(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                        alpha = if (isDarkOrAmoled) 0.72f else 0.78f
+                        alpha = if (isDarkOrAmoled) 0.78f else 0.84f
                     ),
                     shape = shape
                 )

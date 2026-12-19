@@ -68,6 +68,8 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.LocalLiquidGlassConfig
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -150,11 +152,16 @@ fun AgriBottomNav(
     val n = navItems.size
 
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
+    val isDark = isAppInDarkMode()
     val config = LocalLiquidGlassConfig.current
     val contentColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurface else glassContentColor()
     val selectedTabColor = if (isMaterialLook) MaterialTheme.colorScheme.onSecondaryContainer else (accentColor ?: MaterialTheme.colorScheme.primary)
     val unselectedColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else contentColor.copy(alpha = 0.65f)
-    val indicatorColor = if (isMaterialLook) MaterialTheme.colorScheme.secondaryContainer else config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
+    val indicatorColor = if (isMaterialLook) {
+        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.80f else 0.88f)
+    } else {
+        config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
+    }
 
     val navGlassEnabled = config.navBarGlassEnabled && !isMaterialLook
     val useGlass = navGlassEnabled && glassBackdrop != null && isGlassSupported()
@@ -233,9 +240,40 @@ fun AgriBottomNav(
                     .clip(pillShape)
                     .then(
                         if (isMaterialLook) {
-                            Modifier
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, pillShape)
-                                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), pillShape)
+                            val supportsBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                            val navBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+                                alpha = if (isDark) 0.35f else 0.45f
+                            )
+                            if (supportsBlur) {
+                                Modifier
+                                    .hazeEffect(
+                                        state = hazeState,
+                                        style = HazeStyle(
+                                            backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                                alpha = if (isDark) 0.68f else 0.76f
+                                            ),
+                                            blurRadius = 20.dp,
+                                            tints = listOf(
+                                                HazeTint(
+                                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                                        alpha = if (isDark) 0.58f else 0.65f
+                                                    )
+                                                )
+                                            ),
+                                            noiseFactor = 0.02f
+                                        )
+                                    )
+                                    .border(0.75.dp, navBorderColor, pillShape)
+                            } else {
+                                Modifier
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                            alpha = if (isDark) 0.72f else 0.78f
+                                        ),
+                                        pillShape
+                                    )
+                                    .border(0.75.dp, navBorderColor, pillShape)
+                            }
                         } else if (!navGlassEnabled) {
                             Modifier
                                 .background(container.copy(alpha = 0.92f), pillShape)

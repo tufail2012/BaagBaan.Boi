@@ -926,17 +926,17 @@ fun GardenPlanningFormTab(
         modifier = Modifier
             .fillMaxSize()
             .flatSheetBackground(isDark = isDark, isAmoled = isAmoled)
-            .then(
-                if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                    Modifier.hazeSource(state = segmentedHazeState)
-                } else Modifier
-            )
     ) {
         CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, effectiveHaze, isDark, flat = true, accent = gardenAccent, isAmoled = isAmoled)) {
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                        Modifier.hazeSource(state = segmentedHazeState)
+                    } else Modifier
+                )
                 .scrollGlassSource()
                 .imePadding(),
             contentPadding = PaddingValues(
@@ -2518,11 +2518,6 @@ fun GardenPlanningRecordsTab(
                             Modifier.hazeSource(state = effectiveHazeState)
                         } else Modifier
                     )
-                    .then(
-                        if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                            Modifier.hazeSource(state = segmentedHazeState)
-                        } else Modifier
-                    )
             ) {
                 LazyColumn(
                     state = lazyListState,
@@ -2531,6 +2526,11 @@ fun GardenPlanningRecordsTab(
                         .then(
                             if (contentBackdrop != null) {
                                 Modifier.layerBackdrop(contentBackdrop)
+                            } else Modifier
+                        )
+                        .then(
+                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                Modifier.hazeSource(state = segmentedHazeState)
                             } else Modifier
                         )
                         .scrollGlassSource()
