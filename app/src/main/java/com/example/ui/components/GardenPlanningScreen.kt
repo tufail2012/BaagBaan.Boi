@@ -3683,7 +3683,9 @@ fun GardenBookingRecordDetailDialog(
     )
 
     val gardenScrollState = rememberScrollState()
-    val scrollUnderTop = rememberScrollUnderHeaderTopPadding(extraPadding = 96.dp)
+    var headerHeightPx by remember { mutableStateOf(0) }
+    val headerHeightDp = with(LocalDensity.current) { headerHeightPx.toDp() }
+    val scrollUnderTop = rememberScrollUnderHeaderTopPadding() + headerHeightDp + 12.dp
 
     CompositionLocalProvider(
         LocalAppGlassHazeState provides detailHazeState,
@@ -4427,44 +4429,56 @@ fun GardenBookingRecordDetailDialog(
                 Spacer(modifier = Modifier.height(32.dp))
                 }
                 }
-                TopHeaderScrollScrim(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    scrollOffset = gardenScrollState.value.toFloat(),
-                    hazeState = detailHazeState,
-                    isDark = isDark,
-                    isAmoled = isAppInAmoledMode(),
-                    blurOnly = true
-                )
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = rememberScrollUnderHeaderTopPadding())
                 ) {
-                    // Top Drag Indicator Handle (44px width)
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp, bottom = 4.dp),
-                        contentAlignment = Alignment.Center
+                            .onSizeChanged { headerHeightPx = it.height }
                     ) {
+                        // Top Drag Indicator Handle (44px width)
                         Box(
                             modifier = Modifier
-                                .size(width = 44.dp, height = 5.dp)
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 44.dp, height = 5.dp)
+                                    .background(
+                                        color = if (isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
+                                        shape = RoundedCornerShape(percent = 50)
+                                    )
+                            )
+                        }
+
+                        // 1. Header Bar: Serial No. Pill on Left | Edit, Delete, Close Icons on Right
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(percent = 50))
+                                .hazeEffect(
+                                    state = detailHazeState,
+                                    style = HazeStyle(
+                                        backgroundColor = Color.Transparent,
+                                        blurRadius = 16.dp,
+                                        tints = emptyList(),
+                                        noiseFactor = 0.04f
+                                    )
+                                )
                                 .background(
-                                    color = if (isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
+                                    color = if (isDark) Color(0xFF16141D).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f),
                                     shape = RoundedCornerShape(percent = 50)
                                 )
-                        )
-                    }
-
-                    // 1. Header Bar: Serial No. Pill on Left | Edit, Delete, Close Icons on Right
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -4542,6 +4556,7 @@ fun GardenBookingRecordDetailDialog(
                                 )
                             }
                         }
+                    }
                     }
                 }
                 }

@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -108,6 +107,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
 import com.kyant.backdrop.Backdrop
@@ -133,6 +133,8 @@ import androidx.compose.runtime.SideEffect
 import android.graphics.drawable.ColorDrawable
 import android.view.ViewGroup
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.roundToInt
 import com.example.ui.theme.getSectionAccentColor
@@ -360,7 +362,9 @@ fun BookingRecordDetailDialog(
     )
 
     val scrollState = rememberScrollState()
-    val scrollUnderTop = rememberScrollUnderHeaderTopPadding(extraPadding = 96.dp)
+    var headerHeightPx by remember { mutableStateOf(0) }
+    val headerHeightDp = with(LocalDensity.current) { headerHeightPx.toDp() }
+    val scrollUnderTop = rememberScrollUnderHeaderTopPadding() + headerHeightDp + 12.dp
 
     CompositionLocalProvider(
         LocalAppGlassHazeState provides detailHazeState,
@@ -1383,46 +1387,56 @@ fun BookingRecordDetailDialog(
                 Spacer(modifier = Modifier.height(32.dp))
                 }
                 }
-                TopHeaderScrollScrim(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    scrollOffset = scrollState.value.toFloat(),
-                    hazeState = detailHazeState,
-                    isDark = isDark,
-                    isAmoled = isAppInAmoledMode(),
-                    blurOnly = true
-                )
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = rememberScrollUnderHeaderTopPadding())
                 ) {
-                    // Top Drag Indicator Handle (44px width)
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp, bottom = 4.dp),
-                        contentAlignment = Alignment.Center
+                            .onSizeChanged { headerHeightPx = it.height }
                     ) {
+                        // Top Drag Indicator Handle (44px width)
                         Box(
                             modifier = Modifier
-                                .size(width = 44.dp, height = 5.dp)
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 44.dp, height = 5.dp)
+                                    .background(
+                                        color = if (isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
+                                        shape = RoundedCornerShape(percent = 50)
+                                    )
+                            )
+                        }
+
+                        // Header Bar: Serial No. Pill on Left | Edit, Delete, Close Icons on Right
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(percent = 50))
+                                .hazeEffect(
+                                    state = detailHazeState,
+                                    style = HazeStyle(
+                                        backgroundColor = Color.Transparent,
+                                        blurRadius = 16.dp,
+                                        tints = emptyList(),
+                                        noiseFactor = 0.04f
+                                    )
+                                )
                                 .background(
-                                    color = if (isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
+                                    color = if (isDark) Color(0xFF16141D).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f),
                                     shape = RoundedCornerShape(percent = 50)
                                 )
-                        )
-                    }
-
-                    // Header Bar: Serial No. Pill on Left | Edit, Delete, Close Icons on Right
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1514,6 +1528,7 @@ fun BookingRecordDetailDialog(
                                 )
                             }
                         }
+                    }
                     }
                 }
                 }
