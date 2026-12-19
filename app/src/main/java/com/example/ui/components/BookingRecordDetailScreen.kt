@@ -238,37 +238,48 @@ fun Modifier.bookingDetailLiquidGlass(
     backdrop: Backdrop?,
     shape: Shape = RoundedCornerShape(24.dp)
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled) {
-        return this
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shape)
-    }
-    if (backdrop == null || !isGlassSupported()) {
-        val isDark = isAppInDarkMode()
-        val fallbackBg = if (isDark) Color(0xFF1E293B).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.70f)
-        val fallbackBorder = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.60f)
-        return this
-            .clip(shape)
-            .background(fallbackBg)
-            .border(0.8.dp, fallbackBorder, shape)
-    }
-
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
+    val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    val rimBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.55f),
-            Color.White.copy(alpha = if (isDark || isAmoled) 0.10f else 0.22f),
-            Color.White.copy(alpha = if (isDark || isAmoled) 0.03f else 0.08f)
-        )
-    )
-    val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(24.dp)
 
+    if (isMaterialLook) {
+        return this.material3SoftBlurCard(
+            backdrop = backdrop,
+            shape = shape
+        )
+    }
+
+    if (isLiquidGlass && backdrop != null && isGlassSupported()) {
+        val rimBrush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.55f),
+                Color.White.copy(alpha = if (isDark || isAmoled) 0.10f else 0.22f),
+                Color.White.copy(alpha = if (isDark || isAmoled) 0.03f else 0.08f)
+            )
+        )
+        val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(24.dp)
+
+        return this
+            .clip(shape)
+            .liquidGlassNav(shape = cornerShape, backdrop = backdrop)
+            .border(0.8.dp, rimBrush, shape)
+    }
+
+    val fallbackBg = when {
+        isAmoled -> Color(0xFF121215).copy(alpha = 0.78f)
+        isDark -> Color(0xFF1E293B).copy(alpha = 0.70f)
+        else -> Color.White.copy(alpha = 0.72f)
+    }
+    val fallbackBorder = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        Color.Black.copy(alpha = 0.10f)
+    }
     return this
         .clip(shape)
-        .liquidGlassNav(shape = cornerShape, backdrop = backdrop)
-        .border(0.8.dp, rimBrush, shape)
+        .background(fallbackBg, shape)
+        .border(0.75.dp, fallbackBorder, shape)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -365,8 +376,16 @@ fun BookingRecordDetailDialog(
     )
 
     val isMaterialLookDialog = com.example.ui.theme.MaterialLookPreference.enabled
-    val useRealGlassHeader = !isMaterialLookDialog && isGlassSupported()
+    val useRealGlassHeader = !isMaterialLookDialog && com.example.ui.theme.LiquidGlassPreference.enabled && isGlassSupported()
     val sheetColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val detailAmbientPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(sheetColor) {
+            {
+                drawRect(sheetColor)
+                drawContent()
+            }
+        }
+    val detailAmbientBackdrop = rememberLayerBackdrop(onDraw = detailAmbientPaintBackdrop)
 
     val scrollState = rememberScrollState()
     var headerHeightPx by remember { mutableStateOf(0) }
@@ -397,49 +416,18 @@ fun BookingRecordDetailDialog(
                         .navGlassLayerBackdrop(detailGlassBackdrop)
                         .hazeSource(state = detailHazeState)
                 ) {
-                    PremiumGlassAmbientBackdrop(
-                        accentColor = sectionAccentColor,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    // Dedicated backdrop capture layer for fallback when no external backdrop is passed
-                    if (backdrop == null && effectiveBackdrop is LayerBackdrop) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .layerBackdrop(effectiveBackdrop)
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            sectionAccentColor.copy(alpha = if (isDark) 0.20f else 0.14f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(size.width * 0.85f, size.height * 0.18f),
-                                        radius = size.width * 0.70f
-                                    )
-                                )
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            sectionAccentColor.copy(alpha = if (isDark) 0.16f else 0.10f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(size.width * 0.15f, size.height * 0.55f),
-                                        radius = size.width * 0.75f
-                                    )
-                                )
-                            }
-
-                            if (record.isCancelled) {
-                                CancelledWatermark(isDark = isDark)
-                            } else if (record.isReceived) {
-                                ReceivedWatermark(isDark = isDark)
-                            }
-                        }
-                    } else {
+                    // Dedicated background sibling captured into detailAmbientBackdrop for in-page cards.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(detailAmbientBackdrop)
+                    ) {
+                        PremiumGlassAmbientBackdrop(
+                            accentColor = sectionAccentColor,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            modifier = Modifier.fillMaxSize()
+                        )
                         if (record.isCancelled) {
                             CancelledWatermark(isDark = isDark)
                         } else if (record.isReceived) {
@@ -463,7 +451,7 @@ fun BookingRecordDetailDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
-                            backdrop = effectiveBackdrop,
+                            backdrop = detailAmbientBackdrop,
                             shape = RoundedCornerShape(24.dp)
                         )
                 ) {
@@ -605,7 +593,7 @@ fun BookingRecordDetailDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
-                            backdrop = effectiveBackdrop,
+                            backdrop = detailAmbientBackdrop,
                             shape = RoundedCornerShape(24.dp)
                         )
                 ) {
@@ -687,7 +675,7 @@ fun BookingRecordDetailDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .bookingDetailLiquidGlass(
-                                        backdrop = effectiveBackdrop,
+                                        backdrop = detailAmbientBackdrop,
                                         shape = RoundedCornerShape(12.dp)
                                     )
                                     .padding(vertical = 2.dp)
@@ -799,7 +787,7 @@ fun BookingRecordDetailDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
-                            backdrop = effectiveBackdrop,
+                            backdrop = detailAmbientBackdrop,
                             shape = RoundedCornerShape(24.dp)
                         )
                 ) {
@@ -861,7 +849,7 @@ fun BookingRecordDetailDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .bookingDetailLiquidGlass(
-                                    backdrop = effectiveBackdrop,
+                                    backdrop = detailAmbientBackdrop,
                                     shape = RoundedCornerShape(12.dp)
                                 )
                         ) {
@@ -1068,7 +1056,7 @@ fun BookingRecordDetailDialog(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .bookingDetailLiquidGlass(
-                                                backdrop = effectiveBackdrop,
+                                                backdrop = detailAmbientBackdrop,
                                                 shape = RoundedCornerShape(12.dp)
                                             )
                                     ) {
@@ -1147,7 +1135,7 @@ fun BookingRecordDetailDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
-                            backdrop = effectiveBackdrop,
+                            backdrop = detailAmbientBackdrop,
                             shape = RoundedCornerShape(24.dp)
                         )
                 ) {
@@ -1200,185 +1188,219 @@ fun BookingRecordDetailDialog(
                             onSelectTemplate = { selectedTemplate = it },
                             generatedMessage = generatedRecordMsg,
                             isDark = isDark,
+                            backdrop = detailAmbientBackdrop,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )
 
-                        // Button 1: Preview & Send Digital Receipt Image
-                        Button(
-                            onClick = {
-                                val isRootstockRec = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
-                                        record.serviceType.contains("Rootstock", ignoreCase = true) ||
-                                        record.serviceType.equals("Imported Rootstocks", ignoreCase = true) ||
-                                        record.serviceType.equals("Imported Rootstock", ignoreCase = true)
-
-                                val extDiameter = Regex("Root Diameter:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
-                                val extScion = Regex("Scion:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
-                                val extRootstock = if (record.rootstock.isNotBlank()) record.rootstock else (Regex("Rootstock:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: "")
-
-                                val actualRs = if (isRootstockRec) extRootstock.ifBlank { "M9-T337" } else extRootstock
-                                val actualDiam = extDiameter.ifBlank { "9 to 12 mm" }
-                                val actualScion = extScion.ifBlank { record.plantVariety.ifBlank { "" } }
-
-                                val rData = ReceiptData(
-                                    serialNumber = record.serialNumber,
-                                    bookingDate = record.bookingDate.ifBlank { todayStr },
-                                    farmerName = record.farmerName,
-                                    contactNumber = record.contactNumber,
-                                    address = record.farmerAddress,
-                                    orchardLocation = record.location,
-                                    serviceCategory = if (isRootstockRec) "Imported Rootstocks" else record.serviceType,
-                                    plantVariety = if (isRootstockRec) actualScion else record.plantVariety,
-                                    quantity = "${record.quantity}",
-                                    totalAmount = totalRecordValue,
-                                    amountPaid = totalPaidSoFar,
-                                    remainingBalance = remainingBalance,
-                                    paymentStatus = record.paymentStatus,
-                                    expectedDelivery = record.expectedDelivery.ifBlank { "Not set" },
-                                    rootstock = actualRs,
-                                    feathers = record.feathers,
-                                    rootDiameter = actualDiam,
-                                    scionVariety = actualScion,
-                                    recordType = "croprecord",
-                                    recordId = record.id,
-                                    varietyLinesJson = record.varietyLinesJson
+                        // Unified Actions Card
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .bookingDetailLiquidGlass(
+                                    backdrop = detailAmbientBackdrop,
+                                    shape = RoundedCornerShape(24.dp)
                                 )
-                                val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
-                                receiptPreviewBitmap = bmp
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(26.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (isDark) Color(0xFF334155) else Color(0xFF1E293B))
                         ) {
-                            ThemedIcon(imageVector = Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Preview & Send Digital Receipt Image", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-                        }
-
-                        // Button 2: Send WhatsApp Confirmation
-                        Button(
-                            onClick = {
-                                showWhatsAppConfirm = true
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(26.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (isDark) Color(0xFF16A34A) else Color(0xFF22C55E))
-                        ) {
-                            ThemedIcon(imageVector = Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Send WhatsApp Confirmation", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-                        }
-
-                        // Button 3: Send SMS Confirmation
-                        Button(
-                            onClick = {
-                                showSmsConfirm = true
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(26.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (isDark) Color(0xFF15803D) else Color(0xFF16A34A))
-                        ) {
-                            ThemedIcon(imageVector = Icons.Default.Message, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Send SMS Confirmation", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-                        }
-
-                        // Button 4: Send Tracking Details on WhatsApp
-                        OutlinedButton(
-                            onClick = {
-                                showTrackingWaConfirm = true
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            shape = RoundedCornerShape(26.dp),
-                            border = BorderStroke(1.5.dp, if (isDark) Color(0xFF4ADE80) else Color(0xFF22C55E)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = if (isDark) Color(0xFF4ADE80) else Color(0xFF22C55E))
-                        ) {
-                            ThemedIcon(imageVector = Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Send Tracking Details on WhatsApp", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
-
-                        // Actions: Received & Cancel Booking (Visible only when booking is not cancelled and not received)
-                        if (!record.isCancelled && !record.isReceived) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                // Button: Received
-                                OutlinedButton(
+                                Text(
+                                    text = "ACTIONS",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
+                                )
+
+                                // Button 1: Preview & Send Digital Receipt Image
+                                Button(
                                     onClick = {
-                                        showReceivedConfirm = true
+                                        val isRootstockRec = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
+                                                record.serviceType.contains("Rootstock", ignoreCase = true) ||
+                                                record.serviceType.equals("Imported Rootstocks", ignoreCase = true) ||
+                                                record.serviceType.equals("Imported Rootstock", ignoreCase = true)
+
+                                        val extDiameter = Regex("Root Diameter:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
+                                        val extScion = Regex("Scion:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
+                                        val extRootstock = if (record.rootstock.isNotBlank()) record.rootstock else (Regex("Rootstock:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: "")
+
+                                        val actualRs = if (isRootstockRec) extRootstock.ifBlank { "M9-T337" } else extRootstock
+                                        val actualDiam = extDiameter.ifBlank { "9 to 12 mm" }
+                                        val actualScion = extScion.ifBlank { record.plantVariety.ifBlank { "" } }
+
+                                        val rData = ReceiptData(
+                                            serialNumber = record.serialNumber,
+                                            bookingDate = record.bookingDate.ifBlank { todayStr },
+                                            farmerName = record.farmerName,
+                                            contactNumber = record.contactNumber,
+                                            address = record.farmerAddress,
+                                            orchardLocation = record.location,
+                                            serviceCategory = if (isRootstockRec) "Imported Rootstocks" else record.serviceType,
+                                            plantVariety = if (isRootstockRec) actualScion else record.plantVariety,
+                                            quantity = "${record.quantity}",
+                                            totalAmount = totalRecordValue,
+                                            amountPaid = totalPaidSoFar,
+                                            remainingBalance = remainingBalance,
+                                            paymentStatus = record.paymentStatus,
+                                            expectedDelivery = record.expectedDelivery.ifBlank { "Not set" },
+                                            rootstock = actualRs,
+                                            feathers = record.feathers,
+                                            rootDiameter = actualDiam,
+                                            scionVariety = actualScion,
+                                            recordType = "croprecord",
+                                            recordId = record.id,
+                                            varietyLinesJson = record.varietyLinesJson
+                                        )
+                                        val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
+                                        receiptPreviewBitmap = bmp
                                     },
-                                    enabled = !isCancelling && !isMarkingReceived,
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .height(52.dp)
-                                        .testTag("received_booking_button"),
+                                        .fillMaxWidth()
+                                        .height(52.dp),
                                     shape = RoundedCornerShape(26.dp),
-                                    border = BorderStroke(1.5.dp, if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
-                                    )
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (isDark) Color(0xFF334155) else Color(0xFF1E293B))
                                 ) {
-                                    if (isMarkingReceived) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(20.dp),
-                                            color = if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A),
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Saving...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    } else {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Received", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    }
+                                    ThemedIcon(imageVector = Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Preview & Send Digital Receipt Image", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                                 }
 
-                                // Button: Cancel Booking
+                                // Button 2: Send WhatsApp Confirmation
+                                Button(
+                                    onClick = {
+                                        showWhatsAppConfirm = true
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(26.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (isDark) Color(0xFF16A34A) else Color(0xFF22C55E))
+                                ) {
+                                    ThemedIcon(imageVector = Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Send WhatsApp Confirmation", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                                }
+
+                                // Button 3: Send SMS Confirmation
+                                Button(
+                                    onClick = {
+                                        showSmsConfirm = true
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(26.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (isDark) Color(0xFF15803D) else Color(0xFF16A34A))
+                                ) {
+                                    ThemedIcon(imageVector = Icons.Default.Message, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color.White)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Send SMS Confirmation", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                                }
+
+                                // Button 4: Send Tracking Details on WhatsApp
+                                val trackingColor = if (isDark) Color(0xFF4ADE80) else Color(0xFF22C55E)
                                 OutlinedButton(
                                     onClick = {
-                                        showCancelConfirm = true
+                                        showTrackingWaConfirm = true
                                     },
-                                    enabled = !isCancelling && !isMarkingReceived,
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .height(52.dp)
-                                        .testTag("cancel_booking_button"),
+                                        .fillMaxWidth()
+                                        .height(52.dp),
                                     shape = RoundedCornerShape(26.dp),
-                                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
+                                    border = BorderStroke(1.5.dp, trackingColor),
                                     colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.error
+                                        containerColor = trackingColor.copy(alpha = 0.14f),
+                                        contentColor = trackingColor
                                     )
                                 ) {
-                                    if (isCancelling) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(20.dp),
-                                            color = MaterialTheme.colorScheme.error,
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Cancelling...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    } else {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Cancel,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Cancel Booking", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    ThemedIcon(imageVector = Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Send Tracking Details on WhatsApp", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+
+                                // Actions: Received & Cancel Booking (Visible only when booking is not cancelled and not received)
+                                if (!record.isCancelled && !record.isReceived) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        // Button: Received
+                                        val receivedColor = if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
+                                        OutlinedButton(
+                                            onClick = {
+                                                showReceivedConfirm = true
+                                            },
+                                            enabled = !isCancelling && !isMarkingReceived,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(52.dp)
+                                                .testTag("received_booking_button"),
+                                            shape = RoundedCornerShape(26.dp),
+                                            border = BorderStroke(1.5.dp, receivedColor),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = receivedColor.copy(alpha = 0.14f),
+                                                contentColor = receivedColor
+                                            )
+                                        ) {
+                                            if (isMarkingReceived) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(20.dp),
+                                                    color = receivedColor,
+                                                    strokeWidth = 2.dp
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Saving...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            } else {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.CheckCircle,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Received", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            }
+                                        }
+
+                                        // Button: Cancel Booking
+                                        OutlinedButton(
+                                            onClick = {
+                                                showCancelConfirm = true
+                                            },
+                                            enabled = !isCancelling && !isMarkingReceived,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(52.dp)
+                                                .testTag("cancel_booking_button"),
+                                            shape = RoundedCornerShape(26.dp),
+                                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
+                                            colors = ButtonDefaults.outlinedButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                                                contentColor = MaterialTheme.colorScheme.error
+                                            )
+                                        ) {
+                                            if (isCancelling) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(20.dp),
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    strokeWidth = 2.dp
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Cancelling...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            } else {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.Cancel,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Cancel Booking", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1413,35 +1435,37 @@ fun BookingRecordDetailDialog(
                             .onSizeChanged { headerHeightPx = it.height }
                     ) {
                         // Header Bar: Serial No. Pill on Left | Edit, Delete, Close Icons on Right
+                        val headerShape = RoundedCornerShape(percent = 50)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(headerShape)
                                 .then(
-                                    if (useRealGlassHeader) {
-                                        Modifier.recordsLiquidGlass(
-                                            backdrop = detailKyantBackdrop,
-                                            shape = RoundedCornerShape(percent = 50)
+                                    when {
+                                        isMaterialLookDialog -> Modifier.material3SoftBlurSurface(
+                                            backdrop = detailPopupKyantBackdrop,
+                                            shape = headerShape,
+                                            blurRadius = 22.dp,
+                                            darkAlpha = 0.64f,
+                                            lightAlpha = 0.72f
                                         )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(percent = 50))
-                                            .hazeEffect(
-                                                state = detailHazeState,
-                                                style = HazeStyle(
-                                                    backgroundColor = Color.Transparent,
-                                                    blurRadius = 20.dp,
-                                                    tints = listOf(HazeTint(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f))),
-                                                    noiseFactor = 0.04f
-                                                )
+                                        useRealGlassHeader -> Modifier
+                                            .liquidGlassNav(
+                                                shape = headerShape,
+                                                backdrop = detailPopupKyantBackdrop
                                             )
+                                            .glassEdge(headerShape)
+                                        else -> Modifier
                                             .background(
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
-                                                shape = RoundedCornerShape(percent = 50)
+                                                color = (if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
+                                                    .copy(alpha = if (isDark || isAmoled) 0.78f else 0.80f),
+                                                shape = headerShape
                                             )
                                             .border(
-                                                width = 0.5.dp,
-                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                                shape = RoundedCornerShape(percent = 50)
+                                                width = 0.75.dp,
+                                                color = (if (isDark || isAmoled) Color.White else Color.Black)
+                                                    .copy(alpha = if (isDark || isAmoled) 0.16f else 0.10f),
+                                                shape = headerShape
                                             )
                                     }
                                 )

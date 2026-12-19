@@ -43,6 +43,8 @@ import com.example.ui.components.GLASS_EDGE_WIDTH
 import com.example.ui.components.MorphPopupMenu
 import com.example.ui.components.isGlassSupported
 import com.example.ui.components.liquidGlassNav
+import com.example.ui.components.material3SoftBlurCard
+import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
@@ -138,50 +140,56 @@ fun MessagePreviewComponent(
     val pillShape = RoundedCornerShape(24.dp)
     val cardShape = RoundedCornerShape(16.dp)
     val isMaterialLook = MaterialLookPreference.enabled
+    val useRealGlass = !isMaterialLook && LiquidGlassPreference.enabled && backdrop != null && isGlassSupported()
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = if (isDark) 4.dp else 2.dp,
-                shape = cardShape,
-                ambientColor = if (isDark) Color.Black else Color(0x20000000),
-                spotColor = if (isDark) Color.Black else Color(0x30000000)
+            .then(
+                if (!isMaterialLook && !useRealGlass) {
+                    Modifier.shadow(
+                        elevation = if (isDark) 4.dp else 2.dp,
+                        shape = cardShape,
+                        ambientColor = if (isDark) Color.Black else Color(0x20000000),
+                        spotColor = if (isDark) Color.Black else Color(0x30000000)
+                    )
+                } else Modifier
             )
             .clip(cardShape)
-            .liquidGlassNav(shape = cardShape, backdrop = backdrop)
             .then(
-                if (isMaterialLook) {
-                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                } else if (backdrop == null || !isGlassSupported()) {
-                    if (hazeState != null) {
-                        Modifier.hazeEffect(
+                when {
+                    isMaterialLook -> Modifier.material3SoftBlurCard(
+                        backdrop = backdrop,
+                        shape = cardShape
+                    )
+                    useRealGlass -> Modifier
+                        .liquidGlassNav(shape = cardShape, backdrop = backdrop)
+                        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, cardShape)
+                    hazeState != null -> Modifier
+                        .hazeEffect(
                             state = hazeState,
                             style = HazeMaterials.ultraThin(
                                 if (isDark) Color(0xFF1C1D22) else Color(0xFFF8F9FA)
                             )
                         )
-                    } else {
-                        Modifier.background(
-                            if (isDark) Color(0xFF1C1D22).copy(alpha = 0.55f) else Color(0xFFF8F9FA).copy(alpha = 0.70f)
+                        .border(
+                            width = 1.dp,
+                            brush = SolidColor(if (isDark) Color(0xFF333540) else Color(0xFFE2E8F0)),
+                            shape = cardShape
                         )
-                    }
-                } else {
-                    Modifier
+                    else -> Modifier
+                        .background(
+                            if (isDark) Color(0xFF1C1D22).copy(alpha = 0.62f) else Color(0xFFF8F9FA).copy(alpha = 0.72f),
+                            cardShape
+                        )
+                        .border(
+                            width = 0.75.dp,
+                            brush = SolidColor(
+                                if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+                            ),
+                            shape = cardShape
+                        )
                 }
-            )
-            .border(
-                width = if (isMaterialLook) 0.5.dp else if (backdrop != null && isGlassSupported()) GLASS_EDGE_WIDTH else 1.dp,
-                brush = if (isMaterialLook) {
-                    SolidColor(MaterialTheme.colorScheme.outlineVariant)
-                } else if (backdrop != null && isGlassSupported()) {
-                    GLASS_EDGE_COLOR
-                } else {
-                    SolidColor(
-                        if (isDark) Color(0xFF333540) else Color(0xFFE2E8F0)
-                    )
-                },
-                shape = cardShape
             )
             .testTag("message_preview_collapsible_card"),
         shape = cardShape,
