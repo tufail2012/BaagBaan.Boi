@@ -4,11 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -22,6 +30,7 @@ import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.recordsLiquidGlass
 import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -127,6 +136,231 @@ fun Modifier.attendanceHeaderPillSurface(
             accentColor = accentColor,
             isDark = isDark
         )
+    }
+}
+
+@Composable
+fun Modifier.attendanceButtonSurface(
+    backdrop: LayerBackdrop?,
+    shape: Shape = RoundedCornerShape(16.dp),
+    isSelected: Boolean = false,
+    accentColor: Color? = null,
+    isPrimary: Boolean = false
+): Modifier {
+    val isDark = isAppInDarkMode() || isAppInAmoledMode()
+    val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(16.dp)
+    val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
+
+    return if (MaterialLookPreference.enabled) {
+        when {
+            isPrimary -> this
+                .material3SoftBlurSurface(
+                    backdrop = backdrop,
+                    shape = cornerShape,
+                    blurRadius = 16.dp,
+                    darkAlpha = 0.22f,
+                    lightAlpha = 0.24f
+                )
+                .background(
+                    resolvedAccent.copy(alpha = if (isDark) 0.80f else 0.88f),
+                    cornerShape
+                )
+                .border(
+                    BorderStroke(0.75.dp, Color.White.copy(alpha = if (isDark) 0.28f else 0.38f)),
+                    cornerShape
+                )
+            isSelected -> this
+                .material3SoftBlurSurface(
+                    backdrop = backdrop,
+                    shape = cornerShape,
+                    blurRadius = 18.dp,
+                    darkAlpha = 0.28f,
+                    lightAlpha = 0.32f
+                )
+                .background(
+                    resolvedAccent.copy(alpha = if (isDark) 0.26f else 0.18f),
+                    cornerShape
+                )
+                .border(
+                    BorderStroke(1.25.dp, resolvedAccent.copy(alpha = if (isDark) 0.78f else 0.65f)),
+                    cornerShape
+                )
+            accentColor != null -> this
+                .material3SoftBlurSurface(
+                    backdrop = backdrop,
+                    shape = cornerShape,
+                    blurRadius = 18.dp,
+                    darkAlpha = 0.44f,
+                    lightAlpha = 0.56f
+                )
+                .background(
+                    accentColor.copy(alpha = if (isDark) 0.14f else 0.10f),
+                    cornerShape
+                )
+                .border(
+                    BorderStroke(0.75.dp, accentColor.copy(alpha = if (isDark) 0.38f else 0.30f)),
+                    cornerShape
+                )
+            else -> this.material3SoftBlurSurface(
+                backdrop = backdrop,
+                shape = cornerShape,
+                blurRadius = 18.dp,
+                darkAlpha = 0.58f,
+                lightAlpha = 0.70f
+            )
+        }
+    } else if (backdrop != null && isGlassSupported()) {
+        val glassBase = this.recordsLiquidGlass(backdrop = backdrop, shape = cornerShape)
+        when {
+            isPrimary -> glassBase
+                .background(
+                    resolvedAccent.copy(alpha = if (isDark) 0.68f else 0.78f),
+                    cornerShape
+                )
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (isDark) 0.55f else 0.65f),
+                                resolvedAccent.copy(alpha = 0.45f),
+                                Color.White.copy(alpha = if (isDark) 0.18f else 0.28f)
+                            )
+                        )
+                    ),
+                    cornerShape
+                )
+            isSelected -> glassBase
+                .background(
+                    resolvedAccent.copy(alpha = if (isDark) 0.26f else 0.18f),
+                    cornerShape
+                )
+                .border(
+                    BorderStroke(
+                        1.25.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                resolvedAccent.copy(alpha = if (isDark) 0.95f else 0.85f),
+                                resolvedAccent.copy(alpha = if (isDark) 0.55f else 0.45f)
+                            )
+                        )
+                    ),
+                    cornerShape
+                )
+            accentColor != null -> glassBase
+                .background(
+                    accentColor.copy(alpha = if (isDark) 0.16f else 0.12f),
+                    cornerShape
+                )
+                .border(
+                    BorderStroke(
+                        0.9.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (isDark) 0.40f else 0.55f),
+                                accentColor.copy(alpha = if (isDark) 0.48f else 0.36f),
+                                accentColor.copy(alpha = if (isDark) 0.22f else 0.16f)
+                            )
+                        )
+                    ),
+                    cornerShape
+                )
+            else -> glassBase
+                .background(
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                        alpha = if (isDark) 0.22f else 0.28f
+                    ),
+                    cornerShape
+                )
+                .border(
+                    BorderStroke(
+                        0.9.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (isDark) 0.42f else 0.58f),
+                                Color.White.copy(alpha = if (isDark) 0.14f else 0.24f),
+                                Color.White.copy(alpha = if (isDark) 0.06f else 0.12f)
+                            )
+                        )
+                    ),
+                    cornerShape
+                )
+        }
+    } else {
+        val fallbackFill = when {
+            isPrimary -> resolvedAccent.copy(alpha = if (isDark) 0.86f else 0.92f)
+            isSelected -> resolvedAccent.copy(alpha = if (isDark) 0.28f else 0.20f)
+            accentColor != null -> accentColor.copy(alpha = if (isDark) 0.16f else 0.12f)
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (isDark) 0.72f else 0.82f)
+        }
+        val fallbackBorder = when {
+            isPrimary -> Color.White.copy(alpha = if (isDark) 0.26f else 0.36f)
+            isSelected -> resolvedAccent.copy(alpha = if (isDark) 0.78f else 0.65f)
+            accentColor != null -> accentColor.copy(alpha = if (isDark) 0.40f else 0.32f)
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.42f else 0.50f)
+        }
+        this
+            .clip(cornerShape)
+            .background(fallbackFill, cornerShape)
+            .border(BorderStroke(if (isSelected) 1.25.dp else 0.75.dp, fallbackBorder), cornerShape)
+    }
+}
+
+@Composable
+fun Modifier.attendanceIconCircleSurface(
+    backdrop: LayerBackdrop?,
+    size: Dp = 36.dp,
+    accentColor: Color? = null
+): Modifier {
+    val isDark = isAppInDarkMode() || isAppInAmoledMode()
+    val tintOverlay = accentColor?.copy(alpha = if (isDark) 0.18f else 0.12f)
+    val rimBrush = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (isDark) 0.46f else 0.62f),
+            accentColor?.copy(alpha = if (isDark) 0.42f else 0.32f)
+                ?: Color.White.copy(alpha = if (isDark) 0.18f else 0.28f),
+            Color.White.copy(alpha = if (isDark) 0.08f else 0.14f)
+        )
+    )
+    val sized = this.size(size)
+
+    return if (MaterialLookPreference.enabled) {
+        sized
+            .material3SoftBlurSurface(
+                backdrop = backdrop,
+                shape = CircleShape,
+                blurRadius = 16.dp,
+                darkAlpha = 0.46f,
+                lightAlpha = 0.62f
+            )
+            .then(
+                if (accentColor != null) {
+                    Modifier
+                        .background(accentColor.copy(alpha = if (isDark) 0.18f else 0.12f), CircleShape)
+                        .border(0.75.dp, accentColor.copy(alpha = if (isDark) 0.38f else 0.30f), CircleShape)
+                } else Modifier
+            )
+    } else if (backdrop != null && isGlassSupported()) {
+        sized
+            .recordsLiquidGlass(backdrop = backdrop, shape = CircleShape)
+            .then(
+                if (accentColor != null) Modifier.background(accentColor.copy(alpha = if (isDark) 0.18f else 0.12f), CircleShape)
+                else Modifier.background(
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (isDark) 0.22f else 0.28f),
+                    CircleShape
+                )
+            )
+            .border(0.9.dp, rimBrush, CircleShape)
+    } else {
+        val fallbackFill = tintOverlay ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+            alpha = if (isDark) 0.68f else 0.78f
+        )
+        val fallbackBorder = accentColor?.copy(alpha = if (isDark) 0.38f else 0.30f)
+            ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.40f else 0.48f)
+        sized
+            .clip(CircleShape)
+            .background(fallbackFill, CircleShape)
+            .border(0.75.dp, fallbackBorder, CircleShape)
     }
 }
 

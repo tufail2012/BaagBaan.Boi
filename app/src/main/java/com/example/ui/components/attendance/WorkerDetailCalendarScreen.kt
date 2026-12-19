@@ -86,6 +86,7 @@ import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.TopHeaderScrollScrim
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -161,34 +162,39 @@ fun WorkerDetailCalendarScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Dedicated non-cyclic ambient backdrop
+        // Single non-cyclic hazeSource wrapping BOTH wallpaper backdrop and scrollable content
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(screenBackdrop)
-        ) {
-            PremiumGlassAmbientBackdrop(
-                accentColor = MaterialTheme.colorScheme.primary,
-                isDark = palette.isDark,
-                isAmoled = palette.isAmoled
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
                 .hazeSource(state = hazeState)
-                .verticalScroll(scrollState)
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + 8.dp,
-                    bottom = 36.dp
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Dedicated non-cyclic ambient backdrop for in-page cards, buttons, and chips
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(screenBackdrop)
+            ) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    isDark = palette.isDark,
+                    isAmoled = palette.isAmoled
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                        bottom = 36.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             // 1. Redesigned Payroll Summary Card
             Column(
                 modifier = Modifier
@@ -212,17 +218,18 @@ fun WorkerDetailCalendarScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            modifier = Modifier.attendanceIconCircleSurface(
+                                backdrop = screenBackdrop,
+                                size = 40.dp,
+                                accentColor = MaterialTheme.colorScheme.primary
+                            ),
                             contentAlignment = Alignment.Center
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Rounded.AccountBalanceWallet,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(21.dp)
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         Column {
@@ -351,47 +358,66 @@ fun WorkerDetailCalendarScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
-                        onClick = { showRecordAdvanceDialog = true },
-                        shape = RoundedCornerShape(percent = 50),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    Box(
                         modifier = Modifier
                             .weight(1.1f)
                             .height(46.dp)
-                            .testTag("open_record_advance_button")
+                            .attendanceButtonSurface(
+                                backdrop = screenBackdrop,
+                                shape = RoundedCornerShape(percent = 50),
+                                isPrimary = true,
+                                accentColor = MaterialTheme.colorScheme.primary
+                            )
+                            .clip(RoundedCornerShape(percent = 50))
+                            .clickable { showRecordAdvanceDialog = true }
+                            .padding(horizontal = 10.dp)
+                            .testTag("open_record_advance_button"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Advance",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Advance",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                maxLines = 1
+                            )
+                        }
                     }
 
-                    Surface(
-                        onClick = { showEditRateDialog = true },
-                        shape = RoundedCornerShape(percent = 50),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
-                            .testTag("edit_rate_button")
+                            .attendanceButtonSurface(
+                                backdrop = screenBackdrop,
+                                shape = RoundedCornerShape(percent = 50),
+                                accentColor = MaterialTheme.colorScheme.secondary
+                            )
+                            .clip(RoundedCornerShape(percent = 50))
+                            .clickable { showEditRateDialog = true }
+                            .padding(horizontal = 10.dp)
+                            .testTag("edit_rate_button"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxSize(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Rounded.Edit,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -399,30 +425,35 @@ fun WorkerDetailCalendarScreen(
                                 text = "Edit Rate",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1
                             )
                         }
                     }
 
-                    Surface(
-                        onClick = { showDigitalReceipt = true },
-                        shape = RoundedCornerShape(percent = 50),
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(46.dp)
-                            .testTag("digital_receipt_button")
+                            .attendanceButtonSurface(
+                                backdrop = screenBackdrop,
+                                shape = RoundedCornerShape(percent = 50),
+                                accentColor = MaterialTheme.colorScheme.tertiary
+                            )
+                            .clip(RoundedCornerShape(percent = 50))
+                            .clickable { showDigitalReceipt = true }
+                            .padding(horizontal = 10.dp)
+                            .testTag("digital_receipt_button"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxSize(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Rounded.ReceiptLong,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -430,7 +461,7 @@ fun WorkerDetailCalendarScreen(
                                 text = "Receipt",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1
                             )
                         }
@@ -477,28 +508,35 @@ fun WorkerDetailCalendarScreen(
                             maxLines = 1
                         )
                         if (!isCurrentMonth) {
-                            Surface(
-                                onClick = { viewModel.jumpToToday() },
-                                shape = RoundedCornerShape(percent = 50),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.minimumInteractiveComponentSize()
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .attendanceButtonSurface(
+                                        backdrop = screenBackdrop,
+                                        shape = RoundedCornerShape(percent = 50),
+                                        isSelected = true,
+                                        accentColor = MaterialTheme.colorScheme.primary
+                                    )
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable { viewModel.jumpToToday() }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     ThemedIcon(
                                         imageVector = Icons.Rounded.Today,
                                         contentDescription = "Jump to Today",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Text(
                                         text = "Today",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -527,8 +565,7 @@ fun WorkerDetailCalendarScreen(
                         icon = Icons.Rounded.TaskAlt,
                         isSelected = selectedMarkMode == AttendanceStatus.PRESENT,
                         fg = palette.presentColor,
-                        bg = palette.presentContainer,
-                        border = palette.presentBorder,
+                        backdrop = screenBackdrop,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             selectedMarkMode = AttendanceStatus.PRESENT
@@ -543,8 +580,7 @@ fun WorkerDetailCalendarScreen(
                         icon = Icons.Rounded.Timelapse,
                         isSelected = selectedMarkMode == AttendanceStatus.HALF_DAY,
                         fg = palette.halfDayColor,
-                        bg = palette.halfDayContainer,
-                        border = palette.halfDayBorder,
+                        backdrop = screenBackdrop,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             selectedMarkMode = AttendanceStatus.HALF_DAY
@@ -559,8 +595,7 @@ fun WorkerDetailCalendarScreen(
                         icon = Icons.Rounded.Cancel,
                         isSelected = selectedMarkMode == AttendanceStatus.ABSENT,
                         fg = palette.absentColor,
-                        bg = palette.absentContainer,
-                        border = palette.absentBorder,
+                        backdrop = screenBackdrop,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             selectedMarkMode = AttendanceStatus.ABSENT
@@ -739,28 +774,35 @@ fun WorkerDetailCalendarScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Surface(
-                        onClick = { showRecordAdvanceDialog = true },
-                        shape = RoundedCornerShape(percent = 50),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.minimumInteractiveComponentSize()
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .attendanceButtonSurface(
+                                backdrop = screenBackdrop,
+                                shape = RoundedCornerShape(percent = 50),
+                                isSelected = true,
+                                accentColor = MaterialTheme.colorScheme.primary
+                            )
+                            .clip(RoundedCornerShape(percent = 50))
+                            .clickable { showRecordAdvanceDialog = true }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = "Add",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -877,6 +919,7 @@ fun WorkerDetailCalendarScreen(
                 }
             }
         }
+        }
 
         // Floating Pill Header Overlay
         Box(
@@ -911,13 +954,22 @@ fun WorkerDetailCalendarScreen(
                         onClick = onNavigateBack,
                         modifier = Modifier.testTag("worker_detail_back_button")
                     ) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(
+                            modifier = Modifier.attendanceIconCircleSurface(
+                                backdrop = screenBackdrop,
+                                size = 34.dp
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = worker.name,
@@ -942,29 +994,55 @@ fun WorkerDetailCalendarScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (worker.phoneNumber.isNotBlank()) {
                         IconButton(onClick = { openWorkerDialer(context, worker.phoneNumber) }) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.Phone,
-                                contentDescription = "Call Worker",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Box(
+                                modifier = Modifier.attendanceIconCircleSurface(
+                                    backdrop = screenBackdrop,
+                                    size = 34.dp,
+                                    accentColor = MaterialTheme.colorScheme.primary
+                                ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.Phone,
+                                    contentDescription = "Call Worker",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
                         }
                     }
                     IconButton(onClick = sendWhatsAppSummary) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.Chat,
-                            contentDescription = "WhatsApp Summary",
-                            tint = palette.whatsappColor,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Box(
+                            modifier = Modifier.attendanceIconCircleSurface(
+                                backdrop = screenBackdrop,
+                                size = 34.dp,
+                                accentColor = palette.whatsappColor
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Chat,
+                                contentDescription = "WhatsApp Summary",
+                                tint = palette.whatsappColor,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
                     }
                     IconButton(onClick = { showDigitalReceipt = true }) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.ReceiptLong,
-                            contentDescription = "Salary Receipt",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Box(
+                            modifier = Modifier.attendanceIconCircleSurface(
+                                backdrop = screenBackdrop,
+                                size = 34.dp
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.ReceiptLong,
+                                contentDescription = "Salary Receipt",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1090,25 +1168,25 @@ private fun CalendarBrushChip(
     icon: ImageVector,
     isSelected: Boolean,
     fg: Color,
-    bg: Color,
-    border: Color,
+    backdrop: LayerBackdrop?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val chipBg by animateColorAsState(
-        targetValue = if (isSelected) fg.copy(alpha = 0.22f) else bg,
-        animationSpec = tween(180),
-        label = "BrushChipBg"
-    )
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = chipBg,
-        border = BorderStroke(if (isSelected) 1.75.dp else 0.75.dp, if (isSelected) fg else border),
-        modifier = modifier.minimumInteractiveComponentSize()
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .attendanceButtonSurface(
+                backdrop = backdrop,
+                shape = RoundedCornerShape(14.dp),
+                isSelected = isSelected,
+                accentColor = fg
+            )
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+        contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {

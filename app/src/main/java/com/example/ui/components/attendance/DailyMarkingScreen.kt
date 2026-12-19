@@ -75,7 +75,7 @@ import com.example.ui.components.ThemedIcon
 import com.example.ui.components.TopHeaderScrollScrim
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.util.rememberScrollHapticFeedback
-import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -159,34 +159,39 @@ fun DailyMarkingScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Dedicated non-cyclic ambient backdrop
+        // Single non-cyclic hazeSource wrapping BOTH wallpaper backdrop and scrollable content
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(screenBackdrop)
-        ) {
-            PremiumGlassAmbientBackdrop(
-                accentColor = MaterialTheme.colorScheme.primary,
-                isDark = palette.isDark,
-                isAmoled = palette.isAmoled
-            )
-        }
-
-        // Scrollable edge-to-edge list
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
                 .hazeSource(state = hazeState)
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = rememberScrollUnderHeaderTopPadding() + 8.dp,
-                bottom = 36.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Dedicated non-cyclic ambient backdrop for in-page cards, buttons, and chips
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(screenBackdrop)
+            ) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    isDark = palette.isDark,
+                    isAmoled = palette.isAmoled
+                )
+            }
+
+            // Scrollable edge-to-edge list
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                    bottom = 36.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             // Interactive Date Navigator Card
             item(key = "date_navigator") {
                 Column(
@@ -270,30 +275,36 @@ fun DailyMarkingScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Surface(
-                                onClick = { viewModel.setSelectedDailyDate(todayDate) },
-                                shape = RoundedCornerShape(percent = 50),
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                            Box(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .height(34.dp)
+                                    .height(36.dp)
+                                    .attendanceButtonSurface(
+                                        backdrop = screenBackdrop,
+                                        shape = RoundedCornerShape(percent = 50),
+                                        isSelected = true,
+                                        accentColor = MaterialTheme.colorScheme.primary
+                                    )
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable { viewModel.setSelectedDailyDate(todayDate) }
+                                    .padding(horizontal = 13.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     ThemedIcon(
                                         imageVector = Icons.Rounded.Today,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = "Jump to Today",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -313,8 +324,8 @@ fun DailyMarkingScreen(
                         label = "Present",
                         isSelected = activeFilter == DailyFilter.PRESENT,
                         fg = palette.presentColor,
-                        bg = palette.presentContainer,
-                        border = palette.presentBorder,
+                        accentColor = palette.presentColor,
+                        backdrop = screenBackdrop,
                         onClick = {
                             activeFilter = if (activeFilter == DailyFilter.PRESENT) DailyFilter.ALL else DailyFilter.PRESENT
                         },
@@ -325,8 +336,8 @@ fun DailyMarkingScreen(
                         label = "Half-Day",
                         isSelected = activeFilter == DailyFilter.HALF_DAY,
                         fg = palette.halfDayColor,
-                        bg = palette.halfDayContainer,
-                        border = palette.halfDayBorder,
+                        accentColor = palette.halfDayColor,
+                        backdrop = screenBackdrop,
                         onClick = {
                             activeFilter = if (activeFilter == DailyFilter.HALF_DAY) DailyFilter.ALL else DailyFilter.HALF_DAY
                         },
@@ -337,8 +348,8 @@ fun DailyMarkingScreen(
                         label = "Absent",
                         isSelected = activeFilter == DailyFilter.ABSENT,
                         fg = palette.absentColor,
-                        bg = palette.absentContainer,
-                        border = palette.absentBorder,
+                        accentColor = palette.absentColor,
+                        backdrop = screenBackdrop,
                         onClick = {
                             activeFilter = if (activeFilter == DailyFilter.ABSENT) DailyFilter.ALL else DailyFilter.ABSENT
                         },
@@ -349,8 +360,8 @@ fun DailyMarkingScreen(
                         label = "Unmarked",
                         isSelected = activeFilter == DailyFilter.UNMARKED,
                         fg = palette.unmarkedColor,
-                        bg = palette.unmarkedContainer,
-                        border = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        accentColor = null,
+                        backdrop = screenBackdrop,
                         onClick = {
                             activeFilter = if (activeFilter == DailyFilter.UNMARKED) DailyFilter.ALL else DailyFilter.UNMARKED
                         },
@@ -444,6 +455,7 @@ fun DailyMarkingScreen(
                 }
             }
         }
+        }
 
         // Floating Pill Header Overlay with Scroll Scrim
         Box(
@@ -478,13 +490,22 @@ fun DailyMarkingScreen(
                         onClick = onNavigateBack,
                         modifier = Modifier.testTag("daily_marking_back_button")
                     ) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(
+                            modifier = Modifier.attendanceIconCircleSurface(
+                                backdrop = screenBackdrop,
+                                size = 36.dp
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Daily Roll-Call",
@@ -512,12 +533,20 @@ fun DailyMarkingScreen(
                             onClick = { showOverflowMenu = true },
                             modifier = Modifier.testTag("daily_roll_call_menu_button")
                         ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "Roll-Call Actions",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Box(
+                                modifier = Modifier.attendanceIconCircleSurface(
+                                    backdrop = screenBackdrop,
+                                    size = 36.dp
+                                ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.MoreVert,
+                                    contentDescription = "Roll-Call Actions",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                         DropdownMenu(
                             expanded = showOverflowMenu,
@@ -599,27 +628,27 @@ private fun DailyCounterTile(
     label: String,
     isSelected: Boolean,
     fg: Color,
-    bg: Color,
-    border: Color,
+    accentColor: Color?,
+    backdrop: LayerBackdrop?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tileBg by animateColorAsState(
-        targetValue = if (isSelected) fg.copy(alpha = 0.22f) else bg,
-        animationSpec = tween(180),
-        label = "CounterTileBg"
-    )
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = tileBg,
-        border = BorderStroke(if (isSelected) 1.5.dp else 0.75.dp, if (isSelected) fg else border),
+    Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .testTag("daily_counter_${label.lowercase().replace("-", "_")}")
+            .attendanceButtonSurface(
+                backdrop = backdrop,
+                shape = RoundedCornerShape(16.dp),
+                isSelected = isSelected,
+                accentColor = accentColor
+            )
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp)
+            .testTag("daily_counter_${label.lowercase().replace("-", "_")}"),
+        contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -646,7 +675,7 @@ private fun WorkerDailyMarkingRow(
     worker: Worker,
     status: AttendanceStatus?,
     palette: AttendancePalette,
-    backdrop: Backdrop?,
+    backdrop: LayerBackdrop?,
     onSetStatus: (AttendanceStatus) -> Unit,
     onClearStatus: () -> Unit
 ) {

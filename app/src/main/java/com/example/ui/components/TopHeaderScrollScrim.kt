@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -25,8 +28,6 @@ import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /**
  * CompositionLocal providing scroll offset for top header scrim when available.
@@ -50,11 +51,11 @@ private val FADE_RUN = 32.dp
  * Reusable Global Top Header Scroll Scrim.
  *
  * Behavior:
- * - Purely neutral: no accent color tint, uses HazeMaterials.ultraThin(pageColor).
- * - Progressive vertical gradient without hard horizontal lines or opaque bounding cards.
- * - Preserves complete sharpness and readability of header controls.
+ * - Pure, tint-free progressive blur fading smoothly from top to bottom with zero dark band.
+ * - Identical clean blur behavior across both Material 3 Soft Blur and Liquid Glass modes.
+ * - Smoothly animates in/out when scrolling begins/stops to avoid abrupt visual pop-in.
  */
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun TopHeaderScrollScrim(
     modifier: Modifier = Modifier,
@@ -86,41 +87,33 @@ fun TopHeaderScrollScrim(
             else -> themeBgColor
         }
     }
-    val pageColor = baseColor
-
-    val scrim = remember(baseColor, isMaterialLook) {
-        if (isMaterialLook) {
-            Brush.verticalGradient(
-                colorStops = Array(12) { i ->
-                    val t = i / 11f
-                    t to baseColor.copy(
-                        alpha = 0.58f * (1f - EaseOutCubic.transform(t))
-                    )
-                }
-            )
-        } else {
-            Brush.verticalGradient(
-                colorStops = Array(12) { i ->
-                    val t = i / 11f
-                    t to baseColor.copy(
-                        alpha = 0.42f * (1f - EaseOutCubic.transform(t))
-                    )
-                }
-            )
-        }
-    }
 
     val effectiveIsScrolling = isScrolling || scrollOffset > 0f || ((scrollOffsetProvider?.invoke() ?: 0f) > 0f)
+    val scrimAlpha by animateFloatAsState(
+        targetValue = if (effectiveIsScrolling) 1f else 0f,
+        animationSpec = tween(durationMillis = 180, easing = EaseOutCubic),
+        label = "TopHeaderScrollScrimAlpha"
+    )
 
-    val scrimHazeStyle = if (blurOnly) {
+    val pureBlurStyle = remember {
         HazeStyle(
             backgroundColor = Color.Transparent,
-            blurRadius = 16.dp,
+            blurRadius = 14.dp,
             tints = emptyList(),
             noiseFactor = 0f
         )
-    } else {
-        HazeMaterials.ultraThin(pageColor)
+    }
+
+    // Subtle fallback gradient used strictly when Haze is unavailable.
+    val fallbackScrim = remember(baseColor) {
+        Brush.verticalGradient(
+            colorStops = Array(12) { i ->
+                val t = i / 11f
+                t to baseColor.copy(
+                    alpha = 0.14f * (1f - EaseOutCubic.transform(t))
+                )
+            }
+        )
     }
 
     Box(
@@ -128,37 +121,17 @@ fun TopHeaderScrollScrim(
             .fillMaxWidth()
             .height(height)
             .then(
-                if (isMaterialLook && effectiveHazeState != null && effectiveIsScrolling) {
+                if (effectiveHazeState != null && scrimAlpha > 0.001f) {
                     Modifier.hazeEffect(
                         state = effectiveHazeState,
-                        style = HazeStyle(
-                            backgroundColor = Color.Transparent,
-                            blurRadius = 12.dp,
-                            tints = emptyList(),
-                            noiseFactor = 0f
-                        ),
+                        style = pureBlurStyle
                     ) {
                         inputScale = HazeInputScale.Fixed(0.33f)
 
                         progressive = HazeProgressive.verticalGradient(
                             easing = EaseOutCubic,
-                            startIntensity = 0.50f,
-                            endIntensity = 0f,
-                        )
-
-                        noiseFactor = 0f
-                    }
-                } else if (!isMaterialLook && effectiveHazeState != null && effectiveIsScrolling) {
-                    Modifier.hazeEffect(
-                        state = effectiveHazeState,
-                        style = scrimHazeStyle,
-                    ) {
-                        inputScale = HazeInputScale.Fixed(0.33f)
-
-                        progressive = HazeProgressive.verticalGradient(
-                            easing = EaseOutCubic,
-                            startIntensity = 0.75f,
-                            endIntensity = 0f,
+                            startIntensity = 0.65f * scrimAlpha,
+                            endIntensity = 0f
                         )
 
                         noiseFactor = 0f
@@ -168,8 +141,8 @@ fun TopHeaderScrollScrim(
                 }
             )
             .drawBehind {
-                if (!isMaterialLook || effectiveIsScrolling) {
-                    drawRect(brush = scrim)
+                if (effectiveHazeState == null && scrimAlpha > 0.001f) {
+                    drawRect(brush = fallbackScrim, alpha = scrimAlpha)
                 }
             }
     )

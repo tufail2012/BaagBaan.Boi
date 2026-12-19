@@ -99,7 +99,7 @@ import com.example.ui.components.VoiceSearchIconButton
 import com.example.ui.components.capitalizeWordsNaturally
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.util.rememberScrollHapticFeedback
-import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -266,33 +266,37 @@ fun AttendanceHomeScreen(
     val attendanceBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Dedicated non-cyclic backdrop source
+        // Single non-cyclic hazeSource wrapping BOTH wallpaper backdrop and scrollable content
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(attendanceBackdrop)
-        ) {
-            PremiumGlassAmbientBackdrop(accentColor = accentColor, isDark = isDark, isAmoled = isAmoled)
-        }
-
-        BrandedPullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = {
-                if (isRefreshing) return@BrandedPullToRefreshBox
-                isRefreshing = true
-                scope.launch {
-                    try {
-                        delay(500)
-                    } catch (_: Exception) {
-                    } finally {
-                        isRefreshing = false
-                    }
-                }
-            },
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
         ) {
+            // Dedicated non-cyclic backdrop source for in-page cards, buttons, and chips
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(attendanceBackdrop)
+            ) {
+                PremiumGlassAmbientBackdrop(accentColor = accentColor, isDark = isDark, isAmoled = isAmoled)
+            }
+
+            BrandedPullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = {
+                    if (isRefreshing) return@BrandedPullToRefreshBox
+                    isRefreshing = true
+                    scope.launch {
+                        try {
+                            delay(500)
+                        } catch (_: Exception) {
+                        } finally {
+                            isRefreshing = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
             LazyColumn(
                 state = attendanceHomeListState,
                 modifier = Modifier
@@ -363,21 +367,23 @@ fun AttendanceHomeScreen(
                             }
                         }
 
-                        Surface(
-                            onClick = { viewModel.jumpToToday() },
-                            shape = RoundedCornerShape(percent = 50),
-                            color = if (isCurrentMonth) {
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
+                        Box(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .height(48.dp)
-                                .testTag("attendance_jump_today_chip")
+                                .attendanceButtonSurface(
+                                    backdrop = attendanceBackdrop,
+                                    shape = RoundedCornerShape(percent = 50),
+                                    isSelected = !isCurrentMonth,
+                                    accentColor = if (!isCurrentMonth) MaterialTheme.colorScheme.primary else null
+                                )
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable { viewModel.jumpToToday() }
+                                .padding(horizontal = 14.dp)
+                                .testTag("attendance_jump_today_chip"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
@@ -385,9 +391,9 @@ fun AttendanceHomeScreen(
                                     imageVector = Icons.Rounded.Today,
                                     contentDescription = null,
                                     tint = if (isCurrentMonth) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                        MaterialTheme.colorScheme.onSurfaceVariant
                                     } else {
-                                        MaterialTheme.colorScheme.onPrimary
+                                        MaterialTheme.colorScheme.primary
                                     },
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -396,9 +402,9 @@ fun AttendanceHomeScreen(
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isCurrentMonth) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                        MaterialTheme.colorScheme.onSurface
                                     } else {
-                                        MaterialTheme.colorScheme.onPrimary
+                                        MaterialTheme.colorScheme.primary
                                     }
                                 )
                             }
@@ -412,54 +418,67 @@ fun AttendanceHomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Button(
-                            onClick = onOpenDailyMarking,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        Box(
                             modifier = Modifier
                                 .weight(1.35f)
                                 .height(50.dp)
-                                .testTag("daily_marking_button")
+                                .attendanceButtonSurface(
+                                    backdrop = attendanceBackdrop,
+                                    shape = RoundedCornerShape(percent = 50),
+                                    isPrimary = true,
+                                    accentColor = MaterialTheme.colorScheme.primary
+                                )
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable(onClick = onOpenDailyMarking)
+                                .padding(horizontal = 14.dp)
+                                .testTag("daily_marking_button"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.HowToReg,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Mark Daily Attendance",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.HowToReg,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Mark Daily Attendance",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
-                        Surface(
-                            onClick = { showAddWorkerDialog = true },
-                            shape = RoundedCornerShape(percent = 50),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        Box(
                             modifier = Modifier
                                 .weight(0.85f)
                                 .height(50.dp)
-                                .testTag("add_worker_hero_button")
+                                .attendanceButtonSurface(
+                                    backdrop = attendanceBackdrop,
+                                    shape = RoundedCornerShape(percent = 50),
+                                    accentColor = MaterialTheme.colorScheme.secondary
+                                )
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable { showAddWorkerDialog = true }
+                                .padding(horizontal = 12.dp)
+                                .testTag("add_worker_hero_button"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
                                 ThemedIcon(
                                     imageVector = Icons.Rounded.PersonAddAlt1,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -467,7 +486,7 @@ fun AttendanceHomeScreen(
                                     text = "Add Worker",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -665,18 +684,37 @@ fun AttendanceHomeScreen(
                                     textAlign = TextAlign.Center
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Button(
-                                    onClick = { showAddWorkerDialog = true },
-                                    shape = RoundedCornerShape(percent = 50),
-                                    modifier = Modifier.height(48.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .attendanceButtonSurface(
+                                            backdrop = attendanceBackdrop,
+                                            shape = RoundedCornerShape(percent = 50),
+                                            isPrimary = true,
+                                            accentColor = MaterialTheme.colorScheme.primary
+                                        )
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable { showAddWorkerDialog = true }
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Rounded.PersonAddAlt1,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Add First Worker", fontWeight = FontWeight.Bold)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.PersonAddAlt1,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            "Add First Worker",
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -760,82 +798,76 @@ fun AttendanceHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Sort Cycle Chip
-                                Surface(
-                                    onClick = {
-                                        val entries = WorkerSort.entries
-                                        selectedSort = entries[(entries.indexOf(selectedSort) + 1) % entries.size]
-                                    },
-                                    shape = RoundedCornerShape(percent = 50),
-                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .height(36.dp)
-                                        .testTag("worker_sort_chip")
+                                        .height(38.dp)
+                                        .attendanceButtonSurface(
+                                            backdrop = attendanceBackdrop,
+                                            shape = RoundedCornerShape(percent = 50),
+                                            accentColor = MaterialTheme.colorScheme.tertiary
+                                        )
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable {
+                                            val entries = WorkerSort.entries
+                                            selectedSort = entries[(entries.indexOf(selectedSort) + 1) % entries.size]
+                                        }
+                                        .padding(horizontal = 13.dp)
+                                        .testTag("worker_sort_chip"),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         ThemedIcon(
                                             imageVector = Icons.Rounded.Tune,
                                             contentDescription = "Sort workers",
-                                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            tint = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
                                             text = selectedSort.label,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
 
                                 WorkerFilter.entries.forEach { filter ->
                                     val isSelected = selectedFilter == filter
-                                    val chipBg by animateColorAsState(
-                                        targetValue = if (isSelected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                                alpha = if (palette.isDarkOrAmoled) 0.62f else 0.80f
-                                            )
-                                        },
-                                        label = "FilterChipBg"
-                                    )
                                     val chipFg by animateColorAsState(
                                         targetValue = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
+                                            MaterialTheme.colorScheme.primary
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
                                         label = "FilterChipFg"
                                     )
-                                    Surface(
-                                        onClick = { selectedFilter = filter },
-                                        shape = RoundedCornerShape(percent = 50),
-                                        color = chipBg,
-                                        border = if (!isSelected) {
-                                            BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                                        } else null,
+                                    Box(
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
-                                            .height(36.dp)
-                                            .testTag("worker_filter_${filter.name.lowercase()}")
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.padding(horizontal = 13.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = filter.label,
-                                                fontSize = 12.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = chipFg,
-                                                maxLines = 1
+                                            .height(38.dp)
+                                            .attendanceButtonSurface(
+                                                backdrop = attendanceBackdrop,
+                                                shape = RoundedCornerShape(percent = 50),
+                                                isSelected = isSelected,
+                                                accentColor = if (isSelected) MaterialTheme.colorScheme.primary else null
                                             )
-                                        }
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .clickable { selectedFilter = filter }
+                                            .padding(horizontal = 14.dp)
+                                            .testTag("worker_filter_${filter.name.lowercase()}"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = filter.label,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = chipFg,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
                             }
@@ -927,6 +959,7 @@ fun AttendanceHomeScreen(
                 }
             }
         }
+        }
 
         // Single clean floating top header (no bulky stacked Surface bars)
         AgriHeader(
@@ -998,7 +1031,7 @@ private fun AttendanceKpiTile(
     icon: ImageVector,
     iconTint: Color,
     iconBg: Color,
-    backdrop: Backdrop?,
+    backdrop: LayerBackdrop?,
     accentColor: Color,
     modifier: Modifier = Modifier,
     highlightBorder: Color? = null,
@@ -1034,10 +1067,11 @@ private fun AttendanceKpiTile(
                 modifier = Modifier.weight(1f)
             )
             Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(iconBg),
+                modifier = Modifier.attendanceIconCircleSurface(
+                    backdrop = backdrop,
+                    size = 32.dp,
+                    accentColor = iconTint
+                ),
                 contentAlignment = Alignment.Center
             ) {
                 ThemedIcon(
@@ -1058,7 +1092,7 @@ private fun AttendanceKpiTile(
 private fun WorkerSummaryCard(
     metrics: WorkerMonthMetrics,
     palette: AttendancePalette,
-    backdrop: Backdrop?,
+    backdrop: LayerBackdrop?,
     accentColor: Color,
     onClick: () -> Unit,
     onCallClick: () -> Unit,
@@ -1175,29 +1209,55 @@ private fun WorkerSummaryCard(
             ) {
                 if (worker.phoneNumber.isNotBlank()) {
                     IconButton(onClick = onCallClick) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.Phone,
-                            contentDescription = "Call ${worker.name}",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(19.dp)
-                        )
+                        Box(
+                            modifier = Modifier.attendanceIconCircleSurface(
+                                backdrop = backdrop,
+                                size = 34.dp,
+                                accentColor = MaterialTheme.colorScheme.primary
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Phone,
+                                contentDescription = "Call ${worker.name}",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
                     }
                     IconButton(onClick = onWhatsAppClick) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.Chat,
-                            contentDescription = "WhatsApp ${worker.name}",
-                            tint = palette.whatsappColor,
-                            modifier = Modifier.size(19.dp)
-                        )
+                        Box(
+                            modifier = Modifier.attendanceIconCircleSurface(
+                                backdrop = backdrop,
+                                size = 34.dp,
+                                accentColor = palette.whatsappColor
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Chat,
+                                contentDescription = "WhatsApp ${worker.name}",
+                                tint = palette.whatsappColor,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
                     }
                 }
                 IconButton(onClick = onEditClick) {
-                    ThemedIcon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = "Edit ${worker.name}",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp)
-                    )
+                    Box(
+                        modifier = Modifier.attendanceIconCircleSurface(
+                            backdrop = backdrop,
+                            size = 34.dp
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = "Edit ${worker.name}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1211,24 +1271,21 @@ private fun WorkerSummaryCard(
                 icon = Icons.Rounded.TaskAlt,
                 label = "Present (${metrics.presentCount})",
                 fg = palette.presentColor,
-                bg = palette.presentContainer,
-                border = palette.presentBorder,
+                backdrop = backdrop,
                 modifier = Modifier.weight(1f)
             )
             AttendanceStatPill(
                 icon = Icons.Rounded.Timelapse,
                 label = "Half (${metrics.halfDayCount})",
                 fg = palette.halfDayColor,
-                bg = palette.halfDayContainer,
-                border = palette.halfDayBorder,
+                backdrop = backdrop,
                 modifier = Modifier.weight(1f)
             )
             AttendanceStatPill(
                 icon = Icons.Rounded.Cancel,
                 label = "Absent (${metrics.absentCount})",
                 fg = palette.absentColor,
-                bg = palette.absentContainer,
-                border = palette.absentBorder,
+                backdrop = backdrop,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -1298,18 +1355,20 @@ private fun AttendanceStatPill(
     icon: ImageVector,
     label: String,
     fg: Color,
-    bg: Color,
-    border: Color,
+    backdrop: LayerBackdrop?,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(percent = 50),
-        color = bg,
-        border = BorderStroke(0.75.dp, border)
+    Box(
+        modifier = modifier
+            .attendanceButtonSurface(
+                backdrop = backdrop,
+                shape = RoundedCornerShape(percent = 50),
+                accentColor = fg
+            )
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
