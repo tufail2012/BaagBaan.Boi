@@ -3,7 +3,12 @@ package com.example.ui.components.security
 import com.example.ui.components.LocalSolidIconTileState
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
+import com.example.ui.components.TopHeaderScrollScrim
+import com.example.ui.components.glassEdge
 import com.example.ui.components.iconTileColor
+import com.example.ui.components.liquidGlassNav
+import com.example.ui.components.material3SoftBlurSurface
+import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.ui.animation.iosPressable
 import androidx.compose.foundation.layout.PaddingValues
 import android.app.Activity
@@ -33,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,6 +88,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +124,10 @@ import com.example.security.AppLockManager
 import com.example.security.LockAfterDuration
 import com.example.security.UnlockMethod
 import com.example.ui.AppThemeMode
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -373,63 +384,47 @@ fun SettingsScreen(
     )
     val flatCardElevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val settingsListState = rememberLazyListState()
+    val settingsHazeState = remember { HazeState() }
+    val paintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(flatBgColor) {
+            {
+                drawRect(flatBgColor)
+                drawContent()
+            }
+        }
+    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val settingsScrollOffset by remember {
+        derivedStateOf {
+            settingsListState.firstVisibleItemIndex * 200f + settingsListState.firstVisibleItemScrollOffset
+        }
+    }
+    val headerShape = RoundedCornerShape(percent = 50)
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(flatBgColor)
     ) {
-        // Clean flat edge-to-edge top app bar
-        Row(
+        // Flat background + scrolling Settings cards captured for the floating header & top blur scrim.
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .background(flatBgColor)
+                .hazeSource(state = settingsHazeState)
+                .layerBackdrop(headerBackdrop)
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.testTag("settings_back_button")
-            ) {
-                ThemedIcon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onBackground
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            ThemedIcon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = "Settings",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
-                    letterSpacing = (-0.3).sp
+            LazyColumn(
+                state = settingsListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                    bottom = navBarBottomPadding + 24.dp
                 ),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                modifier = Modifier.testTag("settings_title")
-            )
-        }
-
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 8.dp,
-                bottom = navBarBottomPadding + 24.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             // ==========================================
             // SECTION 1: APPEARANCE
             // ==========================================
@@ -931,6 +926,90 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+
+        TopHeaderScrollScrim(
+            isScrolling = settingsListState.canScrollBackward,
+            scrollOffset = settingsScrollOffset,
+            hazeState = settingsHazeState,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        // Dual-mode floating header pill (Liquid Glass refraction / Material 3 soft blur)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .align(Alignment.TopCenter)
+                .clip(headerShape)
+                .then(
+                    if (MaterialLookPreference.enabled) {
+                        Modifier.material3SoftBlurSurface(
+                            backdrop = headerBackdrop,
+                            shape = headerShape
+                        )
+                    } else {
+                        Modifier
+                            .liquidGlassNav(shape = headerShape, backdrop = headerBackdrop)
+                            .glassEdge(headerShape)
+                    }
+                )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.testTag("settings_back_button")
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(
+                            iconTileColor(
+                                Icons.Default.Settings,
+                                MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.25f else 0.14f),
+                                isDark
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Settings",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        letterSpacing = (-0.3).sp
+                    ),
+                    color = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("settings_title")
+                )
+            }
         }
     }
 }
