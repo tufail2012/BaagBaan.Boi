@@ -540,7 +540,13 @@ fun FarmerRecordsScreen(
                         color = Color.Transparent,
                         modifier = Modifier
                             .then(
-                                if (fabEffectiveBackdrop != null && isGlassSupported()) {
+                                if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                    Modifier
+                                        .shadow(6.dp, fabShape, spotColor = Color.Black.copy(alpha = 0.2f))
+                                        .clip(fabShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, fabShape)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, fabShape)
+                                } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
                                     Modifier.recordsLiquidGlass(
                                         backdrop = fabEffectiveBackdrop,
                                         shape = fabShape,
@@ -608,7 +614,7 @@ fun FarmerRecordsScreen(
                                     text = "New Entry",
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color.White else Color(0xFF0F172A),
+                                    color = if (com.example.ui.theme.MaterialLookPreference.enabled) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -633,7 +639,12 @@ fun FarmerRecordsScreen(
                     modifier = Modifier
                         .size(38.dp)
                         .then(
-                            if (fabEffectiveBackdrop != null && isGlassSupported()) {
+                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                            } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
                                 Modifier.recordsLiquidGlass(
                                     backdrop = fabEffectiveBackdrop,
                                     shape = CircleShape
@@ -847,7 +858,12 @@ private fun FarmerRecordCard(
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (backdrop != null && isGlassSupported()) {
+                if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                    Modifier
+                        .clip(cardShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, cardShape)
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+                } else if (backdrop != null && isGlassSupported()) {
                     Modifier.recordsLiquidGlass(
                         backdrop = backdrop,
                         shape = cardShape

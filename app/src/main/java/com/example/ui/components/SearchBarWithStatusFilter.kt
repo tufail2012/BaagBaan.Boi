@@ -539,7 +539,13 @@ fun RootstockFilterDropdown(
         )
     )
 
-    val filterButtonBgBrush = if (isFilterActive) {
+    val filterButtonBgBrush = if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        if (isFilterActive) {
+            SolidColor(MaterialTheme.colorScheme.primaryContainer)
+        } else {
+            SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+        }
+    } else if (isFilterActive) {
         Brush.verticalGradient(
             listOf(
                 MaterialTheme.colorScheme.primary.copy(alpha = if (effectiveDark) 0.35f else 0.25f),
@@ -550,7 +556,9 @@ fun RootstockFilterDropdown(
         inactiveBgBrush
     }
 
-    val menuContainerColor = when {
+    val menuContainerColor = if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else when {
         isAmoled -> Color(0xFF050505)
         effectiveDark -> Color(0xFF0F172A)
         else -> Color(0xFFF8FAFC)
@@ -576,6 +584,8 @@ fun RootstockFilterDropdown(
                     .border(
                         if (isFilterActive) {
                             BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                        } else if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
                         } else {
                             BorderStroke(1.dp, rimBrush)
                         },
@@ -593,7 +603,9 @@ fun RootstockFilterDropdown(
                     ThemedIcon(
                         imageVector = Icons.Default.FilterList,
                         contentDescription = "Filter by Rootstock",
-                        tint = if (isFilterActive) {
+                        tint = if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                            if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        } else if (isFilterActive) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             if (effectiveDark) Color(0xFFCBD5E1) else Color(0xFF334155)
@@ -604,7 +616,9 @@ fun RootstockFilterDropdown(
                         text = selectedFilter.buttonLabel(options),
                         fontSize = 12.sp,
                         fontWeight = if (isFilterActive) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (isFilterActive) {
+                        color = if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                            if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        } else if (isFilterActive) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             if (effectiveDark) Color(0xFFCBD5E1) else Color(0xFF334155)
@@ -615,7 +629,9 @@ fun RootstockFilterDropdown(
                     ThemedIcon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = null,
-                        tint = if (isFilterActive) {
+                        tint = if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                            if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        } else if (isFilterActive) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             if (effectiveDark) Color(0xFF94A3B8) else Color(0xFF64748B)
