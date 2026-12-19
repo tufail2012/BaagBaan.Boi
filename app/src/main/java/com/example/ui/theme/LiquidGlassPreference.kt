@@ -25,6 +25,11 @@ object LiquidGlassPreference {
         initialized = true
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         enabled = prefs.getBoolean(KEY_ENABLED, true)
+        // Reconcile if MaterialLookPreference was already initialized as true
+        if (enabled && MaterialLookPreference.enabled) {
+            enabled = false
+            prefs.edit().putBoolean(KEY_ENABLED, false).apply()
+        }
     }
 
     fun setEnabled(context: Context, value: Boolean) {
@@ -34,5 +39,8 @@ object LiquidGlassPreference {
             .edit()
             .putBoolean(KEY_ENABLED, value)
             .apply()
+        if (value && MaterialLookPreference.enabled) {
+            MaterialLookPreference.setEnabled(context, false)
+        }
     }
 }
