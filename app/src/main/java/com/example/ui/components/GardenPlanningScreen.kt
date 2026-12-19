@@ -2565,7 +2565,9 @@ fun GardenPlanningRecordsTab(
                                     onFilterSelected = { viewModel.setRootstockFilter(it) },
                                     isDark = isDark,
                                     isAmoled = isAmoled,
-                                    testTagPrefix = "garden_rootstock_filter"
+                                    testTagPrefix = "garden_rootstock_filter",
+                                    hazeState = effectiveHazeState,
+                                    backdrop = backdrop
                                 )
                             }
                         )

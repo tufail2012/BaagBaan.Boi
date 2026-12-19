@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -50,6 +48,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -97,7 +96,6 @@ fun SearchBarWithStatusFilter(
     val isFilterActive = selectedFilter != "All Records"
     val isMaterialLook = MaterialLookPreference.enabled
     val capsuleShape = RoundedCornerShape(percent = 50)
-    val filterScrollState = rememberScrollState()
 
     // Specification: Search field floating capsule with rgba(255, 255, 255, 0.25) tinted background and 0.3 rim
     val searchBgBrush = if (isDark) {
@@ -250,97 +248,37 @@ fun SearchBarWithStatusFilter(
             }
         }
 
-        // Row 2: Unified horizontally scrollable filter pills row
+        // Row 2: Equal 50/50 full-width filter pills row (or full-width Status pill when no leading filter)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(filterScrollState),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            leadingFilterContent?.invoke(this)
+            if (leadingFilterContent != null) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    leadingFilterContent()
+                }
+            }
 
             // Filter Dropdown Anchor Button - Exclusive access to payment status filters
-            Box {
+            Box(
+                modifier = if (leadingFilterContent != null) Modifier.weight(1f) else Modifier.fillMaxWidth()
+            ) {
                 val filterButtonShape = RoundedCornerShape(percent = 50)
-                val filterButtonBgBrush = if (isFilterActive) {
-                    Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.35f else 0.25f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.15f)
-                        )
-                    )
-                } else {
-                    searchBgBrush
-                }
 
-                /* CSS equivalent:
-                 * -webkit-backdrop-filter: blur(12px);
-                 * backdrop-filter: blur(12px);
-                 * border: 1px solid rgba(255, 255, 255, 0.3);
-                 * box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.05);
-                 */
                 Box(
                     modifier = Modifier
-                        .height(40.dp)
-                        .then(
-                            if (isMaterialLook) {
-                                Modifier
-                                    .clip(filterButtonShape)
-                                    .background(
-                                        if (isFilterActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                                        shape = filterButtonShape
-                                    )
-                                    .border(
-                                        BorderStroke(
-                                            if (isFilterActive) 1.dp else 0.5.dp,
-                                            if (isFilterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                        ),
-                                        shape = filterButtonShape
-                                    )
-                            } else if (backdrop != null && isGlassSupported()) {
-                                Modifier.recordsLiquidGlass(
-                                    backdrop = backdrop,
-                                    shape = filterButtonShape,
-                                    customSurfaceTint = if (isFilterActive) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.30f else 0.20f)
-                                    } else null
-                                )
-                            } else {
-                                Modifier
-                                    .shadow(
-                                        elevation = 4.dp,
-                                        shape = filterButtonShape,
-                                        spotColor = Color.Black.copy(alpha = 0.05f),
-                                        ambientColor = Color.Black.copy(alpha = 0.02f)
-                                    )
-                                    .clip(filterButtonShape)
-                                    .then(
-                                        if (hazeState != null) {
-                                            Modifier.hazeEffect(
-                                                state = hazeState,
-                                                style = dev.chrisbanes.haze.HazeStyle(
-                                                    blurRadius = 12.dp,
-                                                    tints = listOf(
-                                                        dev.chrisbanes.haze.HazeTint(
-                                                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
-                                                        )
-                                                    ),
-                                                    backgroundColor = Color.Transparent
-                                                )
-                                            )
-                                        } else Modifier
-                                    )
-                                    .background(filterButtonBgBrush, shape = filterButtonShape)
-                                    .border(
-                                        if (isFilterActive) {
-                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
-                                        } else {
-                                            BorderStroke(1.dp, searchRimBrush)
-                                        },
-                                        shape = filterButtonShape
-                                    )
-                            }
+                        .fillMaxWidth()
+                        .height(42.dp)
+                        .filterPillSurface(
+                            isFilterActive = isFilterActive,
+                            shape = filterButtonShape,
+                            isDark = isDark,
+                            hazeState = hazeState,
+                            backdrop = backdrop
                         )
                         .onGloballyPositioned { filterAnchorBounds = it.boundsInWindow() }
                         .clickable { dropdownExpanded = true }
@@ -401,6 +339,7 @@ fun SearchBarWithStatusFilter(
                     anchorBounds = filterAnchorBounds,
                     onDismissRequest = { dropdownExpanded = false },
                     width = 235.dp,
+                    hazeState = hazeState,
                     modifier = Modifier.testTag("${testTagPrefix}_filter_menu")
                 ) {
                     // Header Section
@@ -512,9 +451,149 @@ fun SearchBarWithStatusFilter(
 }
 
 /**
- * Compact capsule dropdown filter for Rootstock families (M9, MM, Other, Not Specified).
- * Matches the shape, colours, and dark/light/AMOLED handling of the filter button in SearchBarWithStatusFilter
- * without adding any Haze, blur, backdrop, or glass effect.
+ * Shared dual-mode pill surface used identically by both the Rootstock and Status filter pills:
+ * - Material 3 Soft Blur mode: vendored blur-only frosted surface + soft translucent tint + crisp border.
+ * - Liquid Glass mode: recordsLiquidGlass with specular highlights, or translucent Haze/gradient fallback.
+ */
+@Composable
+private fun Modifier.filterPillSurface(
+    isFilterActive: Boolean,
+    shape: Shape,
+    isDark: Boolean,
+    hazeState: HazeState?,
+    backdrop: Backdrop?
+): Modifier {
+    val isMaterialLook = MaterialLookPreference.enabled
+    val fallbackBgBrush = if (isFilterActive) {
+        Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.35f else 0.25f),
+                MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.15f)
+            )
+        )
+    } else if (isDark) {
+        Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                Color(0xFF0F172A).copy(alpha = 0.55f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                Color.White.copy(alpha = 0.25f),
+                Color.White.copy(alpha = 0.20f)
+            )
+        )
+    }
+    val rimBrush = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (isDark) 0.35f else 0.45f),
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+            Color.White.copy(alpha = 0.15f)
+        )
+    )
+
+    return when {
+        isMaterialLook -> this
+            .material3SoftBlurSurface(
+                backdrop = backdrop,
+                shape = shape,
+                blurRadius = 20.dp,
+                darkAlpha = if (isFilterActive) 0.28f else 0.56f,
+                lightAlpha = if (isFilterActive) 0.32f else 0.68f
+            )
+            .then(
+                if (isFilterActive) {
+                    Modifier
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.16f),
+                            shape = shape
+                        )
+                        .border(
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.78f else 0.65f)),
+                            shape = shape
+                        )
+                } else Modifier
+            )
+
+        backdrop != null && isGlassSupported() -> this
+            .recordsLiquidGlass(
+                backdrop = backdrop,
+                shape = shape,
+                customSurfaceTint = if (isFilterActive) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.30f else 0.20f)
+                } else null
+            )
+            .then(
+                if (isFilterActive) {
+                    Modifier
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f),
+                            shape = shape
+                        )
+                        .border(
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.70f)),
+                            shape = shape
+                        )
+                } else {
+                    Modifier.border(
+                        BorderStroke(
+                            0.9.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.42f else 0.58f),
+                                    Color.White.copy(alpha = if (isDark) 0.14f else 0.24f),
+                                    Color.White.copy(alpha = if (isDark) 0.06f else 0.12f)
+                                )
+                            )
+                        ),
+                        shape = shape
+                    )
+                }
+            )
+
+        else -> this
+            .shadow(
+                elevation = 4.dp,
+                shape = shape,
+                spotColor = Color.Black.copy(alpha = 0.05f),
+                ambientColor = Color.Black.copy(alpha = 0.02f)
+            )
+            .clip(shape)
+            .then(
+                if (hazeState != null) {
+                    Modifier.hazeEffect(
+                        state = hazeState,
+                        style = dev.chrisbanes.haze.HazeStyle(
+                            blurRadius = 12.dp,
+                            tints = listOf(
+                                dev.chrisbanes.haze.HazeTint(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
+                                )
+                            ),
+                            backgroundColor = Color.Transparent
+                        )
+                    )
+                } else Modifier
+            )
+            .background(fallbackBgBrush, shape = shape)
+            .border(
+                if (isFilterActive) {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                } else {
+                    BorderStroke(1.dp, rimBrush)
+                },
+                shape = shape
+            )
+    }
+}
+
+/**
+ * Full-width-capable capsule dropdown filter for Rootstock families (M9, MM, Other, Not Specified).
+ * Uses the exact same dual-mode Liquid Glass / Material 3 Soft Blur surface and MorphPopupMenu
+ * expand animation as the Status filter pill in SearchBarWithStatusFilter.
  */
 @Composable
 fun RootstockFilterDropdown(
@@ -524,257 +603,187 @@ fun RootstockFilterDropdown(
     modifier: Modifier = Modifier,
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode(),
-    testTagPrefix: String = "rootstock_filter"
+    testTagPrefix: String = "rootstock_filter",
+    hazeState: HazeState? = LocalAppGlassHazeState.current,
+    backdrop: Backdrop? = null
 ) {
     var dropdownExpanded by remember { mutableStateOf(false) }
+    var filterAnchorBounds by remember { mutableStateOf(Rect.Zero) }
     val effectiveDark = isDark || isAmoled
+    val isMaterialLook = MaterialLookPreference.enabled
     val isFilterActive = selectedFilter != RootstockFilter.All
     val filterButtonShape = RoundedCornerShape(percent = 50)
 
-    val inactiveBgBrush = when {
-        isAmoled -> Brush.verticalGradient(
-            listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                Color(0xFF000000).copy(alpha = 0.85f)
-            )
-        )
-        effectiveDark -> Brush.verticalGradient(
-            listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                Color(0xFF0F172A).copy(alpha = 0.55f)
-            )
-        )
-        else -> Brush.verticalGradient(
-            listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                Color.White.copy(alpha = 0.25f),
-                Color.White.copy(alpha = 0.20f)
-            )
-        )
-    }
-
-    val rimBrush = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (effectiveDark) 0.35f else 0.45f),
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
-            Color.White.copy(alpha = 0.15f)
-        )
-    )
-
-    val filterButtonBgBrush = if (com.example.ui.theme.MaterialLookPreference.enabled) {
-        if (isFilterActive) {
-            SolidColor(MaterialTheme.colorScheme.primaryContainer)
-        } else {
-            SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh)
-        }
+    val filterContentTint = if (isMaterialLook) {
+        if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     } else if (isFilterActive) {
-        Brush.verticalGradient(
-            listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha = if (effectiveDark) 0.35f else 0.25f),
-                MaterialTheme.colorScheme.primary.copy(alpha = if (effectiveDark) 0.22f else 0.15f)
-            )
-        )
+        MaterialTheme.colorScheme.primary
     } else {
-        inactiveBgBrush
+        if (effectiveDark) Color(0xFFCBD5E1) else Color(0xFF334155)
+    }
+    val arrowTint = if (isMaterialLook) {
+        if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    } else if (isFilterActive) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        if (effectiveDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     }
 
-    val menuContainerColor = if (com.example.ui.theme.MaterialLookPreference.enabled) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else when {
-        isAmoled -> Color(0xFF050505)
-        effectiveDark -> Color(0xFF0F172A)
-        else -> Color(0xFFF8FAFC)
-    }
-
-    Box(modifier = modifier) {
+    Box(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
-                .height(40.dp)
-                .shadow(
-                    elevation = 4.dp,
+                .fillMaxWidth()
+                .height(42.dp)
+                .filterPillSurface(
+                    isFilterActive = isFilterActive,
                     shape = filterButtonShape,
-                    spotColor = Color.Black.copy(alpha = 0.05f),
-                    ambientColor = Color.Black.copy(alpha = 0.02f)
+                    isDark = effectiveDark,
+                    hazeState = hazeState,
+                    backdrop = backdrop
                 )
-                .clip(filterButtonShape)
-                .background(filterButtonBgBrush, shape = filterButtonShape)
-                .border(
-                    if (isFilterActive) {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
-                    } else if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                        BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-                    } else {
-                        BorderStroke(1.dp, rimBrush)
-                    },
-                    shape = filterButtonShape
-                )
+                .onGloballyPositioned { filterAnchorBounds = it.boundsInWindow() }
                 .clickable { dropdownExpanded = true }
                 .padding(horizontal = 14.dp)
                 .testTag("${testTagPrefix}_dropdown_btn"),
             contentAlignment = Alignment.Center
         ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.FilterList,
-                        contentDescription = "Filter by Rootstock",
-                        tint = if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                            if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        } else if (isFilterActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            if (effectiveDark) Color(0xFFCBD5E1) else Color(0xFF334155)
-                        },
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = selectedFilter.buttonLabel(options),
-                        fontSize = 12.sp,
-                        fontWeight = if (isFilterActive) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                            if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        } else if (isFilterActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            if (effectiveDark) Color(0xFFCBD5E1) else Color(0xFF334155)
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    ThemedIcon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                            if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                        } else if (isFilterActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            if (effectiveDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-                        },
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.Default.FilterList,
+                    contentDescription = "Filter by Rootstock",
+                    tint = filterContentTint,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = selectedFilter.buttonLabel(options),
+                    fontSize = 12.sp,
+                    fontWeight = if (isFilterActive) FontWeight.Bold else FontWeight.SemiBold,
+                    color = filterContentTint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                ThemedIcon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = arrowTint,
+                    modifier = Modifier.size(15.dp)
+                )
             }
+        }
 
-            DropdownMenu(
-                expanded = dropdownExpanded,
-                onDismissRequest = { dropdownExpanded = false },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = menuContainerColor,
-                tonalElevation = 4.dp,
-                shadowElevation = 8.dp,
-                border = BorderStroke(
-                    1.dp,
-                    if (effectiveDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
-                ),
+        MorphPopupMenu(
+            expanded = dropdownExpanded,
+            anchorBounds = filterAnchorBounds,
+            onDismissRequest = { dropdownExpanded = false },
+            width = 235.dp,
+            hazeState = hazeState,
+            modifier = Modifier.testTag("${testTagPrefix}_menu")
+        ) {
+            // Header Section
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
-                    .width(235.dp)
-                    .testTag("${testTagPrefix}_menu")
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = if (effectiveDark) 0.22f else 0.14f),
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (effectiveDark) 0.22f else 0.14f),
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.FilterList,
-                                contentDescription = null,
-                                tint = if (effectiveDark) Color.White else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                        Text(
-                            text = "Filter by Rootstock",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (effectiveDark) Color.White.copy(alpha = 0.95f) else Color(0xFF0F172A)
+                        ThemedIcon(
+                            imageVector = Icons.Default.FilterList,
+                            contentDescription = null,
+                            tint = if (effectiveDark) Color.White else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
                         )
                     }
-                }
-
-                HorizontalDivider(
-                    color = if (effectiveDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f),
-                    thickness = 0.8.dp,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                )
-
-                options.forEach { option ->
-                    val isSelected = selectedFilter == option.filter
-                    DropdownMenuItem(
-                        text = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = option.dropdownLabel,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        if (effectiveDark) Color.White.copy(alpha = 0.90f) else Color(0xFF0F172A)
-                                    }
-                                )
-                                if (isSelected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                MaterialTheme.colorScheme.primary.copy(alpha = if (effectiveDark) 0.25f else 0.18f)
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = "Selected",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        onClick = {
-                            onFilterSelected(option.filter)
-                            dropdownExpanded = false
-                        },
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .then(
-                                if (isSelected) {
-                                    Modifier.background(
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (effectiveDark) 0.18f else 0.10f),
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                } else Modifier
-                            )
-                            .testTag("${testTagPrefix}_option_${option.shortLabel.lowercase().replace(" ", "_")}")
+                    Text(
+                        text = "Filter by Rootstock",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (effectiveDark) Color.White.copy(alpha = 0.95f) else Color(0xFF0F172A)
                     )
                 }
             }
+
+            HorizontalDivider(
+                color = Color.White.copy(alpha = if (effectiveDark) 0.10f else 0.20f),
+                thickness = 0.8.dp,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+            )
+
+            options.forEach { option ->
+                val isSelected = selectedFilter == option.filter
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = option.dropdownLabel,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    if (effectiveDark) Color.White.copy(alpha = 0.90f) else Color(0xFF0F172A)
+                                }
+                            )
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            MaterialTheme.colorScheme.primary.copy(alpha = if (effectiveDark) 0.25f else 0.18f)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Selected",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    onClick = {
+                        onFilterSelected(option.filter)
+                        dropdownExpanded = false
+                    },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .then(
+                            if (isSelected) {
+                                Modifier.background(
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (effectiveDark) 0.18f else 0.10f),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            } else Modifier
+                        )
+                        .testTag("${testTagPrefix}_option_${option.shortLabel.lowercase().replace(" ", "_")}")
+                )
+            }
+        }
     }
 }
-

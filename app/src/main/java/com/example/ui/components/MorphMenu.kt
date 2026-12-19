@@ -473,6 +473,13 @@ private fun MorphPanel(
     val glassOn = useGlassBackdrop && isGlassSupported() && glassAllowed && backdrop != null
     val surfaceModifier = when {
         panelModifier != Modifier -> panelModifier
+        com.example.ui.theme.MaterialLookPreference.enabled -> Modifier.material3SoftBlurSurface(
+            backdrop = backdrop?.asKyantBackdrop(),
+            shape = panelShape,
+            blurRadius = 22.dp,
+            darkAlpha = 0.68f,
+            lightAlpha = 0.78f
+        )
         glassOn && backdrop != null -> Modifier.navLiquidGlass(
             shape = panelShape,
             backdrop = backdrop,
@@ -480,11 +487,7 @@ private fun MorphPanel(
         )
         !LiquidGlassPreference.enabled || !isGlassSupported() -> Modifier
             .clip(panelShape)
-            .background(
-                if (com.example.ui.theme.MaterialLookPreference.enabled) MaterialTheme.colorScheme.surfaceContainerHigh
-                else MaterialTheme.colorScheme.surface,
-                panelShape
-            )
+            .background(MaterialTheme.colorScheme.surface, panelShape)
             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, panelShape)
         effectiveHazeState != null ->
             Modifier.profileMenuLiquidGlass(hazeState = effectiveHazeState, shape = panelShape)

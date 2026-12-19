@@ -344,7 +344,9 @@ fun FarmerRecordsScreen(
                                         onFilterSelected = { viewModel.setRootstockFilter(it) },
                                         isDark = isDark,
                                         isAmoled = isAmoled,
-                                        testTagPrefix = "crop_rootstock_filter"
+                                        testTagPrefix = "crop_rootstock_filter",
+                                        hazeState = effectiveHazeState,
+                                        backdrop = recordsBackdrop
                                     )
                                 }
                             } else null
