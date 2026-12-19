@@ -130,6 +130,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
 import android.view.ViewGroup
+import androidx.compose.foundation.layout.PaddingValues
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -1813,109 +1814,186 @@ fun BookingRecordDetailDialog(
 
     // Receipt Image Preview Dialog
     receiptPreviewBitmap?.let { bmp ->
-        MorphDialog(onDismissRequest = { receiptPreviewBitmap = null }) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = receiptCardBg,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .onGloballyPositioned { receiptBackdropCoords.value = it }
-                    .navGlassLayerBackdrop(receiptGlassBackdrop)
-            ) {
-                Column(
+        val popupShape = RoundedCornerShape(28.dp)
+        val isMaterialLookReceipt = com.example.ui.theme.MaterialLookPreference.enabled
+        val receiptGlassEnabled = !isMaterialLookReceipt && isGlassSupported()
+        val receiptBaseColor = if (isDark) Color(0xFF1E293B) else Color.White
+        val receiptFallbackFill = receiptBaseColor.copy(alpha = if (isDark) 0.86f else 0.88f)
+        val receiptImageBorderColor = if (isDark) {
+            Color.White.copy(alpha = 0.16f)
+        } else {
+            Color.Black.copy(alpha = 0.10f)
+        }
+        val receiptCloseBg = if (isMaterialLookReceipt) {
+            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.58f else 0.72f)
+        } else {
+            (if (isDark) Color.White else Color.Black).copy(alpha = if (isDark) 0.10f else 0.06f)
+        }
+        val receiptCloseBorderColor = if (isMaterialLookReceipt) {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        } else {
+            (if (isDark) Color.White else Color.Black).copy(alpha = if (isDark) 0.22f else 0.14f)
+        }
+
+        CompositionLocalProvider(
+            LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
+            LocalDropdownGlassBackdrop provides detailPopupKyantBackdrop,
+            LocalAppGlassHazeState provides detailHazeState
+        ) {
+            MorphDialog(onDismissRequest = { receiptPreviewBitmap = null }) {
+                Box(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .padding(16.dp)
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Digital Receipt Preview",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = if (isDark) Color.White else Color(0xFF0F172A)
-                    )
-
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = "Receipt Image",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(380.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                    )
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    ReceiptGenerator.printReceiptBitmap(context, bmp, record.serialNumber)
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp)
-                                    .testTag("print_receipt_button"),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = Color.White
+                        .clip(popupShape)
+                        .then(
+                            when {
+                                isMaterialLookReceipt -> Modifier.material3SoftBlurSurface(
+                                    backdrop = detailPopupKyantBackdrop,
+                                    shape = popupShape,
+                                    blurRadius = 26.dp,
+                                    darkAlpha = 0.72f,
+                                    lightAlpha = 0.80f
                                 )
-                            ) {
-                                ThemedIcon(imageVector = Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Print Receipt", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                receiptGlassEnabled -> Modifier
+                                    .liquidGlassNav(shape = popupShape, backdrop = detailPopupKyantBackdrop)
+                                    .glassEdge(popupShape)
+                                else -> Modifier
+                                    .hazeEffect(
+                                        state = detailHazeState,
+                                        style = HazeStyle(
+                                            backgroundColor = Color.Transparent,
+                                            blurRadius = 20.dp,
+                                            tints = listOf(HazeTint(receiptBaseColor.copy(alpha = 0.25f))),
+                                            noiseFactor = 0.04f
+                                        )
+                                    )
+                                    .background(receiptFallbackFill, popupShape)
+                                    .border(
+                                        0.75.dp,
+                                        if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.10f),
+                                        popupShape
+                                    )
                             }
-
-                            Button(
-                                onClick = {
-                                    showShareReceiptConfirm = true
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp)
-                                    .testTag("share_whatsapp_receipt_button"),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF25D366),
-                                    contentColor = Color.White
-                                )
-                            ) {
-                                ThemedIcon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Send via WhatsApp", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { receiptPreviewBitmap = null },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (isDark) Color.White else Color(0xFF0F172A)
-                                )
-                            ) {
-                                Text("Close", fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-
-                        PrintDiagnosticTraceCard(
-                            isDark = isDark,
-                            modifier = Modifier.padding(top = 4.dp)
                         )
+                        .onGloballyPositioned { receiptBackdropCoords.value = it }
+                        .navGlassLayerBackdrop(receiptGlassBackdrop)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Digital Receipt Preview",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = "Receipt Image",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(380.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(1.dp, receiptImageBorderColor, RoundedCornerShape(14.dp))
+                        )
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        ReceiptGenerator.printReceiptBitmap(context, bmp, record.serialNumber)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                        .testTag("print_receipt_button"),
+                                    shape = RoundedCornerShape(16.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    ThemedIcon(imageVector = Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "Print Receipt",
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Button(
+                                    onClick = {
+                                        showShareReceiptConfirm = true
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp)
+                                        .testTag("share_whatsapp_receipt_button"),
+                                    shape = RoundedCornerShape(16.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF25D366),
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    ThemedIcon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "Send WhatsApp",
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = { receiptPreviewBitmap = null },
+                                shape = RoundedCornerShape(16.dp),
+                                color = receiptCloseBg,
+                                border = BorderStroke(0.75.dp, receiptCloseBorderColor),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .testTag("close_receipt_preview_button")
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Close",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                        color = if (isDark) Color.White else Color(0xFF0F172A)
+                                    )
+                                }
+                            }
+
+                            PrintDiagnosticTraceCard(
+                                isDark = isDark,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
                     }
                 }
             }
