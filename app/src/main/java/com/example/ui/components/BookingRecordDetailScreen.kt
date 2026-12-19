@@ -132,8 +132,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
 import android.graphics.drawable.ColorDrawable
 import android.view.ViewGroup
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.roundToInt
@@ -336,8 +339,9 @@ fun BookingRecordDetailDialog(
         backdrop = detailGlassBackdrop,
         sourceCoordinatesProvider = detailBackdropCoordsProvider
     )
+    val detailKyantBackdrop = remember(detailGlassBackdrop) { detailGlassBackdrop.asKyantBackdrop() }
     val detailPopupKyantBackdrop = rememberPopupBackdrop(
-        backdrop = remember(detailGlassBackdrop) { detailGlassBackdrop.asKyantBackdrop() },
+        backdrop = detailKyantBackdrop,
         sourceCoordinatesProvider = detailBackdropCoordsProvider
     )
 
@@ -361,10 +365,20 @@ fun BookingRecordDetailDialog(
         sourceCoordinatesProvider = receiptBackdropCoordsProvider
     )
 
+    val isMaterialLookDialog = com.example.ui.theme.MaterialLookPreference.enabled
+    val useRealGlassHeader = !isMaterialLookDialog && isGlassSupported()
+    val sheetColor = if (isMaterialLookDialog) {
+        MaterialTheme.colorScheme.surface
+    } else if (isDark) {
+        Color(0xFF121212).copy(alpha = 0.55f)
+    } else {
+        Color(0xFFF8FAFC).copy(alpha = 0.65f)
+    }
+
     val scrollState = rememberScrollState()
     var headerHeightPx by remember { mutableStateOf(0) }
     val headerHeightDp = with(LocalDensity.current) { headerHeightPx.toDp() }
-    val scrollUnderTop = rememberScrollUnderHeaderTopPadding() + headerHeightDp + 12.dp
+    val scrollUnderTop = rememberScrollUnderHeaderTopPadding(extraPadding = 8.dp) + headerHeightDp + 12.dp
 
     CompositionLocalProvider(
         LocalAppGlassHazeState provides detailHazeState,
@@ -379,27 +393,34 @@ fun BookingRecordDetailDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val view = LocalView.current
+        val dialogWindow = (view.parent as? DialogWindowProvider)?.window
         SideEffect {
             dialogWindow?.let { win ->
                 win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 win.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+                WindowCompat.setDecorFitsSystemWindows(win, false)
+                win.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                win.statusBarColor = android.graphics.Color.TRANSPARENT
+                win.navigationBarColor = android.graphics.Color.TRANSPARENT
+                WindowCompat.getInsetsController(win, view).isAppearanceLightStatusBars = !isDark
             }
         }
 
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .onGloballyPositioned { detailBackdropCoords.value = it }
-                .navGlassLayerBackdrop(detailGlassBackdrop),
-            color = if (isDark) Color(0xFF121212).copy(alpha = 0.55f) else Color(0xFFF8FAFC).copy(alpha = 0.65f)
+                .onGloballyPositioned { detailBackdropCoords.value = it },
+            color = sheetColor
         ) {
             CompositionLocalProvider(LocalAppGlassHazeState provides detailHazeState) {
                 Box(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .navGlassLayerBackdrop(detailGlassBackdrop)
                         .hazeSource(state = detailHazeState)
+                        .background(sheetColor)
                 ) {
                     // Dedicated backdrop capture layer for fallback when no external backdrop is passed
                     if (backdrop == null && effectiveBackdrop is LayerBackdrop) {
@@ -1391,47 +1412,56 @@ fun BookingRecordDetailDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .padding(start = 16.dp, end = 16.dp, top = rememberScrollUnderHeaderTopPadding())
                 ) {
+                    TopHeaderScrollScrim(
+                        isScrolling = scrollState.canScrollBackward,
+                        hazeState = detailHazeState,
+                        scrollOffset = scrollState.value.toFloat(),
+                        scrollOffsetProvider = { scrollState.value.toFloat() }
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = rememberScrollUnderHeaderTopPadding(extraPadding = 8.dp))
+                    ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onSizeChanged { headerHeightPx = it.height }
                     ) {
-                        // Top Drag Indicator Handle (44px width)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp, bottom = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 44.dp, height = 5.dp)
-                                    .background(
-                                        color = if (isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
-                                        shape = RoundedCornerShape(percent = 50)
-                                    )
-                            )
-                        }
-
                         // Header Bar: Serial No. Pill on Left | Edit, Delete, Close Icons on Right
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(percent = 50))
-                                .hazeEffect(
-                                    state = detailHazeState,
-                                    style = HazeStyle(
-                                        backgroundColor = Color.Transparent,
-                                        blurRadius = 16.dp,
-                                        tints = emptyList(),
-                                        noiseFactor = 0.04f
-                                    )
-                                )
-                                .background(
-                                    color = if (isDark) Color(0xFF16141D).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.6f),
-                                    shape = RoundedCornerShape(percent = 50)
+                                .then(
+                                    if (useRealGlassHeader) {
+                                        Modifier.recordsLiquidGlass(
+                                            backdrop = detailKyantBackdrop,
+                                            shape = RoundedCornerShape(percent = 50)
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .hazeEffect(
+                                                state = detailHazeState,
+                                                style = HazeStyle(
+                                                    backgroundColor = Color.Transparent,
+                                                    blurRadius = 20.dp,
+                                                    tints = listOf(HazeTint(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f))),
+                                                    noiseFactor = 0.04f
+                                                )
+                                            )
+                                            .background(
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                                                shape = RoundedCornerShape(percent = 50)
+                                            )
+                                            .border(
+                                                width = 0.5.dp,
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                                shape = RoundedCornerShape(percent = 50)
+                                            )
+                                    }
                                 )
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1528,6 +1558,7 @@ fun BookingRecordDetailDialog(
                                 )
                             }
                         }
+                    }
                     }
                     }
                 }
