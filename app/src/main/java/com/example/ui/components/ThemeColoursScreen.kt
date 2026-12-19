@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,9 +11,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -71,7 +75,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.AppThemeMode
-import com.example.ui.components.glassCardBackground
 import com.example.ui.components.security.CustomBackgroundPickerRow
 import com.example.ui.theme.AppPalette
 import com.example.ui.theme.IconPresetSettings
@@ -182,48 +185,58 @@ fun ThemeColoursDialog(
 
     val themeScrollState = rememberScrollState()
     val themeHazeState = remember { HazeState() }
-    val themeWindowBackground = MaterialTheme.colorScheme.surface
-    val themePaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(themeWindowBackground) {
+    val flatBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val paintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+        remember(flatBgColor) {
             {
-                drawRect(themeWindowBackground)
+                drawRect(flatBgColor)
                 drawContent()
             }
         }
-    val themeBackdrop = rememberLayerBackdrop(onDraw = themePaintBackdrop)
+    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val cardBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(flatBgColor)
             .testTag("theme_colours_screen")
     ) {
+        // Single parent capturing flat background + scrolling content for floating header & scrim.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = themeHazeState)
-                .layerBackdrop(themeBackdrop)
+                .layerBackdrop(headerBackdrop)
         ) {
-            PremiumGlassAmbientBackdrop(accentColor = currentAccentColor, isDark = isDark, isAmoled = isAmoled)
-        }
+            // Separate flat background sibling captured for cards (never reads headerBackdrop).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(cardBackdrop)
+                    .background(flatBgColor)
+            )
 
-        ThemeColoursContent(
-            themeMode = themeMode,
-            selectedColorHex = selectedColorHex,
-            selectedPaletteId = selectedPaletteId,
-            onSelectThemeMode = onSelectThemeMode,
-            onSelectColorHex = onSelectColorHex,
-            onSelectPaletteId = onSelectPaletteId,
-            onClose = onDismissRequest,
-            isDark = isDark,
-            themeModeState = themeMode,
-            currentAccentColor = currentAccentColor,
-            backdrop = themeBackdrop,
-            hazeState = themeHazeState,
-            scrollState = themeScrollState,
-            onOpenLiquidGlassSettings = { showLiquidGlassSettings = true },
-            modifier = Modifier.fillMaxSize()
-        )
+            ThemeColoursContent(
+                themeMode = themeMode,
+                selectedColorHex = selectedColorHex,
+                selectedPaletteId = selectedPaletteId,
+                onSelectThemeMode = onSelectThemeMode,
+                onSelectColorHex = onSelectColorHex,
+                onSelectPaletteId = onSelectPaletteId,
+                onClose = onDismissRequest,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                themeModeState = themeMode,
+                currentAccentColor = currentAccentColor,
+                backdrop = cardBackdrop,
+                hazeState = null,
+                scrollState = themeScrollState,
+                onOpenLiquidGlassSettings = { showLiquidGlassSettings = true },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         TopHeaderScrollScrim(
             scrollOffset = themeScrollState.value.toFloat(),
@@ -242,12 +255,13 @@ fun ThemeColoursDialog(
                 .clip(headerShape)
                 .then(
                     if (MaterialLookPreference.enabled) {
-                        Modifier
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, headerShape)
-                            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, headerShape)
+                        Modifier.material3SoftBlurSurface(
+                            backdrop = headerBackdrop,
+                            shape = headerShape
+                        )
                     } else {
                         Modifier
-                            .liquidGlassNav(shape = headerShape, backdrop = themeBackdrop)
+                            .liquidGlassNav(shape = headerShape, backdrop = headerBackdrop)
                             .glassEdge(headerShape)
                     }
                 )
@@ -345,6 +359,7 @@ fun ThemeColoursContent(
     onSelectPaletteId: (String) -> Unit = {},
     onClose: () -> Unit,
     isDark: Boolean = false,
+    isAmoled: Boolean = false,
     themeModeState: AppThemeMode = AppThemeMode.SYSTEM,
     currentAccentColor: Color = MaterialTheme.colorScheme.primary,
     backdrop: com.kyant.backdrop.Backdrop? = null,
@@ -353,32 +368,56 @@ fun ThemeColoursContent(
     onOpenLiquidGlassSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val isMaterialLook = MaterialLookPreference.enabled
+    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val flatCardShape = RoundedCornerShape(22.dp)
+    val glassCardShape = RoundedCornerShape(20.dp)
+    val flatCardContainerColor = if (isAmoled) Color(0xFF121215) else MaterialTheme.colorScheme.surfaceContainerLow
+    val flatCardBorder = BorderStroke(
+        0.75.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isAmoled) 0.35f else 0.5f)
+    )
+    val flatCardElevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    val sectionCardShape = if (isMaterialLook) flatCardShape else glassCardShape
+    val sectionCardColors = CardDefaults.cardColors(
+        containerColor = if (isMaterialLook) flatCardContainerColor else Color.Transparent
+    )
+    val sectionCardBorder = if (isMaterialLook) flatCardBorder else null
+    val sectionCardModifier = if (isMaterialLook) {
+        Modifier.fillMaxWidth()
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .clip(glassCardShape)
+            .liquidGlassNav(shape = glassCardShape, backdrop = backdrop)
+            .then(
+                if (!isGlassSupported()) {
+                    Modifier.background(MaterialTheme.colorScheme.surface, glassCardShape)
+                } else Modifier
+            )
+            .glassEdge(glassCardShape)
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(scrollState)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .padding(top = rememberScrollUnderHeaderTopPadding())
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                bottom = navBarBottomPadding + 8.dp
+            )
     ) {
         val bgContext = LocalContext.current
 
         // SECTION 0: Default icon colours Card
-        val iconPresetCardShape = RoundedCornerShape(20.dp)
         Card(
-            shape = iconPresetCardShape,
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(iconPresetCardShape)
-                .liquidGlassNav(shape = iconPresetCardShape, backdrop = backdrop)
-                .then(
-                    if (!isGlassSupported()) {
-                        Modifier.background(MaterialTheme.colorScheme.surface, iconPresetCardShape)
-                    } else Modifier
-                )
-                .glassEdge(iconPresetCardShape)
+            shape = sectionCardShape,
+            colors = sectionCardColors,
+            elevation = flatCardElevation,
+            border = sectionCardBorder,
+            modifier = sectionCardModifier
         ) {
             Row(
                 modifier = Modifier
@@ -445,22 +484,12 @@ fun ThemeColoursContent(
         Spacer(modifier = Modifier.height(16.dp))
 
         // SECTION 1: Theme Mode Selection Card
-        val themeModeCardShape = RoundedCornerShape(20.dp)
         Card(
-            shape = themeModeCardShape,
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(themeModeCardShape)
-                .liquidGlassNav(shape = themeModeCardShape, backdrop = backdrop)
-                .then(
-                    if (!isGlassSupported()) {
-                        Modifier.background(MaterialTheme.colorScheme.surface, themeModeCardShape)
-                    } else Modifier
-                )
-                .glassEdge(themeModeCardShape)
+            shape = sectionCardShape,
+            colors = sectionCardColors,
+            elevation = flatCardElevation,
+            border = sectionCardBorder,
+            modifier = sectionCardModifier
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
@@ -505,22 +534,12 @@ fun ThemeColoursContent(
         Spacer(modifier = Modifier.height(16.dp))
 
         // SECTION 2: Theme Colors Card (Divided into Solid Colors & Color Palettes)
-        val themeColorsCardShape = RoundedCornerShape(20.dp)
         Card(
-            shape = themeColorsCardShape,
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(themeColorsCardShape)
-                .liquidGlassNav(shape = themeColorsCardShape, backdrop = backdrop)
-                .then(
-                    if (!isGlassSupported()) {
-                        Modifier.background(MaterialTheme.colorScheme.surface, themeColorsCardShape)
-                    } else Modifier
-                )
-                .glassEdge(themeColorsCardShape)
+            shape = sectionCardShape,
+            colors = sectionCardColors,
+            elevation = flatCardElevation,
+            border = sectionCardBorder,
+            modifier = sectionCardModifier
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 // Main Header inside the Theme Colors Card
@@ -695,26 +714,12 @@ fun ThemeColoursContent(
         Spacer(modifier = Modifier.height(16.dp))
 
         // SECTION 3: Material Look & Liquid Glass Toggle Card
-        val isMaterialLook = MaterialLookPreference.enabled
-        val liquidGlassCardShape = RoundedCornerShape(if (isMaterialLook) 28.dp else 20.dp)
         Card(
-            shape = liquidGlassCardShape,
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(liquidGlassCardShape)
-                .liquidGlassNav(shape = liquidGlassCardShape, backdrop = backdrop)
-                .then(
-                    if (!isGlassSupported()) {
-                        Modifier.background(
-                            if (isMaterialLook) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
-                            liquidGlassCardShape
-                        )
-                    } else Modifier
-                )
-                .glassEdge(liquidGlassCardShape)
+            shape = sectionCardShape,
+            colors = sectionCardColors,
+            elevation = flatCardElevation,
+            border = sectionCardBorder,
+            modifier = sectionCardModifier
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 val bgContext = androidx.compose.ui.platform.LocalContext.current
@@ -874,22 +879,12 @@ fun ThemeColoursContent(
         Spacer(modifier = Modifier.height(16.dp))
 
         // SECTION 4: Custom Background Card
-        val customBgCardShape = RoundedCornerShape(20.dp)
         Card(
-            shape = customBgCardShape,
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(customBgCardShape)
-                .liquidGlassNav(shape = customBgCardShape, backdrop = backdrop)
-                .then(
-                    if (!isGlassSupported()) {
-                        Modifier.background(MaterialTheme.colorScheme.surface, customBgCardShape)
-                    } else Modifier
-                )
-                .glassEdge(customBgCardShape)
+            shape = sectionCardShape,
+            colors = sectionCardColors,
+            elevation = flatCardElevation,
+            border = sectionCardBorder,
+            modifier = sectionCardModifier
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 val bgContext = androidx.compose.ui.platform.LocalContext.current
