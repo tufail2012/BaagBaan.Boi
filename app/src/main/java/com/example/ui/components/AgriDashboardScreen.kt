@@ -259,13 +259,37 @@ fun Modifier.etchedGlassSurface(
     showTopGlint: Boolean = true,
     hazeState: HazeState? = LocalDashboardHazeState.current
 ): Modifier {
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
+    val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled
     val dashBackdrop = LocalDashboardBackdrop.current
     val realShape = shape as? CornerBasedShape
-    if (DASHBOARD_REAL_GLASS_ENABLED && dashBackdrop != null && realShape != null && isGlassSupported()) {
+    if (isMaterialLook) {
+        return this.material3SoftBlurCard(
+            backdrop = dashBackdrop,
+            shape = shape
+        )
+    }
+    if (isLiquidGlass && DASHBOARD_REAL_GLASS_ENABLED && dashBackdrop != null && realShape != null && isGlassSupported()) {
         return this
             .clip(realShape)
             .liquidGlassNav(shape = realShape, backdrop = dashBackdrop)
             .glassEdge(realShape)
+    }
+    if (!isLiquidGlass) {
+        val fallbackBg = when {
+            isAmoled -> Color(0xFF121215).copy(alpha = 0.78f)
+            isDark -> Color(0xFF1E293B).copy(alpha = 0.72f)
+            else -> Color.White.copy(alpha = 0.74f)
+        }
+        val fallbackBorder = if (isDark || isAmoled) {
+            Color.White.copy(alpha = 0.14f)
+        } else {
+            Color.Black.copy(alpha = 0.10f)
+        }
+        return this
+            .clip(shape)
+            .background(fallbackBg, shape)
+            .border(0.75.dp, fallbackBorder, shape)
     }
 
     val spotShadowColor = if (isAmoled) {
@@ -789,6 +813,7 @@ fun AgriDashboardScreen(
             }
         }
     val dashboardBackdrop = rememberLayerBackdrop(onDraw = dashboardPaintBackdrop)
+    val dashboardHeaderBackdrop = rememberLayerBackdrop(onDraw = dashboardPaintBackdrop)
 
     val dashboardListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scrollOffset by remember {
@@ -800,54 +825,62 @@ fun AgriDashboardScreen(
     Box(
         modifier = modifier.fillMaxSize()
     ) {
-        // 1. Colorful background canvas with shapes & diffusion blooms captured by hazeSource
+        // Single parent Box capturing ambient background + scrolling content for floating header & top blur scrim.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = effectiveHazeState)
-                .layerBackdrop(dashboardBackdrop)
+                .layerBackdrop(dashboardHeaderBackdrop)
         ) {
-            PremiumGlassAmbientBackdrop(
-                accentColor = dashboardAccent,
-                isDark = isDark,
-                isAmoled = isAmoled
-            )
-        }
-
-        // 2. Foreground Glass Panels & Inscribed Content
-        CompositionLocalProvider(
-            LocalDashboardHazeState provides effectiveHazeState,
-            LocalDashboardBackdrop provides dashboardBackdrop
-        ) {
+            // 1. Background sibling captured ONLY into dashboardBackdrop (for in-page cards, zero cycle).
             Box(
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(dashboardBackdrop)
             ) {
-            // Floating Real Glass Top Header
-            BrandedPullToRefreshBox(
-                isRefreshing = isRefreshing,
-                onRefresh = {
-                    if (isRefreshing) return@BrandedPullToRefreshBox
-                    isRefreshing = true
-                    coroutineScope.launch {
-                        try {
-                            userDashboardViewModel.refreshUser()
-                            delay(600)
-                        } catch (_: Exception) {
-                        } finally {
-                            isRefreshing = false
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
+                PremiumGlassAmbientBackdrop(
+                    accentColor = dashboardAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                )
+            }
+
+            // 2. Foreground Glass Panels & Inscribed Content
+            CompositionLocalProvider(
+                LocalDashboardHazeState provides effectiveHazeState,
+                LocalDashboardBackdrop provides dashboardBackdrop
             ) {
-                LazyColumn(
-                    state = dashboardListState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .hazeSource(state = effectiveHazeState),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = rememberScrollUnderHeaderTopPadding(), bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                Box(
+                    modifier = Modifier.fillMaxSize()
                 ) {
+                BrandedPullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = {
+                        if (isRefreshing) return@BrandedPullToRefreshBox
+                        isRefreshing = true
+                        coroutineScope.launch {
+                            try {
+                                userDashboardViewModel.refreshUser()
+                                delay(600)
+                            } catch (_: Exception) {
+                            } finally {
+                                isRefreshing = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    LazyColumn(
+                        state = dashboardListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                            bottom = 24.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                     item { Spacer(modifier = Modifier.height(2.dp)) }
 
                     // 1. Account & System Banner Card
@@ -1243,69 +1276,114 @@ fun AgriDashboardScreen(
                 }
             }
         }
+        }
+        }
 
-                TopHeaderScrollScrim(
-                    scrollOffset = scrollOffset,
-                    hazeState = effectiveHazeState,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
+        TopHeaderScrollScrim(
+            scrollOffset = scrollOffset,
+            hazeState = effectiveHazeState,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                    .align(Alignment.TopCenter),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .then(
-                                if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                                    Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                                } else {
-                                    Modifier
-                                        .background(dashboardAccent.copy(alpha = 0.16f))
-                                        .border(
-                                            1.dp,
-                                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.70f), dashboardAccent.copy(alpha = 0.40f))),
-                                            CircleShape
-                                        )
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Dashboard,
-                            contentDescription = "Dashboard Icon",
-                            tint = if (com.example.ui.theme.MaterialLookPreference.enabled) MaterialTheme.colorScheme.onPrimaryContainer else dashboardAccent,
-                            modifier = Modifier.size(20.dp)
+        val headerShape = RoundedCornerShape(percent = 50)
+        val isMaterialLookDash = com.example.ui.theme.MaterialLookPreference.enabled
+        val isLiquidGlassDash = com.example.ui.theme.LiquidGlassPreference.enabled
+        val useRealGlassHeaderDash = !isMaterialLookDash && isLiquidGlassDash && isGlassSupported()
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .align(Alignment.TopCenter)
+                .clip(headerShape)
+                .then(
+                    when {
+                        isMaterialLookDash -> Modifier.material3SoftBlurSurface(
+                            backdrop = dashboardHeaderBackdrop,
+                            shape = headerShape,
+                            blurRadius = 22.dp,
+                            darkAlpha = 0.64f,
+                            lightAlpha = 0.72f
                         )
+                        useRealGlassHeaderDash -> Modifier
+                            .liquidGlassNav(shape = headerShape, backdrop = dashboardHeaderBackdrop)
+                            .glassEdge(headerShape)
+                        else -> Modifier
+                            .background(
+                                color = (if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
+                                    .copy(alpha = if (isDark || isAmoled) 0.78f else 0.80f),
+                                shape = headerShape
+                            )
+                            .border(
+                                width = 0.75.dp,
+                                color = (if (isDark || isAmoled) Color.White else Color.Black)
+                                    .copy(alpha = if (isDark || isAmoled) 0.16f else 0.10f),
+                                shape = headerShape
+                            )
                     }
-                    Text(
-                        text = "Dashboard",
-                        style = glassEtchedTextStyle(
-                            isDark = isDark,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            isProminent = true
+                )
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .then(
+                            if (isMaterialLookDash) {
+                                Modifier.background(
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark || isAmoled) 0.82f else 0.90f),
+                                    CircleShape
+                                )
+                            } else {
+                                Modifier
+                                    .background(dashboardAccent.copy(alpha = 0.16f), CircleShape)
+                                    .border(
+                                        1.dp,
+                                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.70f), dashboardAccent.copy(alpha = 0.40f))),
+                                        CircleShape
+                                    )
+                            }
                         ),
-                        maxLines = 1,
-                        modifier = Modifier.testTag("dashboard_title")
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.Dashboard,
+                        contentDescription = "Dashboard Icon",
+                        tint = if (isMaterialLookDash) MaterialTheme.colorScheme.onPrimaryContainer else dashboardAccent,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
+                Text(
+                    text = "Dashboard",
+                    style = if (isMaterialLookDash) {
+                        MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 19.sp,
+                            letterSpacing = (-0.3).sp
+                        )
+                    } else {
+                        glassEtchedTextStyle(
+                            isDark = isDark,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            isProminent = true
+                        )
+                    },
+                    color = if (isMaterialLookDash) MaterialTheme.colorScheme.onSurface else Color.Unspecified,
+                    maxLines = 1,
+                    modifier = Modifier.testTag("dashboard_title")
+                )
             }
-
+        }
     }
-}
 }
 
 @Composable
@@ -2602,13 +2680,37 @@ fun Modifier.frostedLiquidGlassSurface(
     isDark: Boolean = false,
     isAmoled: Boolean = false
 ): Modifier {
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
+    val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled
     val dashBackdrop = LocalDashboardBackdrop.current
     val realShape = shape as? CornerBasedShape
-    if (DASHBOARD_REAL_GLASS_ENABLED && dashBackdrop != null && realShape != null && isGlassSupported()) {
+    if (isMaterialLook) {
+        return this.material3SoftBlurCard(
+            backdrop = dashBackdrop,
+            shape = shape
+        )
+    }
+    if (isLiquidGlass && DASHBOARD_REAL_GLASS_ENABLED && dashBackdrop != null && realShape != null && isGlassSupported()) {
         return this
             .clip(realShape)
             .liquidGlassNav(shape = realShape, backdrop = dashBackdrop)
             .glassEdge(realShape)
+    }
+    if (!isLiquidGlass) {
+        val fallbackBg = when {
+            isAmoled -> Color(0xFF121215).copy(alpha = 0.78f)
+            isDark -> Color(0xFF1E293B).copy(alpha = 0.72f)
+            else -> Color.White.copy(alpha = 0.74f)
+        }
+        val fallbackBorder = if (isDark || isAmoled) {
+            Color.White.copy(alpha = 0.14f)
+        } else {
+            Color.Black.copy(alpha = 0.10f)
+        }
+        return this
+            .clip(shape)
+            .background(fallbackBg, shape)
+            .border(0.75.dp, fallbackBorder, shape)
     }
 
     val hazeStyle = remember(isDark, isAmoled) {
