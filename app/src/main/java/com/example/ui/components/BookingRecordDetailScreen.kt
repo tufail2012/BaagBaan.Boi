@@ -1388,7 +1388,8 @@ fun BookingRecordDetailDialog(
                     scrollOffset = scrollState.value.toFloat(),
                     hazeState = detailHazeState,
                     isDark = isDark,
-                    isAmoled = isAppInAmoledMode()
+                    isAmoled = isAppInAmoledMode(),
+                    blurOnly = true
                 )
                 Column(
                     modifier = Modifier

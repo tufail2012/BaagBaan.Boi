@@ -23,6 +23,7 @@ import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -65,7 +66,8 @@ fun TopHeaderScrollScrim(
     customHeight: Dp? = null,
     scrollOffset: Float = 0f,
     scrollOffsetProvider: (() -> Float)? = null,
-    pageColorOverride: Color? = null
+    pageColorOverride: Color? = null,
+    blurOnly: Boolean = false
 ) {
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topBarHeightEquivalent = customHeight ?: (statusBarTop + 52.dp)
@@ -110,6 +112,17 @@ fun TopHeaderScrollScrim(
 
     val effectiveIsScrolling = isScrolling || scrollOffset > 0f || ((scrollOffsetProvider?.invoke() ?: 0f) > 0f)
 
+    val scrimHazeStyle = if (blurOnly) {
+        HazeStyle(
+            backgroundColor = Color.Transparent,
+            blurRadius = 16.dp,
+            tints = emptyList(),
+            noiseFactor = 0f
+        )
+    } else {
+        HazeMaterials.ultraThin(pageColor)
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -118,7 +131,7 @@ fun TopHeaderScrollScrim(
                 if (!isMaterialLook && effectiveHazeState != null && effectiveIsScrolling) {
                     Modifier.hazeEffect(
                         state = effectiveHazeState,
-                        style = HazeMaterials.ultraThin(pageColor),
+                        style = scrimHazeStyle,
                     ) {
                         inputScale = HazeInputScale.Fixed(0.33f)
 
