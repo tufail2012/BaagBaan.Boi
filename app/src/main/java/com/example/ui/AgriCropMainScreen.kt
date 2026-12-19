@@ -1,14 +1,19 @@
 package com.example.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.key
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -324,53 +329,17 @@ fun AgriCropMainScreen(
 
     val selectedDetailCropRecord by viewModel.selectedDetailCropRecord.collectAsState()
     val selectedDetailGardenEntry by viewModel.selectedDetailGardenEntry.collectAsState()
-
-    selectedDetailCropRecord?.let { record ->
-        com.example.ui.components.BookingRecordDetailDialog(
-            record = record,
-            onDismiss = { viewModel.dismissCropRecordDetail() },
-            onEdit = { rec ->
-                viewModel.dismissCropRecordDetail()
-                viewModel.loadRecordForEditing(rec)
-                isSettingsActive = false
-                isDashboardActive = false
-                isAttendanceActive = false
-                isMessageTemplatesActive = false
-                viewModel.closeGlobalSearch()
-            },
-            onDelete = { rec ->
-                viewModel.dismissCropRecordDetail()
-                viewModel.deleteRecord(rec)
-            },
-            onUpdateRecord = { updatedRec ->
-                viewModel.openCropRecordDetail(updatedRec)
-                viewModel.updateRecordSync(updatedRec)
-            },
-            customPaletteColor = parsedPaletteColor,
-            hazeState = hazeState,
-            backdrop = null
-        )
+    var lastDetailCropRecord by remember { mutableStateOf<com.example.data.CropRecord?>(null) }
+    var lastDetailGardenEntry by remember { mutableStateOf<com.example.data.GardenPlanningEntry?>(null) }
+    LaunchedEffect(selectedDetailCropRecord) {
+        if (selectedDetailCropRecord != null) {
+            lastDetailCropRecord = selectedDetailCropRecord
+        }
     }
-
-    selectedDetailGardenEntry?.let { entry ->
-        com.example.ui.components.GardenBookingRecordDetailDialog(
-            entry = entry,
-            viewModel = gardenPlanningViewModel,
-            isDark = isDark,
-            onDismiss = { viewModel.dismissGardenEntryDetail() },
-            onEdit = { edited ->
-                viewModel.dismissGardenEntryDetail()
-                gardenPlanningViewModel.loadEntryForEdit(edited)
-                viewModel.selectServiceCategory("Garden Planning")
-                isSettingsActive = false
-                isDashboardActive = false
-                isAttendanceActive = false
-                isMessageTemplatesActive = false
-                viewModel.closeGlobalSearch()
-            },
-            paletteAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary,
-            hazeState = hazeState
-        )
+    LaunchedEffect(selectedDetailGardenEntry) {
+        if (selectedDetailGardenEntry != null) {
+            lastDetailGardenEntry = selectedDetailGardenEntry
+        }
     }
 
     val currentRootScreen = when {
@@ -957,6 +926,7 @@ fun AgriCropMainScreen(
                                                             }
                                                         },
                                                         onNavigateToSettings = { isSettingsActive = true },
+                                                        onOpenDetail = { entry -> viewModel.openGardenEntryDetail(entry) },
                                                         modifier = Modifier.fillMaxSize()
                                                     )
                                                 } else {
@@ -1029,6 +999,79 @@ fun AgriCropMainScreen(
         }
         }
     }
+
+        // Full-screen edge-to-edge View Details overlays hosted inside MainActivity's window
+        AnimatedVisibility(
+            visible = selectedDetailCropRecord != null,
+            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 18 } + scaleIn(tween(260), initialScale = 0.97f),
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 24 } + scaleOut(tween(200), targetScale = 0.97f),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(30f)
+        ) {
+            val activeRecord = selectedDetailCropRecord ?: lastDetailCropRecord
+            if (activeRecord != null) {
+                key(activeRecord.id) {
+                    com.example.ui.components.BookingRecordDetailDialog(
+                        record = activeRecord,
+                        onDismiss = { viewModel.dismissCropRecordDetail() },
+                        onEdit = { rec ->
+                            viewModel.dismissCropRecordDetail()
+                            viewModel.loadRecordForEditing(rec)
+                            isSettingsActive = false
+                            isDashboardActive = false
+                            isAttendanceActive = false
+                            isMessageTemplatesActive = false
+                            viewModel.closeGlobalSearch()
+                        },
+                        onDelete = { rec ->
+                            viewModel.dismissCropRecordDetail()
+                            viewModel.deleteRecord(rec)
+                        },
+                        onUpdateRecord = { updatedRec ->
+                            viewModel.openCropRecordDetail(updatedRec)
+                            viewModel.updateRecordSync(updatedRec)
+                        },
+                        customPaletteColor = parsedPaletteColor,
+                        hazeState = hazeState,
+                        backdrop = null
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = selectedDetailGardenEntry != null,
+            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 18 } + scaleIn(tween(260), initialScale = 0.97f),
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 24 } + scaleOut(tween(200), targetScale = 0.97f),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(30f)
+        ) {
+            val activeEntry = selectedDetailGardenEntry ?: lastDetailGardenEntry
+            if (activeEntry != null) {
+                key(activeEntry.id) {
+                    com.example.ui.components.GardenBookingRecordDetailDialog(
+                        entry = activeEntry,
+                        viewModel = gardenPlanningViewModel,
+                        isDark = isDark,
+                        onDismiss = { viewModel.dismissGardenEntryDetail() },
+                        onEdit = { edited ->
+                            viewModel.dismissGardenEntryDetail()
+                            gardenPlanningViewModel.loadEntryForEdit(edited)
+                            viewModel.selectServiceCategory("Garden Planning")
+                            isSettingsActive = false
+                            isDashboardActive = false
+                            isAttendanceActive = false
+                            isMessageTemplatesActive = false
+                            viewModel.closeGlobalSearch()
+                        },
+                        paletteAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary,
+                        hazeState = hazeState
+                    )
+                }
+            }
+        }
 
         // Production-ready App Lock authentication overlay when enabled and locked
         if (isAppLockEnabled && isAppLocked) {

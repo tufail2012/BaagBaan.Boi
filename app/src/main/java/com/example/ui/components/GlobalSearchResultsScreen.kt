@@ -109,8 +109,6 @@ fun GlobalSearchResultsScreen(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null
 ) {
-    var selectedDetailCropRecord by remember { mutableStateOf<CropRecord?>(null) }
-    var selectedDetailGardenEntry by remember { mutableStateOf<GardenPlanningEntry?>(null) }
     var itemToDelete by remember { mutableStateOf<GlobalSearchResult?>(null) }
     var selectedCategoryFilter by remember { mutableStateOf("All Categories") }
     var dropdownExpanded by remember { mutableStateOf(false) }
@@ -118,8 +116,6 @@ fun GlobalSearchResultsScreen(
     BackHandler {
         when {
             itemToDelete != null -> itemToDelete = null
-            selectedDetailCropRecord != null -> selectedDetailCropRecord = null
-            selectedDetailGardenEntry != null -> selectedDetailGardenEntry = null
             else -> onBack()
         }
     }
@@ -563,8 +559,8 @@ fun GlobalSearchResultsScreen(
                                     onDelete = { itemToDelete = item },
                                     onOpenDetail = {
                                         when (item) {
-                                            is GlobalSearchResult.Crop -> selectedDetailCropRecord = item.record
-                                            is GlobalSearchResult.Garden -> selectedDetailGardenEntry = item.entry
+                                            is GlobalSearchResult.Crop -> viewModel.openCropRecordDetail(item.record)
+                                            is GlobalSearchResult.Garden -> viewModel.openGardenEntryDetail(item.entry)
                                         }
                                     }
                                 )
@@ -590,46 +586,6 @@ fun GlobalSearchResultsScreen(
             },
             onDismiss = { itemToDelete = null }
         )
-    }
-
-    selectedDetailCropRecord?.let { record ->
-        BookingRecordDetailDialog(
-            record = record,
-            onDismiss = { selectedDetailCropRecord = null },
-            onEdit = { rec ->
-                selectedDetailCropRecord = null
-                viewModel.loadRecordForEditing(rec)
-                onBack()
-            },
-            onDelete = { rec ->
-                selectedDetailCropRecord = null
-                viewModel.deleteRecord(rec)
-            },
-            onUpdateRecord = { updatedRec ->
-                selectedDetailCropRecord = updatedRec
-                viewModel.updateRecordSync(updatedRec)
-            },
-            hazeState = searchHazeState,
-            backdrop = searchScreenBackdrop
-        )
-    }
-
-    selectedDetailGardenEntry?.let { entry ->
-        if (gardenPlanningViewModel != null) {
-            GardenBookingRecordDetailDialog(
-                entry = entry,
-                viewModel = gardenPlanningViewModel,
-                isDark = isDark,
-                onDismiss = { selectedDetailGardenEntry = null },
-                onEdit = { edited ->
-                    selectedDetailGardenEntry = null
-                    gardenPlanningViewModel.loadEntryForEdit(edited)
-                    viewModel.selectServiceCategory("Garden Planning")
-                    onBack()
-                },
-                hazeState = searchHazeState
-            )
-        }
     }
     }
 }

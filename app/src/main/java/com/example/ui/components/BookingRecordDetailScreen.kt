@@ -127,13 +127,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
-import android.graphics.drawable.ColorDrawable
 import android.view.ViewGroup
-import android.view.WindowManager
-import androidx.core.view.WindowCompat
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -290,6 +286,8 @@ fun BookingRecordDetailDialog(
     val coroutineScope = rememberCoroutineScope()
     var isSavingInstallment by remember { mutableStateOf(false) }
     val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    BackHandler(onBack = onDismiss)
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
     var isCancelling by remember { mutableStateOf(false) }
@@ -367,13 +365,7 @@ fun BookingRecordDetailDialog(
 
     val isMaterialLookDialog = com.example.ui.theme.MaterialLookPreference.enabled
     val useRealGlassHeader = !isMaterialLookDialog && isGlassSupported()
-    val sheetColor = if (isMaterialLookDialog) {
-        MaterialTheme.colorScheme.surface
-    } else if (isDark) {
-        Color(0xFF121212).copy(alpha = 0.55f)
-    } else {
-        Color(0xFFF8FAFC).copy(alpha = 0.65f)
-    }
+    val sheetColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
 
     val scrollState = rememberScrollState()
     var headerHeightPx by remember { mutableStateOf(0) }
@@ -385,33 +377,16 @@ fun BookingRecordDetailDialog(
         LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
         LocalDropdownGlassBackdrop provides detailPopupKyantBackdrop
     ) {
-    MorphDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        val view = LocalView.current
-        val dialogWindow = (view.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            dialogWindow?.let { win ->
-                win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                win.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                WindowCompat.setDecorFitsSystemWindows(win, false)
-                win.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-                win.statusBarColor = android.graphics.Color.TRANSPARENT
-                win.navigationBarColor = android.graphics.Color.TRANSPARENT
-                WindowCompat.getInsetsController(win, view).isAppearanceLightStatusBars = !isDark
-            }
-        }
-
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .onGloballyPositioned { detailBackdropCoords.value = it },
-            color = sheetColor
+                .background(sheetColor)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+                .onGloballyPositioned { detailBackdropCoords.value = it }
         ) {
             CompositionLocalProvider(LocalAppGlassHazeState provides detailHazeState) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -420,8 +395,13 @@ fun BookingRecordDetailDialog(
                         .fillMaxSize()
                         .navGlassLayerBackdrop(detailGlassBackdrop)
                         .hazeSource(state = detailHazeState)
-                        .background(sheetColor)
                 ) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = sectionAccentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        modifier = Modifier.fillMaxSize()
+                    )
                     // Dedicated backdrop capture layer for fallback when no external backdrop is passed
                     if (backdrop == null && effectiveBackdrop is LayerBackdrop) {
                         Box(
@@ -471,6 +451,7 @@ fun BookingRecordDetailDialog(
                         .fillMaxSize()
                         .verticalScroll(scrollState)
                         .navigationBarsPadding()
+                        .imePadding()
                         .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                         .padding(top = scrollUnderTop),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -1994,7 +1975,6 @@ fun BookingRecordDetailDialog(
                 }
             )
         }
-    }
         }
     }
 }

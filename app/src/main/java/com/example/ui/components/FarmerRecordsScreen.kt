@@ -165,7 +165,6 @@ fun FarmerRecordsScreen(
     val selectedPruningSubTab by viewModel.selectedPruningSubTab.collectAsState()
     val selectedRootstockSubTab by viewModel.selectedRootstockSubTab.collectAsState()
     val selectedGenevaOption by viewModel.selectedGenevaOption.collectAsState()
-    var selectedDetailRecord by remember { mutableStateOf<CropRecord?>(null) }
     var recordToDelete by remember { mutableStateOf<CropRecord?>(null) }
 
     listState.rememberScrollHapticFeedback()
@@ -449,7 +448,7 @@ fun FarmerRecordsScreen(
                                     },
                                     onEdit = { viewModel.loadRecordForEditing(record) },
                                     onDelete = { recordToDelete = record },
-                                    onOpenDetail = { selectedDetailRecord = record },
+                                    onOpenDetail = { viewModel.openCropRecordDetail(record) },
                                     hazeState = effectiveHazeState,
                                     backdrop = recordsBackdrop,
                                     paletteColor = paletteColor
@@ -720,27 +719,6 @@ fun FarmerRecordsScreen(
                 recordToDelete = null
             },
             onDismiss = { recordToDelete = null }
-        )
-    }
-
-    selectedDetailRecord?.let { detailRec ->
-        BookingRecordDetailDialog(
-            record = detailRec,
-            onDismiss = { selectedDetailRecord = null },
-            onEdit = { rec ->
-                selectedDetailRecord = null
-                viewModel.loadRecordForEditing(rec)
-            },
-            onDelete = { rec ->
-                selectedDetailRecord = null
-                viewModel.deleteRecord(rec)
-            },
-            onUpdateRecord = { updatedRec ->
-                selectedDetailRecord = updatedRec
-                viewModel.updateRecordSync(updatedRec)
-            },
-            hazeState = effectiveHazeState,
-            backdrop = null
         )
     }
 }

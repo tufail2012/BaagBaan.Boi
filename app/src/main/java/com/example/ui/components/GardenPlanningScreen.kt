@@ -49,12 +49,14 @@ import android.provider.ContactsContract
 import android.speech.RecognizerIntent
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -228,14 +230,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.SideEffect
-import android.graphics.drawable.ColorDrawable
 import android.view.ViewGroup
-import android.view.WindowManager
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import com.example.data.GardenPlanningEntry
 import com.example.data.VarietyLine
 import com.example.data.calculateTotalAmountMultiVariety
@@ -358,6 +356,7 @@ fun GardenPlanningScreen(
     onLogout: () -> Unit = {},
     onManualSync: (() -> Unit)? = null,
     onNavigateToSettings: (() -> Unit)? = null,
+    onOpenDetail: (GardenPlanningEntry) -> Unit = {},
     hazeState: HazeState? = null,
     backdrop: Backdrop? = null,
     contentBackdrop: LayerBackdrop? = null,
@@ -529,6 +528,7 @@ fun GardenPlanningScreen(
                                     viewModel.clearForm()
                                     viewModel.selectedTabIndex.value = 0
                                 },
+                                onOpenDetail = onOpenDetail,
                                 customPaletteColor = gardenAccent,
                                 hazeState = effectiveHazeState,
                                 backdrop = backdrop,
@@ -2396,6 +2396,7 @@ fun GardenPlanningRecordsTab(
     isDark: Boolean,
     onEdit: (GardenPlanningEntry) -> Unit,
     onAddNewEntry: () -> Unit = {},
+    onOpenDetail: (GardenPlanningEntry) -> Unit = {},
     customPaletteColor: Color? = null,
     hazeState: HazeState? = null,
     backdrop: Backdrop? = null,
@@ -2438,7 +2439,6 @@ fun GardenPlanningRecordsTab(
 
     lazyListState.rememberScrollHapticFeedback()
 
-    var selectedDetailEntry by remember { mutableStateOf<GardenPlanningEntry?>(null) }
     var entryToDelete by remember { mutableStateOf<GardenPlanningEntry?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -2465,20 +2465,6 @@ fun GardenPlanningRecordsTab(
     LaunchedEffect(entries, isInitialLoading) {
         withFrameNanos { }
         contentVersion++
-    }
-
-    if (selectedDetailEntry != null) {
-        GardenBookingRecordDetailDialog(
-            entry = selectedDetailEntry!!,
-            viewModel = viewModel,
-            isDark = isDark,
-            onDismiss = { selectedDetailEntry = null },
-            onEdit = { entry ->
-                selectedDetailEntry = null
-                onEdit(entry)
-            },
-            paletteAccent = paletteAccent
-        )
     }
 
     entryToDelete?.let { entry ->
@@ -2666,7 +2652,7 @@ fun GardenPlanningRecordsTab(
                                 GardenPlanningRecordCard(
                                     entry = entry,
                                     currencyFormat = currencyFormat,
-                                    onViewDetails = { selectedDetailEntry = entry },
+                                    onViewDetails = { onOpenDetail(entry) },
                                     onEdit = { onEdit(entry) },
                                     onDelete = { entryToDelete = entry },
                                     context = context,
@@ -3607,6 +3593,8 @@ fun GardenBookingRecordDetailDialog(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val isAmoled = isAppInAmoledMode()
+    BackHandler(onBack = onDismiss)
     var isSavingInstallment by remember { mutableStateOf(false) }
     var isCancelling by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -3687,13 +3675,7 @@ fun GardenBookingRecordDetailDialog(
 
     val isMaterialLookDialog = com.example.ui.theme.MaterialLookPreference.enabled
     val useRealGlassHeader = !isMaterialLookDialog && isGlassSupported()
-    val sheetColor = if (isMaterialLookDialog) {
-        MaterialTheme.colorScheme.surface
-    } else if (isDark) {
-        Color(0xFF121212).copy(alpha = 0.55f)
-    } else {
-        Color(0xFFF8FAFC).copy(alpha = 0.65f)
-    }
+    val sheetColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
 
     val gardenScrollState = rememberScrollState()
     var headerHeightPx by remember { mutableStateOf(0) }
@@ -3705,33 +3687,16 @@ fun GardenBookingRecordDetailDialog(
         LocalMorphMenuBackdrop provides detailPopupVendoredBackdrop,
         LocalDropdownGlassBackdrop provides detailPopupKyantBackdrop
     ) {
-    MorphDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        val view = LocalView.current
-        val dialogWindow = (view.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            dialogWindow?.let { win ->
-                win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                win.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                WindowCompat.setDecorFitsSystemWindows(win, false)
-                win.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-                win.statusBarColor = android.graphics.Color.TRANSPARENT
-                win.navigationBarColor = android.graphics.Color.TRANSPARENT
-                WindowCompat.getInsetsController(win, view).isAppearanceLightStatusBars = !isDark
-            }
-        }
-
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .onGloballyPositioned { detailBackdropCoords.value = it },
-            color = sheetColor
+                .background(sheetColor)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+                .onGloballyPositioned { detailBackdropCoords.value = it }
         ) {
             CompositionLocalProvider(LocalAppGlassHazeState provides detailHazeState) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -3740,8 +3705,13 @@ fun GardenBookingRecordDetailDialog(
                         .fillMaxSize()
                         .navGlassLayerBackdrop(detailGlassBackdrop)
                         .hazeSource(state = detailHazeState)
-                        .background(sheetColor)
                 ) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = paletteAccent,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 if (currentEntry.paymentStatus.equals("Cancelled", ignoreCase = true)) {
                     CancelledWatermark(isDark = isDark)
                 }
@@ -3751,6 +3721,7 @@ fun GardenBookingRecordDetailDialog(
                         .fillMaxSize()
                         .verticalScroll(gardenScrollState)
                         .navigationBarsPadding()
+                        .imePadding()
                         .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                         .padding(top = scrollUnderTop),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -4999,7 +4970,6 @@ fun GardenBookingRecordDetailDialog(
                 }
             )
         }
-    }
         }
     }
 }
