@@ -676,7 +676,6 @@ fun GardenPlanningFormTab(
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
-    val segmentedHazeState = remember { HazeState() }
 
     val gardenAccent = customPaletteColor ?: MaterialTheme.colorScheme.primary
     val formAccent = gardenAccent
@@ -932,11 +931,6 @@ fun GardenPlanningFormTab(
             state = lazyListState,
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                        Modifier.hazeSource(state = segmentedHazeState)
-                    } else Modifier
-                )
                 .scrollGlassSource()
                 .imePadding(),
             contentPadding = PaddingValues(
@@ -2372,7 +2366,7 @@ fun GardenPlanningFormTab(
         AgriSegmentedControl(
             selectedMode = 0,
             onModeSelected = { viewModel.selectedTabIndex.value = it },
-            hazeState = if (com.example.ui.theme.MaterialLookPreference.enabled) segmentedHazeState else effectiveHaze,
+            hazeState = effectiveHaze,
             newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
             recordsLabel = "Records (${allEntriesList.size})",
             accentColor = gardenAccent,
@@ -2424,7 +2418,6 @@ fun GardenPlanningRecordsTab(
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
-    val segmentedHazeState = remember { HazeState() }
 
     // Dynamic Computation of 4 Summary Metrics across garden planning records
     val totalPayment = remember(entries) { entries.sumOf { it.totalCost } }
@@ -2526,11 +2519,6 @@ fun GardenPlanningRecordsTab(
                         .then(
                             if (contentBackdrop != null) {
                                 Modifier.layerBackdrop(contentBackdrop)
-                            } else Modifier
-                        )
-                        .then(
-                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                                Modifier.hazeSource(state = segmentedHazeState)
                             } else Modifier
                         )
                         .scrollGlassSource()
@@ -2695,7 +2683,7 @@ fun GardenPlanningRecordsTab(
                 AgriSegmentedControl(
                     selectedMode = 1,
                     onModeSelected = { viewModel.selectedTabIndex.value = it },
-                    hazeState = if (com.example.ui.theme.MaterialLookPreference.enabled) segmentedHazeState else effectiveHazeState,
+                    hazeState = effectiveHazeState,
                     newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                     recordsLabel = "Records (${entries.size})",
                     accentColor = paletteAccent,
@@ -2729,7 +2717,7 @@ fun GardenPlanningRecordsTab(
                                     Modifier
                                         .shadow(6.dp, fabShape, spotColor = Color.Black.copy(alpha = 0.2f))
                                         .material3SoftBlurCard(
-                                            hazeState = LocalBackgroundHazeState.current,
+                                            backdrop = fabEffectiveBackdrop,
                                             shape = fabShape
                                         )
                                 } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
@@ -2826,7 +2814,7 @@ fun GardenPlanningRecordsTab(
                         .then(
                             if (com.example.ui.theme.MaterialLookPreference.enabled) {
                                 Modifier.material3SoftBlurCard(
-                                    hazeState = LocalBackgroundHazeState.current,
+                                    backdrop = fabEffectiveBackdrop,
                                     shape = CircleShape
                                 )
                             } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
@@ -3117,7 +3105,7 @@ private fun GardenPlanningRecordCard(
             .then(
                 if (isMaterialLookCard) {
                     Modifier.material3SoftBlurCard(
-                        hazeState = LocalBackgroundHazeState.current,
+                        backdrop = backdrop,
                         shape = cardShape
                     )
                 } else if (backdrop != null && isGlassSupported()) {

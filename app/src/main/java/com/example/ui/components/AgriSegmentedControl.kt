@@ -159,40 +159,13 @@ fun LiquidGlassSegmentedSwitcher(
             .clip(containerShape)
             .then(
                 if (isMaterialLook) {
-                    val supportsBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-                    val trackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-                        alpha = if (isDark || isAmoled) 0.35f else 0.45f
+                    Modifier.material3SoftBlurSurface(
+                        backdrop = glassBackdrop,
+                        shape = containerShape,
+                        blurRadius = 20.dp,
+                        darkAlpha = 0.60f,
+                        lightAlpha = 0.68f
                     )
-                    if (supportsBlur) {
-                        Modifier
-                            .hazeEffect(
-                                state = hazeState,
-                                style = HazeStyle(
-                                    backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                        alpha = if (isDark || isAmoled) 0.68f else 0.76f
-                                    ),
-                                    blurRadius = 20.dp,
-                                    tints = listOf(
-                                        HazeTint(
-                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                                alpha = if (isDark || isAmoled) 0.58f else 0.65f
-                                            )
-                                        )
-                                    ),
-                                    noiseFactor = 0.02f
-                                )
-                            )
-                            .border(0.75.dp, trackBorderColor, shape = containerShape)
-                    } else {
-                        Modifier
-                            .background(
-                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                    alpha = if (isDark || isAmoled) 0.62f else 0.72f
-                                ),
-                                shape = containerShape
-                            )
-                            .border(0.75.dp, trackBorderColor, shape = containerShape)
-                    }
                 } else {
                     Modifier
                         .liquidGlassNav(shape = containerShape, backdrop = glassBackdrop)
@@ -245,7 +218,7 @@ fun LiquidGlassSegmentedSwitcher(
                                 .clip(itemShape)
                                 .background(
                                     MaterialTheme.colorScheme.secondaryContainer.copy(
-                                        alpha = if (isDark || isAmoled) 0.82f else 0.88f
+                                        alpha = if (isDark || isAmoled) 0.84f else 0.90f
                                     ),
                                     itemShape
                                 )
@@ -302,7 +275,7 @@ fun Modifier.bubblyGlassCapsuleIndicator(
             .clip(shape)
             .background(
                 MaterialTheme.colorScheme.secondaryContainer.copy(
-                    alpha = if (isDarkOrAmoled) 0.82f else 0.88f
+                    alpha = if (isDarkOrAmoled) 0.84f else 0.90f
                 ),
                 shape
             )

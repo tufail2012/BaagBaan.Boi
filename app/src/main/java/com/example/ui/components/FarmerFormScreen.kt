@@ -226,7 +226,6 @@ fun FarmerFormScreen(
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
-    val segmentedHazeState = remember { HazeState() }
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -921,11 +920,6 @@ fun FarmerFormScreen(
                 state = lazyListState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                            Modifier.hazeSource(state = segmentedHazeState)
-                        } else Modifier
-                    )
                     .scrollGlassSource()
                     .imePadding(),
                 contentPadding = PaddingValues(
@@ -3436,12 +3430,11 @@ fun FarmerFormScreen(
             .onSizeChanged { floatingControlsHeightPx = it.height },
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        val activeSegmentedHazeState = if (com.example.ui.theme.MaterialLookPreference.enabled) segmentedHazeState else hazeState
-        if (activeSegmentedHazeState != null) {
+        if (hazeState != null) {
             AgriSegmentedControl(
                 selectedMode = viewMode,
                 onModeSelected = { viewModel.setViewMode(it) },
-                hazeState = activeSegmentedHazeState,
+                hazeState = hazeState,
                 newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                 recordsLabel = "Records ($cropRecordsCount)",
                 accentColor = formAccent,

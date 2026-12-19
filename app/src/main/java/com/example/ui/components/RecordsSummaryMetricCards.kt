@@ -203,7 +203,7 @@ private fun SummaryMetricCardItem(
             .then(
                 if (isMaterialLook) {
                     Modifier.material3SoftBlurCard(
-                        hazeState = LocalBackgroundHazeState.current,
+                        backdrop = backdrop,
                         shape = cardShape
                     )
                 } else if (backdrop != null && isGlassSupported()) {

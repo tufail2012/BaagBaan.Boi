@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -16,7 +17,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
+import com.example.ui.components.backdrop.effects.blur as vendoredBlur
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -117,66 +121,74 @@ fun Modifier.recordsDropdownLiquidGlass(
 internal const val DROPDOWN_REAL_GLASS_ENABLED = true   // kill switch: false = old Haze-only look everywhere
 
 val LocalDropdownGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
-val LocalBackgroundHazeState = staticCompositionLocalOf<HazeState?> { null }
+
+/**
+ * Shared Material 3 blur-only frosted surface using the vendored LayerBackdrop pipeline
+ * (blur + tinted surface + hairline border, no lens/refraction/specular highlight).
+ *
+ * Uses [Build.VERSION_CODES.S] (API 31+) directly because [isGlassSupported] returns false
+ * when Material look is enabled.
+ */
+@Composable
+fun Modifier.material3SoftBlurSurface(
+    backdrop: Backdrop?,
+    shape: Shape = RoundedCornerShape(24.dp),
+    blurRadius: Dp = 20.dp,
+    darkAlpha: Float = 0.62f,
+    lightAlpha: Float = 0.70f
+): Modifier {
+    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
+    val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(24.dp)
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isDarkOrAmoled) 0.38f else 0.48f
+    )
+    val surfaceTint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+        alpha = if (isDarkOrAmoled) darkAlpha else lightAlpha
+    )
+    val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    if (backdrop != null && supportsBlur) {
+        val density = LocalDensity.current
+        val vendoredBackdrop = remember(backdrop) { backdrop.asVendoredBackdrop() }
+        val blurPx = with(density) { blurRadius.toPx() }
+        return this
+            .drawVendoredBackdrop(
+                backdrop = vendoredBackdrop,
+                shape = { cornerShape },
+                effects = {
+                    vendoredBlur(blurPx)
+                },
+                onDrawSurface = {
+                    drawRect(color = surfaceTint, size = size)
+                }
+            )
+            .border(0.75.dp, borderColor, cornerShape)
+    }
+    return this
+        .clip(cornerShape)
+        .background(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                alpha = if (isDarkOrAmoled) 0.78f else 0.85f
+            ),
+            shape = cornerShape
+        )
+        .border(0.75.dp, borderColor, cornerShape)
+}
 
 /**
  * Shared Material 3 soft frosted blur modifier for Records booking cards, summary metric cards,
  * and floating actions across both FarmerRecordsScreen and GardenPlanningScreen.
- *
- * Uses a non-cyclic background [hazeState] (typically [LocalBackgroundHazeState.current]) on API 31+
- * with a clean translucent fallback on older APIs or when [hazeState] is null.
  */
 @Composable
 fun Modifier.material3SoftBlurCard(
-    hazeState: HazeState? = LocalBackgroundHazeState.current,
+    backdrop: Backdrop? = null,
     shape: Shape = RoundedCornerShape(24.dp)
-): Modifier {
-    val isDark = isAppInDarkMode()
-    val isAmoled = isAppInAmoledMode()
-    val isDarkOrAmoled = isDark || isAmoled
-    val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-        alpha = if (isDarkOrAmoled) 0.38f else 0.48f
-    )
-    return this
-        .clip(shape)
-        .then(
-            if (hazeState != null && supportsBlur) {
-                Modifier
-                    .hazeEffect(
-                        state = hazeState,
-                        style = HazeStyle(
-                            backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha = if (isDarkOrAmoled) 0.70f else 0.78f
-                            ),
-                            blurRadius = 22.dp,
-                            tints = listOf(
-                                HazeTint(
-                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                        alpha = if (isDarkOrAmoled) 0.58f else 0.66f
-                                    )
-                                )
-                            ),
-                            noiseFactor = 0.02f
-                        )
-                    )
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                            alpha = if (isDarkOrAmoled) 0.48f else 0.56f
-                        ),
-                        shape = shape
-                    )
-            } else {
-                Modifier.background(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                        alpha = if (isDarkOrAmoled) 0.78f else 0.84f
-                    ),
-                    shape = shape
-                )
-            }
-        )
-        .border(0.75.dp, borderColor, shape)
-}
+): Modifier = material3SoftBlurSurface(
+    backdrop = backdrop,
+    shape = shape,
+    blurRadius = 22.dp,
+    darkAlpha = 0.64f,
+    lightAlpha = 0.72f
+)
 
 @Composable
 fun Modifier.dropdownLiquidGlass(
