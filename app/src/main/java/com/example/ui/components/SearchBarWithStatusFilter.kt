@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.MaterialLookPreference
 import com.example.util.RootstockFilter
 import com.example.util.RootstockFilterOption
 import com.kyant.backdrop.Backdrop
@@ -92,6 +93,7 @@ fun SearchBarWithStatusFilter(
     var dropdownExpanded by remember { mutableStateOf(false) }
     var filterAnchorBounds by remember { mutableStateOf(Rect.Zero) }
     val isFilterActive = selectedFilter != "All Records"
+    val isMaterialLook = MaterialLookPreference.enabled
     val capsuleShape = RoundedCornerShape(percent = 50)
     val filterScrollState = rememberScrollState()
 
@@ -142,7 +144,12 @@ fun SearchBarWithStatusFilter(
                     .weight(1f)
                     .height(48.dp)
                     .then(
-                        if (backdrop != null && isGlassSupported()) {
+                        if (isMaterialLook) {
+                            Modifier
+                                .clip(capsuleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainer, shape = capsuleShape)
+                                .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape = capsuleShape)
+                        } else if (backdrop != null && isGlassSupported()) {
                             Modifier.recordsLiquidGlass(
                                 backdrop = backdrop,
                                 shape = capsuleShape
@@ -199,7 +206,7 @@ fun SearchBarWithStatusFilter(
                             Text(
                                 text = placeholderText,
                                 fontSize = 13.sp,
-                                color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                                color = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -212,7 +219,7 @@ fun SearchBarWithStatusFilter(
                             textStyle = TextStyle(
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) Color.White else Color(0xFF0F172A)
+                                color = if (isMaterialLook) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A)
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = Modifier
@@ -229,7 +236,7 @@ fun SearchBarWithStatusFilter(
                             ThemedIcon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear Search",
-                                tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
+                                tint = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -270,7 +277,21 @@ fun SearchBarWithStatusFilter(
                     modifier = Modifier
                         .height(48.dp)
                         .then(
-                            if (backdrop != null && isGlassSupported()) {
+                            if (isMaterialLook) {
+                                Modifier
+                                    .clip(filterButtonShape)
+                                    .background(
+                                        if (isFilterActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                        shape = filterButtonShape
+                                    )
+                                    .border(
+                                        BorderStroke(
+                                            if (isFilterActive) 1.dp else 0.5.dp,
+                                            if (isFilterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        shape = filterButtonShape
+                                    )
+                            } else if (backdrop != null && isGlassSupported()) {
                                 Modifier.recordsLiquidGlass(
                                     backdrop = backdrop,
                                     shape = filterButtonShape,
@@ -327,7 +348,7 @@ fun SearchBarWithStatusFilter(
                         ThemedIcon(
                             imageVector = Icons.Default.FilterList,
                             contentDescription = "Filter Records",
-                            tint = if (isFilterActive) MaterialTheme.colorScheme.primary else (if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)),
+                            tint = if (isFilterActive) MaterialTheme.colorScheme.primary else if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else (if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)),
                             modifier = Modifier.size(18.dp)
                         )
                         if (isFilterActive) {
@@ -347,7 +368,7 @@ fun SearchBarWithStatusFilter(
                         ThemedIcon(
                             imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = if (isFilterActive) MaterialTheme.colorScheme.primary else (if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)),
+                            tint = if (isFilterActive) MaterialTheme.colorScheme.primary else if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else (if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)),
                             modifier = Modifier.size(15.dp)
                         )
                     }

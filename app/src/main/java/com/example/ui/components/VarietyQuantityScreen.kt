@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -34,12 +35,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.VarietyQuantityRow
 import com.kyant.backdrop.Backdrop
@@ -66,11 +69,17 @@ fun VarietyQuantityScreen(
 
     val numberFmt = remember { NumberFormat.getNumberInstance(Locale("en", "IN")) }
     val isAmoled = isAppInAmoledMode()
-    val pageBackgroundBrush = remember(isDark, isAmoled, paletteAccent) {
-        getAppDimBackgroundBrush(paletteAccent, isDark = isDark, isAmoled = isAmoled)
+    val isMaterialLook = MaterialLookPreference.enabled
+    val materialBg = MaterialTheme.colorScheme.background
+    val pageBackgroundBrush = remember(isDark, isAmoled, paletteAccent, isMaterialLook, materialBg) {
+        if (isMaterialLook) {
+            SolidColor(materialBg)
+        } else {
+            getAppDimBackgroundBrush(paletteAccent, isDark = isDark, isAmoled = isAmoled)
+        }
     }
-    val primaryTextColor = if (isDark) Color.White else Color(0xFF0F172A)
-    val secondaryTextColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+    val primaryTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A)
+    val secondaryTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
     Box(
         modifier = Modifier
@@ -233,6 +242,7 @@ private fun VarietyQuantityGlassCard(
     content: @Composable () -> Unit
 ) {
     val cardShape = RoundedCornerShape(16.dp)
+    val isMaterialLook = MaterialLookPreference.enabled
     val glassOn = isGlassSupported()
 
     val cardBgBrush = Brush.verticalGradient(
@@ -269,7 +279,12 @@ private fun VarietyQuantityGlassCard(
 
     Box(
         modifier = modifier.then(
-            if (backdrop != null && glassOn) {
+            if (isMaterialLook) {
+                Modifier
+                    .clip(cardShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape = cardShape)
+                    .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape = cardShape)
+            } else if (backdrop != null && glassOn) {
                 Modifier.recordsLiquidGlass(
                     backdrop = backdrop,
                     shape = cardShape

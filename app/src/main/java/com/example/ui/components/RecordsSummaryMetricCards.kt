@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -70,6 +71,7 @@ fun RecordsSummaryMetricCards(
     modifier: Modifier = Modifier
 ) {
     val numberFmt = remember { NumberFormat.getNumberInstance(Locale("en", "IN")) }
+    val isMaterialLook = MaterialLookPreference.enabled
 
     Column(
         modifier = modifier
@@ -87,9 +89,9 @@ fun RecordsSummaryMetricCards(
                 title = "Total Payment",
                 value = "₹${numberFmt.format(totalPayment.toLong())}",
                 icon = Icons.Default.AccountBalanceWallet,
-                cardAccent = paletteAccent,
+                cardAccent = if (isMaterialLook) MaterialTheme.colorScheme.primary else paletteAccent,
                 isDark = isDark,
-                paletteAccent = paletteAccent,
+                paletteAccent = if (isMaterialLook) MaterialTheme.colorScheme.primary else paletteAccent,
                 hazeState = hazeState,
                 backdrop = backdrop,
                 testTag = "metric_card_total_payment",
@@ -97,7 +99,7 @@ fun RecordsSummaryMetricCards(
             )
 
             // 2. Received Payment (Green accent)
-            val receivedColor = if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
+            val receivedColor = if (isMaterialLook) MaterialTheme.colorScheme.primary else if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
             SummaryMetricCardItem(
                 title = "Received Payment",
                 value = "₹${numberFmt.format(receivedPayment.toLong())}",
@@ -118,7 +120,7 @@ fun RecordsSummaryMetricCards(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // 3. Pending Payment (Red/Orange accent)
-            val pendingColor = if (isDark) Color(0xFFF87171) else Color(0xFFB91C1C)
+            val pendingColor = if (isMaterialLook) MaterialTheme.colorScheme.error else if (isDark) Color(0xFFF87171) else Color(0xFFB91C1C)
             SummaryMetricCardItem(
                 title = "Pending Payment",
                 value = "₹${numberFmt.format(pendingPayment.toLong())}",
@@ -133,7 +135,7 @@ fun RecordsSummaryMetricCards(
             )
 
             // 4. Total Quantity (Blue accent)
-            val quantityColor = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+            val quantityColor = if (isMaterialLook) MaterialTheme.colorScheme.tertiary else if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
             SummaryMetricCardItem(
                 title = "Total Quantity",
                 value = "${numberFmt.format(totalQuantity)} $quantityLabel",
@@ -168,6 +170,7 @@ private fun SummaryMetricCardItem(
     modifier: Modifier = Modifier
 ) {
     val cardShape = RoundedCornerShape(16.dp)
+    val isMaterialLook = MaterialLookPreference.enabled
 
     // Glassmorphism styling matching the active theme specs:
     // Background: rgba(255, 255, 255, 0.45) (or tinted with theme color)
@@ -198,7 +201,12 @@ private fun SummaryMetricCardItem(
     Box(
         modifier = modifier
             .then(
-                if (backdrop != null && isGlassSupported()) {
+                if (isMaterialLook) {
+                    Modifier
+                        .clip(cardShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape = cardShape)
+                        .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape = cardShape)
+                } else if (backdrop != null && isGlassSupported()) {
                     Modifier.recordsLiquidGlass(
                         backdrop = backdrop,
                         shape = cardShape
@@ -278,7 +286,7 @@ private fun SummaryMetricCardItem(
                     fontSize = 10.sp,
                     lineHeight = if (hasSubtitle) 12.sp else 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569),
+                    color = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF475569),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -297,7 +305,7 @@ private fun SummaryMetricCardItem(
                         fontSize = 10.sp,
                         lineHeight = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                        color = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

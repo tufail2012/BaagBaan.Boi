@@ -43,6 +43,7 @@ import com.example.ui.components.GLASS_EDGE_WIDTH
 import com.example.ui.components.MorphPopupMenu
 import com.example.ui.components.isGlassSupported
 import com.example.ui.components.liquidGlassNav
+import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -136,6 +137,7 @@ fun MessagePreviewComponent(
     val context = LocalContext.current
     val pillShape = RoundedCornerShape(24.dp)
     val cardShape = RoundedCornerShape(16.dp)
+    val isMaterialLook = MaterialLookPreference.enabled
 
     Surface(
         modifier = modifier
@@ -149,7 +151,9 @@ fun MessagePreviewComponent(
             .clip(cardShape)
             .liquidGlassNav(shape = cardShape, backdrop = backdrop)
             .then(
-                if (backdrop == null || !isGlassSupported()) {
+                if (isMaterialLook) {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                } else if (backdrop == null || !isGlassSupported()) {
                     if (hazeState != null) {
                         Modifier.hazeEffect(
                             state = hazeState,
@@ -167,8 +171,10 @@ fun MessagePreviewComponent(
                 }
             )
             .border(
-                width = if (backdrop != null && isGlassSupported()) GLASS_EDGE_WIDTH else 1.dp,
-                brush = if (backdrop != null && isGlassSupported()) {
+                width = if (isMaterialLook) 0.5.dp else if (backdrop != null && isGlassSupported()) GLASS_EDGE_WIDTH else 1.dp,
+                brush = if (isMaterialLook) {
+                    SolidColor(MaterialTheme.colorScheme.outlineVariant)
+                } else if (backdrop != null && isGlassSupported()) {
                     GLASS_EDGE_COLOR
                 } else {
                     SolidColor(

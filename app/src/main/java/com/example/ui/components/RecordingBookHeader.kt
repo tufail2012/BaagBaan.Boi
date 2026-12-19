@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -46,6 +47,7 @@ fun RecordingBookHeader(
     backdrop: Backdrop? = null
 ) {
     val isDark = isAppInDarkMode()
+    val isMaterialLook = MaterialLookPreference.enabled
     val headerShape = RoundedCornerShape(18.dp)
 
     val fillBrush = Brush.verticalGradient(
@@ -73,7 +75,12 @@ fun RecordingBookHeader(
             .fillMaxWidth()
             .padding(bottom = 2.dp)
             .then(
-                if (backdrop != null && isGlassSupported()) {
+                if (isMaterialLook) {
+                    Modifier
+                        .clip(headerShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape = headerShape)
+                        .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape = headerShape)
+                } else if (backdrop != null && isGlassSupported()) {
                     Modifier.recordsLiquidGlass(
                         backdrop = backdrop,
                         shape = headerShape
@@ -139,7 +146,7 @@ fun RecordingBookHeader(
                     text = title,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (isDark) Color.White else Color(0xFF0F172A),
+                    color = if (isMaterialLook) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
