@@ -152,6 +152,7 @@ fun FarmerRecordsScreen(
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
+    val segmentedHazeState = remember { HazeState() }
     val recordsBackdrop = backdrop
     val fabEffectiveBackdrop = contentBackdrop ?: recordsBackdrop
     val records by viewModel.filteredRecords.collectAsState()
@@ -295,6 +296,11 @@ fun FarmerRecordsScreen(
                     .then(
                         if (contentBackdrop != null) {
                             Modifier.layerBackdrop(contentBackdrop)
+                        } else Modifier
+                    )
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                            Modifier.hazeSource(state = segmentedHazeState)
                         } else Modifier
                     )
                     .scrollGlassSource()
@@ -470,12 +476,13 @@ fun FarmerRecordsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // 1. Liquid Glass Switcher (New Entry / Records)
-                if (effectiveHazeState != null) {
+                val activeSegmentedHazeState = if (com.example.ui.theme.MaterialLookPreference.enabled) segmentedHazeState else effectiveHazeState
+                if (activeSegmentedHazeState != null) {
                     android.util.Log.d("RECORDS_DEBUG", "Rendering Records AgriSegmentedControl")
                     AgriSegmentedControl(
                         selectedMode = viewMode,
                         onModeSelected = { viewModel.setViewMode(it) },
-                        hazeState = effectiveHazeState,
+                        hazeState = activeSegmentedHazeState,
                         newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                         recordsLabel = "Records (${records.size})",
                         accentColor = paletteColor,
@@ -542,9 +549,10 @@ fun FarmerRecordsScreen(
                                 if (com.example.ui.theme.MaterialLookPreference.enabled) {
                                     Modifier
                                         .shadow(6.dp, fabShape, spotColor = Color.Black.copy(alpha = 0.2f))
-                                        .clip(fabShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, fabShape)
-                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, fabShape)
+                                        .material3SoftBlurCard(
+                                            hazeState = LocalBackgroundHazeState.current,
+                                            shape = fabShape
+                                        )
                                 } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
                                     Modifier.recordsLiquidGlass(
                                         backdrop = fabEffectiveBackdrop,
@@ -639,10 +647,10 @@ fun FarmerRecordsScreen(
                         .size(38.dp)
                         .then(
                             if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                Modifier.material3SoftBlurCard(
+                                    hazeState = LocalBackgroundHazeState.current,
+                                    shape = CircleShape
+                                )
                             } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
                                 Modifier.recordsLiquidGlass(
                                     backdrop = fabEffectiveBackdrop,
@@ -837,10 +845,10 @@ private fun FarmerRecordCard(
             .fillMaxWidth()
             .then(
                 if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                    Modifier
-                        .clip(cardShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, cardShape)
-                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+                    Modifier.material3SoftBlurCard(
+                        hazeState = LocalBackgroundHazeState.current,
+                        shape = cardShape
+                    )
                 } else if (backdrop != null && isGlassSupported()) {
                     Modifier.recordsLiquidGlass(
                         backdrop = backdrop,

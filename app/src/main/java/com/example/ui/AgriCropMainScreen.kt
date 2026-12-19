@@ -205,6 +205,7 @@ fun AgriCropMainScreen(
     val cropRecordsCount = filteredCropRecords.size
 
     val hazeState = remember { HazeState() }
+    val backgroundHazeState = remember { HazeState() }
 
     val windowBackground = MaterialTheme.colorScheme.surface
 
@@ -290,7 +291,8 @@ fun AgriCropMainScreen(
     }
 
     CompositionLocalProvider(
-        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState)
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState),
+        com.example.ui.components.LocalBackgroundHazeState provides backgroundHazeState
     ) {
     if (showNotificationCenter && notificationViewModel != null) {
         NotificationCenterSheet(
@@ -682,6 +684,7 @@ fun AgriCropMainScreen(
 
                 CompositionLocalProvider(
                     com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState),
+                    com.example.ui.components.LocalBackgroundHazeState provides backgroundHazeState,
                     LocalMorphMenuBackdrop provides navPopupBackdrop,
                     LocalDropdownGlassBackdrop provides profileMenuBackdrop
                 ) {
@@ -832,6 +835,7 @@ fun AgriCropMainScreen(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .layerBackdrop(recordsBackdrop)
+                                                .hazeSource(state = backgroundHazeState)
                                         ) {
                                             // Ambient background canvas: provides rich texture, ambient lighting, and depth
                                             // for the glass surfaces to blur, refract, and softly diffuse.

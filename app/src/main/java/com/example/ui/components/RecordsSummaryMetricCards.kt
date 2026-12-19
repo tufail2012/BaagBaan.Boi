@@ -202,10 +202,10 @@ private fun SummaryMetricCardItem(
         modifier = modifier
             .then(
                 if (isMaterialLook) {
-                    Modifier
-                        .clip(cardShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape = cardShape)
-                        .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape = cardShape)
+                    Modifier.material3SoftBlurCard(
+                        hazeState = LocalBackgroundHazeState.current,
+                        shape = cardShape
+                    )
                 } else if (backdrop != null && isGlassSupported()) {
                     Modifier.recordsLiquidGlass(
                         backdrop = backdrop,

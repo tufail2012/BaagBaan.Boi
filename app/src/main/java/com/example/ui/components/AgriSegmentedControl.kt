@@ -114,7 +114,7 @@ fun LiquidGlassSegmentedSwitcher(
     val isAmoled = isAppInAmoledMode()
     val scrollGlass = LocalScrollGlassSource.current
     val glassBackdrop: Backdrop? = scrollGlass?.combined ?: backdrop
-    val useRealGlass = glassBackdrop != null && isGlassSupported()
+    val useRealGlass = !isMaterialLook && glassBackdrop != null && isGlassSupported()
     val realGlassIndicatorColor = glassIndicatorColor().copy(alpha = 0.5f)
 
     // Fully rounded pill (Border Radius: 9999px / 30px)
@@ -159,9 +159,38 @@ fun LiquidGlassSegmentedSwitcher(
             .clip(containerShape)
             .then(
                 if (isMaterialLook) {
-                    Modifier
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape = containerShape)
-                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape = containerShape)
+                    val supportsBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                    val trackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+                        alpha = if (isDark || isAmoled) 0.35f else 0.45f
+                    )
+                    if (supportsBlur) {
+                        Modifier
+                            .hazeEffect(
+                                state = hazeState,
+                                style = HazeStyle(
+                                    backgroundColor = Color.Transparent,
+                                    blurRadius = 18.dp,
+                                    tints = listOf(
+                                        HazeTint(
+                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                                alpha = if (isDark || isAmoled) 0.55f else 0.62f
+                                            )
+                                        )
+                                    ),
+                                    noiseFactor = 0.02f
+                                )
+                            )
+                            .border(0.75.dp, trackBorderColor, shape = containerShape)
+                    } else {
+                        Modifier
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                    alpha = if (isDark || isAmoled) 0.62f else 0.72f
+                                ),
+                                shape = containerShape
+                            )
+                            .border(0.75.dp, trackBorderColor, shape = containerShape)
+                    }
                 } else {
                     Modifier
                         .liquidGlassNav(shape = containerShape, backdrop = glassBackdrop)
@@ -209,7 +238,21 @@ fun LiquidGlassSegmentedSwitcher(
             pill = { pillModifier ->
                 Box(
                     modifier = pillModifier.then(
-                        if (useRealGlass) {
+                        if (isMaterialLook) {
+                            Modifier
+                                .clip(itemShape)
+                                .background(
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(
+                                        alpha = if (isDark || isAmoled) 0.78f else 0.85f
+                                    ),
+                                    itemShape
+                                )
+                                .border(
+                                    0.5.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                                    itemShape
+                                )
+                        } else if (useRealGlass) {
                             Modifier
                                 .clip(itemShape)
                                 .background(realGlassIndicatorColor, itemShape)
@@ -252,9 +295,20 @@ fun Modifier.bubblyGlassCapsuleIndicator(
     isAmoled: Boolean = isAppInAmoledMode()
 ): Modifier {
     if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        val isDarkOrAmoled = isDark || isAmoled
         return this
             .clip(shape)
-            .background(MaterialTheme.colorScheme.secondaryContainer, shape)
+            .background(
+                MaterialTheme.colorScheme.secondaryContainer.copy(
+                    alpha = if (isDarkOrAmoled) 0.78f else 0.85f
+                ),
+                shape
+            )
+            .border(
+                0.5.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                shape
+            )
     }
     val surfaceGradient = if (isDark || isAmoled) {
         Brush.verticalGradient(

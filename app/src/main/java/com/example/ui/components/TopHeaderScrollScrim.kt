@@ -94,7 +94,7 @@ fun TopHeaderScrollScrim(
                 colorStops = Array(12) { i ->
                     val t = i / 11f
                     t to baseColor.copy(
-                        alpha = 0.96f * (1f - EaseOutCubic.transform(t))
+                        alpha = 0.58f * (1f - EaseOutCubic.transform(t))
                     )
                 }
             )
@@ -128,7 +128,27 @@ fun TopHeaderScrollScrim(
             .fillMaxWidth()
             .height(height)
             .then(
-                if (!isMaterialLook && effectiveHazeState != null && effectiveIsScrolling) {
+                if (isMaterialLook && effectiveHazeState != null && effectiveIsScrolling) {
+                    Modifier.hazeEffect(
+                        state = effectiveHazeState,
+                        style = HazeStyle(
+                            backgroundColor = Color.Transparent,
+                            blurRadius = 12.dp,
+                            tints = emptyList(),
+                            noiseFactor = 0f
+                        ),
+                    ) {
+                        inputScale = HazeInputScale.Fixed(0.33f)
+
+                        progressive = HazeProgressive.verticalGradient(
+                            easing = EaseOutCubic,
+                            startIntensity = 0.50f,
+                            endIntensity = 0f,
+                        )
+
+                        noiseFactor = 0f
+                    }
+                } else if (!isMaterialLook && effectiveHazeState != null && effectiveIsScrolling) {
                     Modifier.hazeEffect(
                         state = effectiveHazeState,
                         style = scrimHazeStyle,

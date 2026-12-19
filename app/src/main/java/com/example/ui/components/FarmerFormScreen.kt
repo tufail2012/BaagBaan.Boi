@@ -226,6 +226,7 @@ fun FarmerFormScreen(
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
+    val segmentedHazeState = remember { HazeState() }
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -914,6 +915,11 @@ fun FarmerFormScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .flatSheetBackground(isDark = isDark, isAmoled = isAmoled)
+                .then(
+                    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                        Modifier.hazeSource(state = segmentedHazeState)
+                    } else Modifier
+                )
         ) {
             CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, hazeState, isDark, flat = true, accent = formAccent, isAmoled = isAmoled)) {
             LazyColumn(
@@ -3430,11 +3436,12 @@ fun FarmerFormScreen(
             .onSizeChanged { floatingControlsHeightPx = it.height },
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (hazeState != null) {
+        val activeSegmentedHazeState = if (com.example.ui.theme.MaterialLookPreference.enabled) segmentedHazeState else hazeState
+        if (activeSegmentedHazeState != null) {
             AgriSegmentedControl(
                 selectedMode = viewMode,
                 onModeSelected = { viewModel.setViewMode(it) },
-                hazeState = hazeState,
+                hazeState = activeSegmentedHazeState,
                 newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                 recordsLabel = "Records ($cropRecordsCount)",
                 accentColor = formAccent,

@@ -117,6 +117,57 @@ fun Modifier.recordsDropdownLiquidGlass(
 internal const val DROPDOWN_REAL_GLASS_ENABLED = true   // kill switch: false = old Haze-only look everywhere
 
 val LocalDropdownGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+val LocalBackgroundHazeState = staticCompositionLocalOf<HazeState?> { null }
+
+/**
+ * Shared Material 3 soft frosted blur modifier for Records booking cards, summary metric cards,
+ * and floating actions across both FarmerRecordsScreen and GardenPlanningScreen.
+ *
+ * Uses a non-cyclic background [hazeState] (typically [LocalBackgroundHazeState.current]) on API 31+
+ * with a clean translucent fallback on older APIs or when [hazeState] is null.
+ */
+@Composable
+fun Modifier.material3SoftBlurCard(
+    hazeState: HazeState? = LocalBackgroundHazeState.current,
+    shape: Shape = RoundedCornerShape(24.dp)
+): Modifier {
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isDark || isAmoled
+    val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isDarkOrAmoled) 0.35f else 0.45f
+    )
+    return this
+        .clip(shape)
+        .then(
+            if (hazeState != null && supportsBlur) {
+                Modifier.hazeEffect(
+                    state = hazeState,
+                    style = HazeStyle(
+                        backgroundColor = Color.Transparent,
+                        blurRadius = 20.dp,
+                        tints = listOf(
+                            HazeTint(
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                    alpha = if (isDarkOrAmoled) 0.58f else 0.66f
+                                )
+                            )
+                        ),
+                        noiseFactor = 0.02f
+                    )
+                )
+            } else {
+                Modifier.background(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                        alpha = if (isDarkOrAmoled) 0.72f else 0.78f
+                    ),
+                    shape = shape
+                )
+            }
+        )
+        .border(0.75.dp, borderColor, shape)
+}
 
 @Composable
 fun Modifier.dropdownLiquidGlass(

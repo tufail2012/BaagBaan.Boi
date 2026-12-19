@@ -398,10 +398,41 @@ fun AgriHeader(
                     .fillMaxWidth()
                     .then(
                         if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                            Modifier
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(percent = 50))
-                                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(percent = 50))
+                            val headerPillShape = RoundedCornerShape(percent = 50)
+                            val supportsBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                            val headerBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+                                alpha = if (isDark) 0.35f else 0.45f
+                            )
+                            if (supportsBlur) {
+                                Modifier
+                                    .clip(headerPillShape)
+                                    .hazeEffect(
+                                        state = hazeState,
+                                        style = HazeStyle(
+                                            backgroundColor = Color.Transparent,
+                                            blurRadius = 20.dp,
+                                            tints = listOf(
+                                                HazeTint(
+                                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                                        alpha = if (isDark) 0.58f else 0.65f
+                                                    )
+                                                )
+                                            ),
+                                            noiseFactor = 0.02f
+                                        )
+                                    )
+                                    .border(0.75.dp, headerBorderColor, headerPillShape)
+                            } else {
+                                Modifier
+                                    .clip(headerPillShape)
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                            alpha = if (isDark) 0.62f else 0.72f
+                                        ),
+                                        headerPillShape
+                                    )
+                                    .border(0.75.dp, headerBorderColor, headerPillShape)
+                            }
                         } else if (backdrop != null && isGlassSupported()) {
                             Modifier.liquidGlassNav(shape = RoundedCornerShape(percent = 50), backdrop = backdrop)
                         } else {

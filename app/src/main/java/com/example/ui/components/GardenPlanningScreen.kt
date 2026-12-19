@@ -676,6 +676,7 @@ fun GardenPlanningFormTab(
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
+    val segmentedHazeState = remember { HazeState() }
 
     val gardenAccent = customPaletteColor ?: MaterialTheme.colorScheme.primary
     val formAccent = gardenAccent
@@ -925,6 +926,11 @@ fun GardenPlanningFormTab(
         modifier = Modifier
             .fillMaxSize()
             .flatSheetBackground(isDark = isDark, isAmoled = isAmoled)
+            .then(
+                if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                    Modifier.hazeSource(state = segmentedHazeState)
+                } else Modifier
+            )
     ) {
         CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, effectiveHaze, isDark, flat = true, accent = gardenAccent, isAmoled = isAmoled)) {
         LazyColumn(
@@ -2366,7 +2372,7 @@ fun GardenPlanningFormTab(
         AgriSegmentedControl(
             selectedMode = 0,
             onModeSelected = { viewModel.selectedTabIndex.value = it },
-            hazeState = effectiveHaze,
+            hazeState = if (com.example.ui.theme.MaterialLookPreference.enabled) segmentedHazeState else effectiveHaze,
             newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
             recordsLabel = "Records (${allEntriesList.size})",
             accentColor = gardenAccent,
@@ -2418,6 +2424,7 @@ fun GardenPlanningRecordsTab(
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
+    val segmentedHazeState = remember { HazeState() }
 
     // Dynamic Computation of 4 Summary Metrics across garden planning records
     val totalPayment = remember(entries) { entries.sumOf { it.totalCost } }
@@ -2509,6 +2516,11 @@ fun GardenPlanningRecordsTab(
                     .then(
                         if (effectiveHazeState != null) {
                             Modifier.hazeSource(state = effectiveHazeState)
+                        } else Modifier
+                    )
+                    .then(
+                        if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                            Modifier.hazeSource(state = segmentedHazeState)
                         } else Modifier
                     )
             ) {
@@ -2683,7 +2695,7 @@ fun GardenPlanningRecordsTab(
                 AgriSegmentedControl(
                     selectedMode = 1,
                     onModeSelected = { viewModel.selectedTabIndex.value = it },
-                    hazeState = effectiveHazeState,
+                    hazeState = if (com.example.ui.theme.MaterialLookPreference.enabled) segmentedHazeState else effectiveHazeState,
                     newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                     recordsLabel = "Records (${entries.size})",
                     accentColor = paletteAccent,
@@ -2713,7 +2725,14 @@ fun GardenPlanningRecordsTab(
                         color = Color.Transparent,
                         modifier = Modifier
                             .then(
-                                if (fabEffectiveBackdrop != null && isGlassSupported()) {
+                                if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                    Modifier
+                                        .shadow(6.dp, fabShape, spotColor = Color.Black.copy(alpha = 0.2f))
+                                        .material3SoftBlurCard(
+                                            hazeState = LocalBackgroundHazeState.current,
+                                            shape = fabShape
+                                        )
+                                } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
                                     Modifier.recordsLiquidGlass(
                                         backdrop = fabEffectiveBackdrop,
                                         shape = fabShape,
@@ -2781,7 +2800,7 @@ fun GardenPlanningRecordsTab(
                                     text = "New Entry",
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color.White else Color(0xFF0F172A),
+                                    color = if (com.example.ui.theme.MaterialLookPreference.enabled) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -2805,7 +2824,12 @@ fun GardenPlanningRecordsTab(
                     modifier = Modifier
                         .size(38.dp)
                         .then(
-                            if (fabEffectiveBackdrop != null && isGlassSupported()) {
+                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                Modifier.material3SoftBlurCard(
+                                    hazeState = LocalBackgroundHazeState.current,
+                                    shape = CircleShape
+                                )
+                            } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
                                 Modifier.recordsLiquidGlass(
                                     backdrop = fabEffectiveBackdrop,
                                     shape = CircleShape
@@ -3086,11 +3110,17 @@ private fun GardenPlanningRecordCard(
         )
     )
 
+    val isMaterialLookCard = com.example.ui.theme.MaterialLookPreference.enabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (backdrop != null && isGlassSupported()) {
+                if (isMaterialLookCard) {
+                    Modifier.material3SoftBlurCard(
+                        hazeState = LocalBackgroundHazeState.current,
+                        shape = cardShape
+                    )
+                } else if (backdrop != null && isGlassSupported()) {
                     Modifier.recordsLiquidGlass(
                         backdrop = backdrop,
                         shape = cardShape
@@ -3158,7 +3188,7 @@ private fun GardenPlanningRecordCard(
                         text = entry.farmerName.ifBlank { "Farmer Name Not Specified" },
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isDark) Color.White else Color(0xFF0F172A),
+                        color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -3168,14 +3198,17 @@ private fun GardenPlanningRecordCard(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
-                            border = BorderStroke(1.dp, if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1))
+                            color = if (isMaterialLookCard) MaterialTheme.colorScheme.surfaceContainerHighest else if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isMaterialLookCard) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f) else if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)
+                            )
                         ) {
                             Text(
                                 text = "#${entry.serialNumber}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+                                color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurface else if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -3184,7 +3217,7 @@ private fun GardenPlanningRecordCard(
                             Text(
                                 text = "• ${entry.bookingDate}",
                                 fontSize = 10.5.sp,
-                                color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+                                color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
                             )
                         }
                     }
@@ -3228,7 +3261,9 @@ private fun GardenPlanningRecordCard(
             } else {
                 paletteAccent.copy(alpha = 0.30f)
             }
-            val bookedChipTextColor = if (isZeroBooked) {
+            val bookedChipTextColor = if (isMaterialLookCard) {
+                if (isZeroBooked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+            } else if (isZeroBooked) {
                 if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
             } else {
                 if (isDark) Color.White else paletteAccent
@@ -3263,7 +3298,7 @@ private fun GardenPlanningRecordCard(
                             Text(
                                 text = entry.farmerAddress,
                                 fontSize = 12.sp,
-                                color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                                color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -3337,7 +3372,7 @@ private fun GardenPlanningRecordCard(
                     text = areaAndPlantsText,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                    color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurface else if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
                 )
 
                 Text(
