@@ -1,13 +1,9 @@
 package com.example.ui.components.security
 
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import com.example.ui.components.LocalSolidIconTileState
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
-import com.example.ui.components.TopHeaderScrollScrim
 import com.example.ui.components.iconTileColor
-import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.ui.animation.iosPressable
 import androidx.compose.foundation.layout.PaddingValues
 import android.app.Activity
@@ -25,9 +21,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,27 +101,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
-import com.example.ui.components.liquidGlassNav
-import com.example.ui.components.isGlassSupported
-import com.example.ui.components.glassContentColor
-import com.example.ui.components.glassEdge
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.example.ui.components.PremiumGlassAmbientBackdrop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import com.example.ui.components.GlassRefractToggle
-import com.example.ui.components.GlassToggle
-import com.example.ui.components.getSectionAccentColor
-import com.kyant.backdrop.Backdrop
-import com.example.ui.components.glassCardBackground
-import com.example.ui.components.frostedGlassChrome
 import com.example.ui.theme.MaterialLookPreference
-import com.example.ui.theme.getAppDimBackgroundBrush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -379,111 +363,94 @@ fun SettingsScreen(
         AppThemeMode.DARK, AppThemeMode.AMOLED -> true
     }
 
-    val isMaterialLookScreen = MaterialLookPreference.enabled
-    val settingsAccent = if (isMaterialLookScreen) MaterialTheme.colorScheme.primary else (customPaletteColor ?: MaterialTheme.colorScheme.primary)
     val isAmoled = themeMode == AppThemeMode.AMOLED || (isDark && MaterialTheme.colorScheme.background == Color(0xFF000000))
-    val materialSettingsBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
-    val settingsBgBrush = remember(isDark, isAmoled, settingsAccent, isMaterialLookScreen, materialSettingsBg) {
-        if (isMaterialLookScreen) {
-            androidx.compose.ui.graphics.SolidColor(materialSettingsBg)
-        } else {
-            getAppDimBackgroundBrush(settingsAccent, isDark = isDark, isAmoled = isAmoled)
-        }
-    }
+    val flatBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val flatCardShape = RoundedCornerShape(22.dp)
+    val flatCardContainerColor = if (isAmoled) Color(0xFF121215) else MaterialTheme.colorScheme.surfaceContainerLow
+    val flatCardBorder = BorderStroke(
+        0.75.dp,
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isAmoled) 0.35f else 0.5f)
+    )
+    val flatCardElevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(settingsBgBrush)
+            .background(flatBgColor)
     ) {
-        val settingsListState = androidx.compose.foundation.lazy.rememberLazyListState()
-        val settingsHazeState = remember { HazeState() }
-        val settingsScrollOffset by remember {
-            androidx.compose.runtime.derivedStateOf {
-                settingsListState.firstVisibleItemIndex * 200f + settingsListState.firstVisibleItemScrollOffset
-            }
-        }
-
-        val settingsWindowBackground = MaterialTheme.colorScheme.surface
-        val settingsPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-            remember(settingsWindowBackground) {
-                {
-                    drawRect(settingsWindowBackground)
-                    drawContent()
-                }
-            }
-        val settingsBackdrop: LayerBackdrop = rememberLayerBackdrop(
-            onDraw = settingsPaintBackdrop
-        )
-
-        Box(
+        // Clean flat edge-to-edge top app bar
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .hazeSource(state = settingsHazeState)
-                .layerBackdrop(settingsBackdrop)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            PremiumGlassAmbientBackdrop(
-                accentColor = settingsAccent,
-                isDark = isDark,
-                isAmoled = isAmoled
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("settings_back_button")
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            ThemedIcon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 22.sp,
+                    letterSpacing = (-0.3).sp
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                modifier = Modifier.testTag("settings_title")
             )
         }
 
-        Box(
-            modifier = Modifier.fillMaxSize()
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = navBarBottomPadding + 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Top App Bar - Wide Pill-Shaped Glass Header
-            LazyColumn(
-                state = settingsListState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .hazeSource(state = settingsHazeState),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = rememberScrollUnderHeaderTopPadding(), bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                item { Spacer(modifier = Modifier.height(4.dp)) }
+            // ==========================================
+            // SECTION 1: APPEARANCE
+            // ==========================================
+            item {
+                Text(
+                    text = "Appearance",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                )
 
-                // ==========================================
-                // SECTION 1: APPEARANCE
-                // ==========================================
-                item {
-                    Text(
-                        text = "Appearance",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-                    )
+                val isMaterialLook = MaterialLookPreference.enabled
 
-                    val isMaterialLook = MaterialLookPreference.enabled
-                    val appearanceCardCorner = if (isMaterialLook) 28.dp else 20.dp
-                    val appearanceCardShape = RoundedCornerShape(appearanceCardCorner)
-
-                    Card(
-                        shape = appearanceCardShape,
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.Transparent
-                        ),
-                        border = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(appearanceCardShape)
-                            .liquidGlassNav(shape = appearanceCardShape, backdrop = settingsBackdrop)
-                            .then(
-                                if (!isGlassSupported()) {
-                                    Modifier.glassCardBackground(
-                                        cornerRadius = appearanceCardCorner,
-                                        accentColor = Color(0xFF8B5CF6),
-                                        isDark = isDark,
-                                        themeMode = themeMode,
-                                        hazeState = settingsHazeState
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .glassEdge(appearanceCardShape)
-                    ) {
+                Card(
+                    shape = flatCardShape,
+                    colors = CardDefaults.cardColors(containerColor = flatCardContainerColor),
+                    border = flatCardBorder,
+                    elevation = flatCardElevation,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -580,29 +547,11 @@ fun SettingsScreen(
                     )
 
                     Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.Transparent
-                        ),
-                        border = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .liquidGlassNav(shape = RoundedCornerShape(20.dp), backdrop = settingsBackdrop)
-                            .then(
-                                if (!isGlassSupported()) {
-                                    Modifier.glassCardBackground(
-                                        cornerRadius = 20.dp,
-                                        accentColor = Color(0xFF3B82F6),
-                                        isDark = isDark,
-                                        themeMode = themeMode,
-                                        hazeState = settingsHazeState
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .glassEdge(RoundedCornerShape(20.dp))
+                        shape = flatCardShape,
+                        colors = CardDefaults.cardColors(containerColor = flatCardContainerColor),
+                        border = flatCardBorder,
+                        elevation = flatCardElevation,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
@@ -652,29 +601,11 @@ fun SettingsScreen(
                     )
 
                     Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.Transparent
-                        ),
-                        border = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .liquidGlassNav(shape = RoundedCornerShape(20.dp), backdrop = settingsBackdrop)
-                            .then(
-                                if (!isGlassSupported()) {
-                                    Modifier.glassCardBackground(
-                                        cornerRadius = 20.dp,
-                                        accentColor = Color(0xFF10B981),
-                                        isDark = isDark,
-                                        themeMode = themeMode,
-                                        hazeState = settingsHazeState
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .glassEdge(RoundedCornerShape(20.dp))
+                        shape = flatCardShape,
+                        colors = CardDefaults.cardColors(containerColor = flatCardContainerColor),
+                        border = flatCardBorder,
+                        elevation = flatCardElevation,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
@@ -719,29 +650,11 @@ fun SettingsScreen(
                     )
 
                     Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.Transparent
-                        ),
-                        border = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .liquidGlassNav(shape = RoundedCornerShape(20.dp), backdrop = settingsBackdrop)
-                            .then(
-                                if (!isGlassSupported()) {
-                                    Modifier.glassCardBackground(
-                                        cornerRadius = 20.dp,
-                                        accentColor = Color(0xFFE11D48),
-                                        isDark = isDark,
-                                        themeMode = themeMode,
-                                        hazeState = settingsHazeState
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .glassEdge(RoundedCornerShape(20.dp))
+                        shape = flatCardShape,
+                        colors = CardDefaults.cardColors(containerColor = flatCardContainerColor),
+                        border = flatCardBorder,
+                        elevation = flatCardElevation,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
@@ -913,8 +826,7 @@ fun SettingsScreen(
                                                 appLockManager.applySecureWindowFlag(activity)
                                             }
                                         },
-                                        testTag = "hide_in_recents_switch",
-                                        backdrop = settingsBackdrop
+                                        testTag = "hide_in_recents_switch"
                                     )
 
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -928,8 +840,7 @@ fun SettingsScreen(
                                         onCheckedChange = { checked ->
                                             appLockManager.updateProtectNotifications(checked)
                                         },
-                                        testTag = "protect_notifications_switch",
-                                        backdrop = settingsBackdrop
+                                        testTag = "protect_notifications_switch"
                                     )
 
                                     Spacer(modifier = Modifier.height(16.dp))
@@ -983,29 +894,11 @@ fun SettingsScreen(
                     )
 
                     Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.Transparent
-                        ),
-                        border = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .liquidGlassNav(shape = RoundedCornerShape(20.dp), backdrop = settingsBackdrop)
-                            .then(
-                                if (!isGlassSupported()) {
-                                    Modifier.glassCardBackground(
-                                        cornerRadius = 20.dp,
-                                        accentColor = Color(0xFF06B6D4),
-                                        isDark = isDark,
-                                        themeMode = themeMode,
-                                        hazeState = settingsHazeState
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .glassEdge(RoundedCornerShape(20.dp))
+                        shape = flatCardShape,
+                        colors = CardDefaults.cardColors(containerColor = flatCardContainerColor),
+                        border = flatCardBorder,
+                        elevation = flatCardElevation,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
@@ -1038,99 +931,6 @@ fun SettingsScreen(
                         }
                     }
                 }
-
-                item {
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-            }
-
-            TopHeaderScrollScrim(
-                scrollOffset = settingsScrollOffset,
-                hazeState = settingsHazeState,
-                isDark = isDark,
-                isAmoled = isAmoled,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                    .align(Alignment.TopCenter),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .then(
-                                if (MaterialLookPreference.enabled) {
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
-                                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                                } else if (isGlassSupported()) {
-                                    Modifier.liquidGlassNav(shape = CircleShape, backdrop = settingsBackdrop)
-                                } else {
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = null,
-                            tint = if (isGlassSupported()) glassContentColor() else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Text(
-                        text = "Settings",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            letterSpacing = (-0.3).sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        modifier = Modifier.testTag("settings_title")
-                    )
-                }
-
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(44.dp)
-                        .then(
-                            if (MaterialLookPreference.enabled) {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
-                                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                            } else if (isGlassSupported()) {
-                                Modifier.liquidGlassNav(shape = CircleShape, backdrop = settingsBackdrop)
-                            } else {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
-                            }
-                        )
-                        .testTag("settings_back_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = if (isGlassSupported()) glassContentColor() else MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
         }
     }
 }
@@ -1236,8 +1036,7 @@ private fun SettingsToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     testTag: String,
-    modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null
+    modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.surface.let {
         (0.299f * it.red + 0.587f * it.green + 0.114f * it.blue) < 0.5f
@@ -1307,7 +1106,7 @@ private fun SettingsToggleRow(
             onCheckedChange = onCheckedChange,
             description = title,
             activeColor = MaterialTheme.colorScheme.primary,
-            backdrop = backdrop,
+            backdrop = null,
             modifier = Modifier.testTag(testTag),
         )
     }
