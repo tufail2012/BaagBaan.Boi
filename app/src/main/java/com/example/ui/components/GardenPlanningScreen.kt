@@ -2557,15 +2557,17 @@ fun GardenPlanningRecordsTab(
                             isDark = isDark,
                             testTagPrefix = "garden_search",
                             hazeState = effectiveHazeState,
-                            backdrop = backdrop
-                        )
-                        RootstockFilterDropdown(
-                            selectedFilter = selectedRootstockFilter,
-                            options = rootstockFilterOptions,
-                            onFilterSelected = { viewModel.setRootstockFilter(it) },
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            testTagPrefix = "garden_rootstock_filter"
+                            backdrop = backdrop,
+                            leadingFilterContent = {
+                                RootstockFilterDropdown(
+                                    selectedFilter = selectedRootstockFilter,
+                                    options = rootstockFilterOptions,
+                                    onFilterSelected = { viewModel.setRootstockFilter(it) },
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    testTagPrefix = "garden_rootstock_filter"
+                                )
+                            }
                         )
                         // 2x2 Metric Grid Component placed directly below Search Bar
                         RecordsSummaryMetricCards(

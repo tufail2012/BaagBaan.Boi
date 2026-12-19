@@ -335,18 +335,20 @@ fun FarmerRecordsScreen(
                             isDark = isDark,
                             testTagPrefix = "crop_search",
                             hazeState = effectiveHazeState,
-                            backdrop = recordsBackdrop
+                            backdrop = recordsBackdrop,
+                            leadingFilterContent = if (showRootstockFilter) {
+                                {
+                                    RootstockFilterDropdown(
+                                        selectedFilter = selectedRootstockFilter,
+                                        options = rootstockFilterOptions,
+                                        onFilterSelected = { viewModel.setRootstockFilter(it) },
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        testTagPrefix = "crop_rootstock_filter"
+                                    )
+                                }
+                            } else null
                         )
-                        if (showRootstockFilter) {
-                            RootstockFilterDropdown(
-                                selectedFilter = selectedRootstockFilter,
-                                options = rootstockFilterOptions,
-                                onFilterSelected = { viewModel.setRootstockFilter(it) },
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                testTagPrefix = "crop_rootstock_filter"
-                            )
-                        }
                         // 2x2 Metric Grid Component placed directly below Search Bar
                         android.util.Log.d("RECORDS_DEBUG", "Rendering Records SummaryMetricCards")
                         RecordsSummaryMetricCards(

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,7 +89,8 @@ fun SearchBarWithStatusFilter(
     isDark: Boolean = isAppInDarkMode(),
     testTagPrefix: String = "record_search",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
-    backdrop: Backdrop? = null
+    backdrop: Backdrop? = null,
+    leadingFilterContent: (@Composable RowScope.() -> Unit)? = null
 ) {
     var dropdownExpanded by remember { mutableStateOf(false) }
     var filterAnchorBounds by remember { mutableStateOf(Rect.Zero) }
@@ -124,134 +126,139 @@ fun SearchBarWithStatusFilter(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Target Component 1: Search Field Floating Capsule
-            /* CSS glassmorphism:
-             * background: rgba(255, 255, 255, 0.25);
-             * -webkit-backdrop-filter: blur(12px);
-             * backdrop-filter: blur(12px);
-             * border: 1px solid rgba(255, 255, 255, 0.3);
-             * box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.05);
-             */
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .then(
-                        if (isMaterialLook) {
-                            Modifier
-                                .clip(capsuleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainer, shape = capsuleShape)
-                                .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape = capsuleShape)
-                        } else if (backdrop != null && isGlassSupported()) {
-                            Modifier.recordsLiquidGlass(
-                                backdrop = backdrop,
-                                shape = capsuleShape
+        // Row 1: Full-width, roomier Search Field Floating Capsule
+        /* CSS glassmorphism:
+         * background: rgba(255, 255, 255, 0.25);
+         * -webkit-backdrop-filter: blur(12px);
+         * backdrop-filter: blur(12px);
+         * border: 1px solid rgba(255, 255, 255, 0.3);
+         * box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.05);
+         */
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .then(
+                    if (isMaterialLook) {
+                        Modifier
+                            .clip(capsuleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainer, shape = capsuleShape)
+                            .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape = capsuleShape)
+                    } else if (backdrop != null && isGlassSupported()) {
+                        Modifier.recordsLiquidGlass(
+                            backdrop = backdrop,
+                            shape = capsuleShape
+                        )
+                    } else {
+                        Modifier
+                            .shadow(
+                                elevation = 4.dp,
+                                shape = capsuleShape,
+                                spotColor = Color.Black.copy(alpha = 0.05f),
+                                ambientColor = Color.Black.copy(alpha = 0.02f)
                             )
-                        } else {
-                            Modifier
-                                .shadow(
-                                    elevation = 4.dp,
-                                    shape = capsuleShape,
-                                    spotColor = Color.Black.copy(alpha = 0.05f),
-                                    ambientColor = Color.Black.copy(alpha = 0.02f)
-                                )
-                                .clip(capsuleShape)
-                                .then(
-                                    if (hazeState != null) {
-                                        Modifier.hazeEffect(
-                                            state = hazeState,
-                                            style = dev.chrisbanes.haze.HazeStyle(
-                                                blurRadius = 12.dp,
-                                                tints = listOf(
-                                                    dev.chrisbanes.haze.HazeTint(
-                                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
-                                                    )
-                                                ),
-                                                backgroundColor = Color.Transparent
-                                            )
+                            .clip(capsuleShape)
+                            .then(
+                                if (hazeState != null) {
+                                    Modifier.hazeEffect(
+                                        state = hazeState,
+                                        style = dev.chrisbanes.haze.HazeStyle(
+                                            blurRadius = 12.dp,
+                                            tints = listOf(
+                                                dev.chrisbanes.haze.HazeTint(
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f)
+                                                )
+                                            ),
+                                            backgroundColor = Color.Transparent
                                         )
-                                    } else Modifier
-                                )
-                                .background(searchBgBrush, shape = capsuleShape)
-                                .border(BorderStroke(1.dp, searchRimBrush), shape = capsuleShape)
-                        }
-                    )
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-
-                    Box(
-                        modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        if (searchQuery.isEmpty()) {
-                            Text(
-                                text = placeholderText,
-                                fontSize = 13.sp,
-                                color = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                    )
+                                } else Modifier
                             )
-                        }
+                            .background(searchBgBrush, shape = capsuleShape)
+                            .border(BorderStroke(1.dp, searchRimBrush), shape = capsuleShape)
+                    }
+                )
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Search",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
 
-                        BasicTextField(
-                            value = searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isMaterialLook) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A)
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("${testTagPrefix}_input")
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = placeholderText,
+                            fontSize = 14.sp,
+                            color = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onSearchQueryChange("") },
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Clear,
-                                contentDescription = "Clear Search",
-                                tint = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-
-                    VoiceSearchIconButton(
-                        onQueryChange = onSearchQueryChange,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        isDark = isDark,
-                        buttonSize = 30.dp,
-                        iconSize = 16.dp,
-                        testTag = "${testTagPrefix}_voice_search_btn"
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isMaterialLook) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A)
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("${testTagPrefix}_input")
                     )
                 }
+
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onSearchQueryChange("") },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Clear,
+                            contentDescription = "Clear Search",
+                            tint = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                VoiceSearchIconButton(
+                    onQueryChange = onSearchQueryChange,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    isDark = isDark,
+                    buttonSize = 30.dp,
+                    iconSize = 16.dp,
+                    testTag = "${testTagPrefix}_voice_search_btn"
+                )
             }
+        }
+
+        // Row 2: Unified horizontally scrollable filter pills row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(filterScrollState),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            leadingFilterContent?.invoke(this)
 
             // Filter Dropdown Anchor Button - Exclusive access to payment status filters
             Box {
@@ -275,7 +282,7 @@ fun SearchBarWithStatusFilter(
                  */
                 Box(
                     modifier = Modifier
-                        .height(48.dp)
+                        .height(40.dp)
                         .then(
                             if (isMaterialLook) {
                                 Modifier
@@ -337,38 +344,53 @@ fun SearchBarWithStatusFilter(
                         )
                         .onGloballyPositioned { filterAnchorBounds = it.boundsInWindow() }
                         .clickable { dropdownExpanded = true }
-                        .padding(horizontal = 12.dp)
+                        .padding(horizontal = 14.dp)
                         .testTag("${testTagPrefix}_filter_dropdown_btn"),
                     contentAlignment = Alignment.Center
                 ) {
+                    val statusFilterLabel = when (selectedFilter) {
+                        "All Records" -> "Status: All"
+                        "Payments Cleared" -> "Cleared"
+                        "Payments Pending" -> "Pending"
+                        "Advance Paid" -> "Advance Paid"
+                        else -> selectedFilter
+                    }
+                    val filterContentTint = if (isMaterialLook) {
+                        if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                    } else if (isFilterActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)
+                    }
+                    val arrowTint = if (isMaterialLook) {
+                        if (isFilterActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                    } else if (isFilterActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.FilterList,
                             contentDescription = "Filter Records",
-                            tint = if (isFilterActive) MaterialTheme.colorScheme.primary else if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else (if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)),
-                            modifier = Modifier.size(18.dp)
+                            tint = filterContentTint,
+                            modifier = Modifier.size(16.dp)
                         )
-                        if (isFilterActive) {
-                            Text(
-                                text = when (selectedFilter) {
-                                    "Payments Cleared" -> "Cleared"
-                                    "Payments Pending" -> "Pending"
-                                    "Advance Paid" -> "Advance"
-                                    else -> selectedFilter
-                                },
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1
-                            )
-                        }
+                        Text(
+                            text = statusFilterLabel,
+                            fontSize = 12.sp,
+                            fontWeight = if (isFilterActive) FontWeight.Bold else FontWeight.SemiBold,
+                            color = filterContentTint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         ThemedIcon(
                             imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = if (isFilterActive) MaterialTheme.colorScheme.primary else if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else (if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)),
+                            tint = arrowTint,
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -564,38 +586,33 @@ fun RootstockFilterDropdown(
         else -> Color(0xFFF8FAFC)
     }
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start
-    ) {
-        Box {
-            Box(
-                modifier = Modifier
-                    .height(36.dp)
-                    .shadow(
-                        elevation = 4.dp,
-                        shape = filterButtonShape,
-                        spotColor = Color.Black.copy(alpha = 0.05f),
-                        ambientColor = Color.Black.copy(alpha = 0.02f)
-                    )
-                    .clip(filterButtonShape)
-                    .background(filterButtonBgBrush, shape = filterButtonShape)
-                    .border(
-                        if (isFilterActive) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
-                        } else if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-                        } else {
-                            BorderStroke(1.dp, rimBrush)
-                        },
-                        shape = filterButtonShape
-                    )
-                    .clickable { dropdownExpanded = true }
-                    .padding(horizontal = 12.dp)
-                    .testTag("${testTagPrefix}_dropdown_btn"),
-                contentAlignment = Alignment.Center
-            ) {
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .height(40.dp)
+                .shadow(
+                    elevation = 4.dp,
+                    shape = filterButtonShape,
+                    spotColor = Color.Black.copy(alpha = 0.05f),
+                    ambientColor = Color.Black.copy(alpha = 0.02f)
+                )
+                .clip(filterButtonShape)
+                .background(filterButtonBgBrush, shape = filterButtonShape)
+                .border(
+                    if (isFilterActive) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                    } else if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                        BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                    } else {
+                        BorderStroke(1.dp, rimBrush)
+                    },
+                    shape = filterButtonShape
+                )
+                .clickable { dropdownExpanded = true }
+                .padding(horizontal = 14.dp)
+                .testTag("${testTagPrefix}_dropdown_btn"),
+            contentAlignment = Alignment.Center
+        ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -758,7 +775,6 @@ fun RootstockFilterDropdown(
                     )
                 }
             }
-        }
     }
 }
 
