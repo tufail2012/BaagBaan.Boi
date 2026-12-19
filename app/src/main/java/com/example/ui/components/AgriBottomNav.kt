@@ -21,13 +21,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.Park
-import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.outlined.Assignment
-import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -79,6 +72,7 @@ data class AgriNavItem(
     val title: String,
     val serviceCategory: String,
     val icon: ImageVector,
+    val selectedIcon: ImageVector,
     val testTag: String
 )
 
@@ -119,12 +113,12 @@ fun AgriBottomNav(
 ) {
     val navItems = remember {
         listOf(
-            AgriNavItem("Local", "Local Plants", Icons.Outlined.LocalFlorist, "nav_local"),
-            AgriNavItem("Imported", "Imported", Icons.Default.LocalShipping, "nav_imported"),
-            AgriNavItem("Rootstocks", "Rootstocks", Icons.Default.Spa, "nav_rootstocks"),
-            AgriNavItem("Site Visit", "Site Visit", Icons.Outlined.Assignment, "nav_site_visit"),
-            AgriNavItem("Pruning", "Pruning", Icons.Default.ContentCut, "nav_pruning"),
-            AgriNavItem("Garden", "Garden Planning", Icons.Default.Park, "nav_garden_planning")
+            AgriNavItem("Local", "Local Plants", AgriNavIcons.LocalPlantsOutlined, AgriNavIcons.LocalPlantsFilled, "nav_local"),
+            AgriNavItem("Imported", "Imported", AgriNavIcons.ImportedPlantsOutlined, AgriNavIcons.ImportedPlantsFilled, "nav_imported"),
+            AgriNavItem("Rootstocks", "Rootstocks", AgriNavIcons.RootstocksOutlined, AgriNavIcons.RootstocksFilled, "nav_rootstocks"),
+            AgriNavItem("Site Visit", "Site Visit", AgriNavIcons.SiteVisitOutlined, AgriNavIcons.SiteVisitFilled, "nav_site_visit"),
+            AgriNavItem("Pruning", "Pruning", AgriNavIcons.PruningOutlined, AgriNavIcons.PruningFilled, "nav_pruning"),
+            AgriNavItem("Garden", "Garden Planning", AgriNavIcons.GardenPlanningOutlined, AgriNavIcons.GardenPlanningFilled, "nav_garden_planning")
         )
     }
 
@@ -437,10 +431,10 @@ private fun NavTabRow(
                     }
                 ) {
                     Icon(
-                        imageVector = item.icon,
+                        imageVector = if (isSelected) item.selectedIcon else item.icon,
                         contentDescription = item.title,
                         tint = tint,
-                        modifier = Modifier.size(25.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
                 Text(

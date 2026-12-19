@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Dashboard
@@ -40,11 +39,9 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Park
-import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
@@ -62,8 +59,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.collectAsState
 import com.example.data.FirestoreSyncManager
 import com.example.data.SyncState
-import androidx.compose.material.icons.outlined.Assignment
-import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -476,13 +471,13 @@ fun AgriHeader(
                         }
 
                         val headerBadgeIcon = when (title.lowercase()) {
-                            "local", "local plants" -> Icons.Outlined.LocalFlorist
-                            "imported", "imported plants" -> Icons.Default.LocalShipping
-                            "rootstocks", "imported rootstocks" -> Icons.Default.Spa
-                            "site visit" -> Icons.Outlined.Assignment
-                            "pruning" -> Icons.Default.ContentCut
+                            "local", "local plants" -> AgriNavIcons.LocalPlantsFilled
+                            "imported", "imported plants" -> AgriNavIcons.ImportedPlantsFilled
+                            "rootstocks", "imported rootstocks" -> AgriNavIcons.RootstocksFilled
+                            "site visit" -> AgriNavIcons.SiteVisitFilled
+                            "pruning" -> AgriNavIcons.PruningFilled
                             "bookings" -> Icons.Default.PlaylistAddCheck
-                            "garden planning", "garden" -> Icons.Default.Park
+                            "garden planning", "garden" -> AgriNavIcons.GardenPlanningFilled
                             "attendance", "worker attendance" -> Icons.Default.CalendarToday
                             else -> null
                         }
