@@ -78,12 +78,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
-import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
-import com.example.ui.components.backdrop.effects.blur as vendoredBlur
-import com.example.ui.components.backdrop.effects.lens as vendoredLens
-import com.example.ui.components.backdrop.highlight.Highlight as VendoredHighlight
-import com.example.ui.components.backdrop.highlight.HighlightStyle as VendoredHighlightStyle
-import com.example.ui.components.backdrop.shadow.Shadow as VendoredShadow
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.settingsGroupSurfaceColor
 import com.example.ui.components.security.settingsPageBackgroundColor
@@ -91,11 +85,11 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.AppFontFamilyOption
 import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.FontVisibilityLevel
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -136,6 +130,12 @@ fun TypographySubPage(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
+
+    EnsureLegibleStatusBarIcons(
+        isDark = isDark,
+        isAmoled = isAmoled,
+        forceSolidLightCanvas = !(isDark || isAmoled)
+    )
 
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -377,23 +377,12 @@ fun TypographySubPage(
 
                 val density = LocalDensity.current
                 val fontWheelBackdrop = rememberVendoredLayerBackdrop()
-                val lensShape = remember { RoundedCornerShape(24.dp) }
-                val config = LocalLiquidGlassConfig.current
+                val lensShape = remember { RoundedCornerShape(28.dp) }
                 val glassActive = LiquidGlassPreference.enabled &&
                     isGlassSupported() &&
                     LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS)
-                val scrollPulse by animateFloatAsState(
-                    targetValue = if (fontListState.isScrollInProgress) 1f else 0f,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
-                    label = "FontLensPulse"
-                )
-                val lensScaleX = lerp(1.0f, 1.022f, scrollPulse)
-                val lensScaleY = lerp(1.0f, 1.055f, scrollPulse)
+                val fontLensProgress = rememberWheelLensProgress(isMoving = fontListState.isScrollInProgress)
                 val itemHeightPx = with(density) { FONT_WHEEL_ITEM_HEIGHT.toPx() }
-                val rawBlurPx = with(density) { (if (fontListState.isScrollInProgress) 0.5.dp else 1.5.dp).toPx() }
-                val clampedBlurPx = mochyClampedBlurPx(rawBlurPx)
-                val blurScale = mochyBackdropScale(clampedBlurPx)
-                val effectiveBlurPx = clampedBlurPx * blurScale
 
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -410,12 +399,25 @@ fun TypographySubPage(
                             .testTag("font_wheel_container"),
                         contentAlignment = Alignment.Center
                     ) {
-                        // Scrolling drum recorded into sibling fontWheelBackdrop (never cyclic).
+                        // Layer A — Resting / Settled capsule drawn BEHIND scrolling list (100% razor-sharp at rest).
+                        WheelRestingCapsule(
+                            shape = lensShape,
+                            lensProgress = fontLensProgress,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            accentRimColor = currentAccentColor,
+                            glassActive = glassActive,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .height(FONT_WHEEL_ITEM_HEIGHT)
+                        )
+
+                        // Scrolling drum recorded transparently into sibling fontWheelBackdrop (never cyclic).
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .vendoredLayerBackdrop(fontWheelBackdrop)
-                                .background(cardFill)
                         ) {
                             LazyColumn(
                                 state = fontListState,
@@ -517,94 +519,44 @@ fun TypographySubPage(
                                     }
                                 }
                             }
-
-                            // Soft top & bottom fade scrims into card surface
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .align(Alignment.TopCenter)
-                                    .background(
-                                        Brush.verticalGradient(colors = listOf(cardFill, Color.Transparent))
-                                    )
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .align(Alignment.BottomCenter)
-                                    .background(
-                                        Brush.verticalGradient(colors = listOf(Color.Transparent, cardFill))
-                                    )
-                            )
                         }
 
-                        // Fixed-center Real Liquid Glass optical refraction lens capsule (sibling overlay).
-                        val lensTint = if (isDark || isAmoled) {
-                            Color.White.copy(alpha = if (glassActive) 0.06f else 0.08f)
-                        } else {
-                            Color.White.copy(alpha = if (glassActive) 0.14f else 0.28f)
-                        }
+                        // Soft top & bottom fade scrims into card surface
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp)
+                                .height(48.dp)
+                                .align(Alignment.TopCenter)
+                                .background(
+                                    Brush.verticalGradient(colors = listOf(cardFill, Color.Transparent))
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(
+                                    Brush.verticalGradient(colors = listOf(Color.Transparent, cardFill))
+                                )
+                        )
+
+                        // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).
+                        WheelActiveOpticalLens(
+                            wheelListBackdrop = fontWheelBackdrop,
+                            backdropBaseColor = cardFill,
+                            shape = lensShape,
+                            lensProgress = fontLensProgress,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            glassActive = glassActive,
+                            refractionHeightDp = 14.dp,
+                            refractionAmountDp = 22.dp,
+                            accentBorderColor = currentAccentColor,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
                                 .height(FONT_WHEEL_ITEM_HEIGHT)
-                                .graphicsLayer {
-                                    scaleX = lensScaleX
-                                    scaleY = lensScaleY
-                                }
-                                .then(
-                                    if (glassActive) {
-                                        Modifier.drawVendoredBackdrop(
-                                            backdrop = fontWheelBackdrop,
-                                            shape = { lensShape },
-                                            effects = {
-                                                if (effectiveBlurPx > 0.5f) {
-                                                    vendoredBlur(
-                                                        radius = effectiveBlurPx,
-                                                        edgeTreatment = TileMode.Clamp
-                                                    )
-                                                }
-                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                    vendoredLens(
-                                                        refractionHeight = 14.dp.toPx() * (0.85f + 0.35f * scrollPulse),
-                                                        refractionAmount = 18.dp.toPx() * (0.8f + 0.4f * scrollPulse),
-                                                        depthEffect = true,
-                                                        chromaticAberration = config.chromaticAberration
-                                                    )
-                                                }
-                                            },
-                                            highlight = {
-                                                VendoredHighlight(
-                                                    alpha = if (isDark || isAmoled) 0.65f else 0.90f,
-                                                    style = VendoredHighlightStyle.Default(color = Color.White)
-                                                )
-                                            },
-                                            shadow = {
-                                                VendoredShadow(
-                                                    radius = 12.dp,
-                                                    color = Color.Black.copy(alpha = if (isDark || isAmoled) 0.34f else 0.14f)
-                                                )
-                                            },
-                                            onDrawSurface = { drawRect(color = lensTint, size = size) },
-                                            backdropScale = blurScale
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(lensShape)
-                                            .background(lensTint, lensShape)
-                                    }
-                                )
-                                .border(
-                                    width = if (glassActive) 1.dp else 1.5.dp,
-                                    color = if (glassActive) {
-                                        Color.White.copy(alpha = if (isDark || isAmoled) 0.26f else 0.65f)
-                                    } else {
-                                        currentAccentColor.copy(alpha = if (isDark || isAmoled) 0.55f else 0.45f)
-                                    },
-                                    shape = lensShape
-                                )
                         )
                     }
                 }

@@ -74,21 +74,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
-import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
-import com.example.ui.components.backdrop.effects.blur as vendoredBlur
-import com.example.ui.components.backdrop.effects.lens as vendoredLens
-import com.example.ui.components.backdrop.highlight.Highlight as VendoredHighlight
-import com.example.ui.components.backdrop.highlight.HighlightStyle as VendoredHighlightStyle
-import com.example.ui.components.backdrop.shadow.Shadow as VendoredShadow
 import com.example.ui.components.security.settingsGroupSurfaceColor
 import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.AppPalette
+import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.PredefinedThemePalettes
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -173,6 +167,12 @@ fun ColorPalettesSubPage(
 ) {
     BackHandler(onBack = onBack)
 
+    EnsureLegibleStatusBarIcons(
+        isDark = isDark,
+        isAmoled = isAmoled,
+        forceSolidLightCanvas = !(isDark || isAmoled)
+    )
+
     val customHaptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -191,7 +191,7 @@ fun ColorPalettesSubPage(
                 PaletteWheelOption(
                     id = null,
                     title = "Phone Dynamic",
-                    subtitle = "Android 12+ wallpaper-matched theme",
+                    subtitle = "Android 12+ wallpaper-matched",
                     palette = null
                 )
             )
@@ -442,27 +442,15 @@ fun ColorPalettesSubPage(
                     color = secondaryTextColor
                 )
 
-                // 2. Vertical Slide-Up / Slide-Down Real Liquid Glass Palette Roller
+                // 2. Vertical Slide-Up / Slide-Down Smart-Scroll Liquid Glass Palette Roller
                 val density = LocalDensity.current
                 val wheelListBackdrop = rememberVendoredLayerBackdrop()
                 val lensShape = remember { RoundedCornerShape(28.dp) }
-                val config = LocalLiquidGlassConfig.current
                 val glassActive = LiquidGlassPreference.enabled &&
                     isGlassSupported() &&
                     LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS)
-                val scrollPulse by animateFloatAsState(
-                    targetValue = if (listState.isScrollInProgress) 1f else 0f,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
-                    label = "PaletteLensPulse"
-                )
-                val lensScaleX = lerp(1.0f, 1.022f, scrollPulse)
-                val lensScaleY = lerp(1.0f, 1.055f, scrollPulse)
-
+                val lensProgress = rememberWheelLensProgress(isMoving = listState.isScrollInProgress)
                 val itemHeightPx = with(density) { WHEEL_ITEM_HEIGHT.toPx() }
-                val rawBlurPx = with(density) { (if (listState.isScrollInProgress) 0.5.dp else 1.5.dp).toPx() }
-                val clampedBlurPx = mochyClampedBlurPx(rawBlurPx)
-                val blurScale = mochyBackdropScale(clampedBlurPx)
-                val effectiveBlurPx = clampedBlurPx * blurScale
 
                 Box(
                     modifier = Modifier
@@ -471,12 +459,25 @@ fun ColorPalettesSubPage(
                         .testTag("palette_wheel_container"),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Scrolling vertical drum recorded into sibling wheelListBackdrop (never cyclic).
+                    // Layer A — Resting / Settled capsule drawn BEHIND scrolling list (100% razor-sharp at rest).
+                    WheelRestingCapsule(
+                        shape = lensShape,
+                        lensProgress = lensProgress,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        accentRimColor = previewPrimary,
+                        glassActive = glassActive,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                            .height(WHEEL_ITEM_HEIGHT)
+                    )
+
+                    // Scrolling vertical drum recorded transparently into sibling wheelListBackdrop (never cyclic).
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .vendoredLayerBackdrop(wheelListBackdrop)
-                            .background(flatBgColor)
                     ) {
                         LazyColumn(
                             state = listState,
@@ -497,7 +498,7 @@ fun ColorPalettesSubPage(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(WHEEL_ITEM_HEIGHT)
-                                        .padding(horizontal = 24.dp)
+                                        .padding(horizontal = 18.dp)
                                         .graphicsLayer {
                                             val layout = listState.layoutInfo
                                             val info = layout.visibleItemsInfo.firstOrNull { it.index == index }
@@ -524,7 +525,7 @@ fun ColorPalettesSubPage(
                                         }
                                         .testTag("palette_wheel_item_${option.id ?: "phone_dynamic"}"),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     PaletteWheelMiniSwatch(
                                         palette = option.palette,
@@ -536,19 +537,19 @@ fun ColorPalettesSubPage(
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             if (option.palette == null) {
                                                 Icon(
                                                     imageVector = Icons.Default.AutoAwesome,
                                                     contentDescription = null,
                                                     tint = if (isCentered) dynPrimary else secondaryTextColor,
-                                                    modifier = Modifier.size(15.dp)
+                                                    modifier = Modifier.size(14.dp)
                                                 )
                                             }
                                             Text(
                                                 text = option.title,
-                                                fontSize = if (isCentered) 16.5.sp else 15.sp,
+                                                fontSize = if (isCentered) 16.sp else 15.sp,
                                                 fontWeight = if (isCentered) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (isCentered) primaryTextColor else secondaryTextColor,
                                                 maxLines = 1,
@@ -557,7 +558,8 @@ fun ColorPalettesSubPage(
                                         }
                                         Text(
                                             text = option.subtitle,
-                                            fontSize = 11.5.sp,
+                                            fontSize = 11.sp,
+                                            letterSpacing = (-0.1).sp,
                                             color = secondaryTextColor.copy(alpha = if (isCentered) 0.90f else 0.70f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -574,11 +576,11 @@ fun ColorPalettesSubPage(
                                             option.palette.getTertiary(isDark, isAmoled)
                                         )
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                         dotColors.forEach { dotColor ->
                                             Box(
                                                 modifier = Modifier
-                                                    .size(8.dp)
+                                                    .size(7.dp)
                                                     .clip(CircleShape)
                                                     .background(dotColor)
                                             )
@@ -590,111 +592,54 @@ fun ColorPalettesSubPage(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = "Selected",
                                             tint = previewPrimary,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
                             }
                         }
-
-                        // Soft top & bottom fade scrims into matte page background
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(64.dp)
-                                .align(Alignment.TopCenter)
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(flatBgColor, Color.Transparent)
-                                    )
-                                )
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(64.dp)
-                                .align(Alignment.BottomCenter)
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, flatBgColor)
-                                    )
-                                )
-                        )
                     }
 
-                    // Fixed-center Real Liquid Glass optical refraction lens capsule (sibling overlay — zero cycles).
-                    val lensTint = if (isDark || isAmoled) {
-                        Color.White.copy(alpha = if (glassActive) 0.06f else 0.09f)
-                    } else {
-                        Color.White.copy(alpha = if (glassActive) 0.14f else 0.28f)
-                    }
-                    val lensBorderColor = previewPrimary.copy(alpha = if (isDark || isAmoled) 0.55f else 0.45f)
-
+                    // Soft top & bottom fade scrims into matte page background
                     Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .align(Alignment.TopCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(flatBgColor, Color.Transparent)
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .align(Alignment.BottomCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, flatBgColor)
+                                )
+                            )
+                    )
+
+                    // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).
+                    WheelActiveOpticalLens(
+                        wheelListBackdrop = wheelListBackdrop,
+                        backdropBaseColor = flatBgColor,
+                        shape = lensShape,
+                        lensProgress = lensProgress,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        glassActive = glassActive,
+                        refractionHeightDp = 14.dp,
+                        refractionAmountDp = 22.dp,
+                        accentBorderColor = previewPrimary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp)
                             .height(WHEEL_ITEM_HEIGHT)
-                            .graphicsLayer {
-                                scaleX = lensScaleX
-                                scaleY = lensScaleY
-                            }
-                            .then(
-                                if (glassActive) {
-                                    Modifier.drawVendoredBackdrop(
-                                        backdrop = wheelListBackdrop,
-                                        shape = { lensShape },
-                                        effects = {
-                                            if (effectiveBlurPx > 0.5f) {
-                                                vendoredBlur(
-                                                    radius = effectiveBlurPx,
-                                                    edgeTreatment = TileMode.Clamp
-                                                )
-                                            }
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                vendoredLens(
-                                                    refractionHeight = 14.dp.toPx() * (0.85f + 0.35f * scrollPulse),
-                                                    refractionAmount = 18.dp.toPx() * (0.8f + 0.4f * scrollPulse),
-                                                    depthEffect = true,
-                                                    chromaticAberration = config.chromaticAberration
-                                                )
-                                            }
-                                        },
-                                        highlight = {
-                                            VendoredHighlight(
-                                                alpha = if (isDark || isAmoled) 0.65f else 0.90f,
-                                                style = VendoredHighlightStyle.Default(color = Color.White)
-                                            )
-                                        },
-                                        shadow = {
-                                            VendoredShadow(
-                                                radius = 12.dp,
-                                                color = Color.Black.copy(alpha = if (isDark || isAmoled) 0.34f else 0.14f)
-                                            )
-                                        },
-                                        onDrawSurface = {
-                                            drawRect(color = lensTint, size = size)
-                                        },
-                                        backdropScale = blurScale
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(lensShape)
-                                        .background(lensTint, lensShape)
-                                        .drawWithContent {
-                                            drawContent()
-                                        }
-                                }
-                            )
-                            .border(
-                                width = if (glassActive) 1.dp else 1.5.dp,
-                                color = if (glassActive) {
-                                    Color.White.copy(alpha = if (isDark || isAmoled) 0.26f else 0.65f)
-                                } else {
-                                    lensBorderColor
-                                },
-                                shape = lensShape
-                            )
                     )
                 }
 

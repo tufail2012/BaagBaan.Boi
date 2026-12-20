@@ -114,12 +114,6 @@ import androidx.compose.ui.util.lerp
 import com.example.R
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
-import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
-import com.example.ui.components.backdrop.effects.blur as vendoredBlur
-import com.example.ui.components.backdrop.effects.lens as vendoredLens
-import com.example.ui.components.backdrop.highlight.Highlight as VendoredHighlight
-import com.example.ui.components.backdrop.highlight.HighlightStyle as VendoredHighlightStyle
-import com.example.ui.components.backdrop.shadow.Shadow as VendoredShadow
 import com.example.ui.components.security.SettingsInsetDivider
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
@@ -130,11 +124,11 @@ import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.AppIconOption
 import com.example.ui.theme.CustomBackgroundPreference
 import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.IconPresetSettings
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.presetIconColor
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -186,6 +180,12 @@ fun DisplayIdentitySubPage(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
+
+    EnsureLegibleStatusBarIcons(
+        isDark = isDark,
+        isAmoled = isAmoled,
+        forceSolidLightCanvas = !(isDark || isAmoled)
+    )
 
     val context = LocalContext.current
     val activity = remember(context) { context.findOwnerActivity() }
@@ -340,7 +340,6 @@ fun DisplayIdentitySubPage(
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val headerShape = RoundedCornerShape(percent = 50)
-    val config = LocalLiquidGlassConfig.current
     val glassCardActive = LiquidGlassPreference.enabled &&
         isGlassSupported() &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS)
@@ -386,17 +385,9 @@ fun DisplayIdentitySubPage(
                     isDark = isDark
                 ) {
                     val iconWheelBackdrop = rememberVendoredLayerBackdrop()
-                    val iconLensShape = remember { RoundedCornerShape(24.dp) }
-                    val iconScrollPulse by animateFloatAsState(
-                        targetValue = if (iconListState.isScrollInProgress) 1f else 0f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
-                        label = "IconLensPulse"
-                    )
+                    val iconLensShape = remember { RoundedCornerShape(28.dp) }
+                    val iconLensProgress = rememberWheelLensProgress(isMoving = iconListState.isScrollInProgress)
                     val iconItemSizePx = with(density) { ICON_WHEEL_ITEM_SIZE.toPx() }
-                    val iconRawBlurPx = with(density) { (if (iconListState.isScrollInProgress) 0.5.dp else 1.5.dp).toPx() }
-                    val iconClampedBlurPx = mochyClampedBlurPx(iconRawBlurPx)
-                    val iconBlurScale = mochyBackdropScale(iconClampedBlurPx)
-                    val iconEffectiveBlurPx = iconClampedBlurPx * iconBlurScale
 
                     Column(
                         modifier = Modifier
@@ -414,12 +405,22 @@ fun DisplayIdentitySubPage(
                         ) {
                             val horizPad = ((maxWidth - ICON_WHEEL_ITEM_SIZE) / 2f).coerceAtLeast(0.dp)
 
-                            // Sibling horizontal icon roller captured into iconWheelBackdrop.
+                            // Layer A — Resting / Settled capsule drawn BEHIND horizontal icons (100% razor-sharp at rest).
+                            WheelRestingCapsule(
+                                shape = iconLensShape,
+                                lensProgress = iconLensProgress,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                accentRimColor = currentAccentColor,
+                                glassActive = glassCardActive,
+                                modifier = Modifier.size(width = 96.dp, height = 96.dp)
+                            )
+
+                            // Sibling horizontal icon roller captured transparently into iconWheelBackdrop.
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .vendoredLayerBackdrop(iconWheelBackdrop)
-                                    .background(cardFill)
                             ) {
                                 LazyRow(
                                     state = iconListState,
@@ -542,89 +543,37 @@ fun DisplayIdentitySubPage(
                                         }
                                     }
                                 }
-
-                                // Soft left & right edge fades
-                                Box(
-                                    modifier = Modifier
-                                        .width(44.dp)
-                                        .height(106.dp)
-                                        .align(Alignment.CenterStart)
-                                        .background(Brush.horizontalGradient(listOf(cardFill, Color.Transparent)))
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .width(44.dp)
-                                        .height(106.dp)
-                                        .align(Alignment.CenterEnd)
-                                        .background(Brush.horizontalGradient(listOf(Color.Transparent, cardFill)))
-                                )
                             }
 
-                            // Fixed-center Real Liquid Glass optical lens frame (sibling overlay — zero cycles).
-                            val lensTint = if (isDark || isAmoled) {
-                                Color.White.copy(alpha = if (glassCardActive) 0.04f else 0.06f)
-                            } else {
-                                Color.White.copy(alpha = if (glassCardActive) 0.10f else 0.18f)
-                            }
+                            // Soft left & right edge fades
                             Box(
                                 modifier = Modifier
-                                    .size(width = 96.dp, height = 96.dp)
-                                    .graphicsLayer {
-                                        val s = lerp(1.0f, 1.06f, iconScrollPulse)
-                                        scaleX = s
-                                        scaleY = s
-                                    }
-                                    .then(
-                                        if (glassCardActive) {
-                                            Modifier.drawVendoredBackdrop(
-                                                backdrop = iconWheelBackdrop,
-                                                shape = { iconLensShape },
-                                                effects = {
-                                                    if (iconEffectiveBlurPx > 0.5f) {
-                                                        vendoredBlur(
-                                                            radius = iconEffectiveBlurPx,
-                                                            edgeTreatment = TileMode.Clamp
-                                                        )
-                                                    }
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                        vendoredLens(
-                                                            refractionHeight = 14.dp.toPx() * (0.8f + 0.4f * iconScrollPulse),
-                                                            refractionAmount = 16.dp.toPx() * (0.75f + 0.45f * iconScrollPulse),
-                                                            depthEffect = true,
-                                                            chromaticAberration = config.chromaticAberration
-                                                        )
-                                                    }
-                                                },
-                                                highlight = {
-                                                    VendoredHighlight(
-                                                        alpha = if (isDark || isAmoled) 0.72f else 0.92f,
-                                                        style = VendoredHighlightStyle.Default(color = Color.White)
-                                                    )
-                                                },
-                                                shadow = {
-                                                    VendoredShadow(
-                                                        radius = 12.dp,
-                                                        color = Color.Black.copy(alpha = if (isDark || isAmoled) 0.36f else 0.14f)
-                                                    )
-                                                },
-                                                onDrawSurface = { drawRect(color = lensTint, size = size) },
-                                                backdropScale = iconBlurScale
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(iconLensShape)
-                                                .background(lensTint, iconLensShape)
-                                        }
-                                    )
-                                    .border(
-                                        width = if (glassCardActive) 1.dp else 1.75.dp,
-                                        color = if (glassCardActive) {
-                                            Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.68f)
-                                        } else {
-                                            currentAccentColor.copy(alpha = 0.65f)
-                                        },
-                                        shape = iconLensShape
-                                    )
+                                    .width(44.dp)
+                                    .height(106.dp)
+                                    .align(Alignment.CenterStart)
+                                    .background(Brush.horizontalGradient(listOf(cardFill, Color.Transparent)))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(44.dp)
+                                    .height(106.dp)
+                                    .align(Alignment.CenterEnd)
+                                    .background(Brush.horizontalGradient(listOf(Color.Transparent, cardFill)))
+                            )
+
+                            // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).
+                            WheelActiveOpticalLens(
+                                wheelListBackdrop = iconWheelBackdrop,
+                                backdropBaseColor = cardFill,
+                                shape = iconLensShape,
+                                lensProgress = iconLensProgress,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                glassActive = glassCardActive,
+                                refractionHeightDp = 14.dp,
+                                refractionAmountDp = 22.dp,
+                                accentBorderColor = currentAccentColor,
+                                modifier = Modifier.size(width = 96.dp, height = 96.dp)
                             )
                         }
 
@@ -705,17 +654,9 @@ fun DisplayIdentitySubPage(
                     isDark = isDark
                 ) {
                     val tabWheelBackdrop = rememberVendoredLayerBackdrop()
-                    val tabLensShape = remember { RoundedCornerShape(20.dp) }
-                    val tabScrollPulse by animateFloatAsState(
-                        targetValue = if (tabListState.isScrollInProgress) 1f else 0f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
-                        label = "TabLensPulse"
-                    )
+                    val tabLensShape = remember { RoundedCornerShape(24.dp) }
+                    val tabLensProgress = rememberWheelLensProgress(isMoving = tabListState.isScrollInProgress)
                     val tabItemHeightPx = with(density) { TAB_WHEEL_ITEM_HEIGHT.toPx() }
-                    val tabRawBlurPx = with(density) { (if (tabListState.isScrollInProgress) 0.5.dp else 1.5.dp).toPx() }
-                    val tabClampedBlurPx = mochyClampedBlurPx(tabRawBlurPx)
-                    val tabBlurScale = mochyBackdropScale(tabClampedBlurPx)
-                    val tabEffectiveBlurPx = tabClampedBlurPx * tabBlurScale
 
                     Box(
                         modifier = Modifier
@@ -724,11 +665,24 @@ fun DisplayIdentitySubPage(
                             .testTag("default_open_tab_wheel_container"),
                         contentAlignment = Alignment.Center
                     ) {
+                        // Layer A — Resting / Settled capsule drawn BEHIND scrolling tabs (100% razor-sharp at rest).
+                        WheelRestingCapsule(
+                            shape = tabLensShape,
+                            lensProgress = tabLensProgress,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            accentRimColor = currentAccentColor,
+                            glassActive = glassCardActive,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .height(TAB_WHEEL_ITEM_HEIGHT)
+                        )
+
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .vendoredLayerBackdrop(tabWheelBackdrop)
-                                .background(cardFill)
                         ) {
                             LazyColumn(
                                 state = tabListState,
@@ -797,89 +751,39 @@ fun DisplayIdentitySubPage(
                                     }
                                 }
                             }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(44.dp)
-                                    .align(Alignment.TopCenter)
-                                    .background(Brush.verticalGradient(listOf(cardFill, Color.Transparent)))
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(44.dp)
-                                    .align(Alignment.BottomCenter)
-                                    .background(Brush.verticalGradient(listOf(Color.Transparent, cardFill)))
-                            )
                         }
 
-                        // Fixed-center Real Liquid Glass optical lens capsule (sibling overlay).
-                        val tabLensTint = if (isDark || isAmoled) {
-                            Color.White.copy(alpha = if (glassCardActive) 0.06f else 0.08f)
-                        } else {
-                            Color.White.copy(alpha = if (glassCardActive) 0.14f else 0.28f)
-                        }
                         Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .align(Alignment.TopCenter)
+                                .background(Brush.verticalGradient(listOf(cardFill, Color.Transparent)))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(Brush.verticalGradient(listOf(Color.Transparent, cardFill)))
+                        )
+
+                        // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).
+                        WheelActiveOpticalLens(
+                            wheelListBackdrop = tabWheelBackdrop,
+                            backdropBaseColor = cardFill,
+                            shape = tabLensShape,
+                            lensProgress = tabLensProgress,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            glassActive = glassCardActive,
+                            refractionHeightDp = 14.dp,
+                            refractionAmountDp = 22.dp,
+                            accentBorderColor = currentAccentColor,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .height(TAB_WHEEL_ITEM_HEIGHT)
-                                .graphicsLayer {
-                                    scaleX = lerp(1.0f, 1.02f, tabScrollPulse)
-                                    scaleY = lerp(1.0f, 1.05f, tabScrollPulse)
-                                }
-                                .then(
-                                    if (glassCardActive) {
-                                        Modifier.drawVendoredBackdrop(
-                                            backdrop = tabWheelBackdrop,
-                                            shape = { tabLensShape },
-                                            effects = {
-                                                if (tabEffectiveBlurPx > 0.5f) {
-                                                    vendoredBlur(
-                                                        radius = tabEffectiveBlurPx,
-                                                        edgeTreatment = TileMode.Clamp
-                                                    )
-                                                }
-                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                    vendoredLens(
-                                                        refractionHeight = 12.dp.toPx() * (0.85f + 0.35f * tabScrollPulse),
-                                                        refractionAmount = 16.dp.toPx() * (0.8f + 0.4f * tabScrollPulse),
-                                                        depthEffect = true,
-                                                        chromaticAberration = config.chromaticAberration
-                                                    )
-                                                }
-                                            },
-                                            highlight = {
-                                                VendoredHighlight(
-                                                    alpha = if (isDark || isAmoled) 0.65f else 0.90f,
-                                                    style = VendoredHighlightStyle.Default(color = Color.White)
-                                                )
-                                            },
-                                            shadow = {
-                                                VendoredShadow(
-                                                    radius = 10.dp,
-                                                    color = Color.Black.copy(alpha = if (isDark || isAmoled) 0.32f else 0.12f)
-                                                )
-                                            },
-                                            onDrawSurface = { drawRect(color = tabLensTint, size = size) },
-                                            backdropScale = tabBlurScale
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(tabLensShape)
-                                            .background(tabLensTint, tabLensShape)
-                                    }
-                                )
-                                .border(
-                                    width = if (glassCardActive) 1.dp else 1.5.dp,
-                                    color = if (glassCardActive) {
-                                        Color.White.copy(alpha = if (isDark || isAmoled) 0.26f else 0.65f)
-                                    } else {
-                                        currentAccentColor.copy(alpha = if (isDark || isAmoled) 0.55f else 0.45f)
-                                    },
-                                    shape = tabLensShape
-                                )
                         )
                     }
                 }

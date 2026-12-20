@@ -128,6 +128,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -172,6 +174,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.geometry.Size
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberCanvasBackdrop as rememberVendoredCanvasBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop as rememberVendoredCombinedBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
 import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
 import com.example.ui.components.backdrop.effects.blur as vendoredBlur
@@ -179,6 +183,7 @@ import com.example.ui.components.backdrop.effects.lens as vendoredLens
 import com.example.ui.components.backdrop.highlight.Highlight as VendoredHighlight
 import com.example.ui.components.backdrop.highlight.HighlightStyle as VendoredHighlightStyle
 import com.example.ui.components.backdrop.shadow.Shadow as VendoredShadow
+import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.animation.IosMotion
@@ -222,6 +227,12 @@ fun ThemeColoursDialog(
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     val isAmoled = (themeMode == AppThemeMode.AMOLED) || (isDark && pureBlackEnabled)
+
+    EnsureLegibleStatusBarIcons(
+        isDark = isDark,
+        isAmoled = isAmoled,
+        forceSolidLightCanvas = !(isDark || isAmoled)
+    )
 
     val materialPrimary = MaterialTheme.colorScheme.primary
     val activePalette = remember(selectedPaletteId, selectedColorHex) {
@@ -1523,6 +1534,157 @@ internal fun <T> SegmentedLiquidGlassPill(
             )
         }
     }
+}
+
+/**
+ * Shared spring-animated Smart-Scroll presence value (0f settled -> 1f actively sliding)
+ * for all Appearance Studio optical wheel/roller pickers.
+ */
+@Composable
+internal fun rememberWheelLensProgress(isMoving: Boolean): Float {
+    val progress by animateFloatAsState(
+        targetValue = if (isMoving) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 360f),
+        label = "wheelLensPresence"
+    )
+    return progress
+}
+
+/**
+ * Layer A — Resting / Settled capsule drawn BEHIND the scrolling list so active text,
+ * swatches, font badges, and icons remain 100% pixel-sharp at rest.
+ */
+@Composable
+internal fun WheelRestingCapsule(
+    shape: Shape,
+    lensProgress: Float,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    modifier: Modifier = Modifier,
+    accentRimColor: Color? = null,
+    glassActive: Boolean = true
+) {
+    val darkSurface = isDark || isAmoled
+    val fill = if (darkSurface) {
+        Color(0xFF1F1F24)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+    val rimColor = when {
+        !glassActive && accentRimColor != null -> accentRimColor.copy(alpha = if (darkSurface) 0.55f else 0.45f)
+        else -> Color.White.copy(alpha = if (darkSurface) 0.20f else 0.90f)
+    }
+    val shadowColor = Color.Black.copy(alpha = if (darkSurface) 0.28f else 0.08f)
+    val capsuleAlpha = (1f - lensProgress * 0.65f).coerceIn(0.35f, 1f)
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                alpha = capsuleAlpha
+            }
+            .shadow(
+                elevation = 8.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = shadowColor,
+                spotColor = shadowColor
+            )
+            .clip(shape)
+            .background(fill, shape)
+            .border(
+                width = if (glassActive) 0.85.dp else 1.25.dp,
+                color = rimColor,
+                shape = shape
+            )
+    )
+}
+
+/**
+ * Layer B — Active Optical Liquid Glass lens drawn OVER the scrolling list ONLY while
+ * [lensProgress] > 0.01f. Uses pure optical lens refraction (zero Gaussian blur) over
+ * a combined solid + scrolling-list backdrop so items bend cleanly while sliding and
+ * settle into 100% razor-sharp text when idle.
+ */
+@Composable
+internal fun WheelActiveOpticalLens(
+    wheelListBackdrop: com.example.ui.components.backdrop.Backdrop,
+    backdropBaseColor: Color,
+    shape: Shape,
+    lensProgress: Float,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    glassActive: Boolean,
+    modifier: Modifier = Modifier,
+    refractionHeightDp: Dp = 14.dp,
+    refractionAmountDp: Dp = 22.dp,
+    accentBorderColor: Color? = null
+) {
+    if (lensProgress <= 0.01f) return
+
+    val darkSurface = isDark || isAmoled
+    val config = LocalLiquidGlassConfig.current
+    val baseFillBackdrop = rememberVendoredCanvasBackdrop(
+        onDraw = remember(backdropBaseColor) {
+            { drawRect(backdropBaseColor) }
+        }
+    )
+    val combinedBackdrop = rememberVendoredCombinedBackdrop(baseFillBackdrop, wheelListBackdrop)
+    val lensTint = Color.White.copy(alpha = 0.06f * lensProgress)
+    val rimColor = if (glassActive) {
+        Color.White.copy(alpha = (if (darkSurface) 0.28f else 0.72f) * lensProgress)
+    } else {
+        (accentBorderColor ?: Color.White).copy(alpha = 0.48f * lensProgress)
+    }
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = 1f + 0.025f * lensProgress
+                scaleY = 1f + 0.035f * lensProgress
+            }
+            .then(
+                if (glassActive) {
+                    Modifier.drawVendoredBackdrop(
+                        backdrop = combinedBackdrop,
+                        shape = { shape },
+                        effects = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                vendoredLens(
+                                    refractionHeight = refractionHeightDp.toPx() * lensProgress,
+                                    refractionAmount = refractionAmountDp.toPx() * lensProgress,
+                                    depthEffect = true,
+                                    chromaticAberration = config.chromaticAberration
+                                )
+                            }
+                        },
+                        highlight = {
+                            VendoredHighlight(
+                                alpha = (if (darkSurface) 0.65f else 0.90f) * lensProgress,
+                                style = VendoredHighlightStyle.Default(color = Color.White)
+                            )
+                        },
+                        shadow = {
+                            VendoredShadow(
+                                radius = 10.dp * lensProgress,
+                                color = Color.Black.copy(alpha = (if (darkSurface) 0.30f else 0.12f) * lensProgress)
+                            )
+                        },
+                        onDrawSurface = {
+                            drawRect(color = lensTint, size = size)
+                        }
+                    )
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(lensTint, shape)
+                }
+            )
+            .border(
+                width = if (glassActive) 0.85.dp else 1.25.dp,
+                color = rimColor,
+                shape = shape
+            )
+    )
 }
 
 private fun decodePreviewBitmap(path: String, maxDim: Int): android.graphics.Bitmap? {
