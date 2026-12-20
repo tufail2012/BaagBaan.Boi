@@ -71,6 +71,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -183,6 +184,7 @@ fun DisplayIdentitySubPage(
     isAmoled: Boolean,
     currentAccentColor: Color,
     onBack: () -> Unit,
+    onOpenHapticsSound: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -195,6 +197,10 @@ fun DisplayIdentitySubPage(
 
     val context = LocalContext.current
     val activity = remember(context) { context.findOwnerActivity() }
+    DisposableEffect(activity) {
+        val unregister = activity?.let { DisplayPreferences.registerRefreshRateListener(it) }
+        onDispose { unregister?.invoke() }
+    }
     val haptic = LocalHapticFeedback.current
     val customHaptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
@@ -868,29 +874,20 @@ fun DisplayIdentitySubPage(
 
                     SettingsInsetDivider()
 
+                    val hapticRowSubtitle = if (!DisplayPreferences.hapticsEnabled) {
+                        if (DisplayPreferences.tactileClickSoundEnabled) "Off · Sound On" else "Off · Sound Off"
+                    } else {
+                        val soundLabel = if (DisplayPreferences.tactileClickSoundEnabled) "Sound On" else "Sound Off"
+                        "${DisplayPreferences.hapticStrength.label} · $soundLabel"
+                    }
                     SettingsInsetRow(
                         icon = Icons.Default.Vibration,
                         tileColor = Color(0xFFFF9500),
-                        title = "Haptic Feedback",
-                        subtitle = "Touch vibration on taps, switches & drags",
-                        trailingContent = {
-                            GlassRefractToggle(
-                                checked = DisplayPreferences.hapticsEnabled,
-                                onCheckedChange = { enabled ->
-                                    DisplayPreferences.setHapticsEnabled(context, enabled)
-                                    if (enabled) customHaptics.play(Haptic.ToggleOn)
-                                },
-                                modifier = Modifier.testTag("haptic_feedback_switch"),
-                                description = "Haptic Feedback",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
-                            )
-                        },
-                        onClick = {
-                            val next = !DisplayPreferences.hapticsEnabled
-                            DisplayPreferences.setHapticsEnabled(context, next)
-                            if (next) customHaptics.play(Haptic.ToggleOn)
-                        }
+                        title = "Haptics & Sound",
+                        subtitle = hapticRowSubtitle,
+                        trailingValue = "",
+                        onClick = onOpenHapticsSound,
+                        testTag = "haptics_sound_tab_row"
                     )
 
                     SettingsInsetDivider()

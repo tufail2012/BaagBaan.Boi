@@ -204,7 +204,8 @@ private enum class AppearanceSubPage {
     DISPLAY_IDENTITY,
     CORNER_ROUNDNESS,
     MOTION_FEEL,
-    PROFILES
+    PROFILES,
+    HAPTICS_SOUND
 }
 
 @Composable
@@ -225,7 +226,11 @@ fun ThemeColoursDialog(
     val isReducedMotion = remember(modalContext) { IosMotion.isReducedMotion(modalContext) }
 
     BackHandler(enabled = activeSubPage != AppearanceSubPage.MAIN) {
-        activeSubPage = AppearanceSubPage.MAIN
+        activeSubPage = if (activeSubPage == AppearanceSubPage.HAPTICS_SOUND) {
+            AppearanceSubPage.DISPLAY_IDENTITY
+        } else {
+            AppearanceSubPage.MAIN
+        }
     }
 
     val isDark = when (themeMode) {
@@ -264,7 +269,9 @@ fun ThemeColoursDialog(
     AnimatedContent(
         targetState = activeSubPage,
         transitionSpec = {
-            if (targetState != AppearanceSubPage.MAIN && initialState == AppearanceSubPage.MAIN) {
+            val isForward = (targetState != AppearanceSubPage.MAIN && initialState == AppearanceSubPage.MAIN) ||
+                (targetState == AppearanceSubPage.HAPTICS_SOUND && initialState == AppearanceSubPage.DISPLAY_IDENTITY)
+            if (isForward) {
                 IosMotion.forwardTransition(isReducedMotion)
             } else {
                 IosMotion.backTransition(isReducedMotion)
@@ -306,6 +313,16 @@ fun ThemeColoursDialog(
                     isAmoled = isAmoled,
                     currentAccentColor = currentAccentColor,
                     onBack = { activeSubPage = AppearanceSubPage.MAIN },
+                    onOpenHapticsSound = { activeSubPage = AppearanceSubPage.HAPTICS_SOUND },
+                    modifier = modifier,
+                )
+            }
+            AppearanceSubPage.HAPTICS_SOUND -> {
+                HapticsSoundSubPage(
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    currentAccentColor = currentAccentColor,
+                    onBack = { activeSubPage = AppearanceSubPage.DISPLAY_IDENTITY },
                     modifier = modifier,
                 )
             }
@@ -1525,7 +1542,9 @@ internal fun <T> SegmentedLiquidGlassPill(
     isAmoled: Boolean,
     pageBackdrop: com.example.ui.components.backdrop.Backdrop?,
     containerTestTag: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPreviewSegment: ((T) -> Unit)? = null,
+    suppressDefaultHaptics: Boolean = false
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -1549,6 +1568,7 @@ internal fun <T> SegmentedLiquidGlassPill(
     var lastHapticSegment by remember { mutableIntStateOf(selectedIndex) }
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
     val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentOnPreviewSegment by rememberUpdatedState(onPreviewSegment)
 
     val n = segments.size
     val padDp = 4.dp
@@ -1695,7 +1715,11 @@ internal fun <T> SegmentedLiquidGlassPill(
                                     motion.dragTo(pos)
                                     val approx = pos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
                                     if (approx != lastHapticSegment) {
-                                        customHaptics.play(Haptic.Tick)
+                                        if (currentOnPreviewSegment != null) {
+                                            currentOnPreviewSegment?.invoke(segments[approx].first)
+                                        } else if (!suppressDefaultHaptics) {
+                                            customHaptics.play(Haptic.Tick, com.example.ui.theme.HapticArea.NAV_AND_PILLS)
+                                        }
                                         lastHapticSegment = approx
                                     }
                                 }
@@ -1723,7 +1747,9 @@ internal fun <T> SegmentedLiquidGlassPill(
                                     indication = null
                                 ) {
                                     if (index != currentSelectedIndex) {
-                                        customHaptics.play(Haptic.Select)
+                                        if (!suppressDefaultHaptics) {
+                                            customHaptics.play(Haptic.Select, com.example.ui.theme.HapticArea.NAV_AND_PILLS)
+                                        }
                                         lastHapticSegment = index
                                         currentOnSelect(value)
                                     }

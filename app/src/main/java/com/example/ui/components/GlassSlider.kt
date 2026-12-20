@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.animation.IosMotion
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.kyant.backdrop.Backdrop
 import kotlin.math.abs
 
@@ -67,6 +70,7 @@ fun GlassSlider(
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0f)
@@ -139,12 +143,14 @@ fun GlassSlider(
                                     thumbState.startPress()
                                     currentOnValueChange(fractionToValue(tappedFraction))
                                     thumbState.finishRelease(tappedFraction, holdPressForTap = true)
+                                    haptics.play(Haptic.Tick, HapticArea.SWITCHES_AND_SLIDERS)
                                     currentOnValueChangeFinished?.invoke()
                                 }
                             } else {
                                 thumbState.dragging = false
                                 thumbState.resetVelocity()
                                 val releasedFraction = thumbState.value.value.coerceIn(0f, 1f)
+                                haptics.play(Haptic.Tick, HapticArea.SWITCHES_AND_SLIDERS)
                                 currentOnValueChangeFinished?.invoke()
                                 thumbState.finishRelease(releasedFraction)
                             }
@@ -250,6 +256,7 @@ fun GlassSlider(
                     currentOnValueChange(fractionToValue(nextFraction))
                 },
                 onRelease = { releasedFraction ->
+                    haptics.play(Haptic.Tick, HapticArea.SWITCHES_AND_SLIDERS)
                     currentOnValueChangeFinished?.invoke()
                     releasedFraction
                 },

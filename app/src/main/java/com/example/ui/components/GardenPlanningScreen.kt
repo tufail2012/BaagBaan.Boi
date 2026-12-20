@@ -2296,15 +2296,20 @@ fun GardenPlanningFormTab(
         ) {
 
             // 1. Save Booking / Update Entry
+            val gardenSaveHaptics = com.example.ui.haptics.rememberHaptics()
             Button(
                 onClick = {
                     if (!isSaving) {
+                        gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                         isSaving = true
                         scope.launch {
                             val success = viewModel.saveEntrySync()
                             isSaving = false
                             if (success) {
+                                gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
                                 onSaved()
+                            } else {
+                                gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Error, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
                             }
                         }
                     }

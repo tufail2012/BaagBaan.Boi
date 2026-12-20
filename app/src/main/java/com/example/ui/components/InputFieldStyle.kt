@@ -475,8 +475,15 @@ fun AppOutlinedTextField(
         textStyle = textStyle
     )
 
-    val effectiveOnValueChange: (String) -> Unit = remember(onValueChange, keyboardOptions, autoCapitalizeWords) {
+    val typingHaptics = com.example.ui.haptics.rememberHaptics()
+    val currentTextLength = androidx.compose.runtime.rememberUpdatedState(value.length)
+    val effectiveOnValueChange: (String) -> Unit = remember(onValueChange, keyboardOptions, autoCapitalizeWords, typingHaptics) {
         { raw ->
+            if (raw.length > currentTextLength.value &&
+                com.example.ui.theme.HapticScopePreferences.isEnabled(com.example.ui.theme.HapticArea.TYPING_AND_INPUTS)
+            ) {
+                typingHaptics.play(com.example.ui.haptics.Haptic.Tick, com.example.ui.theme.HapticArea.TYPING_AND_INPUTS)
+            }
             val shouldAutoCapitalize = autoCapitalizeWords &&
                 keyboardOptions.capitalization == KeyboardCapitalization.Words &&
                 (keyboardOptions.keyboardType == KeyboardType.Text || keyboardOptions.keyboardType == KeyboardType.Unspecified)
@@ -569,8 +576,15 @@ fun AppOutlinedTextField(
         textStyle = textStyle
     )
 
-    val effectiveOnValueChange: (TextFieldValue) -> Unit = remember(onValueChange, keyboardOptions, autoCapitalizeWords) {
+    val typingHaptics = com.example.ui.haptics.rememberHaptics()
+    val currentTextLength = androidx.compose.runtime.rememberUpdatedState(value.text.length)
+    val effectiveOnValueChange: (TextFieldValue) -> Unit = remember(onValueChange, keyboardOptions, autoCapitalizeWords, typingHaptics) {
         { raw ->
+            if (raw.text.length > currentTextLength.value &&
+                com.example.ui.theme.HapticScopePreferences.isEnabled(com.example.ui.theme.HapticArea.TYPING_AND_INPUTS)
+            ) {
+                typingHaptics.play(com.example.ui.haptics.Haptic.Tick, com.example.ui.theme.HapticArea.TYPING_AND_INPUTS)
+            }
             val shouldAutoCapitalize = autoCapitalizeWords &&
                 keyboardOptions.capitalization == KeyboardCapitalization.Words &&
                 (keyboardOptions.keyboardType == KeyboardType.Text || keyboardOptions.keyboardType == KeyboardType.Unspecified)

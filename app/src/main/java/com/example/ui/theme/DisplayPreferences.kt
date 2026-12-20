@@ -7,6 +7,9 @@ import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Display
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -149,6 +152,21 @@ enum class FontVisibilityLevel(val id: String, val label: String) {
     }
 }
 
+enum class HapticStrength(
+    val id: String,
+    val label: String,
+    val scaleMultiplier: Float
+) {
+    SUBTLE("subtle", "Subtle", 0.55f),
+    CRISP("crisp", "Crisp", 1.0f),
+    RICH("rich", "Rich", 1.38f);
+
+    companion object {
+        fun fromId(id: String?): HapticStrength =
+            entries.firstOrNull { it.id == id } ?: CRISP
+    }
+}
+
 /**
  * Persisted display, typography, launcher icon, haptic, and startup preferences
  * for the Appearance studio.
@@ -162,6 +180,8 @@ object DisplayPreferences {
     private const val KEY_FONT_SCALE = "font_scale_multiplier"
     private const val KEY_FONT_VISIBILITY = "font_visibility_level_id"
     private const val KEY_HAPTICS_ENABLED = "haptics_enabled"
+    private const val KEY_HAPTIC_STRENGTH = "haptic_strength"
+    private const val KEY_TACTILE_CLICK_SOUND_ENABLED = "tactile_click_sound_enabled"
     private const val KEY_CORNER_PRESET = "corner_roundness_preset"
     private const val KEY_CUSTOM_CORNER_DP = "custom_corner_dp"
     private const val KEY_STANDARD_MATERIAL_SHAPES = "standard_material_shapes"
@@ -204,7 +224,12 @@ object DisplayPreferences {
         "Dashboard"
     )
 
+    private const val REFRESH_RATE_SETTLE_GRACE_MS = 300L
+
     private var initialized = false
+
+    @Volatile
+    private var lastManualRefreshToggleAtMs: Long = 0L
 
     var defaultOpenTab by mutableStateOf("Local Plants")
         private set
@@ -231,6 +256,12 @@ object DisplayPreferences {
         private set
 
     var hapticsEnabled by mutableStateOf(true)
+        private set
+
+    var hapticStrength by mutableStateOf(HapticStrength.CRISP)
+        private set
+
+    var tactileClickSoundEnabled by mutableStateOf(false)
         private set
 
     var cornerRoundnessPreset by mutableStateOf(CornerRoundnessPreset.EXPRESSIVE)
@@ -292,6 +323,8 @@ object DisplayPreferences {
         fontScaleMultiplier = prefs.getFloat(KEY_FONT_SCALE, 1.0f).coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
         fontVisibilityLevel = FontVisibilityLevel.fromId(prefs.getString(KEY_FONT_VISIBILITY, FontVisibilityLevel.NORMAL.id))
         hapticsEnabled = prefs.getBoolean(KEY_HAPTICS_ENABLED, true)
+        hapticStrength = HapticStrength.fromId(prefs.getString(KEY_HAPTIC_STRENGTH, HapticStrength.CRISP.id))
+        tactileClickSoundEnabled = prefs.getBoolean(KEY_TACTILE_CLICK_SOUND_ENABLED, false)
         cornerRoundnessPreset = CornerRoundnessPreset.fromId(
             prefs.getString(KEY_CORNER_PRESET, CornerRoundnessPreset.EXPRESSIVE.id)
         )
@@ -353,6 +386,7 @@ object DisplayPreferences {
 
     fun setHighRefreshRateEnabled(context: Context, enabled: Boolean, activity: Activity? = null) {
         highRefreshRateEnabled = enabled
+        lastManualRefreshToggleAtMs = SystemClock.elapsedRealtime()
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -429,6 +463,24 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_HAPTICS_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setHapticStrength(context: Context, strength: HapticStrength) {
+        hapticStrength = strength
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_HAPTIC_STRENGTH, strength.id)
+            .apply()
+    }
+
+    fun setTactileClickSoundEnabled(context: Context, enabled: Boolean) {
+        tactileClickSoundEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_TACTILE_CLICK_SOUND_ENABLED, enabled)
             .apply()
     }
 
@@ -619,19 +671,83 @@ object DisplayPreferences {
             }
 
             window.attributes = lp
+            // Trigger an immediate VSync frame so SurfaceFlinger applies the new mode on the next frame
+            // instead of waiting for user touch/scroll.
+            window.decorView.postInvalidateOnAnimation()
+        } catch (_: Exception) {
+            // Safely ignore on devices that restrict display mode switching.
+        }
+    }
 
-            window.decorView.post {
+    /**
+     * Registers a live [DisplayManager.DisplayListener] to sync [activeRefreshRateHz] with the
+     * actual hardware display mode (e.g., if system Power Saving mode caps the rate at 60Hz).
+     * Changes arriving within [REFRESH_RATE_SETTLE_GRACE_MS] after a manual toggle are deferred
+     * until after the grace window so in-flight LTPO mode switches never flash back to the old rate.
+     *
+     * Returns an unregister callback suitable for Compose `DisposableEffect.onDispose`.
+     */
+    fun registerRefreshRateListener(activity: Activity): () -> Unit {
+        val dm = try {
+            activity.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        } catch (_: Exception) {
+            null
+        } ?: return {}
+
+        val targetDisplayId = resolveDisplay(activity)?.displayId ?: Display.DEFAULT_DISPLAY
+        val mainHandler = Handler(Looper.getMainLooper())
+        var unregistered = false
+
+        fun syncHardwareRate() {
+            if (unregistered) return
+            try {
+                val refreshed = resolveDisplay(activity)?.mode?.refreshRate
+                if (refreshed != null && refreshed > 0f) {
+                    activeRefreshRateHz = refreshed
+                }
+            } catch (_: Exception) {
+                // Safely ignore if display or activity is no longer available.
+            }
+        }
+
+        val deferredSync = Runnable {
+            val elapsed = SystemClock.elapsedRealtime() - lastManualRefreshToggleAtMs
+            if (elapsed >= REFRESH_RATE_SETTLE_GRACE_MS) {
+                syncHardwareRate()
+            }
+        }
+
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) {
+                if (displayId != targetDisplayId && displayId != Display.DEFAULT_DISPLAY) return
+                val elapsed = SystemClock.elapsedRealtime() - lastManualRefreshToggleAtMs
+                mainHandler.removeCallbacks(deferredSync)
+                if (elapsed >= REFRESH_RATE_SETTLE_GRACE_MS) {
+                    syncHardwareRate()
+                } else {
+                    mainHandler.postDelayed(deferredSync, REFRESH_RATE_SETTLE_GRACE_MS - elapsed)
+                }
+            }
+        }
+
+        return try {
+            dm.registerDisplayListener(listener, mainHandler)
+            if (SystemClock.elapsedRealtime() - lastManualRefreshToggleAtMs >= REFRESH_RATE_SETTLE_GRACE_MS) {
+                syncHardwareRate()
+            }
+            {
+                unregistered = true
                 try {
-                    val refreshed = resolveDisplay(activity)?.mode?.refreshRate
-                    if (refreshed != null && refreshed > 0f) {
-                        activeRefreshRateHz = refreshed
-                    }
+                    mainHandler.removeCallbacksAndMessages(null)
+                    dm.unregisterDisplayListener(listener)
                 } catch (_: Exception) {
-                    // Safely ignore if window detached before post executes.
+                    // Safely ignore if already unregistered.
                 }
             }
         } catch (_: Exception) {
-            // Safely ignore on devices that restrict display mode switching.
+            {}
         }
     }
 }

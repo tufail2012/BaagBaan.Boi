@@ -165,6 +165,7 @@ fun AgriHeader(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = com.example.ui.haptics.rememberHaptics()
     val authUser = remember(currentUserEmail) { com.example.util.SafeFirebase.getAuth(context)?.currentUser }
     val effectivePhotoUrl = currentUserPhotoUrl ?: authUser?.photoUrl?.toString()
 
@@ -454,7 +455,10 @@ fun AgriHeader(
                     ) {
                         if (onBack != null || isAttendanceScreen) {
                             IconButton(
-                                onClick = { onBack?.invoke() },
+                                onClick = {
+                                    haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                                    onBack?.invoke()
+                                },
                                 modifier = Modifier
                                     .size(36.dp)
                                     .testTag("header_back_button")
@@ -562,6 +566,7 @@ fun AgriHeader(
 
                             IconButton(
                                 onClick = {
+                                    haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                                     onSearchActiveChange(true)
                                     onToggleSearch()
                                 },
@@ -583,7 +588,10 @@ fun AgriHeader(
                                     photoUrl = effectivePhotoUrl,
                                     currentUserEmail = currentUserEmail,
                                     isDark = isDark,
-                                    onClick = { menuExpanded = true },
+                                    onClick = {
+                                        haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                                        menuExpanded = true
+                                    },
                                     backdrop = backdrop,
                                     modifier = Modifier.onGloballyPositioned { profileAnchorBounds = it.boundsInWindow() }
                                 )

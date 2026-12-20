@@ -269,8 +269,15 @@ fun AgriCropMainScreen(
         }
     }
 
+    val statusHaptics = com.example.ui.haptics.rememberHaptics()
     LaunchedEffect(dashboardUserMsg) {
         dashboardUserMsg?.let { msg ->
+            val lower = msg.lowercase()
+            val isErr = listOf("error", "failed", "invalid", "unable", "cannot", "required", "please").any { it in lower }
+            statusHaptics.play(
+                if (isErr) com.example.ui.haptics.Haptic.Error else com.example.ui.haptics.Haptic.Success,
+                com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS
+            )
             snackbarHostState.showSnackbar(msg)
             userDashboardViewModel.clearUserMessage()
         }
@@ -285,6 +292,12 @@ fun AgriCropMainScreen(
 
     LaunchedEffect(userMessage) {
         userMessage?.let { msg ->
+            val lower = msg.lowercase()
+            val isErr = listOf("error", "failed", "invalid", "unable", "cannot", "required", "please").any { it in lower }
+            statusHaptics.play(
+                if (isErr) com.example.ui.haptics.Haptic.Error else com.example.ui.haptics.Haptic.Success,
+                com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS
+            )
             snackbarHostState.showSnackbar(msg)
             viewModel.clearUserMessage()
         }

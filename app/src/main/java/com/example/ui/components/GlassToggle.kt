@@ -43,6 +43,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.ui.animation.IosMotion
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -79,6 +82,7 @@ fun GlassToggle(
     val travelPx = with(density) { TRAVEL.toPx() }
     val padPx = with(density) { THUMB_PADDING.toPx() }
     val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
     val interactive = enabled && onCheckedChange != null
 
     val currentChecked by rememberUpdatedState(checked)
@@ -121,7 +125,12 @@ fun GlassToggle(
                 indication = null,
                 enabled = interactive,
                 role = Role.Switch,
-                onValueChange = { newValue -> currentOnChange?.invoke(newValue) },
+                onValueChange = { newValue ->
+                    if (newValue != currentChecked) {
+                        haptics.play(if (newValue) Haptic.ToggleOn else Haptic.ToggleOff, HapticArea.SWITCHES_AND_SLIDERS)
+                    }
+                    currentOnChange?.invoke(newValue)
+                },
             )
             .pointerInput(interactive, travelPx) {
                 if (!interactive) return@pointerInput
@@ -131,7 +140,10 @@ fun GlassToggle(
                     onDragEnd = {
                         dragging = false
                         val target = progress.value >= 0.5f
-                        if (target != currentChecked) currentOnChange?.invoke(target)
+                        if (target != currentChecked) {
+                            haptics.play(if (target) Haptic.ToggleOn else Haptic.ToggleOff, HapticArea.SWITCHES_AND_SLIDERS)
+                            currentOnChange?.invoke(target)
+                        }
                     },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()

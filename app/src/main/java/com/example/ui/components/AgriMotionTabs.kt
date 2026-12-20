@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import kotlin.math.roundToInt
 
 @Composable
@@ -140,7 +141,7 @@ fun AgriMotionTabs(
                     .coerceIn(0f, (n - 1).toFloat())
                     .roundToInt()
                 if (approximateTab != lastHapticTab) {
-                    haptics.play(Haptic.Tick)
+                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                     lastHapticTab = approximateTab
                 }
             }
@@ -195,7 +196,7 @@ fun AgriMotionTabs(
                             indication = null,
                             onClick = {
                                 if (index != currentSelectedIndex) {
-                                    haptics.play(Haptic.Select)
+                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                     onSelect(index)
                                 }
                             }

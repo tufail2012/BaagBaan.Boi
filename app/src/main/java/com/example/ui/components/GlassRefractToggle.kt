@@ -33,6 +33,7 @@ import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.kyant.backdrop.Backdrop
 
 private val TOUCH_WIDTH = 64.dp
@@ -122,7 +123,7 @@ fun GlassRefractToggle(
         holdPressOnRelease = false
         val targetBool = releasedFraction >= 0.5f
         if (targetBool != currentChecked) {
-            haptics.play(if (targetBool) Haptic.ToggleOn else Haptic.ToggleOff)
+            haptics.play(if (targetBool) Haptic.ToggleOn else Haptic.ToggleOff, HapticArea.SWITCHES_AND_SLIDERS)
             currentOnChange?.invoke(targetBool)
         }
         if (currentChecked) 1f else 0f
@@ -145,7 +146,7 @@ fun GlassRefractToggle(
                     holdPressOnRelease = true
                     thumbState.startPress()
                     if (newValue != currentChecked) {
-                        haptics.play(if (newValue) Haptic.ToggleOn else Haptic.ToggleOff)
+                        haptics.play(if (newValue) Haptic.ToggleOn else Haptic.ToggleOff, HapticArea.SWITCHES_AND_SLIDERS)
                         currentOnChange?.invoke(newValue)
                     }
                     thumbState.finishRelease(if (currentChecked) 1f else 0f, holdPressForTap = true)

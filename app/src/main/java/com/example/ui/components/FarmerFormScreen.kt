@@ -3492,9 +3492,11 @@ fun FarmerFormScreen(
         ) {
 
             // 1. Save Booking Entry
+            val saveHaptics = com.example.ui.haptics.rememberHaptics()
             val saveButtonInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Button(
                 onClick = {
+                    saveHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                     viewModel.saveRecord()
                     generateReceipt()
                 },

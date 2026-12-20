@@ -751,6 +751,7 @@ private fun FarmerRecordCard(
     paletteColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val context = LocalContext.current
+    val haptics = com.example.ui.haptics.rememberHaptics()
     val isDark = isAppInDarkMode()
     var showCardWhatsAppConfirm by remember { mutableStateOf(false) }
 
@@ -1276,7 +1277,10 @@ private fun FarmerRecordCard(
                             ),
                             RoundedCornerShape(percent = 50)
                         )
-                        .iosPressable { onOpenDetail() }
+                        .iosPressable {
+                            haptics.play(com.example.ui.haptics.Haptic.Expand, com.example.ui.theme.HapticArea.CARDS_AND_GESTURES)
+                            onOpenDetail()
+                        }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
@@ -1314,7 +1318,10 @@ private fun FarmerRecordCard(
                             ),
                             CircleShape
                         )
-                        .iosPressable { onEdit() },
+                        .iosPressable {
+                            haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                            onEdit()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     ThemedIcon(
@@ -1346,7 +1353,10 @@ private fun FarmerRecordCard(
                             ),
                             CircleShape
                         )
-                        .iosPressable { onDelete() },
+                        .iosPressable {
+                            haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                            onDelete()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     ThemedIcon(

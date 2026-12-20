@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.ui.AppThemeMode
 
+import androidx.compose.runtime.remember
+import com.example.ui.haptics.playSystemScaledHaptic
+
 private val NoOpHapticFeedback = object : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
 }
@@ -329,14 +332,26 @@ fun MyApplicationTheme(
         density = currentDensity.density,
         fontScale = currentDensity.fontScale * fontScaleMultiplier
     )
+    val context = LocalContext.current
     val currentHaptics = LocalHapticFeedback.current
+    val strengthAwareHaptics = remember(context, currentHaptics) {
+        object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                if (!DisplayPreferences.hapticsEnabled) return
+                playSystemScaledHaptic(
+                    context = context,
+                    isLongPress = hapticFeedbackType == HapticFeedbackType.LongPress
+                )
+            }
+        }
+    }
 
     CompositionLocalProvider(
         LocalAppPalette provides localPalette,
         LocalLiquidGlassConfig provides liquidGlassConfig,
         LocalAppCardCornerDp provides cardCornerDp,
         LocalDensity provides scaledDensity,
-        LocalHapticFeedback provides (if (hapticsEnabled) currentHaptics else NoOpHapticFeedback)
+        LocalHapticFeedback provides (if (hapticsEnabled) strengthAwareHaptics else NoOpHapticFeedback)
     ) {
         MaterialTheme(
             colorScheme = finalColorScheme,

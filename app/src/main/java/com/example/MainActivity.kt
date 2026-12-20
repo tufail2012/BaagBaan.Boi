@@ -55,6 +55,7 @@ class MainActivity : FragmentActivity() {
         com.example.ui.theme.IconPresetSettings.init(applicationContext)
         com.example.ui.theme.CustomBackgroundPreference.init(applicationContext)
         com.example.ui.theme.DisplayPreferences.init(applicationContext)
+        com.example.ui.theme.HapticScopePreferences.init(applicationContext)
         com.example.ui.theme.DisplayPreferences.applyRefreshRate(this)
         appLockManager.applySecureWindowFlag(this)
 

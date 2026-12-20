@@ -3,6 +3,9 @@ package com.example.ui.haptics
 import android.content.Context
 import android.database.ContentObserver
 import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
 import android.os.Build
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
@@ -13,7 +16,15 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.HapticArea
+import com.example.ui.theme.HapticScopePreferences
+import com.example.ui.theme.HapticStrength
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
 
 /**
  * What a touch *meant*, not what it should feel like — the shape of the buzz is
@@ -58,22 +69,55 @@ enum class Haptic {
 
     /** Something growing to fill the screen, e.g. the mini player opening. */
     Expand,
+
+    /** Bright rising double-click confirming a save or completed action. */
+    Success,
+
+    /** Short low double-thud signaling a validation error or blocked action. */
+    Error,
 }
 
-
+fun defaultAreaFor(haptic: Haptic): HapticArea = when (haptic) {
+    Haptic.Tick, Haptic.Select, Haptic.SkipNext, Haptic.SkipPrevious -> HapticArea.NAV_AND_PILLS
+    Haptic.ToggleOn, Haptic.ToggleOff -> HapticArea.SWITCHES_AND_SLIDERS
+    Haptic.Expand, Haptic.Resume, Haptic.Pause -> HapticArea.CARDS_AND_GESTURES
+    Haptic.Success, Haptic.Error -> HapticArea.SUCCESS_AND_ALERTS
+    Haptic.Tap -> HapticArea.BUTTONS_AND_ACTIONS
+}
 
 /**
- * A handle on the device's motor, obtained with [rememberHaptics].
+ * A handle on the device's motor and optional tactile micro-click audio,
+ * obtained with [rememberHaptics].
  *
- * Cheap to hold and cheap to call: the capability probe and the compiled
- * [VibrationEffect]s live in [HapticDevice], one set for the whole process.
+ * Cheap to hold and cheap to call: the capability probe, compiled
+ * [VibrationEffect]s (cached per `(Haptic, HapticStrength)` pair), and PCM
+ * click buffers all live in process-wide singletons.
  */
 class Haptics internal constructor(context: Context) {
     private val app = context.applicationContext
 
-    fun play(haptic: Haptic) {
-        if (!com.example.ui.theme.DisplayPreferences.hapticsEnabled) return
-        HapticDevice.of(app)?.play(haptic)
+    fun play(haptic: Haptic, area: HapticArea = defaultAreaFor(haptic)) {
+        if (!HapticScopePreferences.isEnabled(area)) return
+        if (DisplayPreferences.tactileClickSoundEnabled) {
+            TactileClickPlayer.of(app).play(haptic)
+        }
+        if (!DisplayPreferences.hapticsEnabled) return
+        HapticDevice.of(app)?.play(haptic, DisplayPreferences.hapticStrength)
+    }
+
+    /** Plays a single preview vibration at an explicit strength (ignoring cached toggle timing). */
+    fun playStrengthPreview(haptic: Haptic = Haptic.Select, strength: HapticStrength) {
+        if (!HapticScopePreferences.isEnabled(HapticArea.NAV_AND_PILLS)) return
+        if (DisplayPreferences.tactileClickSoundEnabled) {
+            TactileClickPlayer.of(app).play(haptic)
+        }
+        if (!DisplayPreferences.hapticsEnabled) return
+        HapticDevice.of(app)?.play(haptic, strength)
+    }
+
+    /** Plays an immediate soft tactile click sound preview regardless of master haptic state. */
+    fun playClickPreview() {
+        TactileClickPlayer.of(app).play(Haptic.Select)
     }
 }
 
@@ -84,18 +128,23 @@ fun rememberHaptics(): Haptics {
     return remember(context) { Haptics(context) }
 }
 
+/**
+ * Dispatches a strength-scaled haptic for Compose's [androidx.compose.ui.hapticfeedback.HapticFeedback]
+ * wrapper in `Theme.kt`.
+ */
+fun playSystemScaledHaptic(context: Context, isLongPress: Boolean) {
+    if (!DisplayPreferences.hapticsEnabled) return
+    val haptic = if (isLongPress) Haptic.Select else Haptic.Tick
+    val area = if (isLongPress) HapticArea.CARDS_AND_GESTURES else HapticArea.NAV_AND_PILLS
+    if (!HapticScopePreferences.isEnabled(area)) return
+    if (DisplayPreferences.tactileClickSoundEnabled) {
+        TactileClickPlayer.of(context.applicationContext).play(haptic)
+    }
+    HapticDevice.of(context.applicationContext)?.play(haptic, DisplayPreferences.hapticStrength)
+}
+
 // ── The rhythms ───────────────────────────────────────────────────────────────
 
-/**
- * One beat of a pattern: which of the three short primitives to strike, how
- * hard relative to that primitive's nominal strength, and how long to wait
- * after the previous beat before striking it.
- *
- * Only the three genuinely *short* primitives are used. The platform also
- * offers rises, falls, thuds and a spin, and all of them run 80–500ms — long
- * enough that a two-beat pattern built from them would still be vibrating well
- * after the screen had finished responding.
- */
 private class Beat(val kind: Kind, val scale: Float, val gapMs: Long) {
     enum class Kind(
         /** Roughly how long the primitive itself lasts, for the waveform tiers. */
@@ -147,44 +196,139 @@ private fun rhythmOf(haptic: Haptic): List<Beat> = when (haptic) {
         Beat(Beat.Kind.Tick, 0.45f, 12),
         Beat(Beat.Kind.Click, 0.6f, 12),
     )
+    Haptic.Success -> listOf(
+        Beat(Beat.Kind.Tick, 0.48f, 0),
+        Beat(Beat.Kind.Click, 0.95f, 24),
+    )
+    Haptic.Error -> listOf(
+        Beat(Beat.Kind.LowTick, 0.82f, 0),
+        Beat(Beat.Kind.LowTick, 0.72f, 34),
+    )
+}
+
+// ── Tactile micro-click sound synthesizer ─────────────────────────────────────
+
+/**
+ * Generates and plays ultra-soft ~8ms woody/glass impulse clicks asynchronously
+ * using [AudioTrack] (`USAGE_ASSISTANCE_SONIFICATION`). Respects the system
+ * ringer mode so Silent and Vibrate phones never emit audio.
+ */
+private class TactileClickPlayer private constructor(private val app: Context) {
+    private val audioManager: AudioManager? =
+        runCatching { app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }.getOrNull()
+
+    private val executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "TactileClickAudio").apply { isDaemon = true }
+    }
+
+    private val tickTrack: AudioTrack? by lazy {
+        buildStaticTrack(synthesizeClickPcm(freq1 = 1950.0, freq2 = 3650.0, durationMs = 7.5, gain = 0.18f))
+    }
+
+    private val clickTrack: AudioTrack? by lazy {
+        buildStaticTrack(synthesizeClickPcm(freq1 = 1480.0, freq2 = 2920.0, durationMs = 8.5, gain = 0.26f))
+    }
+
+    private val errorTrack: AudioTrack? by lazy {
+        buildStaticTrack(synthesizeClickPcm(freq1 = 620.0, freq2 = 980.0, durationMs = 10.5, gain = 0.20f))
+    }
+
+    fun play(haptic: Haptic) {
+        val manager = audioManager ?: return
+        val ringerMode = runCatching { manager.ringerMode }.getOrDefault(AudioManager.RINGER_MODE_SILENT)
+        if (ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+
+        executor.execute {
+            runCatching {
+                val track = when (haptic) {
+                    Haptic.Tick, Haptic.ToggleOff, Haptic.Pause -> tickTrack
+                    Haptic.Error -> errorTrack
+                    else -> clickTrack
+                } ?: return@runCatching
+                if (track.state != AudioTrack.STATE_INITIALIZED) return@runCatching
+                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.stop()
+                }
+                track.reloadStaticData()
+                track.play()
+            }
+        }
+    }
+
+    private fun synthesizeClickPcm(
+        freq1: Double,
+        freq2: Double,
+        durationMs: Double,
+        gain: Float
+    ): ShortArray {
+        val sampleRate = 44100
+        val count = ((sampleRate * durationMs) / 1000.0).toInt().coerceAtLeast(64)
+        val samples = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / sampleRate.toDouble()
+            val norm = i.toDouble() / count.toDouble()
+            // Fast initial transient with smooth exponential decay for a crisp woody/glass tap.
+            val attack = (i / 10.0).coerceAtMost(1.0)
+            val env = attack * exp(-norm * 6.4)
+            val wave = 0.68 * sin(2.0 * PI * freq1 * t) + 0.32 * sin(2.0 * PI * freq2 * t)
+            val value = (wave * env * gain * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            samples[i] = value.toShort()
+        }
+        return samples
+    }
+
+    private fun buildStaticTrack(pcm: ShortArray): AudioTrack? = runCatching {
+        val sampleRate = 44100
+        val byteSize = pcm.size * 2
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val format = AudioFormat.Builder()
+            .setSampleRate(sampleRate)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .build()
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(attrs)
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(byteSize)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+        track.write(pcm, 0, pcm.size)
+        track
+    }.getOrNull()
+
+    companion object {
+        @Volatile
+        private var instance: TactileClickPlayer? = null
+
+        fun of(app: Context): TactileClickPlayer {
+            instance?.let { return it }
+            return synchronized(this) {
+                instance ?: TactileClickPlayer(app.applicationContext).also { instance = it }
+            }
+        }
+    }
 }
 
 // ── The motor ─────────────────────────────────────────────────────────────────
 
-/**
- * Resolves what this particular phone can do once, then renders every [Haptic]
- * into the best [VibrationEffect] available to it:
- *
- *  1. **Composition** (API 30+, primitives supported). Real rhythmic haptics —
- *     the beats are handed to the vibrator as primitives and it reproduces
- *     their character, not just their timing. This is the Pixel / recent
- *     Samsung path and what the patterns above were written for.
- *  2. **Waveform with amplitudes** (API 26+, `hasAmplitudeControl`). The same
- *     rhythm as on-pulses of varying strength. Cruder, still clearly a pattern
- *     rather than a buzz.
- *  3. **Plain waveform**. An on/off pattern on a motor with one volume, so only
- *     the timing survives — and the pulses have to be longer to be felt at all,
- *     which is why this tier drops a three-beat pattern to its two outer beats
- *     rather than letting the total run past ~80ms.
- *
- * Effects are immutable, so each one is compiled on first use and kept.
- */
 private class HapticDevice private constructor(
     private val vibrator: Vibrator,
     private val canCompose: Boolean,
     private val canScaleAmplitude: Boolean,
     private val systemHapticsEnabled: () -> Boolean,
 ) {
-    private val compiled = HashMap<Haptic, VibrationEffect>()
+    private val compiled = HashMap<Pair<Haptic, HapticStrength>, VibrationEffect>()
 
-    fun play(haptic: Haptic) {
-        // The system-wide touch-feedback switch is the user's answer to this
-        // whole feature, and going through Vibrator rather than the View means
-        // nothing else is checking it for us.
+    fun play(haptic: Haptic, strength: HapticStrength) {
         if (!systemHapticsEnabled()) return
 
+        val key = haptic to strength
         val effect = synchronized(compiled) {
-            compiled.getOrPut(haptic) { compile(rhythmOf(haptic)) }
+            compiled.getOrPut(key) { compile(rhythmOf(haptic), strength.scaleMultiplier) }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             TouchVibration.send(vibrator, effect)
@@ -194,47 +338,34 @@ private class HapticDevice private constructor(
         }
     }
 
-    private fun compile(beats: List<Beat>): VibrationEffect = when {
-        // [canCompose] already implies API 30 — see the probe. The version check
-        // is repeated because it's the only form lint can follow, and a
-        // suppression here would hide a real mistake later.
+    private fun compile(beats: List<Beat>, multiplier: Float): VibrationEffect = when {
         canCompose && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-            Primitives.compose(beats)
-        canScaleAmplitude -> waveform(beats, coarse = false)
-        else -> waveform(beats.outerTwo(), coarse = true)
+            Primitives.compose(beats, multiplier)
+        canScaleAmplitude -> waveform(beats, multiplier, coarse = false)
+        else -> waveform(beats.outerTwo(), multiplier, coarse = true)
     }
 
-    /**
-     * Timings and amplitudes alternate gap / pulse, so a beat contributes two
-     * entries and a leading gap of 0 is harmless.
-     */
-    private fun waveform(beats: List<Beat>, coarse: Boolean): VibrationEffect {
+    private fun waveform(beats: List<Beat>, multiplier: Float, coarse: Boolean): VibrationEffect {
         val timings = LongArray(beats.size * 2)
         val amplitudes = IntArray(beats.size * 2)
         beats.forEachIndexed { i, beat ->
+            val scaled = (beat.scale * multiplier).coerceIn(0.08f, 1.0f)
             timings[i * 2] = if (coarse) beat.gapMs.coerceAtLeast(if (i == 0) 0 else 20) else beat.gapMs
-            timings[i * 2 + 1] = if (coarse) coarsePulseMs(beat) else beat.kind.pulseMs
+            timings[i * 2 + 1] = if (coarse) coarsePulseMs(beat, scaled) else beat.kind.pulseMs
             amplitudes[i * 2] = 0
-            amplitudes[i * 2 + 1] = (beat.kind.amplitude * beat.scale).toInt().coerceIn(1, 255)
+            amplitudes[i * 2 + 1] = (beat.kind.amplitude * beat.scale * multiplier).toInt().coerceIn(20, 255)
         }
         return if (coarse) {
-            // One volume only: the amplitude array would be a lie, and the
-            // two-argument form already means "off for this long, on for that".
             VibrationEffect.createWaveform(timings, -1)
         } else {
             VibrationEffect.createWaveform(timings, amplitudes, -1)
         }
     }
 
-    /**
-     * An ERM motor needs ~20ms just to spin up, so the primitive-length pulses
-     * above would land as nothing. Stretched to something felt, floored at 18ms.
-     */
-    private fun coarsePulseMs(beat: Beat): Long =
-        (beat.kind.pulseMs * 2.5f * (0.6f + 0.4f * beat.scale)).toLong().coerceIn(18, 40)
+    private fun coarsePulseMs(beat: Beat, scaled: Float): Long =
+        (beat.kind.pulseMs * 2.5f * (0.6f + 0.4f * scaled)).toLong().coerceIn(18, 40)
 
     companion object {
-        /** First and last beat, which for a mirrored pair keeps the mirror. */
         private fun List<Beat>.outerTwo(): List<Beat> =
             if (size > 2) listOf(first(), last()) else this
 
@@ -251,10 +382,6 @@ private class HapticDevice private constructor(
         @Volatile
         private var probed = false
 
-        /**
-         * Null on a phone with no vibrator at all, which is a legitimate answer
-         * and not worth re-checking on every tap.
-         */
         fun of(app: Context): HapticDevice? {
             instance?.let { return it }
             synchronized(this) {
@@ -273,9 +400,6 @@ private class HapticDevice private constructor(
             }
             if (vibrator == null || !vibrator.hasVibrator()) return null
 
-            // Claiming API 30 isn't enough — plenty of phones on 30+ have an
-            // ERM motor that supports no primitives, and asking for a
-            // composition there produces silence rather than a fallback.
             val canCompose = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 Primitives.supportedBy(vibrator)
 
@@ -287,16 +411,6 @@ private class HapticDevice private constructor(
             )
         }
 
-        /**
-         * Reads Settings.System once and then only when it changes, rather than
-         * making a binder call on every tap.
-         *
-         * The key is marked deprecated and has no public replacement: it is
-         * still what the Settings app writes for "Touch feedback" and still the
-         * only readable answer. From API 33 the USAGE_TOUCH attribute means the
-         * platform applies the same preference itself, so there this check is
-         * belt-and-braces rather than the only thing honouring it.
-         */
         @Suppress("DEPRECATION")
         private fun systemHapticsWatcher(app: Context): () -> Boolean {
             val resolver = app.contentResolver
@@ -307,8 +421,6 @@ private class HapticDevice private constructor(
                 1,
             ) != 0
 
-            // Atomic because the observer fires on a binder thread and the read
-            // happens on whichever thread just handled a tap.
             val enabled = AtomicBoolean(read())
             val observer = object : ContentObserver(null) {
                 override fun onChange(selfChange: Boolean) {
@@ -321,29 +433,20 @@ private class HapticDevice private constructor(
     }
 }
 
-/**
- * Everything that touches [VibrationEffect.Composition], kept in a class of its
- * own so that class — which does not exist below API 30 — is only ever *loaded*
- * on a device that has it. Gating the call sites would very likely be enough on
- * its own; keeping the references out of [HapticDevice] entirely means it can't
- * come down to how eagerly a particular runtime resolves them.
- */@RequiresApi(Build.VERSION_CODES.R)
+@RequiresApi(Build.VERSION_CODES.R)
 private object Primitives {
-    /**
-     * Only the two primitives that exist on API 30 are checked, because they're
-     * the only two ever asked for there — see [primitive].
-     */
     fun supportedBy(vibrator: Vibrator): Boolean = vibrator.areAllPrimitivesSupported(
         VibrationEffect.Composition.PRIMITIVE_TICK,
         VibrationEffect.Composition.PRIMITIVE_CLICK,
     )
 
-    fun compose(beats: List<Beat>): VibrationEffect {
+    fun compose(beats: List<Beat>, multiplier: Float): VibrationEffect {
         var composition = VibrationEffect.startComposition()
         beats.forEach { beat ->
+            val scaled = (beat.scale * multiplier).coerceIn(0.08f, 1.0f)
             composition = composition.addPrimitive(
                 beat.kind.primitive(),
-                beat.scale,
+                scaled,
                 beat.gapMs.toInt(),
             )
         }
@@ -353,8 +456,6 @@ private object Primitives {
     private fun Beat.Kind.primitive(): Int = when (this) {
         Beat.Kind.Tick -> VibrationEffect.Composition.PRIMITIVE_TICK
         Beat.Kind.Click -> VibrationEffect.Composition.PRIMITIVE_CLICK
-        // LOW_TICK only became public API in 31; below that a plain tick is the
-        // nearest thing, and the pattern still reads correctly without it.
         Beat.Kind.LowTick -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             VibrationEffect.Composition.PRIMITIVE_LOW_TICK
         } else {
@@ -363,15 +464,6 @@ private object Primitives {
     }
 }
 
-/**
- * Tells the platform this buzz is touch feedback, which is what lets the system
- * scale or mute it alongside every other tap in the OS.
- *
- * Held by an object for the same reason as [Primitives] — [VibrationAttributes]
- * arrived in API 30, and the two-argument `vibrate` in 33 — so neither type is
- * named anywhere that loads on an older phone. A Kotlin `object` initialises on
- * first access, which makes this the cache as well.
- */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private object TouchVibration {
     private val attributes: VibrationAttributes = VibrationAttributes.Builder()

@@ -174,8 +174,10 @@ fun SettingsInsetRow(
     trailingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     isDestructive: Boolean = false,
-    testTag: String? = null
+    testTag: String? = null,
+    enableClickHaptic: Boolean = true
 ) {
+    val haptics = com.example.ui.haptics.rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -202,7 +204,15 @@ fun SettingsInsetRow(
                     Modifier.clickable(
                         interactionSource = interactionSource,
                         indication = androidx.compose.material3.ripple(),
-                        onClick = onClick
+                        onClick = {
+                            if (enableClickHaptic) {
+                                haptics.play(
+                                    com.example.ui.haptics.Haptic.Tap,
+                                    com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS
+                                )
+                            }
+                            onClick()
+                        }
                     )
                 } else {
                     Modifier

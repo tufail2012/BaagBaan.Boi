@@ -60,6 +60,7 @@ import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalLiquidGlassConfig
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -361,7 +362,7 @@ fun AgriBottomNav(
                                     .coerceIn(0f, (n - 1).toFloat())
                                     .roundToInt()
                                 if (approximateTab != lastHapticTab) {
-                                    haptics.play(Haptic.Tick)
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                     lastHapticTab = approximateTab
                                 }
                             }
@@ -369,7 +370,7 @@ fun AgriBottomNav(
                     },
                     onTabClick = { index, item ->
                         if (index != currentSelectedIndex) {
-                            haptics.play(Haptic.Select)
+                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                         }
                         onCategorySelected(item.serviceCategory)
                     }
