@@ -837,6 +837,8 @@ fun FarmerFormScreen(
     val parsedPaletteColor = materialFormPrimary
     val formAccent = getSectionAccentColor(selectedService, customPaletteColor = parsedPaletteColor)
     val isAmoled = themeMode == com.example.ui.AppThemeMode.AMOLED
+    val kineticAccent = com.example.ui.theme.LocalAppPalette.current.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    val kineticTextColor = matteStudioPrimaryText(isDark)
     val materialFormBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val backgroundBrush = remember(isDark, isAmoled, formAccent, isMaterialLookForm, materialFormBg) {
         if (isMaterialLookForm) {
@@ -1074,6 +1076,7 @@ fun FarmerFormScreen(
                         val farmerNameFieldAccent = iconTileColor(farmerNameIcon, formAccent, isDark)
                         StudioIconInputRow(
                             icon = farmerNameIcon,
+                            keystrokeTick = farmerName.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -1085,11 +1088,17 @@ fun FarmerFormScreen(
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 keyboardOptions = AppDefaultWordKeyboardOptions,
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = farmerName,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerNameFieldAccent)
+                                    .kineticKeystrokePulse(textLength = farmerName.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("farmer_name_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1103,6 +1112,7 @@ fun FarmerFormScreen(
                         val farmerAddressFieldAccent = iconTileColor(farmerAddressIcon, formAccent, isDark)
                         StudioIconInputRow(
                             icon = farmerAddressIcon,
+                            keystrokeTick = farmerAddress.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -1114,11 +1124,17 @@ fun FarmerFormScreen(
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 keyboardOptions = AppDefaultWordKeyboardOptions,
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = farmerAddress,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerAddressFieldAccent)
+                                    .kineticKeystrokePulse(textLength = farmerAddress.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("farmer_address_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1132,6 +1148,7 @@ fun FarmerFormScreen(
                         val contactFieldAccent = iconTileColor(contactIcon, formAccent, isDark)
                         StudioIconInputRow(
                             icon = contactIcon,
+                            keystrokeTick = contactTextFieldValue.text.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -1171,6 +1188,11 @@ fun FarmerFormScreen(
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = contactTextFieldValue.text,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 trailingIcon = {
                                     IconButton(
@@ -1194,6 +1216,7 @@ fun FarmerFormScreen(
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = contactFieldAccent)
+                                    .kineticKeystrokePulse(textLength = contactTextFieldValue.text.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .onFocusChanged { focusState ->
                                         if (focusState.isFocused) {
@@ -1344,6 +1367,7 @@ fun FarmerFormScreen(
                             val varietyLineFieldAccent = iconTileColor(varietyLineIcon, formAccent, isDark)
                             StudioIconInputRow(
                                 icon = varietyLineIcon,
+                                keystrokeTick = line.variety.length,
                                 isDark = isDark,
                                 isAmoled = isAmoled
                             ) {
@@ -1360,11 +1384,17 @@ fun FarmerFormScreen(
                                     shape = CLAY_FIELD_SHAPE,
                                     singleLine = true,
                                     keyboardOptions = AppDefaultWordKeyboardOptions,
+                                    visualTransformation = rememberKineticTypingTransformation(
+                                        text = line.variety,
+                                        accentColor = kineticAccent,
+                                        baseTextColor = kineticTextColor
+                                    ),
                                     leadingIcon = null,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 56.dp)
                                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = varietyLineFieldAccent)
+                                        .kineticKeystrokePulse(textLength = line.variety.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                         .bringIntoViewOnFocus()
                                         .testTag("variety_line_name_${index}"),
                                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1378,6 +1408,7 @@ fun FarmerFormScreen(
                                 StudioIconInputRow(
                                     icon = lineRootstockIcon,
                                     isCompact = false,
+                                    keystrokeTick = line.rootstock.length,
                                     isDark = isDark,
                                     isAmoled = isAmoled
                                 ) {
@@ -1394,11 +1425,17 @@ fun FarmerFormScreen(
                                         shape = CLAY_FIELD_SHAPE,
                                         singleLine = true,
                                         keyboardOptions = AppDefaultWordKeyboardOptions,
+                                        visualTransformation = rememberKineticTypingTransformation(
+                                            text = line.rootstock,
+                                            accentColor = kineticAccent,
+                                            baseTextColor = kineticTextColor
+                                        ),
                                         leadingIcon = null,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 56.dp)
                                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = lineRootstockFieldAccent)
+                                            .kineticKeystrokePulse(textLength = line.rootstock.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                             .bringIntoViewOnFocus()
                                             .testTag("variety_line_rootstock_${index}"),
                                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1410,6 +1447,7 @@ fun FarmerFormScreen(
                                 StudioIconInputRow(
                                     icon = lineFeathersIcon,
                                     isCompact = false,
+                                    keystrokeTick = line.feathers.length,
                                     isDark = isDark,
                                     isAmoled = isAmoled
                                 ) {
@@ -1426,11 +1464,17 @@ fun FarmerFormScreen(
                                             keyboardType = KeyboardType.Text,
                                             capitalization = KeyboardCapitalization.Characters
                                         ),
+                                        visualTransformation = rememberKineticTypingTransformation(
+                                            text = line.feathers,
+                                            accentColor = kineticAccent,
+                                            baseTextColor = kineticTextColor
+                                        ),
                                         leadingIcon = null,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 56.dp)
                                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = lineFeathersFieldAccent)
+                                            .kineticKeystrokePulse(textLength = line.feathers.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                             .bringIntoViewOnFocus()
                                             .testTag("variety_line_feathers_${index}"),
                                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1441,14 +1485,16 @@ fun FarmerFormScreen(
                             // Quantity (Full-Width)
                             val lineQtyIcon = Icons.Default.FormatListNumbered
                             val lineQtyFieldAccent = iconTileColor(lineQtyIcon, formAccent, isDark)
+                            val lineQtyText = if (line.quantity == 0) "" else line.quantity.toString()
                             StudioIconInputRow(
                                 icon = lineQtyIcon,
                                 isCompact = false,
+                                keystrokeTick = lineQtyText.length,
                                 isDark = isDark,
                                 isAmoled = isAmoled
                             ) {
                                 TextField(
-                                    value = if (line.quantity == 0) "" else line.quantity.toString(),
+                                    value = lineQtyText,
                                     onValueChange = { newQ ->
                                         val q = newQ.filter { it.isDigit() }.toIntOrNull() ?: 0
                                         viewModel.updateVarietyLine(
@@ -1465,11 +1511,17 @@ fun FarmerFormScreen(
                                     shape = CLAY_FIELD_SHAPE,
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    visualTransformation = rememberKineticTypingTransformation(
+                                        text = lineQtyText,
+                                        accentColor = kineticAccent,
+                                        baseTextColor = kineticTextColor
+                                    ),
                                     leadingIcon = null,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 56.dp)
                                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = lineQtyFieldAccent)
+                                        .kineticKeystrokePulse(textLength = lineQtyText.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                         .bringIntoViewOnFocus()
                                         .testTag("variety_line_qty_${index}"),
                                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1479,14 +1531,16 @@ fun FarmerFormScreen(
                             // Unit Price / Rate (Full-Width)
                             val linePriceIcon = Icons.Default.CurrencyRupee
                             val linePriceFieldAccent = iconTileColor(linePriceIcon, formAccent, isDark)
+                            val linePriceText = if (line.unitPrice == 0.0) "" else (if (line.unitPrice % 1.0 == 0.0) line.unitPrice.toInt().toString() else line.unitPrice.toString())
                             StudioIconInputRow(
                                 icon = linePriceIcon,
                                 isCompact = false,
+                                keystrokeTick = linePriceText.length,
                                 isDark = isDark,
                                 isAmoled = isAmoled
                             ) {
                                 TextField(
-                                    value = if (line.unitPrice == 0.0) "" else (if (line.unitPrice % 1.0 == 0.0) line.unitPrice.toInt().toString() else line.unitPrice.toString()),
+                                    value = linePriceText,
                                     onValueChange = { newP ->
                                         val p = newP.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
                                         viewModel.updateVarietyLine(
@@ -1502,11 +1556,17 @@ fun FarmerFormScreen(
                                     shape = CLAY_FIELD_SHAPE,
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    visualTransformation = rememberKineticTypingTransformation(
+                                        text = linePriceText,
+                                        accentColor = kineticAccent,
+                                        baseTextColor = kineticTextColor
+                                    ),
                                     leadingIcon = null,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 56.dp)
                                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = linePriceFieldAccent)
+                                        .kineticKeystrokePulse(textLength = linePriceText.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                         .bringIntoViewOnFocus()
                                         .testTag("variety_line_price_${index}"),
                                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1563,6 +1623,7 @@ fun FarmerFormScreen(
                     val visitDateFieldAccent = iconTileColor(visitDateIcon, formAccent, isDark)
                     StudioIconInputRow(
                         icon = visitDateIcon,
+                        keystrokeTick = visitDateTFV.text.length,
                         isDark = isDark,
                         isAmoled = isAmoled
                     ) {
@@ -1586,6 +1647,12 @@ fun FarmerFormScreen(
                             shape = CLAY_FIELD_SHAPE,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            visualTransformation = rememberKineticTypingTransformation(
+                                text = visitDateTFV.text,
+                                accentColor = kineticAccent,
+                                baseTextColor = kineticTextColor,
+                                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp)
+                            ),
                             leadingIcon = null,
                             trailingIcon = {
                                 IconButton(
@@ -1609,6 +1676,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
                                 .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = visitDateFieldAccent)
+                                .kineticKeystrokePulse(textLength = visitDateTFV.text.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                 .bringIntoViewOnFocus()
                                 .testTag("visit_date_input"),
                             colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1622,6 +1690,7 @@ fun FarmerFormScreen(
                     val soilHealthFieldAccent = iconTileColor(soilHealthIcon, formAccent, isDark)
                     StudioIconInputRow(
                         icon = soilHealthIcon,
+                        keystrokeTick = soilHealthObservations.length,
                         isDark = isDark,
                         isAmoled = isAmoled
                     ) {
@@ -1633,10 +1702,16 @@ fun FarmerFormScreen(
                             shape = CLAY_FIELD_SHAPE,
                             singleLine = false,
                             maxLines = 3,
+                            visualTransformation = rememberKineticTypingTransformation(
+                                text = soilHealthObservations,
+                                accentColor = kineticAccent,
+                                baseTextColor = kineticTextColor
+                            ),
                             leadingIcon = null,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = soilHealthFieldAccent)
+                                .kineticKeystrokePulse(textLength = soilHealthObservations.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                 .bringIntoViewOnFocus()
                                 .testTag("soil_health_observations_input"),
                             colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1650,6 +1725,7 @@ fun FarmerFormScreen(
                     val plantHealthFieldAccent = iconTileColor(plantHealthIcon, formAccent, isDark)
                     StudioIconInputRow(
                         icon = plantHealthIcon,
+                        keystrokeTick = plantHealthObservations.length,
                         isDark = isDark,
                         isAmoled = isAmoled
                     ) {
@@ -1661,10 +1737,16 @@ fun FarmerFormScreen(
                             shape = CLAY_FIELD_SHAPE,
                             singleLine = false,
                             maxLines = 3,
+                            visualTransformation = rememberKineticTypingTransformation(
+                                text = plantHealthObservations,
+                                accentColor = kineticAccent,
+                                baseTextColor = kineticTextColor
+                            ),
                             leadingIcon = null,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantHealthFieldAccent)
+                                .kineticKeystrokePulse(textLength = plantHealthObservations.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                 .bringIntoViewOnFocus()
                                 .testTag("plant_health_observations_input"),
                             colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1678,6 +1760,7 @@ fun FarmerFormScreen(
                     val siteLocationFieldAccent = iconTileColor(siteLocationIcon, formAccent, isDark)
                     StudioIconInputRow(
                         icon = siteLocationIcon,
+                        keystrokeTick = location.length,
                         isDark = isDark,
                         isAmoled = isAmoled
                     ) {
@@ -1704,6 +1787,11 @@ fun FarmerFormScreen(
                                 keyboardType = KeyboardType.Text,
                                 imeAction = ImeAction.Next
                             ),
+                            visualTransformation = rememberKineticTypingTransformation(
+                                text = location,
+                                accentColor = kineticAccent,
+                                baseTextColor = kineticTextColor
+                            ),
                             leadingIcon = null,
                             trailingIcon = if (MapHelper.isGoogleMapsUrl(location)) {
                                 {
@@ -1724,6 +1812,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
                                 .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = siteLocationFieldAccent)
+                                .kineticKeystrokePulse(textLength = location.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                 .bringIntoViewOnFocus()
                                 .testTag("orchard_site_location_input"),
                             colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1735,6 +1824,7 @@ fun FarmerFormScreen(
                     val orchardLocationFieldAccent = iconTileColor(orchardLocationIcon, formAccent, isDark)
                     StudioIconInputRow(
                         icon = orchardLocationIcon,
+                        keystrokeTick = location.length,
                         isDark = isDark,
                         isAmoled = isAmoled
                     ) {
@@ -1761,6 +1851,11 @@ fun FarmerFormScreen(
                                 keyboardType = KeyboardType.Text,
                                 imeAction = ImeAction.Next
                             ),
+                            visualTransformation = rememberKineticTypingTransformation(
+                                text = location,
+                                accentColor = kineticAccent,
+                                baseTextColor = kineticTextColor
+                            ),
                             leadingIcon = null,
                             trailingIcon = if (MapHelper.isGoogleMapsUrl(location)) {
                                 {
@@ -1781,6 +1876,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
                                 .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = orchardLocationFieldAccent)
+                                .kineticKeystrokePulse(textLength = location.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                 .bringIntoViewOnFocus()
                                 .testTag("orchard_location_input"),
                             colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1793,6 +1889,7 @@ fun FarmerFormScreen(
                         val plantVarietyFieldAccent = iconTileColor(plantVarietyIcon, formAccent, isDark)
                         StudioIconInputRow(
                             icon = plantVarietyIcon,
+                            keystrokeTick = plantVariety.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -1804,11 +1901,17 @@ fun FarmerFormScreen(
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 keyboardOptions = AppDefaultWordKeyboardOptions,
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = plantVariety,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantVarietyFieldAccent)
+                                    .kineticKeystrokePulse(textLength = plantVariety.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("plant_variety_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1825,6 +1928,7 @@ fun FarmerFormScreen(
                         StudioIconInputRow(
                             icon = localRootstockIcon,
                             isCompact = false,
+                            keystrokeTick = rootstock.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -1836,11 +1940,17 @@ fun FarmerFormScreen(
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 keyboardOptions = AppDefaultWordKeyboardOptions,
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = rootstock,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = localRootstockFieldAccent)
+                                    .kineticKeystrokePulse(textLength = rootstock.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("rootstock_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1854,6 +1964,7 @@ fun FarmerFormScreen(
                         StudioIconInputRow(
                             icon = localFeathersIcon,
                             isCompact = false,
+                            keystrokeTick = feathers.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -1868,11 +1979,17 @@ fun FarmerFormScreen(
                                     keyboardType = KeyboardType.Text,
                                     capitalization = KeyboardCapitalization.Characters
                                 ),
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = feathers,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = localFeathersFieldAccent)
+                                    .kineticKeystrokePulse(textLength = feathers.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("feathers_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1945,6 +2062,7 @@ fun FarmerFormScreen(
                         StudioIconInputRow(
                             icon = importedRootstockIcon,
                             isCompact = false,
+                            keystrokeTick = rootstock.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -1956,11 +2074,17 @@ fun FarmerFormScreen(
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = rootstock,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedRootstockFieldAccent)
+                                    .kineticKeystrokePulse(textLength = rootstock.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("rootstock_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -1975,6 +2099,7 @@ fun FarmerFormScreen(
                         StudioIconInputRow(
                             icon = importedFeathersIcon,
                             isCompact = false,
+                            keystrokeTick = feathers.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -1989,11 +2114,17 @@ fun FarmerFormScreen(
                                     keyboardType = KeyboardType.Text,
                                     capitalization = KeyboardCapitalization.Characters
                                 ),
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = feathers,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedFeathersFieldAccent)
+                                    .kineticKeystrokePulse(textLength = feathers.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("feathers_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2008,6 +2139,7 @@ fun FarmerFormScreen(
                         StudioIconInputRow(
                             icon = importedCountryIcon,
                             isCompact = false,
+                            keystrokeTick = importCountry.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -2019,11 +2151,17 @@ fun FarmerFormScreen(
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = importCountry,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedCountryFieldAccent)
+                                    .kineticKeystrokePulse(textLength = importCountry.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("import_country_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2094,6 +2232,7 @@ fun FarmerFormScreen(
                         StudioIconInputRow(
                             icon = rootstockOnlyIcon,
                             isCompact = false,
+                            keystrokeTick = rootstock.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -2105,11 +2244,17 @@ fun FarmerFormScreen(
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = rootstock,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootstockOnlyFieldAccent)
+                                    .kineticKeystrokePulse(textLength = rootstock.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("rootstock_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2124,6 +2269,7 @@ fun FarmerFormScreen(
                         StudioIconInputRow(
                             icon = rootstockCountryIcon,
                             isCompact = false,
+                            keystrokeTick = importCountry.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -2135,11 +2281,17 @@ fun FarmerFormScreen(
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = importCountry,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootstockCountryFieldAccent)
+                                    .kineticKeystrokePulse(textLength = importCountry.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("import_country_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2154,6 +2306,7 @@ fun FarmerFormScreen(
                         StudioIconInputRow(
                             icon = rootDiaIcon,
                             isCompact = false,
+                            keystrokeTick = rootDiameter.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -2164,11 +2317,17 @@ fun FarmerFormScreen(
                                 placeholder = { Text("e.g. 9-12 mm", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = rootDiameter,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 leadingIcon = null,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootDiaFieldAccent)
+                                    .kineticKeystrokePulse(textLength = rootDiameter.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("root_diameter_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2236,6 +2395,7 @@ fun FarmerFormScreen(
                 val scionFieldAccent = iconTileColor(scionIcon, formAccent, isDark)
                 StudioIconInputRow(
                     icon = scionIcon,
+                    keystrokeTick = scionVariety.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -2247,11 +2407,17 @@ fun FarmerFormScreen(
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         keyboardOptions = AppDefaultWordKeyboardOptions,
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = scionVariety,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         leadingIcon = null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = scionFieldAccent)
+                            .kineticKeystrokePulse(textLength = scionVariety.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("scion_variety_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2268,6 +2434,7 @@ fun FarmerFormScreen(
                 val graftTypeFieldAccent = iconTileColor(graftTypeIcon, formAccent, isDark)
                 StudioIconInputRow(
                     icon = graftTypeIcon,
+                    keystrokeTick = graftType.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -2284,6 +2451,11 @@ fun FarmerFormScreen(
                             shape = CLAY_FIELD_SHAPE,
                             singleLine = true,
                             keyboardOptions = AppDefaultWordKeyboardOptions,
+                            visualTransformation = rememberKineticTypingTransformation(
+                                text = graftType,
+                                accentColor = kineticAccent,
+                                baseTextColor = kineticTextColor
+                            ),
                             leadingIcon = null,
                             trailingIcon = {
                                 IconButton(onClick = { graftTypeMenuExpanded = true }) {
@@ -2294,6 +2466,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
                                 .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = graftTypeFieldAccent)
+                                .kineticKeystrokePulse(textLength = graftType.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                 .bringIntoViewOnFocus()
                                 .testTag("graft_type_input"),
                             colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2438,6 +2611,7 @@ fun FarmerFormScreen(
                         val multiGraftChargeFieldAccent = iconTileColor(multiGraftChargeIcon, formAccent, isDark)
                         StudioIconInputRow(
                             icon = multiGraftChargeIcon,
+                            keystrokeTick = perUnitGraftingCharge.length,
                             isDark = isDark,
                             isAmoled = isAmoled
                         ) {
@@ -2450,6 +2624,11 @@ fun FarmerFormScreen(
                                 label = { Text("Graft Charge / Unit (₹)") },
                                 placeholder = { Text("Per unit charge") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                visualTransformation = rememberKineticTypingTransformation(
+                                    text = perUnitGraftingCharge,
+                                    accentColor = kineticAccent,
+                                    baseTextColor = kineticTextColor
+                                ),
                                 shape = CLAY_FIELD_SHAPE,
                                 singleLine = true,
                                 leadingIcon = null,
@@ -2457,6 +2636,7 @@ fun FarmerFormScreen(
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
                                     .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = multiGraftChargeFieldAccent)
+                                    .kineticKeystrokePulse(textLength = perUnitGraftingCharge.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                     .bringIntoViewOnFocus()
                                     .testTag("grafting_charges_input"),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2473,6 +2653,7 @@ fun FarmerFormScreen(
                 val rootQtyFieldAccent = iconTileColor(rootQtyIcon, formAccent, isDark)
                 StudioIconInputRow(
                     icon = rootQtyIcon,
+                    keystrokeTick = quantity.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -2489,6 +2670,11 @@ fun FarmerFormScreen(
                             { Text("Insufficient stock. Only $effectiveAvailableStock units are available.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = quantity,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         leadingIcon = null,
@@ -2496,6 +2682,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootQtyFieldAccent)
+                            .kineticKeystrokePulse(textLength = quantity.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("quantity_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2510,6 +2697,7 @@ fun FarmerFormScreen(
                 StudioIconInputRow(
                     icon = rootUnitPriceIcon,
                     isCompact = false,
+                    keystrokeTick = landAreaAcres.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -2526,6 +2714,11 @@ fun FarmerFormScreen(
                             { Text("Must be > 0", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = landAreaAcres,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         leadingIcon = null,
@@ -2533,6 +2726,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootUnitPriceFieldAccent)
+                            .kineticKeystrokePulse(textLength = landAreaAcres.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("unit_price_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2547,6 +2741,7 @@ fun FarmerFormScreen(
                 StudioIconInputRow(
                     icon = rootGraftChargeIcon,
                     isCompact = false,
+                    keystrokeTick = perUnitGraftingCharge.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -2563,6 +2758,11 @@ fun FarmerFormScreen(
                             { Text("Must be ≥ 0", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = perUnitGraftingCharge,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         leadingIcon = null,
@@ -2570,6 +2770,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootGraftChargeFieldAccent)
+                            .kineticKeystrokePulse(textLength = perUnitGraftingCharge.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("grafting_charges_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2592,6 +2793,7 @@ fun FarmerFormScreen(
                 StudioIconInputRow(
                     icon = stdQtyIcon,
                     isCompact = false,
+                    keystrokeTick = quantity.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -2608,6 +2810,11 @@ fun FarmerFormScreen(
                             { Text("Insufficient stock. Only $effectiveAvailableStock units available.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = quantity,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         leadingIcon = null,
@@ -2615,6 +2822,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = stdQtyFieldAccent)
+                            .kineticKeystrokePulse(textLength = quantity.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("quantity_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2629,6 +2837,7 @@ fun FarmerFormScreen(
                 StudioIconInputRow(
                     icon = stdUnitPriceIcon,
                     isCompact = false,
+                    keystrokeTick = landAreaAcres.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -2641,6 +2850,11 @@ fun FarmerFormScreen(
                         label = { Text(if (isSiteVisit) "Visit Fee (₹) *" else "Unit Price (₹) *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         placeholder = { Text("Enter price", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = landAreaAcres,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         leadingIcon = null,
@@ -2648,6 +2862,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = stdUnitPriceFieldAccent)
+                            .kineticKeystrokePulse(textLength = landAreaAcres.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("unit_price_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2687,6 +2902,7 @@ fun FarmerFormScreen(
             StudioIconInputRow(
                 icon = amountPaidIcon,
                 isCompact = false,
+                keystrokeTick = amountPaid.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -2696,6 +2912,11 @@ fun FarmerFormScreen(
                     label = { Text("Amount Paid (₹)", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     placeholder = { Text("0") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = amountPaid,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     shape = CLAY_FIELD_SHAPE,
                     singleLine = true,
                     leadingIcon = null,
@@ -2703,6 +2924,7 @@ fun FarmerFormScreen(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
+                        .kineticKeystrokePulse(textLength = amountPaid.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .testTag("amount_paid_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2770,6 +2992,7 @@ fun FarmerFormScreen(
             StudioIconInputRow(
                 icon = bookingDateIcon,
                 isCompact = false,
+                keystrokeTick = bookingDateTFV.text.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -2793,6 +3016,12 @@ fun FarmerFormScreen(
                     shape = CLAY_FIELD_SHAPE,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = bookingDateTFV.text,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor,
+                        textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp)
+                    ),
                     leadingIcon = null,
                     trailingIcon = {
                         IconButton(
@@ -2816,6 +3045,7 @@ fun FarmerFormScreen(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = bookingDateFieldAccent)
+                        .kineticKeystrokePulse(textLength = bookingDateTFV.text.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .testTag("booking_date_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2830,6 +3060,7 @@ fun FarmerFormScreen(
             StudioIconInputRow(
                 icon = expectedDeliveryIcon,
                 isCompact = false,
+                keystrokeTick = expectedDeliveryTFV.text.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -2853,6 +3084,12 @@ fun FarmerFormScreen(
                     shape = CLAY_FIELD_SHAPE,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = expectedDeliveryTFV.text,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor,
+                        textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp)
+                    ),
                     leadingIcon = null,
                     trailingIcon = {
                         IconButton(
@@ -2876,6 +3113,7 @@ fun FarmerFormScreen(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = expectedDeliveryFieldAccent)
+                        .kineticKeystrokePulse(textLength = expectedDeliveryTFV.text.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .testTag("expected_delivery_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2967,6 +3205,7 @@ fun FarmerFormScreen(
                     val notesFieldAccent = iconTileColor(notesIcon, formAccent, isDark)
                     StudioIconInputRow(
                         icon = notesIcon,
+                        keystrokeTick = notes.length,
                         isDark = isDark,
                         isAmoled = isAmoled
                     ) {
@@ -2979,6 +3218,11 @@ fun FarmerFormScreen(
                             minLines = 2,
                             maxLines = 4,
                             keyboardOptions = AppDefaultWordKeyboardOptions,
+                            visualTransformation = rememberKineticTypingTransformation(
+                                text = notes,
+                                accentColor = kineticAccent,
+                                baseTextColor = kineticTextColor
+                            ),
                             leadingIcon = null,
                             trailingIcon = {
                                 IconButton(
@@ -3001,6 +3245,7 @@ fun FarmerFormScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = notesFieldAccent)
+                                .kineticKeystrokePulse(textLength = notes.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                                 .bringIntoViewOnFocus()
                                 .testTag("farmer_notes_input"),
                             colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)

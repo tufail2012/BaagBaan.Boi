@@ -674,6 +674,8 @@ fun GardenPlanningFormTab(
     val gardenAccent = customPaletteColor ?: MaterialTheme.colorScheme.primary
     val formAccent = gardenAccent
     val isAmoled = themeMode == com.example.ui.AppThemeMode.AMOLED
+    val kineticAccent = com.example.ui.theme.LocalAppPalette.current.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    val kineticTextColor = matteStudioPrimaryText(isDark)
     val fallbackHaze = remember { HazeState() }
     val effectiveHaze = hazeState ?: LocalAppGlassHazeState.current ?: fallbackHaze
     val context = LocalContext.current
@@ -1039,6 +1041,7 @@ fun GardenPlanningFormTab(
             val farmerNameFieldAccent = iconTileColor(farmerNameIcon, formAccent, isDark)
             StudioIconInputRow(
                 icon = farmerNameIcon,
+                keystrokeTick = farmerName.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -1050,11 +1053,17 @@ fun GardenPlanningFormTab(
                     shape = CLAY_FIELD_SHAPE,
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = farmerName,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerNameFieldAccent)
+                        .kineticKeystrokePulse(textLength = farmerName.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .testTag("garden_farmer_name_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1068,6 +1077,7 @@ fun GardenPlanningFormTab(
             val farmerAddressFieldAccent = iconTileColor(farmerAddressIcon, formAccent, isDark)
             StudioIconInputRow(
                 icon = farmerAddressIcon,
+                keystrokeTick = farmerAddress.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -1079,11 +1089,17 @@ fun GardenPlanningFormTab(
                     shape = CLAY_FIELD_SHAPE,
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = farmerAddress,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerAddressFieldAccent)
+                        .kineticKeystrokePulse(textLength = farmerAddress.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .testTag("garden_farmer_address_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1097,6 +1113,7 @@ fun GardenPlanningFormTab(
             val contactFieldAccent = iconTileColor(contactIcon, formAccent, isDark)
             StudioIconInputRow(
                 icon = contactIcon,
+                keystrokeTick = contactTextFieldValue.text.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -1133,6 +1150,11 @@ fun GardenPlanningFormTab(
                     shape = CLAY_FIELD_SHAPE,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = contactTextFieldValue.text,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     leadingIcon = null,
                     trailingIcon = {
                         IconButton(
@@ -1150,6 +1172,7 @@ fun GardenPlanningFormTab(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = contactFieldAccent)
+                        .kineticKeystrokePulse(textLength = contactTextFieldValue.text.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .onFocusChanged { focusState ->
                             if (focusState.isFocused) {
@@ -1284,6 +1307,7 @@ fun GardenPlanningFormTab(
                 StudioIconInputRow(
                     icon = plantVarietyIcon,
                     isCompact = false,
+                    keystrokeTick = plantVariety.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -1295,11 +1319,17 @@ fun GardenPlanningFormTab(
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         keyboardOptions = AppDefaultWordKeyboardOptions,
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = plantVariety,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         leadingIcon = null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantVarietyFieldAccent)
+                            .kineticKeystrokePulse(textLength = plantVariety.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("garden_plant_variety_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1312,6 +1342,7 @@ fun GardenPlanningFormTab(
                 StudioIconInputRow(
                     icon = rootStockIcon,
                     isCompact = false,
+                    keystrokeTick = rootStock.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -1323,11 +1354,17 @@ fun GardenPlanningFormTab(
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         keyboardOptions = AppDefaultWordKeyboardOptions,
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = rootStock,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         leadingIcon = null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootStockFieldAccent)
+                            .kineticKeystrokePulse(textLength = rootStock.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("garden_root_stock_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1458,6 +1495,7 @@ fun GardenPlanningFormTab(
                 StudioIconInputRow(
                     icon = feathersIcon,
                     isCompact = false,
+                    keystrokeTick = feathers.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -1472,11 +1510,17 @@ fun GardenPlanningFormTab(
                             keyboardType = KeyboardType.Text,
                             capitalization = KeyboardCapitalization.Characters
                         ),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = feathers,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         leadingIcon = null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = feathersFieldAccent)
+                            .kineticKeystrokePulse(textLength = feathers.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("garden_feathers_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1590,6 +1634,7 @@ fun GardenPlanningFormTab(
                 StudioIconInputRow(
                     icon = kanalAreaIcon,
                     isCompact = false,
+                    keystrokeTick = totalKanalArea.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -1615,6 +1660,11 @@ fun GardenPlanningFormTab(
                         label = { Text("Total Kanal Area *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         placeholder = { Text("e.g. 1.2") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = totalKanalArea,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         leadingIcon = null,
@@ -1622,6 +1672,7 @@ fun GardenPlanningFormTab(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = kanalAreaFieldAccent)
+                            .kineticKeystrokePulse(textLength = totalKanalArea.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("garden_kanal_area_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1634,6 +1685,7 @@ fun GardenPlanningFormTab(
                 StudioIconInputRow(
                     icon = plantsPerKanalIcon,
                     isCompact = false,
+                    keystrokeTick = plantsPerKanal.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -1677,6 +1729,11 @@ fun GardenPlanningFormTab(
                         label = { Text("Plants / Kanal *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         placeholder = { Text("e.g. 100") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = plantsPerKanal,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         leadingIcon = null,
@@ -1684,6 +1741,7 @@ fun GardenPlanningFormTab(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantsPerKanalFieldAccent)
+                            .kineticKeystrokePulse(textLength = plantsPerKanal.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("garden_plants_per_kanal_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1696,6 +1754,7 @@ fun GardenPlanningFormTab(
                 StudioIconInputRow(
                     icon = totalPlantsIcon,
                     isCompact = false,
+                    keystrokeTick = totalPlants.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -1726,6 +1785,11 @@ fun GardenPlanningFormTab(
                         label = { Text("Total Plants *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         placeholder = { Text("e.g. 120") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = totalPlants,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         leadingIcon = null,
@@ -1733,6 +1797,7 @@ fun GardenPlanningFormTab(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = totalPlantsFieldAccent)
+                            .kineticKeystrokePulse(textLength = totalPlants.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("garden_total_plants_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1745,6 +1810,7 @@ fun GardenPlanningFormTab(
                 StudioIconInputRow(
                     icon = costPerPlantIcon,
                     isCompact = false,
+                    keystrokeTick = costPerPlant.length,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
@@ -1757,6 +1823,11 @@ fun GardenPlanningFormTab(
                         label = { Text("Cost / Plant (₹) *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         placeholder = { Text("e.g. 150") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        visualTransformation = rememberKineticTypingTransformation(
+                            text = costPerPlant,
+                            accentColor = kineticAccent,
+                            baseTextColor = kineticTextColor
+                        ),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         leadingIcon = null,
@@ -1764,6 +1835,7 @@ fun GardenPlanningFormTab(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = costPerPlantFieldAccent)
+                            .kineticKeystrokePulse(textLength = costPerPlant.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                             .bringIntoViewOnFocus()
                             .testTag("garden_cost_per_plant_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1878,6 +1950,7 @@ fun GardenPlanningFormTab(
             StudioIconInputRow(
                 icon = amountPaidIcon,
                 isCompact = false,
+                keystrokeTick = amountPaid.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -1887,6 +1960,11 @@ fun GardenPlanningFormTab(
                     label = { Text("Amount Paid (₹) *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     placeholder = { Text("0") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = amountPaid,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     shape = CLAY_FIELD_SHAPE,
                     singleLine = true,
                     leadingIcon = null,
@@ -1894,6 +1972,7 @@ fun GardenPlanningFormTab(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
+                        .kineticKeystrokePulse(textLength = amountPaid.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .testTag("garden_amount_paid_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -1961,6 +2040,7 @@ fun GardenPlanningFormTab(
             StudioIconInputRow(
                 icon = bookingDateIcon,
                 isCompact = false,
+                keystrokeTick = bookingDateTFV.text.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -1984,6 +2064,12 @@ fun GardenPlanningFormTab(
                     shape = CLAY_FIELD_SHAPE,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = bookingDateTFV.text,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor,
+                        textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp)
+                    ),
                     leadingIcon = null,
                     trailingIcon = {
                         IconButton(
@@ -2002,6 +2088,7 @@ fun GardenPlanningFormTab(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = bookingDateFieldAccent)
+                        .kineticKeystrokePulse(textLength = bookingDateTFV.text.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .testTag("garden_booking_date_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -2016,6 +2103,7 @@ fun GardenPlanningFormTab(
             StudioIconInputRow(
                 icon = expectedDeliveryIcon,
                 isCompact = false,
+                keystrokeTick = expectedDeliveryTFV.text.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -2039,6 +2127,12 @@ fun GardenPlanningFormTab(
                     shape = CLAY_FIELD_SHAPE,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = expectedDeliveryTFV.text,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor,
+                        textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp)
+                    ),
                     leadingIcon = null,
                     trailingIcon = {
                         IconButton(
@@ -2057,6 +2151,7 @@ fun GardenPlanningFormTab(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = expectedDeliveryFieldAccent)
+                        .kineticKeystrokePulse(textLength = expectedDeliveryTFV.text.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .testTag("garden_expected_delivery_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -2084,6 +2179,7 @@ fun GardenPlanningFormTab(
             val notesFieldAccent = iconTileColor(notesIcon, formAccent, isDark)
             StudioIconInputRow(
                 icon = notesIcon,
+                keystrokeTick = notes.length,
                 isDark = isDark,
                 isAmoled = isAmoled
             ) {
@@ -2096,6 +2192,11 @@ fun GardenPlanningFormTab(
                     maxLines = 4,
                     shape = CLAY_FIELD_SHAPE,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = notes,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     leadingIcon = null,
                     trailingIcon = {
                         IconButton(
@@ -2118,6 +2219,7 @@ fun GardenPlanningFormTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = notesFieldAccent)
+                        .kineticKeystrokePulse(textLength = notes.length, accentColor = kineticAccent, shape = CLAY_FIELD_SHAPE)
                         .bringIntoViewOnFocus()
                         .testTag("garden_notes_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
@@ -5502,6 +5604,9 @@ fun GardenPlanningVarietyLineCard(
     var lastEdited by remember { mutableStateOf(LastEditedField.NONE) }
     val cardShape = RoundedCornerShape(14.dp)
     val effectiveHaze = LocalAppGlassHazeState.current
+    val isAmoled = isAppInAmoledMode()
+    val kineticAccent = com.example.ui.theme.LocalAppPalette.current.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    val kineticTextColor = matteStudioPrimaryText(isDark)
 
     Box(
         modifier = Modifier
@@ -5557,7 +5662,9 @@ fun GardenPlanningVarietyLineCard(
             // Variety Name
             StudioIconInputRow(
                 icon = Icons.Outlined.LocalFlorist,
-                isDark = isDark
+                keystrokeTick = line.variety.length,
+                isDark = isDark,
+                isAmoled = isAmoled
             ) {
                 OutlinedTextField(
                     value = line.variety,
@@ -5569,11 +5676,17 @@ fun GardenPlanningVarietyLineCard(
                     shape = textFieldShape,
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = line.variety,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass()
+                        .kineticKeystrokePulse(textLength = line.variety.length, accentColor = kineticAccent, shape = textFieldShape)
                         .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_name_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)
@@ -5584,7 +5697,9 @@ fun GardenPlanningVarietyLineCard(
             StudioIconInputRow(
                 icon = Icons.Default.Spa,
                 isCompact = false,
-                isDark = isDark
+                keystrokeTick = line.rootstock.length,
+                isDark = isDark,
+                isAmoled = isAmoled
             ) {
                 OutlinedTextField(
                     value = line.rootstock,
@@ -5596,11 +5711,17 @@ fun GardenPlanningVarietyLineCard(
                     shape = textFieldShape,
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = line.rootstock,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass()
+                        .kineticKeystrokePulse(textLength = line.rootstock.length, accentColor = kineticAccent, shape = textFieldShape)
                         .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_rootstock_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)
@@ -5611,7 +5732,9 @@ fun GardenPlanningVarietyLineCard(
             StudioIconInputRow(
                 icon = Icons.Default.Nature,
                 isCompact = false,
-                isDark = isDark
+                keystrokeTick = line.feathers.length,
+                isDark = isDark,
+                isAmoled = isAmoled
             ) {
                 OutlinedTextField(
                     value = line.feathers,
@@ -5626,11 +5749,17 @@ fun GardenPlanningVarietyLineCard(
                         keyboardType = KeyboardType.Text,
                         capitalization = KeyboardCapitalization.Characters
                     ),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = line.feathers,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass()
+                        .kineticKeystrokePulse(textLength = line.feathers.length, accentColor = kineticAccent, shape = textFieldShape)
                         .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_feathers_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)
@@ -5641,7 +5770,9 @@ fun GardenPlanningVarietyLineCard(
             StudioIconInputRow(
                 icon = Icons.Default.Straighten,
                 isCompact = false,
-                isDark = isDark
+                keystrokeTick = line.kanalAreaStr.length,
+                isDark = isDark,
+                isAmoled = isAmoled
             ) {
                 OutlinedTextField(
                     value = line.kanalAreaStr,
@@ -5673,6 +5804,11 @@ fun GardenPlanningVarietyLineCard(
                     label = { Text("Kanal Area *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     placeholder = { Text("e.g. 1.2") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = line.kanalAreaStr,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     shape = textFieldShape,
                     singleLine = true,
                     leadingIcon = null,
@@ -5680,6 +5816,7 @@ fun GardenPlanningVarietyLineCard(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass()
+                        .kineticKeystrokePulse(textLength = line.kanalAreaStr.length, accentColor = kineticAccent, shape = textFieldShape)
                         .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_kanal_area_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)
@@ -5690,7 +5827,9 @@ fun GardenPlanningVarietyLineCard(
             StudioIconInputRow(
                 icon = Icons.Default.GridView,
                 isCompact = false,
-                isDark = isDark
+                keystrokeTick = line.plantsPerKanalStr.length,
+                isDark = isDark,
+                isAmoled = isAmoled
             ) {
                 OutlinedTextField(
                     value = line.plantsPerKanalStr,
@@ -5753,6 +5892,11 @@ fun GardenPlanningVarietyLineCard(
                     label = { Text("Plants / Kanal *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     placeholder = { Text("e.g. 100") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = line.plantsPerKanalStr,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     shape = textFieldShape,
                     singleLine = true,
                     leadingIcon = null,
@@ -5760,6 +5904,7 @@ fun GardenPlanningVarietyLineCard(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass()
+                        .kineticKeystrokePulse(textLength = line.plantsPerKanalStr.length, accentColor = kineticAccent, shape = textFieldShape)
                         .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_plants_per_kanal_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)
@@ -5770,7 +5915,9 @@ fun GardenPlanningVarietyLineCard(
             StudioIconInputRow(
                 icon = Icons.Default.Park,
                 isCompact = false,
-                isDark = isDark
+                keystrokeTick = line.totalPlantsStr.length,
+                isDark = isDark,
+                isAmoled = isAmoled
             ) {
                 OutlinedTextField(
                     value = line.totalPlantsStr,
@@ -5807,6 +5954,11 @@ fun GardenPlanningVarietyLineCard(
                     label = { Text("Total Plants *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     placeholder = { Text("e.g. 120") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = line.totalPlantsStr,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     shape = textFieldShape,
                     singleLine = true,
                     leadingIcon = null,
@@ -5814,6 +5966,7 @@ fun GardenPlanningVarietyLineCard(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass()
+                        .kineticKeystrokePulse(textLength = line.totalPlantsStr.length, accentColor = kineticAccent, shape = textFieldShape)
                         .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_total_plants_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)
@@ -5824,7 +5977,9 @@ fun GardenPlanningVarietyLineCard(
             StudioIconInputRow(
                 icon = Icons.Default.CurrencyRupee,
                 isCompact = false,
-                isDark = isDark
+                keystrokeTick = line.unitPriceStr.length,
+                isDark = isDark,
+                isAmoled = isAmoled
             ) {
                 OutlinedTextField(
                     value = line.unitPriceStr,
@@ -5837,11 +5992,17 @@ fun GardenPlanningVarietyLineCard(
                     shape = textFieldShape,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    visualTransformation = rememberKineticTypingTransformation(
+                        text = line.unitPriceStr,
+                        accentColor = kineticAccent,
+                        baseTextColor = kineticTextColor
+                    ),
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .fieldGlass()
+                        .kineticKeystrokePulse(textLength = line.unitPriceStr.length, accentColor = kineticAccent, shape = textFieldShape)
                         .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_price_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)

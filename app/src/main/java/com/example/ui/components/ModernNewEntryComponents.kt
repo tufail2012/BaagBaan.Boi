@@ -286,6 +286,7 @@ fun StudioIconInputRow(
     isCompact: Boolean = false,
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode(),
+    keystrokeTick: Int = 0,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -310,6 +311,7 @@ fun StudioIconInputRow(
     val scaleAnim = remember { Animatable(1f) }
     val rotationAnim = remember { Animatable(0f) }
     var lastTapToken by remember { mutableIntStateOf(0) }
+    var lastKeystrokeTick by remember { mutableIntStateOf(keystrokeTick) }
 
     LaunchedEffect(effectiveFocused, controller.tapBounceToken) {
         val isTapBounce = controller.tapBounceToken != lastTapToken
@@ -349,6 +351,22 @@ fun StudioIconInputRow(
                 )
             )
             rotationAnim.animateTo(0f, animationSpec = tween(durationMillis = 120))
+        }
+    }
+
+    // Subtle tactile micro-beat on the external badge as characters are typed
+    LaunchedEffect(keystrokeTick) {
+        val typed = keystrokeTick > lastKeystrokeTick
+        lastKeystrokeTick = keystrokeTick
+        if (typed && effectiveFocused) {
+            scaleAnim.snapTo(1.13f)
+            scaleAnim.animateTo(
+                targetValue = 1.08f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessHigh
+                )
+            )
         }
     }
 
@@ -737,12 +755,35 @@ fun LiveBookingPassCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                var serialFocused by remember { mutableStateOf(false) }
+                val serialTextStyle = TextStyle(
+                    color = primaryText,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFeatureSettings = "tnum"
+                )
+                val serialKineticTransformation = if (!isSerialLocked) {
+                    rememberKineticTypingTransformation(
+                        text = serialNumber,
+                        accentColor = primaryAccent,
+                        baseTextColor = primaryText,
+                        textStyle = serialTextStyle
+                    )
+                } else {
+                    androidx.compose.ui.text.input.VisualTransformation.None
+                }
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .clip(MATTE_FIELD_SHAPE)
                         .background(inputFill)
-                        .border(1.dp, inputBorder, MATTE_FIELD_SHAPE)
+                        .border(1.dp, if (serialFocused) primaryAccent else inputBorder, MATTE_FIELD_SHAPE)
+                        .kineticKeystrokePulse(
+                            textLength = serialNumber.length,
+                            isFocused = serialFocused && !isSerialLocked,
+                            accentColor = primaryAccent,
+                            shape = MATTE_FIELD_SHAPE
+                        )
                         .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -774,16 +815,13 @@ fun LiveBookingPassCard(
                             },
                             readOnly = isSerialLocked,
                             singleLine = true,
-                            textStyle = TextStyle(
-                                color = primaryText,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFeatureSettings = "tnum"
-                            ),
+                            visualTransformation = serialKineticTransformation,
+                            textStyle = serialTextStyle,
                             cursorBrush = SolidColor(primaryAccent),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .onFocusChanged { serialFocused = it.isFocused || it.hasFocus }
                                 .testTag(serialInputTestTag),
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.CenterStart) {

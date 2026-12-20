@@ -734,12 +734,18 @@ fun AgriCropMainScreen(
                         isHeaderBlurActive = false
                         activeHeaderScrollOffset = 0f
                     }
+                    val isCurrentTabGarden = selectedService.equals("Garden Planning", ignoreCase = true)
+                    val isNewEntryActive = !selectedService.equals("Bookings", ignoreCase = true) &&
+                        !selectedService.equals("Attendance", ignoreCase = true) &&
+                        (if (isCurrentTabGarden) gardenTabIndex == 0 else viewMode == 0)
                     val currentPageCategory = mainTabs.getOrElse(pagerState.currentPage) { "Local Plants" }
-                    val isCurrentPageNewEntry = if (currentPageCategory.equals("Garden Planning", ignoreCase = true)) {
-                        gardenTabIndex == 0
-                    } else {
-                        viewMode == 0
-                    }
+                    val isCurrentPageNewEntry = !selectedService.equals("Bookings", ignoreCase = true) &&
+                        !selectedService.equals("Attendance", ignoreCase = true) &&
+                        (if (currentPageCategory.equals("Garden Planning", ignoreCase = true)) {
+                            gardenTabIndex == 0
+                        } else {
+                            viewMode == 0
+                        })
                     com.example.ui.theme.EnsureLegibleStatusBarIcons(
                         isDark = isDark,
                         isAmoled = isAmoled,
@@ -878,22 +884,31 @@ fun AgriCropMainScreen(
                                 } else if (selectedService.equals("Attendance", ignoreCase = true)) {
                                     UserAttendanceSection(viewModel = userDashboardViewModel)
                                 } else {
+                                    val studioCanvasColor = com.example.ui.components.matteStudioCanvasColor(isDark = isDark, isAmoled = isAmoled)
                                     Box(modifier = Modifier.fillMaxSize()) {
                                         // Dedicated Records & Garden Planning backdrop source boundary:
-                                        // Captures only the ambient background canvas (theme gradient + soft radiant lighting).
-                                        // No consumer composables exist inside this Box.
+                                        // Captures solid Studio Matte canvas on New Entry (zero custom wallpaper)
+                                        // and the ambient wallpaper/gradient backdrop on Records.
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .layerBackdrop(recordsBackdrop)
                                         ) {
-                                            // Ambient background canvas: provides rich texture, ambient lighting, and depth
-                                            // for the glass surfaces to blur, refract, and softly diffuse.
-                                            PremiumGlassAmbientBackdrop(
-                                                accentColor = sectionAccentColor ?: Color(0xFF4CAF50),
-                                                isDark = isDark,
-                                                isAmoled = isAmoled
-                                            )
+                                            if (isNewEntryActive) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .background(studioCanvasColor)
+                                                )
+                                            } else {
+                                                // Ambient background canvas: provides rich texture, ambient lighting, and depth
+                                                // for the glass surfaces to blur, refract, and softly diffuse.
+                                                PremiumGlassAmbientBackdrop(
+                                                    accentColor = sectionAccentColor ?: Color(0xFF4CAF50),
+                                                    isDark = isDark,
+                                                    isAmoled = isAmoled
+                                                )
+                                            }
                                         }
 
                                         HorizontalPager(

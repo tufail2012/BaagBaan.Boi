@@ -35,9 +35,12 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -86,8 +89,12 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.input.VisualTransformation
+import com.example.ui.animation.IosMotion
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.AppThemeMode
@@ -178,88 +185,176 @@ fun capitalizeWordsNaturally(value: TextFieldValue): TextFieldValue {
     }
 }
 
+private const val KINETIC_GLYPH_DURATION_MS = 280L
+private const val KINETIC_MAX_ACTIVE_GLYPHS = 6
+
+private data class ActiveGlyphAnim(
+    val start: Int,
+    val end: Int,
+    val startTimeMs: Long
+)
+
 /**
- * Manages per-character animated fade and scale for newly typed characters.
- * Keeps existing characters stable without re-animation.
+ * 120Hz-smooth "Kinetic Ink-Bloom Wave" multi-character typing animation.
+ *
+ * Tracks up to 6 overlapping inserted glyph ranges so fast typing produces a fluid,
+ * rolling wave of scale overshoot, vertical ink-drop baseline lift, palette ink-bloom
+ * color reveal, and subtle font-weight pop. Always preserves the base OffsetMapping 1:1
+ * so cursor position, selection handles, and Samsung/Gboard IME composition never desync.
+ * Stops its frame clock automatically as soon as all active glyphs finish (0 idle CPU).
  */
 @Composable
-fun rememberTypingAnimationTransformation(
+fun rememberKineticTypingTransformation(
     text: String,
-    baseTransformation: VisualTransformation = VisualTransformation.None,
+    accentColor: Color,
     baseTextColor: Color = if (isAppInDarkMode()) Color.White else Color(0xFF0F172A),
+    baseTransformation: VisualTransformation = VisualTransformation.None,
     textStyle: TextStyle = LocalTextStyle.current
 ): VisualTransformation {
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    if (reducedMotion) return baseTransformation
+
     var previousText by remember { mutableStateOf(text) }
-    val animProgress = remember { Animatable(1f) }
-    var animatedRange by remember { mutableStateOf<IntRange?>(null) }
+    var activeAnimations by remember { mutableStateOf<List<ActiveGlyphAnim>>(emptyList()) }
+    var frameTimeMs by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(text) {
-        if (text != previousText) {
-            val oldText = previousText
-            previousText = text
-            // Detect single or multiple character insertion
-            if (text.length > oldText.length) {
-                // Find common prefix
-                var prefixLen = 0
-                while (prefixLen < oldText.length && prefixLen < text.length && oldText[prefixLen] == text[prefixLen]) {
-                    prefixLen++
+        if (text == previousText) return@LaunchedEffect
+        val oldText = previousText
+        previousText = text
+
+        if (text.isEmpty()) {
+            activeAnimations = emptyList()
+            return@LaunchedEffect
+        }
+
+        // Common prefix
+        var prefixLen = 0
+        while (prefixLen < oldText.length && prefixLen < text.length && oldText[prefixLen] == text[prefixLen]) {
+            prefixLen++
+        }
+
+        if (text.length > oldText.length) {
+            // Common suffix
+            var suffixOld = oldText.length - 1
+            var suffixNew = text.length - 1
+            while (suffixOld >= prefixLen && suffixNew >= prefixLen && oldText[suffixOld] == text[suffixNew]) {
+                suffixOld--
+                suffixNew--
+            }
+            val insertStart = prefixLen
+            val insertEnd = suffixNew + 1
+            if (insertStart < insertEnd) {
+                val delta = insertEnd - insertStart
+                val now = SystemClock.uptimeMillis()
+                val shifted = activeAnimations.mapNotNull { anim ->
+                    if ((now - anim.startTimeMs) >= KINETIC_GLYPH_DURATION_MS) return@mapNotNull null
+                    when {
+                        anim.end <= insertStart -> anim
+                        anim.start >= insertStart -> anim.copy(start = anim.start + delta, end = anim.end + delta)
+                        else -> anim.copy(end = anim.end + delta)
+                    }
                 }
-                // Find common suffix
-                var suffixOld = oldText.length - 1
-                var suffixNew = text.length - 1
-                while (suffixOld >= prefixLen && suffixNew >= prefixLen && oldText[suffixOld] == text[suffixNew]) {
-                    suffixOld--
-                    suffixNew--
-                }
-                val insertStart = prefixLen
-                val insertEnd = suffixNew + 1
-                if (insertStart < insertEnd) {
-                    animatedRange = insertStart until insertEnd
-                    animProgress.snapTo(0f)
-                    animProgress.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = 140,
-                            easing = FastOutSlowInEasing
-                        )
-                    )
-                    animatedRange = null
-                }
-            } else {
-                // Deletion: instantly update without animation
-                animatedRange = null
+                activeAnimations = (shifted + ActiveGlyphAnim(insertStart, insertEnd, now))
+                    .takeLast(KINETIC_MAX_ACTIVE_GLYPHS)
+                frameTimeMs = now
+            }
+        } else {
+            // Deletion / shrink: immediately clear or clamp affected active ranges for instant response
+            activeAnimations = activeAnimations.mapNotNull { anim ->
+                if (anim.start >= prefixLen || anim.end > text.length) null else anim
             }
         }
     }
 
-    val currentProgress = animProgress.value
-    val currentRange = animatedRange
+    LaunchedEffect(activeAnimations.isNotEmpty()) {
+        if (activeAnimations.isEmpty()) return@LaunchedEffect
+        while (activeAnimations.isNotEmpty()) {
+            withFrameMillis {
+                val now = SystemClock.uptimeMillis()
+                frameTimeMs = now
+                val remaining = activeAnimations.filter { (now - it.startTimeMs) < KINETIC_GLYPH_DURATION_MS }
+                if (remaining.size != activeAnimations.size) {
+                    activeAnimations = remaining
+                }
+            }
+        }
+    }
 
-    return remember(baseTransformation, baseTextColor, textStyle, currentProgress, currentRange, text) {
-        VisualTransformation { originalText ->
-            val baseTransformed = baseTransformation.filter(originalText)
-            val transformedStr = baseTransformed.text.text
+    val currentAnims = activeAnimations
+    val currentNow = frameTimeMs
 
-            if (currentRange != null && currentProgress < 1f && transformedStr.isNotEmpty()) {
-                val safeStart = currentRange.first.coerceIn(0, transformedStr.length)
-                val safeEnd = (currentRange.last + 1).coerceIn(safeStart, transformedStr.length)
+    return remember(baseTransformation, accentColor, baseTextColor, textStyle, currentAnims, currentNow) {
+        if (currentAnims.isEmpty()) {
+            baseTransformation
+        } else {
+            VisualTransformation { originalText ->
+                val baseTransformed = baseTransformation.filter(originalText)
+                val transformedStr = baseTransformed.text.text
+                if (transformedStr.isEmpty()) return@VisualTransformation baseTransformed
 
-                if (safeStart < safeEnd) {
-                    val builder = AnnotatedString.Builder(transformedStr)
-                    val alpha = currentProgress.coerceIn(0f, 1f)
-                    val scale = (0.85f + (0.15f * currentProgress)).coerceIn(0.85f, 1f)
-                    val baseFontSizeSp = if (textStyle.fontSize.isSpecified) textStyle.fontSize.value else 16f
-                    
-                    val animatedColor = baseTextColor.copy(alpha = alpha)
+                val baseFontSizeSp = if (textStyle.fontSize.isSpecified) textStyle.fontSize.value else 16f
+                val baseWeight = textStyle.fontWeight ?: FontWeight.Normal
+                val builder = AnnotatedString.Builder(transformedStr)
+                var appliedAny = false
+
+                for (anim in currentAnims) {
+                    val elapsed = (currentNow - anim.startTimeMs).coerceAtLeast(0L)
+                    if (elapsed >= KINETIC_GLYPH_DURATION_MS) continue
+                    val safeStart = anim.start.coerceIn(0, transformedStr.length)
+                    val safeEnd = anim.end.coerceIn(safeStart, transformedStr.length)
+                    if (safeStart >= safeEnd) continue
+
+                    val t = (elapsed.toFloat() / KINETIC_GLYPH_DURATION_MS.toFloat()).coerceIn(0f, 1f)
+
+                    // Damped spring-like overshoot scale: 0.72f -> ~1.16f at t=0.42f -> 1.0f at t=1.0f
+                    val scale = if (t < 0.42f) {
+                        val u = t / 0.42f
+                        val easeOut = 1f - (1f - u) * (1f - u) * (1f - u)
+                        0.72f + (1.16f - 0.72f) * easeOut
+                    } else {
+                        val u = (t - 0.42f) / 0.58f
+                        val settle = 1f - (1f - u) * (1f - u)
+                        1.16f + (1.0f - 1.16f) * settle
+                    }
+
+                    // Vertical "Ink Drop / Baseline Lift": +0.22f -> -0.04f landing dip -> 0.0f
+                    val lift = if (t < 0.45f) {
+                        val u = t / 0.45f
+                        val easeOut = 1f - (1f - u) * (1f - u)
+                        0.22f + (-0.04f - 0.22f) * easeOut
+                    } else {
+                        val u = (t - 0.45f) / 0.55f
+                        val settle = 1f - (1f - u) * (1f - u)
+                        -0.04f + (0.0f - (-0.04f)) * settle
+                    }
+
+                    // Ink-Bloom Color Reveal: alpha 0.25 -> 1.0 in first 35%, accent -> baseTextColor smooth bloom
+                    val alpha = (0.25f + 0.75f * (t / 0.35f).coerceIn(0f, 1f)).coerceIn(0.25f, 1f)
+                    val colorProgress = (t * t * (3f - 2f * t)).coerceIn(0f, 1f)
+                    val animatedColor = lerp(accentColor, baseTextColor, colorProgress).copy(alpha = alpha)
+
+                    val popWeight = when {
+                        t < 0.45f -> FontWeight.Bold
+                        t < 0.78f -> FontWeight.Medium
+                        else -> baseWeight
+                    }
+
                     builder.addStyle(
                         style = SpanStyle(
                             color = animatedColor,
-                            fontSize = (baseFontSizeSp * scale).sp
+                            fontSize = (baseFontSizeSp * scale).sp,
+                            baselineShift = BaselineShift(lift),
+                            fontWeight = popWeight
                         ),
                         start = safeStart,
                         end = safeEnd
                     )
+                    appliedAny = true
+                }
 
+                if (appliedAny) {
                     TransformedText(
                         text = builder.toAnnotatedString(),
                         offsetMapping = baseTransformed.offsetMapping
@@ -267,9 +362,72 @@ fun rememberTypingAnimationTransformation(
                 } else {
                     baseTransformed
                 }
-            } else {
-                baseTransformed
             }
+        }
+    }
+}
+
+/**
+ * Legacy wrapper forwarding to [rememberKineticTypingTransformation].
+ */
+@Composable
+fun rememberTypingAnimationTransformation(
+    text: String,
+    baseTransformation: VisualTransformation = VisualTransformation.None,
+    baseTextColor: Color = if (isAppInDarkMode()) Color.White else Color(0xFF0F172A),
+    textStyle: TextStyle = LocalTextStyle.current
+): VisualTransformation = rememberKineticTypingTransformation(
+    text = text,
+    accentColor = MaterialTheme.colorScheme.primary,
+    baseTextColor = baseTextColor,
+    baseTransformation = baseTransformation,
+    textStyle = textStyle
+)
+
+/**
+ * Subtle 180ms GPU-only expanding accent border highlight pulse triggered whenever
+ * a character is typed while the input field is focused (zero layout shift).
+ */
+@Composable
+fun Modifier.kineticKeystrokePulse(
+    textLength: Int,
+    isFocused: Boolean = LocalStudioFieldController.current?.isFocused ?: false,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    shape: Shape = MATTE_FIELD_SHAPE
+): Modifier {
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    if (reducedMotion) return this
+
+    var prevLength by remember { mutableIntStateOf(textLength) }
+    val pulseAnim = remember { Animatable(0f) }
+
+    LaunchedEffect(textLength) {
+        val grew = textLength > prevLength
+        prevLength = textLength
+        if (grew && isFocused) {
+            pulseAnim.snapTo(1f)
+            pulseAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = 180,
+                    easing = FastOutSlowInEasing
+                )
+            )
+        }
+    }
+
+    return this.drawWithContent {
+        drawContent()
+        val p = pulseAnim.value
+        if (p > 0.01f) {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val strokePx = (1.5.dp.toPx() + (1f - p) * 2.5.dp.toPx())
+            drawOutline(
+                outline = outline,
+                color = accentColor.copy(alpha = p * 0.62f),
+                style = Stroke(width = strokePx)
+            )
         }
     }
 }
@@ -308,10 +466,12 @@ fun AppOutlinedTextField(
 ) {
     val isDark = isAppInDarkMode()
     val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-    val animatedTransformation = rememberTypingAnimationTransformation(
+    val isFieldFocused by interactionSource.collectIsFocusedAsState()
+    val animatedTransformation = rememberKineticTypingTransformation(
         text = value,
-        baseTransformation = visualTransformation,
+        accentColor = accentColor,
         baseTextColor = textPrimary,
+        baseTransformation = visualTransformation,
         textStyle = textStyle
     )
 
@@ -331,12 +491,19 @@ fun AppOutlinedTextField(
     OutlinedTextField(
         value = value,
         onValueChange = effectiveOnValueChange,
-        modifier = modifier.boundedFormFieldRipple(
-            shape = shape,
-            accentColor = accentColor,
-            interactionSource = interactionSource,
-            enabled = enabled
-        ),
+        modifier = modifier
+            .boundedFormFieldRipple(
+                shape = shape,
+                accentColor = accentColor,
+                interactionSource = interactionSource,
+                enabled = enabled
+            )
+            .kineticKeystrokePulse(
+                textLength = value.length,
+                isFocused = isFieldFocused,
+                accentColor = accentColor,
+                shape = shape
+            ),
         enabled = enabled,
         readOnly = readOnly,
         textStyle = textStyle,
@@ -393,10 +560,12 @@ fun AppOutlinedTextField(
 ) {
     val isDark = isAppInDarkMode()
     val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-    val animatedTransformation = rememberTypingAnimationTransformation(
+    val isFieldFocused by interactionSource.collectIsFocusedAsState()
+    val animatedTransformation = rememberKineticTypingTransformation(
         text = value.text,
-        baseTransformation = visualTransformation,
+        accentColor = accentColor,
         baseTextColor = textPrimary,
+        baseTransformation = visualTransformation,
         textStyle = textStyle
     )
 
@@ -416,12 +585,19 @@ fun AppOutlinedTextField(
     OutlinedTextField(
         value = value,
         onValueChange = effectiveOnValueChange,
-        modifier = modifier.boundedFormFieldRipple(
-            shape = shape,
-            accentColor = accentColor,
-            interactionSource = interactionSource,
-            enabled = enabled
-        ),
+        modifier = modifier
+            .boundedFormFieldRipple(
+                shape = shape,
+                accentColor = accentColor,
+                interactionSource = interactionSource,
+                enabled = enabled
+            )
+            .kineticKeystrokePulse(
+                textLength = value.text.length,
+                isFocused = isFieldFocused,
+                accentColor = accentColor,
+                shape = shape
+            ),
         enabled = enabled,
         readOnly = readOnly,
         textStyle = textStyle,
