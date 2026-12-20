@@ -289,10 +289,25 @@ fun AgriCropMainScreen(
 
         val setupJob = if (!activeUid.isNullOrBlank()) {
             coroutineScope.launch {
-                // Register/refresh FIRST so any stale revoked=true doc from a prior logout
-                // is cleared before the real-time revocation listener attaches.
-                DeviceSessionManager.registerOrRefreshSession(context, activeUid)
+                // Verify server session status FIRST so a remotely revoked device that was
+                // closed or offline never overwrites revoked=true back to false.
+                val isValid = DeviceSessionManager.verifyOrRefreshSession(context, activeUid)
                 if (isDisposed) return@launch
+                if (!isValid) {
+                    if (!hasTriggeredRevocation) {
+                        hasTriggeredRevocation = true
+                        android.widget.Toast.makeText(
+                            context,
+                            "You were logged out from another device",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("You were logged out from another device")
+                        }
+                        performLogout()
+                    }
+                    return@launch
+                }
                 listener = DeviceSessionManager.observeCurrentSessionRevocation(context, activeUid) {
                     if (isDisposed || hasTriggeredRevocation) return@observeCurrentSessionRevocation
                     hasTriggeredRevocation = true

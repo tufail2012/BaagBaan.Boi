@@ -11,6 +11,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import java.util.Locale
@@ -130,6 +131,65 @@ object DeviceSessionManager {
             throw ce
         } catch (e: Exception) {
             Log.w(TAG, "Failed to register/refresh session: ${e.message}")
+        }
+    }
+
+    /**
+     * Checks the current session status on app startup/foreground WITHOUT overwriting
+     * a remotely revoked session (`revoked == true`).
+     *
+     * Returns `true` if the session is active/valid, or `false` if another device
+     * already revoked this install while the app was closed or offline.
+     */
+    suspend fun verifyOrRefreshSession(context: Context, uid: String): Boolean {
+        if (uid.isBlank()) return true
+        val db = getDb(context) ?: return true
+        val deviceId = getDeviceId(context)
+        val docRef = sessionsCollection(db, uid).document(deviceId)
+        val now = System.currentTimeMillis()
+        return try {
+            val snap = try {
+                docRef.get(Source.SERVER).await()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Fall back to default/cache only when offline or server is unreachable.
+                try {
+                    docRef.get().await()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    null
+                }
+            }
+
+            if (snap != null && snap.exists() && snap.getBoolean("revoked") == true) {
+                // Never un-revoke a remotely logged-out device on reopen.
+                return false
+            }
+
+            val existingLoginAt = if (snap != null && snap.exists()) {
+                (snap.get("loginAt") as? Number)?.toLong()?.takeIf { it > 0L }
+            } else null
+
+            val payload = hashMapOf<String, Any>(
+                "deviceId" to deviceId,
+                "deviceName" to getDeviceName(),
+                "androidVersion" to getAndroidVersionLabel(),
+                "appVersion" to getAppVersionLabel(context),
+                "active" to true,
+                "revoked" to false,
+                "loginAt" to (existingLoginAt ?: now),
+                "lastActiveAt" to now,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(payload, SetOptions.merge()).await()
+            true
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to verify/refresh session: ${e.message}")
+            true
         }
     }
 

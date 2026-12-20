@@ -15,10 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.example.R
+import java.io.DataInputStream
 import kotlin.math.abs
 
 enum class AppIconOption(
@@ -63,15 +66,109 @@ enum class AppFontFamilyOption(val id: String, val label: String) {
         private val SOFT_ROUND_FONT_FAMILY = FontFamily(
             Typeface.create("sans-serif-medium", Typeface.NORMAL)
         )
-        private val PLAYFAIR_FONT_FAMILY = FontFamily(
+
+        @Volatile
+        private var variableFontSupportMap: Map<Int, Boolean> = emptyMap()
+
+        @Volatile
+        private var playfairFontFamily: FontFamily = FontFamily(
             Font(R.font.playfair_display, FontWeight.Normal)
         )
-        private val SPACE_GROTESK_FONT_FAMILY = FontFamily(
+
+        @Volatile
+        private var spaceGroteskFontFamily: FontFamily = FontFamily(
             Font(R.font.space_grotesk, FontWeight.Normal)
         )
-        private val FRAUNCES_FONT_FAMILY = FontFamily(
+
+        @Volatile
+        private var frauncesFontFamily: FontFamily = FontFamily(
             Font(R.font.fraunces, FontWeight.Normal)
         )
+
+        private val PLAYFAIR_FONT_FAMILY: FontFamily
+            get() = playfairFontFamily
+        private val SPACE_GROTESK_FONT_FAMILY: FontFamily
+            get() = spaceGroteskFontFamily
+        private val FRAUNCES_FONT_FAMILY: FontFamily
+            get() = frauncesFontFamily
+
+        internal fun initBundledFontFamilies(context: Context) {
+            val map = hashMapOf<Int, Boolean>()
+            map[R.font.playfair_display] = hasVariableWeightAxis(context, R.font.playfair_display)
+            map[R.font.space_grotesk] = hasVariableWeightAxis(context, R.font.space_grotesk)
+            map[R.font.fraunces] = hasVariableWeightAxis(context, R.font.fraunces)
+            variableFontSupportMap = map
+
+            playfairFontFamily = buildWeightedFontFamily(R.font.playfair_display)
+            spaceGroteskFontFamily = buildWeightedFontFamily(R.font.space_grotesk)
+            frauncesFontFamily = buildWeightedFontFamily(R.font.fraunces)
+        }
+
+        private fun hasVariableWeightAxis(context: Context, resId: Int): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+            return try {
+                context.applicationContext.resources.openRawResource(resId).use { raw ->
+                    val input = DataInputStream(raw)
+                    val header = ByteArray(12)
+                    if (input.read(header) < 12) return false
+                    val numTables = ((header[4].toInt() and 0xFF) shl 8) or (header[5].toInt() and 0xFF)
+                    val entry = ByteArray(16)
+                    for (i in 0 until numTables.coerceAtMost(64)) {
+                        if (input.read(entry) < 16) break
+                        if (
+                            entry[0] == 'f'.code.toByte() &&
+                            entry[1] == 'v'.code.toByte() &&
+                            entry[2] == 'a'.code.toByte() &&
+                            entry[3] == 'r'.code.toByte()
+                        ) {
+                            return true
+                        }
+                    }
+                    false
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @OptIn(ExperimentalTextApi::class)
+        private fun buildWeightedFontFamily(resId: Int): FontFamily {
+            val isVariable = variableFontSupportMap[resId] == true
+            return if (isVariable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                FontFamily(
+                    Font(
+                        resId = resId,
+                        weight = FontWeight.Normal,
+                        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Normal.weight))
+                    ),
+                    Font(
+                        resId = resId,
+                        weight = FontWeight.Medium,
+                        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Medium.weight))
+                    ),
+                    Font(
+                        resId = resId,
+                        weight = FontWeight.SemiBold,
+                        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.SemiBold.weight))
+                    ),
+                    Font(
+                        resId = resId,
+                        weight = FontWeight.Bold,
+                        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.Bold.weight))
+                    ),
+                    Font(
+                        resId = resId,
+                        weight = FontWeight.ExtraBold,
+                        variationSettings = FontVariation.Settings(FontVariation.weight(FontWeight.ExtraBold.weight))
+                    )
+                )
+            } else {
+                // Static single-weight (Regular 400) TTF fallback: keep only FontWeight.Normal
+                // mapped so Android synthesizes crisp bold weight contrast for SemiBold/Bold/ExtraBold
+                // headings, rupee totals, and Font Visibility: Crisp / Max instead of suppressing faux bold.
+                FontFamily(Font(resId, FontWeight.Normal))
+            }
+        }
 
         fun fromId(id: String?): AppFontFamilyOption =
             entries.firstOrNull { it.id == id } ?: MODERN
@@ -314,6 +411,7 @@ object DisplayPreferences {
     fun init(context: Context) {
         if (initialized) return
         initialized = true
+        AppFontFamilyOption.initBundledFontFamilies(context)
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val savedTab = prefs.getString(KEY_DEFAULT_OPEN_TAB, "Local Plants") ?: "Local Plants"
         defaultOpenTab = if (savedTab in DEFAULT_OPEN_TABS) savedTab else "Local Plants"

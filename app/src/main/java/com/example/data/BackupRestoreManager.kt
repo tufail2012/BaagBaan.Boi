@@ -19,6 +19,7 @@ import java.util.Locale
 
 data class RestoreSummary(
     val cropRecordsCount: Int = 0,
+    val gardenPlanningCount: Int = 0,
     val workersCount: Int = 0,
     val attendanceRecordsCount: Int = 0,
     val advancePaymentsCount: Int = 0,
@@ -27,7 +28,7 @@ data class RestoreSummary(
     val timestamp: Long = System.currentTimeMillis()
 ) {
     val totalCount: Int
-        get() = cropRecordsCount + workersCount + attendanceRecordsCount + advancePaymentsCount + userBookingsCount + userAttendanceCount
+        get() = cropRecordsCount + gardenPlanningCount + workersCount + attendanceRecordsCount + advancePaymentsCount + userBookingsCount + userAttendanceCount
 }
 
 class BackupRestoreManager {
@@ -38,6 +39,7 @@ class BackupRestoreManager {
     companion object {
         private const val TAG = "BackupRestoreManager"
         const val COLLECTION_CROP_RECORDS = "crop_records"
+        const val COLLECTION_GARDEN_PLANNING = "garden_planning_entries"
         const val COLLECTION_WORKERS = "workers"
         const val COLLECTION_ATTENDANCE = "attendance_records"
         const val COLLECTION_ADVANCE = "advance_payments"
@@ -283,6 +285,85 @@ class BackupRestoreManager {
                 inventoryJson.put(obj)
             }
 
+            // 5B. Fetch Garden Planning Entries (Firestore with local Room fallback)
+            val gardenPlanningJson = JSONArray()
+            val firestoreGarden = try {
+                getCollectionRef(COLLECTION_GARDEN_PLANNING)?.get()?.await()
+            } catch (e: Exception) {
+                null
+            }
+            val gardenList = mutableListOf<GardenPlanningEntry>()
+            if (firestoreGarden != null && !firestoreGarden.isEmpty) {
+                for (doc in firestoreGarden.documents) {
+                    val id = doc.getLong("id") ?: continue
+                    val totalKanalArea = doc.getDouble("totalKanalArea") ?: 0.0
+                    val plantsPerKanal = (doc.getLong("plantsPerKanal") ?: 0L).toInt()
+                    val costPerPlant = doc.getDouble("costPerPlant") ?: 0.0
+                    val totalCost = doc.getDouble("totalCost") ?: (totalKanalArea * plantsPerKanal * costPerPlant)
+                    val amountPaid = doc.getDouble("amountPaid") ?: 0.0
+                    gardenList.add(
+                        GardenPlanningEntry(
+                            id = id,
+                            serialNumber = doc.getString("serialNumber") ?: "",
+                            farmerName = doc.getString("farmerName") ?: "",
+                            farmerAddress = doc.getString("farmerAddress") ?: "",
+                            contactNumber = doc.getString("contactNumber") ?: "",
+                            totalKanalArea = totalKanalArea,
+                            plantsPerKanal = plantsPerKanal,
+                            costPerPlant = costPerPlant,
+                            plantVariety = doc.getString("plantVariety") ?: "",
+                            rootStock = doc.getString("rootStock") ?: "",
+                            feathers = doc.getString("feathers") ?: (doc.getLong("feathers")?.let { if (it > 0) it.toString() else "" } ?: ""),
+                            saplingAge = doc.getString("saplingAge") ?: "1 Year",
+                            plantOrigin = doc.getString("plantOrigin") ?: "Local Plants",
+                            totalCost = totalCost,
+                            amountPaid = amountPaid,
+                            remainingBalance = doc.getDouble("remainingBalance") ?: (totalCost - amountPaid).coerceAtLeast(0.0),
+                            paymentStatus = doc.getString("paymentStatus") ?: "Pending",
+                            bookingDate = doc.getString("bookingDate") ?: "",
+                            expectedDelivery = doc.getString("expectedDelivery") ?: "",
+                            notes = doc.getString("notes") ?: "",
+                            installmentHistoryJson = doc.getString("installmentHistoryJson") ?: "",
+                            varietyLinesJson = doc.getString("varietyLinesJson") ?: "",
+                            trellisCompleted = doc.getBoolean("trellisCompleted") ?: false,
+                            trellisCompletedDate = doc.getString("trellisCompletedDate") ?: "",
+                            timestamp = doc.getLong("timestamp") ?: System.currentTimeMillis()
+                        )
+                    )
+                }
+            } else {
+                gardenList.addAll(database.gardenPlanningDao().getAllEntriesList())
+            }
+            gardenList.forEach { entry ->
+                val obj = JSONObject()
+                obj.put("id", entry.id)
+                obj.put("serialNumber", entry.serialNumber)
+                obj.put("farmerName", entry.farmerName)
+                obj.put("farmerAddress", entry.farmerAddress)
+                obj.put("contactNumber", entry.contactNumber)
+                obj.put("totalKanalArea", entry.totalKanalArea)
+                obj.put("plantsPerKanal", entry.plantsPerKanal)
+                obj.put("costPerPlant", entry.costPerPlant)
+                obj.put("plantVariety", entry.plantVariety)
+                obj.put("rootStock", entry.rootStock)
+                obj.put("feathers", entry.feathers)
+                obj.put("saplingAge", entry.saplingAge)
+                obj.put("plantOrigin", entry.plantOrigin)
+                obj.put("totalCost", entry.totalCost)
+                obj.put("amountPaid", entry.amountPaid)
+                obj.put("remainingBalance", entry.remainingBalance)
+                obj.put("paymentStatus", entry.paymentStatus)
+                obj.put("bookingDate", entry.bookingDate)
+                obj.put("expectedDelivery", entry.expectedDelivery)
+                obj.put("notes", entry.notes)
+                obj.put("installmentHistoryJson", entry.installmentHistoryJson)
+                obj.put("varietyLinesJson", entry.varietyLinesJson)
+                obj.put("trellisCompleted", entry.trellisCompleted)
+                obj.put("trellisCompletedDate", entry.trellisCompletedDate)
+                obj.put("timestamp", entry.timestamp)
+                gardenPlanningJson.put(obj)
+            }
+
             // 6. Fetch User Bookings & User Attendance (if user is authenticated)
             val userBookingsJson = JSONArray()
             val userAttendanceJson = JSONArray()
@@ -345,6 +426,7 @@ class BackupRestoreManager {
 
             val counts = JSONObject()
             counts.put("crop_records", cropRecordsJson.length())
+            counts.put("garden_planning_entries", gardenPlanningJson.length())
             counts.put("workers", workersJson.length())
             counts.put("attendance_records", attendanceJson.length())
             counts.put("advance_payments", paymentsJson.length())
@@ -357,6 +439,7 @@ class BackupRestoreManager {
 
             val dataObj = JSONObject()
             dataObj.put("crop_records", cropRecordsJson)
+            dataObj.put("garden_planning_entries", gardenPlanningJson)
             dataObj.put("workers", workersJson)
             dataObj.put("attendance_records", attendanceJson)
             dataObj.put("advance_payments", paymentsJson)
@@ -399,6 +482,7 @@ class BackupRestoreManager {
             val uid = auth?.currentUser?.uid
 
             var restoredCrops = 0
+            var restoredGardenEntries = 0
             var restoredWorkers = 0
             var restoredAttendance = 0
             var restoredPayments = 0
@@ -406,6 +490,7 @@ class BackupRestoreManager {
             var restoredUserAttendance = 0
 
             val cropRef = getCollectionRef(COLLECTION_CROP_RECORDS)
+            val gardenRef = getCollectionRef(COLLECTION_GARDEN_PLANNING)
             val workerRef = getCollectionRef(COLLECTION_WORKERS)
             val attendanceRef = getCollectionRef(COLLECTION_ATTENDANCE)
             val advanceRef = getCollectionRef(COLLECTION_ADVANCE)
@@ -487,6 +572,89 @@ class BackupRestoreManager {
                     }
 
                     restoredCrops++
+                }
+            }
+
+            // 1B. Restore Garden Planning Entries
+            if (dataObj.has("garden_planning_entries")) {
+                val array = dataObj.getJSONArray("garden_planning_entries")
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    val id = obj.optLong("id", System.currentTimeMillis() + i)
+                    val totalKanalArea = obj.optDouble("totalKanalArea", 0.0)
+                    val plantsPerKanal = obj.optInt("plantsPerKanal", 0)
+                    val costPerPlant = obj.optDouble("costPerPlant", 0.0)
+                    val totalCost = obj.optDouble("totalCost", totalKanalArea * plantsPerKanal * costPerPlant)
+                    val amountPaid = obj.optDouble("amountPaid", 0.0)
+                    val entry = GardenPlanningEntry(
+                        id = id,
+                        serialNumber = obj.optString("serialNumber", "GP-$id"),
+                        farmerName = obj.optString("farmerName", ""),
+                        farmerAddress = obj.optString("farmerAddress", ""),
+                        contactNumber = obj.optString("contactNumber", ""),
+                        totalKanalArea = totalKanalArea,
+                        plantsPerKanal = plantsPerKanal,
+                        costPerPlant = costPerPlant,
+                        plantVariety = obj.optString("plantVariety", ""),
+                        rootStock = obj.optString("rootStock", ""),
+                        feathers = obj.optString("feathers", ""),
+                        saplingAge = obj.optString("saplingAge", "1 Year"),
+                        plantOrigin = obj.optString("plantOrigin", "Local Plants"),
+                        totalCost = totalCost,
+                        amountPaid = amountPaid,
+                        remainingBalance = obj.optDouble("remainingBalance", (totalCost - amountPaid).coerceAtLeast(0.0)),
+                        paymentStatus = obj.optString("paymentStatus", "Pending"),
+                        bookingDate = obj.optString("bookingDate", ""),
+                        expectedDelivery = obj.optString("expectedDelivery", ""),
+                        notes = obj.optString("notes", ""),
+                        installmentHistoryJson = obj.optString("installmentHistoryJson", ""),
+                        varietyLinesJson = obj.optString("varietyLinesJson", ""),
+                        trellisCompleted = obj.optBoolean("trellisCompleted", false),
+                        trellisCompletedDate = obj.optString("trellisCompletedDate", ""),
+                        timestamp = obj.optLong("timestamp", System.currentTimeMillis())
+                    )
+
+                    database.gardenPlanningDao().insertEntry(entry)
+
+                    if (gardenRef != null) {
+                        try {
+                            val entryMap = hashMapOf(
+                                "id" to entry.id,
+                                "serialNumber" to entry.serialNumber,
+                                "farmerName" to entry.farmerName,
+                                "farmerAddress" to entry.farmerAddress,
+                                "contactNumber" to entry.contactNumber,
+                                "totalKanalArea" to entry.totalKanalArea,
+                                "plantsPerKanal" to entry.plantsPerKanal,
+                                "costPerPlant" to entry.costPerPlant,
+                                "plantVariety" to entry.plantVariety,
+                                "rootStock" to entry.rootStock,
+                                "feathers" to entry.feathers,
+                                "saplingAge" to entry.saplingAge,
+                                "plantOrigin" to entry.plantOrigin,
+                                "totalCost" to entry.totalCost,
+                                "amountPaid" to entry.amountPaid,
+                                "remainingBalance" to entry.remainingBalance,
+                                "paymentStatus" to entry.paymentStatus,
+                                "bookingDate" to entry.bookingDate,
+                                "expectedDelivery" to entry.expectedDelivery,
+                                "notes" to entry.notes,
+                                "installmentHistoryJson" to entry.installmentHistoryJson,
+                                "varietyLinesJson" to entry.varietyLinesJson,
+                                "trellisCompleted" to entry.trellisCompleted,
+                                "trellisCompletedDate" to entry.trellisCompletedDate,
+                                "timestamp" to entry.timestamp
+                            )
+                            gardenRef
+                                .document(entry.id.toString())
+                                .set(entryMap, SetOptions.merge())
+                                .await()
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Error syncing restored garden planning entry to Firestore: ${e.message}")
+                        }
+                    }
+
+                    restoredGardenEntries++
                 }
             }
 
@@ -711,6 +879,7 @@ class BackupRestoreManager {
 
             val summary = RestoreSummary(
                 cropRecordsCount = restoredCrops,
+                gardenPlanningCount = restoredGardenEntries,
                 workersCount = restoredWorkers,
                 attendanceRecordsCount = restoredAttendance,
                 advancePaymentsCount = restoredPayments,
