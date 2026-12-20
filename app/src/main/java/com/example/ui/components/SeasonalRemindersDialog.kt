@@ -136,10 +136,8 @@ fun SeasonalRemindersDialog(
             getAppDimBackgroundBrush(seasonalAccent, isDark = isDark)
         }
     }
-    val fallbackSurfaceColor = (if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
-        .copy(alpha = if (isDarkOrAmoled) 0.78f else 0.82f)
-    val fallbackBorderColor = (if (isDarkOrAmoled) Color.White else Color.Black)
-        .copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
+    val fallbackSurfaceColor = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     val seasonalListState = rememberLazyListState()
     val seasonalHazeState = remember { HazeState() }

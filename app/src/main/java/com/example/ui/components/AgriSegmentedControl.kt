@@ -142,8 +142,9 @@ fun LiquidGlassSegmentedSwitcher(
         SolidColor(Color(0xFF000000).copy(alpha = 0.08f))
     }
 
-    val activeTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSecondaryContainer else accentColor
-    val inactiveTextColor = if (isMaterialLook) {
+    val isPureFlat = !isMaterialLook && !com.example.ui.theme.LiquidGlassPreference.enabled
+    val activeTextColor = if (isMaterialLook || isPureFlat) MaterialTheme.colorScheme.onSecondaryContainer else accentColor
+    val inactiveTextColor = if (isMaterialLook || isPureFlat) {
         MaterialTheme.colorScheme.onSurfaceVariant
     } else if (isDark || isAmoled) {
         Color.White.copy(alpha = 0.60f)
@@ -166,6 +167,11 @@ fun LiquidGlassSegmentedSwitcher(
                         darkAlpha = 0.60f,
                         lightAlpha = 0.68f
                     )
+                } else if (isPureFlat) {
+                    val flatTrackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+                    Modifier
+                        .background(flatTrackBg, containerShape)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), containerShape)
                 } else {
                     Modifier
                         .liquidGlassNav(shape = containerShape, backdrop = glassBackdrop)
@@ -227,6 +233,10 @@ fun LiquidGlassSegmentedSwitcher(
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
                                     itemShape
                                 )
+                        } else if (isPureFlat) {
+                            Modifier
+                                .clip(itemShape)
+                                .background(MaterialTheme.colorScheme.secondaryContainer, itemShape)
                         } else if (useRealGlass) {
                             Modifier
                                 .clip(itemShape)
@@ -269,19 +279,21 @@ fun Modifier.bubblyGlassCapsuleIndicator(
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode()
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+    if (com.example.ui.theme.MaterialLookPreference.enabled || !com.example.ui.theme.LiquidGlassPreference.enabled) {
         val isDarkOrAmoled = isDark || isAmoled
+        val bg = if (com.example.ui.theme.MaterialLookPreference.enabled) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(
+                alpha = if (isDarkOrAmoled) 0.84f else 0.90f
+            )
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        }
         return this
             .clip(shape)
-            .background(
-                MaterialTheme.colorScheme.secondaryContainer.copy(
-                    alpha = if (isDarkOrAmoled) 0.84f else 0.90f
-                ),
-                shape
-            )
+            .background(bg, shape)
             .border(
                 0.5.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                 shape
             )
     }

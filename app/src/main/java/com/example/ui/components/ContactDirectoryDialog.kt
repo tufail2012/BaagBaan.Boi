@@ -534,10 +534,8 @@ fun ContactDirectoryDialog(
             getAppDimBackgroundBrush(contactAccent, isDark = isDark)
         }
     }
-    val fallbackCardColor = (if (contactsIsAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
-        .copy(alpha = if (isDarkOrAmoled) 0.78f else 0.80f)
-    val fallbackBorderColor = (if (isDarkOrAmoled) Color.White else Color.Black)
-        .copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
+    val fallbackCardColor = if (contactsIsAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     val secondaryTextColor = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
 
     val contactsHazeState = remember { HazeState() }
@@ -740,12 +738,12 @@ fun ContactDirectoryDialog(
                                                     .glassEdge(contactCardShape)
                                                 else -> Modifier
                                                     .background(
-                                                        color = fallbackCardColor.copy(alpha = if (isDarkOrAmoled) 0.72f else 0.78f),
+                                                        color = fallbackCardColor,
                                                         shape = contactCardShape
                                                     )
                                                     .border(
                                                         width = 0.75.dp,
-                                                        color = fallbackBorderColor.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                                                        color = fallbackBorderColor,
                                                         shape = contactCardShape
                                                     )
                                             }
@@ -1028,14 +1026,12 @@ fun ContactDirectoryDialog(
                             .glassEdge(fabShape)
                         else -> Modifier
                             .background(
-                                color = (if (contactsIsAmoled) Color(0xFF16161B) else if (isDark) Color(0xFF1E293B) else Color.White)
-                                    .copy(alpha = if (isDarkOrAmoled) 0.82f else 0.86f),
+                                color = if (contactsIsAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = fabShape
                             )
                             .border(
                                 width = 0.75.dp,
-                                color = (if (isDarkOrAmoled) Color.White else Color.Black)
-                                    .copy(alpha = if (isDarkOrAmoled) 0.18f else 0.12f),
+                                color = fallbackBorderColor,
                                 shape = fabShape
                             )
                     }
@@ -1366,10 +1362,8 @@ fun ContactDetailsDialog(
             getAppDimBackgroundBrush(detailAccent, isDark = isDark)
         }
     }
-    val detailFallbackCardColor = (if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
-        .copy(alpha = if (isDarkOrAmoled) 0.78f else 0.80f)
-    val detailFallbackBorderColor = (if (isDarkOrAmoled) Color.White else Color.Black)
-        .copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
+    val detailFallbackCardColor = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val detailFallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     val detailWindowBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.surface
     val detailPaintBackdrop: ContentDrawScope.() -> Unit = remember(detailWindowBg) {
         {
@@ -1403,12 +1397,12 @@ fun ContactDetailsDialog(
                         .glassEdge(shape)
                     else -> Modifier
                         .background(
-                            color = detailFallbackCardColor.copy(alpha = if (isDarkOrAmoled) 0.72f else 0.78f),
+                            color = detailFallbackCardColor,
                             shape = shape
                         )
                         .border(
                             width = 0.75.dp,
-                            color = detailFallbackBorderColor.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                            color = detailFallbackBorderColor,
                             shape = shape
                         )
                 }

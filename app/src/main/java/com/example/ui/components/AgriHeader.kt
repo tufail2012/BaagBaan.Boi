@@ -428,6 +428,13 @@ fun AgriHeader(
                                     )
                                     .border(0.75.dp, headerBorderColor, headerPillShape)
                             }
+                        } else if (!LiquidGlassPreference.enabled) {
+                            val flatHeaderShape = RoundedCornerShape(percent = 50)
+                            val flatHeaderBg = if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+                            Modifier
+                                .clip(flatHeaderShape)
+                                .background(flatHeaderBg, flatHeaderShape)
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), flatHeaderShape)
                         } else if (backdrop != null && isGlassSupported()) {
                             Modifier.liquidGlassNav(shape = RoundedCornerShape(percent = 50), backdrop = backdrop)
                         } else {
@@ -1142,11 +1149,12 @@ fun Modifier.frostedLiquidGlassMenuBackground(
     accentColor: Color = Color(0xFF10B981),
     shape: Shape = RoundedCornerShape(22.dp)
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+    if (com.example.ui.theme.MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) {
+        val solidBg = if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
         return this
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shape)
+            .background(solidBg, shape)
+            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
     }
     val isAmoled = themeMode == AppThemeMode.AMOLED || (themeMode == AppThemeMode.SYSTEM && isAppInAmoledMode())
 
@@ -1254,7 +1262,7 @@ fun Modifier.frostedLiquidGlassMenuItem(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     shape: Shape = RoundedCornerShape(14.dp)
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled) {
+    if (com.example.ui.theme.MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) {
         return this.clip(shape)
     }
     val hazeStyle = if (hazeState != null) {
@@ -1385,17 +1393,17 @@ fun Modifier.profileMenuLiquidGlass(
     )
 
     if (!LiquidGlassPreference.enabled || !isGlassSupported()) {
-        val solidColor = if (com.example.ui.theme.MaterialLookPreference.enabled) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surface
+        val solidColor = when {
+            com.example.ui.theme.MaterialLookPreference.enabled -> MaterialTheme.colorScheme.surfaceContainerHigh
+            isAppInAmoledMode() -> Color(0xFF16161A)
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
         }
         return this
             .clip(shape)
             .background(solidColor, shape)
             .border(
-                width = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
+                width = 0.75.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                 shape = shape
             )
     }

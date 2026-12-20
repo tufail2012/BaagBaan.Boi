@@ -437,16 +437,12 @@ fun MessageTemplateManagerScreen(
                         else -> {
                             Modifier
                                 .background(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                        alpha = if (isDark) 0.88f else 0.92f
-                                    ),
+                                    color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     shape = headerShape
                                 )
                                 .border(
                                     width = 0.75.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(
-                                        alpha = if (isAmoled) 0.35f else 0.5f
-                                    ),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                                     shape = headerShape
                                 )
                         }

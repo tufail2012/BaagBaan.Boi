@@ -1,12 +1,14 @@
 package com.example.ui.components
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -26,7 +28,7 @@ fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
     sdkInt >= Build.VERSION_CODES.S && LiquidGlassPreference.enabled && !MaterialLookPreference.enabled
 
 fun Modifier.glassEdge(shape: CornerBasedShape): Modifier =
-    if (MaterialLookPreference.enabled) this else border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    if (MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) this else border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 
 internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR: Brush = Brush.verticalGradient(
@@ -38,7 +40,7 @@ internal val GLASS_EDGE_COLOR: Brush = Brush.verticalGradient(
 
 @Composable
 fun glassContentColor(): Color {
-    if (MaterialLookPreference.enabled) return MaterialTheme.colorScheme.onSurface
+    if (MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) return MaterialTheme.colorScheme.onSurface
     val config = LocalLiquidGlassConfig.current
     return if (config.adaptiveContrast) {
         if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF1A1A1A) else Color.White
@@ -100,6 +102,19 @@ fun Modifier.liquidGlassNav(
     backdrop: Backdrop?,
     isMenu: Boolean = false
 ): Modifier {
+    val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
+    if (isPureFlat) {
+        val flatBg = if (isAppInAmoledMode()) {
+            if (isMenu) Color(0xFF1A1A1E) else Color(0xFF141416)
+        } else {
+            if (isMenu) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+        val flatBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        return this
+            .clip(shape)
+            .background(flatBg, shape)
+            .border(0.75.dp, flatBorder, shape)
+    }
     if (backdrop == null || !isGlassSupported()) return this
     val vendoredBackdrop = remember(backdrop) { backdrop.asVendoredBackdrop() }
     return this.navLiquidGlass(

@@ -81,14 +81,12 @@ private fun Modifier.inventoryGlass(cornerRadius: Dp, accentColor: Color, isDark
         else -> this
             .clip(shape)
             .background(
-                color = (if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
-                    .copy(alpha = if (isDarkOrAmoled) 0.76f else 0.80f),
+                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = shape
             )
             .border(
                 width = 0.75.dp,
-                color = (if (isDarkOrAmoled) Color.White else Color.Black)
-                    .copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                 shape = shape
             )
     }
@@ -193,9 +191,8 @@ fun InventoryManagementDialog(
     val cardBg = if (inventoryIsAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White
     val textPrimary = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
     val textSecondary = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
-    val fallbackCardColor = cardBg.copy(alpha = if (isDarkOrAmoled) 0.78f else 0.80f)
-    val fallbackBorderColor = (if (isDarkOrAmoled) Color.White else Color.Black)
-        .copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
+    val fallbackCardColor = if (inventoryIsAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     val inventoryAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary
     val materialInvBg = if (inventoryIsAmoled) Color.Black else MaterialTheme.colorScheme.background
@@ -632,7 +629,7 @@ fun InventoryManagementDialog(
                                                         else -> Modifier
                                                             .clip(chipShape)
                                                             .background(
-                                                                color = fallbackCardColor.copy(alpha = if (isDarkOrAmoled) 0.68f else 0.76f),
+                                                                color = fallbackCardColor,
                                                                 shape = chipShape
                                                             )
                                                             .border(

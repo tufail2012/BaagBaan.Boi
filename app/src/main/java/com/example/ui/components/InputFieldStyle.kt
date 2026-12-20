@@ -621,6 +621,19 @@ fun Modifier.glassCardBackground(
             .background(MaterialTheme.colorScheme.surfaceContainer, m3Shape)
             .border(if (isFocused) 1.5.dp else 0.5.dp, m3BorderColor, m3Shape)
     }
+    if (!com.example.ui.theme.LiquidGlassPreference.enabled) {
+        val flatIsAmoled = when (themeMode) {
+            AppThemeMode.AMOLED -> true
+            AppThemeMode.DARK, AppThemeMode.LIGHT -> false
+            AppThemeMode.SYSTEM, null -> isAppInAmoledMode()
+        }
+        val flatBg = if (flatIsAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+        val flatBorder = if (isFocused) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        return this
+            .clip(effectiveShape)
+            .background(flatBg, effectiveShape)
+            .border(if (isFocused) 1.5.dp else 0.75.dp, flatBorder, effectiveShape)
+    }
 
     val effectiveIsAmoled = when (themeMode) {
         AppThemeMode.AMOLED -> true

@@ -144,6 +144,12 @@ fun SearchBarWithStatusFilter(
                             .clip(capsuleShape)
                             .background(MaterialTheme.colorScheme.surfaceContainer, shape = capsuleShape)
                             .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape = capsuleShape)
+                    } else if (!com.example.ui.theme.LiquidGlassPreference.enabled) {
+                        val flatSearchBg = if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+                        Modifier
+                            .clip(capsuleShape)
+                            .background(flatSearchBg, shape = capsuleShape)
+                            .border(BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)), shape = capsuleShape)
                     } else if (backdrop != null && isGlassSupported()) {
                         Modifier.recordsLiquidGlass(
                             backdrop = backdrop,
@@ -517,6 +523,25 @@ private fun Modifier.filterPillSurface(
                         )
                 } else Modifier
             )
+
+        !com.example.ui.theme.LiquidGlassPreference.enabled -> {
+            val flatPillBg = if (isFilterActive) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else if (isAppInAmoledMode()) {
+                Color(0xFF141416)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            val flatPillBorder = if (isFilterActive) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.70f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            }
+            this
+                .clip(shape)
+                .background(flatPillBg, shape = shape)
+                .border(BorderStroke(0.75.dp, flatPillBorder), shape = shape)
+        }
 
         backdrop != null && isGlassSupported() -> this
             .recordsLiquidGlass(

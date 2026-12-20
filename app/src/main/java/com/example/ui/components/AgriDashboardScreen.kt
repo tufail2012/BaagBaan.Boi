@@ -276,16 +276,8 @@ fun Modifier.etchedGlassSurface(
             .glassEdge(realShape)
     }
     if (!isLiquidGlass) {
-        val fallbackBg = when {
-            isAmoled -> Color(0xFF121215).copy(alpha = 0.78f)
-            isDark -> Color(0xFF1E293B).copy(alpha = 0.72f)
-            else -> Color.White.copy(alpha = 0.74f)
-        }
-        val fallbackBorder = if (isDark || isAmoled) {
-            Color.White.copy(alpha = 0.14f)
-        } else {
-            Color.Black.copy(alpha = 0.10f)
-        }
+        val fallbackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         return this
             .clip(shape)
             .background(fallbackBg, shape)
@@ -1313,14 +1305,12 @@ fun AgriDashboardScreen(
                             .glassEdge(headerShape)
                         else -> Modifier
                             .background(
-                                color = (if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
-                                    .copy(alpha = if (isDark || isAmoled) 0.78f else 0.80f),
+                                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = headerShape
                             )
                             .border(
                                 width = 0.75.dp,
-                                color = (if (isDark || isAmoled) Color.White else Color.Black)
-                                    .copy(alpha = if (isDark || isAmoled) 0.16f else 0.10f),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                                 shape = headerShape
                             )
                     }
@@ -2697,16 +2687,8 @@ fun Modifier.frostedLiquidGlassSurface(
             .glassEdge(realShape)
     }
     if (!isLiquidGlass) {
-        val fallbackBg = when {
-            isAmoled -> Color(0xFF121215).copy(alpha = 0.78f)
-            isDark -> Color(0xFF1E293B).copy(alpha = 0.72f)
-            else -> Color.White.copy(alpha = 0.74f)
-        }
-        val fallbackBorder = if (isDark || isAmoled) {
-            Color.White.copy(alpha = 0.14f)
-        } else {
-            Color.Black.copy(alpha = 0.10f)
-        }
+        val fallbackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         return this
             .clip(shape)
             .background(fallbackBg, shape)

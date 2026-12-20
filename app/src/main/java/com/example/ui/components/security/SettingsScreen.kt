@@ -443,34 +443,11 @@ fun SettingsScreen(
                 SettingsSearchEntry(
                     id = "appearance",
                     title = "Appearance & Display",
-                    subtitle = "Theme mode, palettes, wallpaper & refresh rate",
+                    subtitle = "Theme, palettes & wallpaper",
                     icon = Icons.Default.Palette,
                     tileColor = Color(0xFF5856D6),
-                    trailingValue = activeModeSummary,
-                    keywords = "theme color palette wallpaper blur dim background dark light amoled font display 120hz refresh tab icon",
+                    keywords = "theme color palette wallpaper blur dim background dark light amoled font display 120hz refresh tab icon material 3 liquid glass soft blur refractive style",
                     onClick = onOpenThemeDialog
-                )
-            )
-            add(
-                SettingsSearchEntry(
-                    id = "material_blur",
-                    title = "Material 3 Soft Blur",
-                    subtitle = if (isMaterialLook) "Active" else "Off",
-                    icon = Icons.Default.BlurOn,
-                    tileColor = Color(0xFFAF52DE),
-                    keywords = "material blur soft frosted dynamic color style",
-                    onClick = { MaterialLookPreference.setEnabled(context, !isMaterialLook) }
-                )
-            )
-            add(
-                SettingsSearchEntry(
-                    id = "liquid_glass",
-                    title = "Liquid Glass",
-                    subtitle = if (isLiquidGlass) "Active" else "Off",
-                    icon = Icons.Default.AutoAwesome,
-                    tileColor = Color(0xFF007AFF),
-                    keywords = "liquid glass refraction specular rim style blur",
-                    onClick = { LiquidGlassPreference.setEnabled(context, !isLiquidGlass) }
                 )
             )
             add(
@@ -755,61 +732,9 @@ fun SettingsScreen(
                                 icon = Icons.Default.Palette,
                                 tileColor = Color(0xFF5856D6),
                                 title = "Appearance & Display",
-                                trailingValue = activeModeSummary,
+                                subtitle = "Theme, palettes & wallpaper",
                                 onClick = onOpenThemeDialog,
                                 testTag = "settings_theme_row"
-                            )
-                            SettingsInsetDivider()
-                            SettingsInsetRow(
-                                icon = Icons.Default.BlurOn,
-                                tileColor = Color(0xFFAF52DE),
-                                title = "Material 3 Soft Blur",
-                                subtitle = "Frosted blur & dynamic colour",
-                                trailingContent = {
-                                    Switch(
-                                        checked = isMaterialLook,
-                                        onCheckedChange = { checked ->
-                                            MaterialLookPreference.setEnabled(context, checked)
-                                        },
-                                        thumbContent = if (isMaterialLook) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                                )
-                                            }
-                                        } else null,
-                                        modifier = Modifier.testTag("material_look_switch")
-                                    )
-                                },
-                                onClick = { MaterialLookPreference.setEnabled(context, !isMaterialLook) }
-                            )
-                            SettingsInsetDivider()
-                            SettingsInsetRow(
-                                icon = Icons.Default.AutoAwesome,
-                                tileColor = Color(0xFF007AFF),
-                                title = "Liquid Glass",
-                                subtitle = "Refractive glass & specular rim",
-                                trailingContent = {
-                                    Switch(
-                                        checked = isLiquidGlass,
-                                        onCheckedChange = { checked ->
-                                            LiquidGlassPreference.setEnabled(context, checked)
-                                        },
-                                        thumbContent = if (isLiquidGlass) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                                )
-                                            }
-                                        } else null,
-                                        modifier = Modifier.testTag("settings_liquid_glass_switch")
-                                    )
-                                },
-                                onClick = { LiquidGlassPreference.setEnabled(context, !isLiquidGlass) }
                             )
                         }
                     }
@@ -1047,16 +972,12 @@ fun SettingsScreen(
                         else -> {
                             Modifier
                                 .background(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                        alpha = if (isDark) 0.90f else 0.94f
-                                    ),
+                                    color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     shape = headerShape
                                 )
                                 .border(
                                     width = 0.75.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(
-                                        alpha = if (isAmoled) 0.35f else 0.45f
-                                    ),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                                     shape = headerShape
                                 )
                         }

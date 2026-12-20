@@ -28,6 +28,7 @@ import com.example.ui.components.isGlassSupported
 import com.example.ui.components.material3SoftBlurCard
 import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.recordsLiquidGlass
+import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -99,13 +100,16 @@ fun Modifier.attendanceCardSurface(
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): Modifier {
     val shape = RoundedCornerShape(cornerRadius)
-    val isDark = isAppInDarkMode() || isAppInAmoledMode()
-    return if (MaterialLookPreference.enabled) {
-        this.material3SoftBlurCard(backdrop = backdrop, shape = shape)
-    } else if (backdrop != null && isGlassSupported()) {
-        this.recordsLiquidGlass(backdrop = backdrop, shape = shape)
-    } else {
-        this.glassCardBackground(
+    val isAmoled = isAppInAmoledMode()
+    val isDark = isAppInDarkMode() || isAmoled
+    return when {
+        MaterialLookPreference.enabled -> this.material3SoftBlurCard(backdrop = backdrop, shape = shape)
+        !LiquidGlassPreference.enabled -> this
+            .clip(shape)
+            .background(if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
+        backdrop != null && isGlassSupported() -> this.recordsLiquidGlass(backdrop = backdrop, shape = shape)
+        else -> this.glassCardBackground(
             cornerRadius = cornerRadius,
             accentColor = accentColor,
             isDark = isDark
@@ -119,19 +123,22 @@ fun Modifier.attendanceHeaderPillSurface(
     shape: Shape = RoundedCornerShape(percent = 50),
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): Modifier {
-    val isDark = isAppInDarkMode() || isAppInAmoledMode()
-    return if (MaterialLookPreference.enabled) {
-        this.material3SoftBlurSurface(
+    val isAmoled = isAppInAmoledMode()
+    val isDark = isAppInDarkMode() || isAmoled
+    return when {
+        MaterialLookPreference.enabled -> this.material3SoftBlurSurface(
             backdrop = backdrop,
             shape = shape,
             blurRadius = 20.dp,
             darkAlpha = 0.62f,
             lightAlpha = 0.72f
         )
-    } else if (backdrop != null && isGlassSupported()) {
-        this.recordsLiquidGlass(backdrop = backdrop, shape = shape)
-    } else {
-        this.glassCardBackground(
+        !LiquidGlassPreference.enabled -> this
+            .clip(shape)
+            .background(if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
+        backdrop != null && isGlassSupported() -> this.recordsLiquidGlass(backdrop = backdrop, shape = shape)
+        else -> this.glassCardBackground(
             cornerRadius = 28.dp,
             accentColor = accentColor,
             isDark = isDark
@@ -151,7 +158,26 @@ fun Modifier.attendanceButtonSurface(
     val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(16.dp)
     val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
 
-    return if (MaterialLookPreference.enabled) {
+    val isAmoled = isAppInAmoledMode()
+    val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
+
+    return if (isPureFlat) {
+        val flatFill = when {
+            isPrimary -> resolvedAccent
+            isSelected -> MaterialTheme.colorScheme.secondaryContainer
+            else -> if (isAmoled) Color(0xFF1A1A1E) else MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+        val flatBorder = when {
+            isPrimary -> resolvedAccent
+            isSelected -> resolvedAccent
+            accentColor != null -> accentColor.copy(alpha = 0.55f)
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        }
+        this
+            .clip(cornerShape)
+            .background(flatFill, cornerShape)
+            .border(BorderStroke(if (isSelected) 1.25.dp else 0.75.dp, flatBorder), cornerShape)
+    } else if (MaterialLookPreference.enabled) {
         when {
             isPrimary -> this
                 .material3SoftBlurSurface(
@@ -324,7 +350,24 @@ fun Modifier.attendanceIconCircleSurface(
     )
     val sized = this.size(size)
 
-    return if (MaterialLookPreference.enabled) {
+    val isAmoled = isAppInAmoledMode()
+    val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
+
+    return if (isPureFlat) {
+        val flatFill = if (accentColor != null) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else if (isAmoled) {
+            Color(0xFF1A1A1E)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+        val flatBorder = accentColor?.copy(alpha = 0.5f)
+            ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        sized
+            .clip(CircleShape)
+            .background(flatFill, CircleShape)
+            .border(0.75.dp, flatBorder, CircleShape)
+    } else if (MaterialLookPreference.enabled) {
         sized
             .material3SoftBlurSurface(
                 backdrop = backdrop,
