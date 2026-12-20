@@ -12,7 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.example.R
 import kotlin.math.abs
 
 enum class AppIconOption(
@@ -23,7 +26,10 @@ enum class AppIconOption(
     CLASSIC("classic", "Classic", "com.example.LauncherClassic"),
     MIDNIGHT("midnight", "Midnight", "com.example.LauncherMidnight"),
     ROYAL_GOLD("royal_gold", "Gold", "com.example.LauncherRoyalGold"),
-    MINIMAL_MONO("minimal_mono", "Mono", "com.example.LauncherMinimalMono");
+    MINIMAL_MONO("minimal_mono", "Mono", "com.example.LauncherMinimalMono"),
+    KASHMIR_BLOSSOM("kashmir_blossom", "Blossom", "com.example.LauncherKashmirBlossom"),
+    EMERALD_PRISM("emerald_prism", "Prism", "com.example.LauncherEmeraldPrism"),
+    OBSIDIAN_GOLD("obsidian_gold", "Obsidian", "com.example.LauncherObsidianGold");
 
     companion object {
         fun fromId(id: String?): AppIconOption =
@@ -35,22 +41,54 @@ enum class AppFontFamilyOption(val id: String, val label: String) {
     MODERN("modern", "Modern"),
     EDITORIAL("editorial", "Serif"),
     SOFT_ROUND("soft", "Rounded"),
-    LEDGER_MONO("mono", "Mono");
+    LEDGER_MONO("mono", "Mono"),
+    PLAYFAIR_EDITORIAL("playfair", "Editorial"),
+    GEOMETRIC_GROTESK("geometric", "Geometric"),
+    ORGANIC_FRAUNCES("organic", "Organic");
 
     fun toFontFamily(): FontFamily = when (this) {
         MODERN -> FontFamily.SansSerif
         EDITORIAL -> FontFamily.Serif
         SOFT_ROUND -> SOFT_ROUND_FONT_FAMILY
         LEDGER_MONO -> FontFamily.Monospace
+        PLAYFAIR_EDITORIAL -> PLAYFAIR_FONT_FAMILY
+        GEOMETRIC_GROTESK -> SPACE_GROTESK_FONT_FAMILY
+        ORGANIC_FRAUNCES -> FRAUNCES_FONT_FAMILY
     }
 
     companion object {
         private val SOFT_ROUND_FONT_FAMILY = FontFamily(
             Typeface.create("sans-serif-medium", Typeface.NORMAL)
         )
+        private val PLAYFAIR_FONT_FAMILY = FontFamily(
+            Font(R.font.playfair_display, FontWeight.Normal)
+        )
+        private val SPACE_GROTESK_FONT_FAMILY = FontFamily(
+            Font(R.font.space_grotesk, FontWeight.Normal)
+        )
+        private val FRAUNCES_FONT_FAMILY = FontFamily(
+            Font(R.font.fraunces, FontWeight.Normal)
+        )
 
         fun fromId(id: String?): AppFontFamilyOption =
             entries.firstOrNull { it.id == id } ?: MODERN
+    }
+}
+
+enum class CornerRoundnessPreset(
+    val id: String,
+    val label: String,
+    val cardDp: Float,
+    val mediumDp: Float,
+    val smallDp: Float
+) {
+    EXPRESSIVE("expressive", "Expressive", 28f, 20f, 14f),
+    SOFT("soft", "Soft", 20f, 14f, 10f),
+    CRISP("crisp", "Crisp", 12f, 8f, 6f);
+
+    companion object {
+        fun fromId(id: String?): CornerRoundnessPreset =
+            entries.firstOrNull { it.id == id } ?: EXPRESSIVE
     }
 }
 
@@ -78,9 +116,14 @@ object DisplayPreferences {
     private const val KEY_FONT_SCALE = "font_scale_multiplier"
     private const val KEY_FONT_VISIBILITY = "font_visibility_level_id"
     private const val KEY_HAPTICS_ENABLED = "haptics_enabled"
+    private const val KEY_CORNER_PRESET = "corner_roundness_preset"
+    private const val KEY_CUSTOM_CORNER_DP = "custom_corner_dp"
+    private const val KEY_STANDARD_MATERIAL_SHAPES = "standard_material_shapes"
 
     const val MIN_FONT_SCALE = 0.85f
     const val MAX_FONT_SCALE = 1.25f
+    const val MIN_CORNER_DP = 8f
+    const val MAX_CORNER_DP = 32f
 
     val DEFAULT_OPEN_TABS = listOf(
         "Local Plants",
@@ -121,6 +164,32 @@ object DisplayPreferences {
     var hapticsEnabled by mutableStateOf(true)
         private set
 
+    var cornerRoundnessPreset by mutableStateOf(CornerRoundnessPreset.EXPRESSIVE)
+        private set
+
+    var customCornerDp by mutableStateOf<Float?>(null)
+        private set
+
+    var standardMaterialShapes by mutableStateOf(false)
+        private set
+
+    fun effectiveCardCornerDp(): Float = when {
+        standardMaterialShapes -> 12f
+        else -> (customCornerDp ?: cornerRoundnessPreset.cardDp).coerceIn(MIN_CORNER_DP, MAX_CORNER_DP)
+    }
+
+    fun effectiveMediumCornerDp(): Float = when {
+        standardMaterialShapes -> 10f
+        customCornerDp != null -> (customCornerDp!! * 0.72f).coerceIn(6f, 24f)
+        else -> cornerRoundnessPreset.mediumDp
+    }
+
+    fun effectiveSmallCornerDp(): Float = when {
+        standardMaterialShapes -> 8f
+        customCornerDp != null -> (customCornerDp!! * 0.5f).coerceIn(4f, 18f)
+        else -> cornerRoundnessPreset.smallDp
+    }
+
     fun init(context: Context) {
         if (initialized) return
         initialized = true
@@ -133,6 +202,16 @@ object DisplayPreferences {
         fontScaleMultiplier = prefs.getFloat(KEY_FONT_SCALE, 1.0f).coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
         fontVisibilityLevel = FontVisibilityLevel.fromId(prefs.getString(KEY_FONT_VISIBILITY, FontVisibilityLevel.NORMAL.id))
         hapticsEnabled = prefs.getBoolean(KEY_HAPTICS_ENABLED, true)
+        cornerRoundnessPreset = CornerRoundnessPreset.fromId(
+            prefs.getString(KEY_CORNER_PRESET, CornerRoundnessPreset.EXPRESSIVE.id)
+        )
+        customCornerDp = if (prefs.contains(KEY_CUSTOM_CORNER_DP)) {
+            prefs.getFloat(KEY_CUSTOM_CORNER_DP, CornerRoundnessPreset.EXPRESSIVE.cardDp)
+                .coerceIn(MIN_CORNER_DP, MAX_CORNER_DP)
+        } else {
+            null
+        }
+        standardMaterialShapes = prefs.getBoolean(KEY_STANDARD_MATERIAL_SHAPES, false)
     }
 
     fun setDefaultOpenTab(context: Context, tab: String) {
@@ -223,6 +302,46 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_HAPTICS_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setCornerRoundnessPreset(context: Context, preset: CornerRoundnessPreset) {
+        cornerRoundnessPreset = preset
+        customCornerDp = null
+        standardMaterialShapes = false
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CORNER_PRESET, preset.id)
+            .remove(KEY_CUSTOM_CORNER_DP)
+            .putBoolean(KEY_STANDARD_MATERIAL_SHAPES, false)
+            .apply()
+    }
+
+    fun setCustomCornerDp(context: Context, dp: Float?) {
+        val clamped = dp?.coerceIn(MIN_CORNER_DP, MAX_CORNER_DP)
+        customCornerDp = clamped
+        if (clamped != null) {
+            standardMaterialShapes = false
+        }
+        val editor = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+        if (clamped != null) {
+            editor.putFloat(KEY_CUSTOM_CORNER_DP, clamped)
+            editor.putBoolean(KEY_STANDARD_MATERIAL_SHAPES, false)
+        } else {
+            editor.remove(KEY_CUSTOM_CORNER_DP)
+        }
+        editor.apply()
+    }
+
+    fun setStandardMaterialShapes(context: Context, enabled: Boolean) {
+        standardMaterialShapes = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_STANDARD_MATERIAL_SHAPES, enabled)
             .apply()
     }
 

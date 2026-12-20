@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft ambient shadow behind faceted gem -->
+    <path android:pathData="M54,84m-18,0a18,3.6 0,1 1,36 0a18,3.6 0,1 1,-36 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="84"
+                android:gradientRadius="18"
+                android:type="radial">
+                <item android:color="#99020A08" android:offset="0.0" />
+                <item android:color="#00020A08" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Crown prism leaf facets (top) -->
+    <path android:pathData="M54,32L59,23L69,24.5L63,33.5Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="69"
+                android:endY="24"
+                android:startX="54"
+                android:startY="33"
+                android:type="linear">
+                <item android:color="#FF1E7E5D" android:offset="0.0" />
+                <item android:color="#FF63E6B4" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M54,32L46,24L39,27L46,34Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="46"
+                android:endY="24"
+                android:startX="46"
+                android:startY="34"
+                android:type="linear">
+                <item android:color="#FF0E533B" android:offset="0.0" />
+                <item android:color="#FF2EC48B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 12-facet jewel-cut botanical prism emblem -->
+    <!-- Facet 1: Upper-left crown -->
+    <path android:pathData="M54,32L37,39L44,48L54,43Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="54" android:endY="32" android:startX="37" android:startY="48" android:type="linear">
+                <item android:color="#FF2EB886" android:offset="0.0" />
+                <item android:color="#FF96F2D7" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Facet 2: Upper-right crown -->
+    <path android:pathData="M54,32L71,39L64,48L54,43Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="71" android:endY="39" android:startX="54" android:startY="32" android:type="linear">
+                <item android:color="#FF63E6BE" android:offset="0.0" />
+                <item android:color="#FF12805C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Facet 3: Far upper-left shoulder -->
+    <path android:pathData="M37,39L28,54L41,54L44,48Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="44" android:endY="48" android:startX="28" android:startY="54" android:type="linear">
+                <item android:color="#FF0E5A42" android:offset="0.0" />
+                <item android:color="#FF38D9A9" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Facet 4: Far upper-right shoulder -->
+    <path android:pathData="M71,39L80,54L67,54L64,48Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="80" android:endY="54" android:startX="64" android:startY="48" android:type="linear">
+                <item android:color="#FF20C997" android:offset="0.0" />
+                <item android:color="#FF0A4331" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Facet 5: Lower-left pavilion -->
+    <path android:pathData="M28,54L36,71L45,63L41,54Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="45" android:endY="63" android:startX="28" android:startY="54" android:type="linear">
+                <item android:color="#FF093B2B" android:offset="0.0" />
+                <item android:color="#FF1AA878" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Facet 6: Lower-right pavilion -->
+    <path android:pathData="M80,54L72,71L63,63L67,54Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="80" android:endY="54" android:startX="63" android:startY="63" android:type="linear">
+                <item android:color="#FF159B70" android:offset="0.0" />
+                <item android:color="#FF072B20" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Facet 7: Bottom-left keel -->
+    <path android:pathData="M36,71L54,82L54,67L45,63Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="54" android:endY="67" android:startX="36" android:startY="71" android:type="linear">
+                <item android:color="#FF0B4D38" android:offset="0.0" />
+                <item android:color="#FF28B584" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Facet 8: Bottom-right keel -->
+    <path android:pathData="M72,71L54,82L54,67L63,63Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="72" android:endY="71" android:startX="54" android:startY="82" android:type="linear">
+                <item android:color="#FF083526" android:offset="0.0" />
+                <item android:color="#FF167B5A" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner translucent glass-green bevel ring surrounding seed core -->
+    <path android:pathData="M54,43L64,48L67,54L63,63L54,67L45,63L41,54L44,48Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:centerX="54" android:centerY="55" android:gradientRadius="14" android:type="radial">
+                <item android:color="#FF0E4434" android:offset="0.0" />
+                <item android:color="#FF08261D" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glowing champagne-gold faceted orchard seed core -->
+    <path android:pathData="M54,46L61,55L54,64L47,55Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:centerX="52" android:centerY="52" android:gradientRadius="13" android:type="radial">
+                <item android:color="#FFFFF9DB" android:offset="0.0" />
+                <item android:color="#FFFFE066" android:offset="0.38" />
+                <item android:color="#FFD4AF37" android:offset="0.76" />
+                <item android:color="#FF8C6614" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Gold core upper-left highlight facet -->
+    <path android:fillColor="#AAFFFBE6" android:pathData="M54,46L54,55L47,55Z" />
+    <!-- Gold core lower-right shadow facet -->
+    <path android:fillColor="#557A5208" android:pathData="M54,64L61,55L54,55Z" />
+
+    <!-- Crisp specular facet edge bevel highlights -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,32L37,39L28,54L36,71L54,82L72,71L80,54L71,39ZM44,48L54,43L64,48M37,39L44,48M71,39L64,48M54,32L54,43M28,54L41,54M80,54L67,54"
+        android:strokeWidth="0.7"
+        android:strokeAlpha="0.65"
+        android:strokeColor="#FFC3FAE8"
+        android:strokeLineJoin="round" />
+
+    <!-- Top crown sparkle glint -->
+    <path android:fillColor="#EEFFFFFF" android:pathData="M54,30L55.1,33.2L58.4,34.2L55.1,35.2L54,38.4L52.9,35.2L49.6,34.2L52.9,33.2Z" />
+</vector>

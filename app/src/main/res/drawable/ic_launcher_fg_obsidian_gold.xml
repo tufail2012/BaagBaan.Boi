@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer brushed-gold bezel ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54m-29.5,0a29.5,29.5 0,1 1,59 0a29.5,29.5 0,1 1,-59 0"
+        android:strokeWidth="3.4">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="84"
+                android:endY="84"
+                android:startX="24"
+                android:startY="24"
+                android:type="linear">
+                <item android:color="#FFFFF4C2" android:offset="0.0" />
+                <item android:color="#FFD4AF37" android:offset="0.38" />
+                <item android:color="#FF7C5A10" android:offset="0.72" />
+                <item android:color="#FFEEC95B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Recessed inner hairline metallic bevel ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54m-25.2,0a25.2,25.2 0,1 1,50.4 0a25.2,25.2 0,1 1,-50.4 0"
+        android:strokeWidth="0.9"
+        android:strokeAlpha="0.58"
+        android:strokeColor="#FFFFF0B8" />
+
+    <!-- Twin symmetrical heraldic orchard bough arcs (left & right) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M48,74.2C36.6,71.4 31.8,61.6 33.4,51.2"
+        android:strokeWidth="1.2"
+        android:strokeColor="#FFD4AF37"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M60,74.2C71.4,71.4 76.2,61.6 74.6,51.2"
+        android:strokeWidth="1.2"
+        android:strokeColor="#FFD4AF37"
+        android:strokeLineCap="round" />
+
+    <!-- Left wreath veined gold leaves -->
+    <path android:fillColor="#FFE5C158" android:pathData="M34.0,55.2C30.6,52.8 30.8,48.6 33.6,47.2C35.8,49.6 35.8,52.8 34.0,55.2Z" />
+    <path android:fillColor="#FFC99E2C" android:pathData="M35.8,63.2C31.8,62.0 30.8,58.2 33.0,56.2C35.8,57.8 36.8,60.6 35.8,63.2Z" />
+    <path android:fillColor="#FFAA7E19" android:pathData="M40.8,69.8C36.8,70.2 34.8,67.2 36.0,64.8C39.2,65.2 41.2,67.4 40.8,69.8Z" />
+
+    <!-- Right wreath veined gold leaves -->
+    <path android:fillColor="#FFFFE899" android:pathData="M74.0,55.2C77.4,52.8 77.2,48.6 74.4,47.2C72.2,49.6 72.2,52.8 74.0,55.2Z" />
+    <path android:fillColor="#FFD4AF37" android:pathData="M72.2,63.2C76.2,62.0 77.2,58.2 75.0,56.2C72.2,57.8 71.2,60.6 72.2,63.2Z" />
+    <path android:fillColor="#FFB6881F" android:pathData="M67.2,69.8C71.2,70.2 73.2,67.2 72.0,64.8C68.8,65.2 66.8,67.4 67.2,69.8Z" />
+
+    <!-- Heraldic central gold stem & crown leaf -->
+    <path android:fillColor="#FFE5C158" android:pathData="M53.0,42.8C52.8,38.4 54.4,34.8 57.2,32.8C58.2,33.6 56.6,37.8 56.0,42.6Z" />
+    <path android:pathData="M55.8,38.2C59.2,33.6 64.6,32.8 67.0,35.2C64.6,39.4 59.8,41.0 55.8,38.2Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:endX="67" android:endY="35" android:startX="56" android:startY="39" android:type="linear">
+                <item android:color="#FFB88A20" android:offset="0.0" />
+                <item android:color="#FFFFF4C2" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Embossed symmetrical heraldic gold apple crest -->
+    <path android:pathData="M54,43.0C49.6,39.8 41.4,40.8 39.2,48.4C37.0,56.0 40.4,64.8 46.6,68.2C49.8,69.8 52.2,68.8 54,67.6C55.8,68.8 58.2,69.8 61.4,68.2C67.6,64.8 71.0,56.0 68.8,48.4C66.6,40.8 58.4,39.8 54,43.0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="69"
+                android:endY="68"
+                android:startX="39"
+                android:startY="41"
+                android:type="linear">
+                <item android:color="#FFFFF4C2" android:offset="0.0" />
+                <item android:color="#FFE5C158" android:offset="0.34" />
+                <item android:color="#FFD4AF37" android:offset="0.62" />
+                <item android:color="#FF7C5A10" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Split right shaded relief half for sculptural coin look -->
+    <path android:fillColor="#30523906" android:pathData="M54,43.0C58.4,39.8 66.6,40.8 68.8,48.4C71.0,56.0 67.6,64.8 61.4,68.2C58.2,69.8 55.8,68.8 54,67.6Z" />
+    <!-- Inner engraved bevel highlight -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M43.4,48.2C45.2,44.4 49.4,43.2 52.2,44.6"
+        android:strokeWidth="1.0"
+        android:strokeAlpha="0.82"
+        android:strokeColor="#FFFFFAE0"
+        android:strokeLineCap="round" />
+
+    <!-- Fine 4-point micro-starburst glint at upper-right bezel rim -->
+    <path android:fillColor="#F5FFFBE6" android:pathData="M74.8,31.2L75.7,34.4L78.9,35.3L75.7,36.2L74.8,39.4L73.9,36.2L70.7,35.3L73.9,34.4Z" />
+</vector>

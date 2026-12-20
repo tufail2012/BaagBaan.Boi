@@ -13,6 +13,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -31,12 +33,14 @@ private val NoOpHapticFeedback = object : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
 }
 
-private val MaterialExpressiveShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp)
+val LocalAppCardCornerDp = staticCompositionLocalOf<Dp> { 24.dp }
+
+private val StandardMaterialShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 private fun getContrastingOnColor(color: Color): Color {
@@ -243,6 +247,42 @@ fun MyApplicationTheme(
         DisplayPreferences.MAX_FONT_SCALE
     )
     val hapticsEnabled = DisplayPreferences.hapticsEnabled
+    val cornerPreset = DisplayPreferences.cornerRoundnessPreset
+    val customCorner = DisplayPreferences.customCornerDp
+    val useStandardShapes = DisplayPreferences.standardMaterialShapes
+    val cardCornerDp = if (useStandardShapes) {
+        12.dp
+    } else {
+        (customCorner ?: cornerPreset.cardDp).coerceIn(
+            DisplayPreferences.MIN_CORNER_DP,
+            DisplayPreferences.MAX_CORNER_DP
+        ).dp
+    }
+    val mediumCornerDp = if (useStandardShapes) {
+        10.dp
+    } else if (customCorner != null) {
+        (customCorner * 0.72f).coerceIn(6f, 24f).dp
+    } else {
+        cornerPreset.mediumDp.dp
+    }
+    val smallCornerDp = if (useStandardShapes) {
+        8.dp
+    } else if (customCorner != null) {
+        (customCorner * 0.5f).coerceIn(4f, 18f).dp
+    } else {
+        cornerPreset.smallDp.dp
+    }
+    val dynamicShapes = if (useStandardShapes) {
+        StandardMaterialShapes
+    } else {
+        Shapes(
+            extraSmall = RoundedCornerShape((smallCornerDp * 0.6f).coerceAtLeast(4.dp)),
+            small = RoundedCornerShape(smallCornerDp),
+            medium = RoundedCornerShape(mediumCornerDp),
+            large = RoundedCornerShape(cardCornerDp),
+            extraLarge = RoundedCornerShape((cardCornerDp + 8.dp).coerceAtMost(40.dp))
+        )
+    }
 
     val boostedColorScheme = when (visibilityLevel) {
         FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) {
@@ -282,12 +322,13 @@ fun MyApplicationTheme(
     CompositionLocalProvider(
         LocalAppPalette provides localPalette,
         LocalLiquidGlassConfig provides liquidGlassConfig,
+        LocalAppCardCornerDp provides cardCornerDp,
         LocalDensity provides scaledDensity,
         LocalHapticFeedback provides (if (hapticsEnabled) currentHaptics else NoOpHapticFeedback)
     ) {
         MaterialTheme(
             colorScheme = boostedColorScheme,
-            shapes = if (isMaterialLook) MaterialExpressiveShapes else MaterialTheme.shapes,
+            shapes = dynamicShapes,
             typography = appTypography,
             content = content
         )

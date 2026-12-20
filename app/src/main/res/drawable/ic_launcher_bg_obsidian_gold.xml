@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Luxury carbon-black metallic vignette -->
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="46"
+                android:gradientRadius="72"
+                android:type="radial">
+                <item android:color="#FF1C1C22" android:offset="0.0" />
+                <item android:color="#FF111115" android:offset="0.56" />
+                <item android:color="#FF070709" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle concentric brushed metallic rings -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54m-42,0a42,42 0,1 1,84 0a42,42 0,1 1,-84 0"
+        android:strokeWidth="0.6"
+        android:strokeAlpha="0.08"
+        android:strokeColor="#FFD4AF37" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54m-35,0a35,35 0,1 1,70 0a35,35 0,1 1,-70 0"
+        android:strokeWidth="0.5"
+        android:strokeAlpha="0.10"
+        android:strokeColor="#FFFFF4C2" />
+</vector>

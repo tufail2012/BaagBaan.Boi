@@ -153,6 +153,9 @@ private fun AppIconOption.studioTitle(): String = when (this) {
     AppIconOption.MIDNIGHT -> "Midnight Leaf"
     AppIconOption.ROYAL_GOLD -> "Royal Gold"
     AppIconOption.MINIMAL_MONO -> "Minimal Mono"
+    AppIconOption.KASHMIR_BLOSSOM -> "Kashmir Blossom"
+    AppIconOption.EMERALD_PRISM -> "Emerald Prism"
+    AppIconOption.OBSIDIAN_GOLD -> "Obsidian Gold Crest"
 }
 
 private fun AppIconOption.studioSubtitle(): String = when (this) {
@@ -160,6 +163,9 @@ private fun AppIconOption.studioSubtitle(): String = when (this) {
     AppIconOption.MIDNIGHT -> "Obsidian slate with emerald glow"
     AppIconOption.ROYAL_GOLD -> "Deep forest crest with gold foil"
     AppIconOption.MINIMAL_MONO -> "Pure high-contrast monochrome"
+    AppIconOption.KASHMIR_BLOSSOM -> "3D crimson apple & veined leaves"
+    AppIconOption.EMERALD_PRISM -> "Jewel-cut emerald & gold seed core"
+    AppIconOption.OBSIDIAN_GOLD -> "Brushed gold bezel & heraldic crest"
 }
 
 /**
@@ -444,13 +450,22 @@ fun DisplayIdentitySubPage(
                                             AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_bg
                                             AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_bg
                                             AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_bg
+                                            AppIconOption.KASHMIR_BLOSSOM -> R.drawable.ic_launcher_bg_kashmir_blossom
+                                            AppIconOption.EMERALD_PRISM -> R.drawable.ic_launcher_bg_emerald_prism
+                                            AppIconOption.OBSIDIAN_GOLD -> R.drawable.ic_launcher_bg_obsidian_gold
                                         }
                                         val fgRes = when (option) {
                                             AppIconOption.CLASSIC -> R.drawable.ic_launcher_foreground
                                             AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_fg
                                             AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_fg
                                             AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_fg
+                                            AppIconOption.KASHMIR_BLOSSOM -> R.drawable.ic_launcher_fg_kashmir_blossom
+                                            AppIconOption.EMERALD_PRISM -> R.drawable.ic_launcher_fg_emerald_prism
+                                            AppIconOption.OBSIDIAN_GOLD -> R.drawable.ic_launcher_fg_obsidian_gold
                                         }
+                                        val isFlagshipIcon = option == AppIconOption.KASHMIR_BLOSSOM ||
+                                            option == AppIconOption.EMERALD_PRISM ||
+                                            option == AppIconOption.OBSIDIAN_GOLD
                                         Box(
                                             modifier = Modifier
                                                 .size(ICON_WHEEL_ITEM_SIZE)
@@ -491,10 +506,10 @@ fun DisplayIdentitySubPage(
                                                 .testTag("app_icon_tile_${option.id}"),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            val iconShape = RoundedCornerShape(20.dp)
+                                            val iconShape = RoundedCornerShape(18.dp)
                                             Box(
                                                 modifier = Modifier
-                                                    .size(72.dp)
+                                                    .size(68.dp)
                                                     .shadow(
                                                         elevation = if (isCentered) 8.dp else 2.dp,
                                                         shape = iconShape,
@@ -505,20 +520,41 @@ fun DisplayIdentitySubPage(
                                                         color = if (option == AppIconOption.CLASSIC) Color(0xFFFAFAFA) else Color.Transparent,
                                                         shape = iconShape
                                                     )
+                                                    .border(
+                                                        width = 0.85.dp,
+                                                        color = Color.White.copy(
+                                                            alpha = if (isFlagshipIcon) 0.28f else if (isDark || isAmoled) 0.16f else 0.35f
+                                                        ),
+                                                        shape = iconShape
+                                                    )
                                             ) {
                                                 if (bgRes != null) {
                                                     Image(
                                                         painter = painterResource(id = bgRes),
                                                         contentDescription = null,
                                                         contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.fillMaxSize()
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .graphicsLayer {
+                                                                if (isFlagshipIcon) {
+                                                                    scaleX = 1.25f
+                                                                    scaleY = 1.25f
+                                                                }
+                                                            }
                                                     )
                                                 }
                                                 Image(
                                                     painter = painterResource(id = fgRes),
                                                     contentDescription = "${option.studioTitle()} app icon",
                                                     contentScale = ContentScale.Fit,
-                                                    modifier = Modifier.fillMaxSize()
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .graphicsLayer {
+                                                            if (isFlagshipIcon) {
+                                                                scaleX = 1.38f
+                                                                scaleY = 1.38f
+                                                            }
+                                                        }
                                                 )
                                             }
                                             if (option.id == appliedIconId) {

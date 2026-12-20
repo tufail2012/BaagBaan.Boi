@@ -110,6 +110,9 @@ private fun AppFontFamilyOption.styleDescription(): String = when (this) {
     AppFontFamilyOption.EDITORIAL -> "Classic book-inspired serif"
     AppFontFamilyOption.SOFT_ROUND -> "Warm medium-weight clarity"
     AppFontFamilyOption.LEDGER_MONO -> "Tabular precision for figures"
+    AppFontFamilyOption.PLAYFAIR_EDITORIAL -> "High-contrast magazine serif"
+    AppFontFamilyOption.GEOMETRIC_GROTESK -> "Crisp geometric & tabular ₹"
+    AppFontFamilyOption.ORGANIC_FRAUNCES -> "Warm botanical soft-serif"
 }
 
 /**

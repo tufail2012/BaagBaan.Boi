@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.ToggleOn
@@ -197,7 +198,8 @@ private enum class AppearanceSubPage {
     LIQUID_GLASS,
     COLOR_PALETTES,
     TYPOGRAPHY,
-    DISPLAY_IDENTITY
+    DISPLAY_IDENTITY,
+    CORNER_ROUNDNESS
 }
 
 @Composable
@@ -302,6 +304,15 @@ fun ThemeColoursDialog(
                     modifier = modifier,
                 )
             }
+            AppearanceSubPage.CORNER_ROUNDNESS -> {
+                CornerRoundnessSubPage(
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    currentAccentColor = currentAccentColor,
+                    onBack = { activeSubPage = AppearanceSubPage.MAIN },
+                    modifier = modifier,
+                )
+            }
             AppearanceSubPage.MAIN -> {
                 BackHandler(onBack = onDismissRequest)
 
@@ -360,6 +371,7 @@ fun ThemeColoursDialog(
                 onOpenColorPalettes = { activeSubPage = AppearanceSubPage.COLOR_PALETTES },
                 onOpenTypography = { activeSubPage = AppearanceSubPage.TYPOGRAPHY },
                 onOpenDisplayIdentity = { activeSubPage = AppearanceSubPage.DISPLAY_IDENTITY },
+                onOpenCornerRoundness = { activeSubPage = AppearanceSubPage.CORNER_ROUNDNESS },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -520,6 +532,7 @@ fun ThemeColoursContent(
     onOpenColorPalettes: () -> Unit = {},
     onOpenTypography: () -> Unit = {},
     onOpenDisplayIdentity: () -> Unit = {},
+    onOpenCornerRoundness: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -816,6 +829,65 @@ fun ThemeColoursContent(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "Open Display & Identity",
+                    tint = secondaryTextColor.copy(alpha = 0.72f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            SettingsInsetDivider()
+
+            // Row 4: Corner Roundness
+            val cornerSubtitle = when {
+                DisplayPreferences.standardMaterialShapes -> "Standard · 12dp"
+                DisplayPreferences.customCornerDp != null -> "Custom · ${DisplayPreferences.effectiveCardCornerDp().roundToInt()}dp"
+                else -> "${DisplayPreferences.cornerRoundnessPreset.label} · ${DisplayPreferences.cornerRoundnessPreset.cardDp.roundToInt()}dp"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenCornerRoundness)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("corner_roundness_tab_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Color(0xFFFF9500).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.RoundedCorner,
+                        contentDescription = null,
+                        tint = if (isDark || isAmoled) Color(0xFFFFB340) else Color(0xFFD97706),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Corner Roundness",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = cornerSubtitle,
+                        fontSize = 12.5.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Open Corner Roundness",
                     tint = secondaryTextColor.copy(alpha = 0.72f),
                     modifier = Modifier.size(20.dp)
                 )

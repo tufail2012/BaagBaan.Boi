@@ -24,18 +24,31 @@ private fun boostWeight(base: FontWeight, level: FontVisibilityLevel): FontWeigh
 
 private fun TextStyle.applyFontAndVisibility(
     family: FontFamily,
-    visibility: FontVisibilityLevel
+    fontOption: AppFontFamilyOption,
+    visibility: FontVisibilityLevel,
+    isDisplayOrTitle: Boolean = false
 ): TextStyle {
     val baseWeight = fontWeight ?: FontWeight.Normal
+    val adjustedSpacing = when {
+        fontOption == AppFontFamilyOption.PLAYFAIR_EDITORIAL && isDisplayOrTitle -> (-0.2).sp
+        fontOption == AppFontFamilyOption.ORGANIC_FRAUNCES && isDisplayOrTitle -> (-0.15).sp
+        else -> letterSpacing
+    }
+    val featureSettings = when (fontOption) {
+        AppFontFamilyOption.GEOMETRIC_GROTESK -> "tnum"
+        else -> fontFeatureSettings
+    }
     return copy(
         fontFamily = family,
-        fontWeight = boostWeight(baseWeight, visibility)
+        fontWeight = boostWeight(baseWeight, visibility),
+        letterSpacing = adjustedSpacing,
+        fontFeatureSettings = featureSettings
     )
 }
 
 /**
- * Builds the full Material 3 Typography scale applying [fontOption]'s FontFamily
- * and [visibility]'s weight boost across all 15 typography slots.
+ * Builds the full Material 3 Typography scale applying [fontOption]'s FontFamily,
+ * tailored optical styling, and [visibility]'s weight boost across all 15 typography slots.
  */
 fun buildAppTypography(
     fontOption: AppFontFamilyOption = AppFontFamilyOption.MODERN,
@@ -44,25 +57,25 @@ fun buildAppTypography(
     val base = Typography()
     val family = fontOption.toFontFamily()
     return Typography(
-        displayLarge = base.displayLarge.applyFontAndVisibility(family, visibility),
-        displayMedium = base.displayMedium.applyFontAndVisibility(family, visibility),
-        displaySmall = base.displaySmall.applyFontAndVisibility(family, visibility),
-        headlineLarge = base.headlineLarge.applyFontAndVisibility(family, visibility),
-        headlineMedium = base.headlineMedium.applyFontAndVisibility(family, visibility),
-        headlineSmall = base.headlineSmall.applyFontAndVisibility(family, visibility),
-        titleLarge = base.titleLarge.applyFontAndVisibility(family, visibility),
-        titleMedium = base.titleMedium.applyFontAndVisibility(family, visibility),
-        titleSmall = base.titleSmall.applyFontAndVisibility(family, visibility),
+        displayLarge = base.displayLarge.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        displayMedium = base.displayMedium.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        displaySmall = base.displaySmall.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        headlineLarge = base.headlineLarge.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        headlineMedium = base.headlineMedium.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        headlineSmall = base.headlineSmall.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        titleLarge = base.titleLarge.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        titleMedium = base.titleMedium.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        titleSmall = base.titleSmall.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
         bodyLarge = base.bodyLarge.copy(
             fontSize = 16.sp,
             lineHeight = 24.sp,
             letterSpacing = 0.5.sp
-        ).applyFontAndVisibility(family, visibility),
-        bodyMedium = base.bodyMedium.applyFontAndVisibility(family, visibility),
-        bodySmall = base.bodySmall.applyFontAndVisibility(family, visibility),
-        labelLarge = base.labelLarge.applyFontAndVisibility(family, visibility),
-        labelMedium = base.labelMedium.applyFontAndVisibility(family, visibility),
-        labelSmall = base.labelSmall.applyFontAndVisibility(family, visibility)
+        ).applyFontAndVisibility(family, fontOption, visibility),
+        bodyMedium = base.bodyMedium.applyFontAndVisibility(family, fontOption, visibility),
+        bodySmall = base.bodySmall.applyFontAndVisibility(family, fontOption, visibility),
+        labelLarge = base.labelLarge.applyFontAndVisibility(family, fontOption, visibility),
+        labelMedium = base.labelMedium.applyFontAndVisibility(family, fontOption, visibility),
+        labelSmall = base.labelSmall.applyFontAndVisibility(family, fontOption, visibility)
     )
 }
 
