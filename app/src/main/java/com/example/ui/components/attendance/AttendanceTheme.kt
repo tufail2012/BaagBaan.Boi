@@ -102,13 +102,21 @@ fun Modifier.attendanceCardSurface(
     val shape = RoundedCornerShape(cornerRadius)
     val isAmoled = isAppInAmoledMode()
     val isDark = isAppInDarkMode() || isAmoled
+    val dashboardGlassOn = LiquidGlassPreference.enabled &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+        )
     return when {
         MaterialLookPreference.enabled -> this.material3SoftBlurCard(backdrop = backdrop, shape = shape)
-        !LiquidGlassPreference.enabled -> this
+        !dashboardGlassOn -> this
             .clip(shape)
             .background(if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh, shape)
             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
-        backdrop != null && isGlassSupported() -> this.recordsLiquidGlass(backdrop = backdrop, shape = shape)
+        backdrop != null && isGlassSupported() -> this.recordsLiquidGlass(
+            backdrop = backdrop,
+            shape = shape,
+            area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+        )
         else -> this.glassCardBackground(
             cornerRadius = cornerRadius,
             accentColor = accentColor,
@@ -125,6 +133,10 @@ fun Modifier.attendanceHeaderPillSurface(
 ): Modifier {
     val isAmoled = isAppInAmoledMode()
     val isDark = isAppInDarkMode() || isAmoled
+    val navGlassOn = LiquidGlassPreference.enabled &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+        )
     return when {
         MaterialLookPreference.enabled -> this.material3SoftBlurSurface(
             backdrop = backdrop,
@@ -133,11 +145,15 @@ fun Modifier.attendanceHeaderPillSurface(
             darkAlpha = 0.62f,
             lightAlpha = 0.72f
         )
-        !LiquidGlassPreference.enabled -> this
+        !navGlassOn -> this
             .clip(shape)
             .background(if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh, shape)
             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
-        backdrop != null && isGlassSupported() -> this.recordsLiquidGlass(backdrop = backdrop, shape = shape)
+        backdrop != null && isGlassSupported() -> this.recordsLiquidGlass(
+            backdrop = backdrop,
+            shape = shape,
+            area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+        )
         else -> this.glassCardBackground(
             cornerRadius = 28.dp,
             accentColor = accentColor,
@@ -159,7 +175,10 @@ fun Modifier.attendanceButtonSurface(
     val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
 
     val isAmoled = isAppInAmoledMode()
-    val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
+    val isPureFlat = !MaterialLookPreference.enabled &&
+        (!LiquidGlassPreference.enabled || !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+        ))
 
     return if (isPureFlat) {
         val flatFill = when {
@@ -351,7 +370,10 @@ fun Modifier.attendanceIconCircleSurface(
     val sized = this.size(size)
 
     val isAmoled = isAppInAmoledMode()
-    val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
+    val isPureFlat = !MaterialLookPreference.enabled &&
+        (!LiquidGlassPreference.enabled || !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+        ))
 
     return if (isPureFlat) {
         val flatFill = if (accentColor != null) {
@@ -385,7 +407,11 @@ fun Modifier.attendanceIconCircleSurface(
             )
     } else if (backdrop != null && isGlassSupported()) {
         sized
-            .recordsLiquidGlass(backdrop = backdrop, shape = CircleShape)
+            .recordsLiquidGlass(
+                backdrop = backdrop,
+                shape = CircleShape,
+                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+            )
             .then(
                 if (accentColor != null) Modifier.background(accentColor.copy(alpha = if (isDark) 0.18f else 0.12f), CircleShape)
                 else Modifier.background(

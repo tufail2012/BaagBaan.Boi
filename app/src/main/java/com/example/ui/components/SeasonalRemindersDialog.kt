@@ -110,7 +110,12 @@ fun SeasonalRemindersDialog(
     val vmAccentHex by (viewModel?.accentColorHex ?: kotlinx.coroutines.flow.MutableStateFlow(null)).collectAsState()
     val isMaterialLookSeasonal = MaterialLookPreference.enabled
     val isLiquidGlassSeasonal = LiquidGlassPreference.enabled
-    val useRealGlassSeasonal = !isMaterialLookSeasonal && isLiquidGlassSeasonal && isGlassSupported()
+    val useRealGlassSeasonal = !isMaterialLookSeasonal &&
+        isLiquidGlassSeasonal &&
+        isGlassSupported() &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+        )
     val materialSeasonalPrimary = MaterialTheme.colorScheme.primary
     val parsedPaletteColor = remember(vmAccentHex, customPaletteColor, isMaterialLookSeasonal, materialSeasonalPrimary) {
         if (isMaterialLookSeasonal) return@remember materialSeasonalPrimary
@@ -283,8 +288,12 @@ fun SeasonalRemindersDialog(
                 .then(
                     when {
                         useRealGlassSeasonal -> Modifier
-                            .liquidGlassNav(shape = headerShape, backdrop = seasonalOverlayBackdrop)
-                            .glassEdge(headerShape)
+                            .liquidGlassNav(
+                                shape = headerShape,
+                                backdrop = seasonalOverlayBackdrop,
+                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                            )
+                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                         isMaterialLookSeasonal -> Modifier.material3SoftBlurSurface(
                             backdrop = seasonalOverlayBackdrop,
                             shape = headerShape,
@@ -435,8 +444,12 @@ fun SeasonalRemindersDialog(
                 .then(
                     when {
                         useRealGlassSeasonal -> Modifier
-                            .liquidGlassNav(shape = addFabShape, backdrop = seasonalOverlayBackdrop)
-                            .glassEdge(addFabShape)
+                            .liquidGlassNav(
+                                shape = addFabShape,
+                                backdrop = seasonalOverlayBackdrop,
+                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                            )
+                            .glassEdge(addFabShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                         isMaterialLookSeasonal -> Modifier.material3SoftBlurSurface(
                             backdrop = seasonalOverlayBackdrop,
                             shape = addFabShape,

@@ -43,10 +43,11 @@ import dev.chrisbanes.haze.hazeEffect
 fun Modifier.recordsLiquidGlass(
     backdrop: Backdrop?,
     shape: Shape,
-    customSurfaceTint: Color? = null
+    customSurfaceTint: Color? = null,
+    area: com.example.ui.theme.LiquidGlassArea = com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
 ): Modifier {
     val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(percent = 50)
-    return this.liquidGlassNav(shape = cornerShape, backdrop = backdrop)
+    return this.liquidGlassNav(shape = cornerShape, backdrop = backdrop, area = area)
 }
 
 /**
@@ -63,9 +64,12 @@ fun Modifier.recordsDropdownLiquidGlass(
     hazeState: HazeState? = null,
     shape: Shape = RoundedCornerShape(20.dp)
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled || !com.example.ui.theme.LiquidGlassPreference.enabled) {
+    if (com.example.ui.theme.MaterialLookPreference.enabled ||
+        !com.example.ui.theme.LiquidGlassPreference.enabled ||
+        !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS)
+    ) {
         val solidBg = if (isAppInAmoledMode()) {
-            Color(0xFF16161A)
+            Color(0xFF141416)
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         }
@@ -216,7 +220,10 @@ fun Modifier.dropdownLiquidGlass(
     shape: CornerBasedShape = RoundedCornerShape(16.dp)
 ): Modifier {
     val popupBackdrop = LocalDropdownGlassBackdrop.current
-    return if (DROPDOWN_REAL_GLASS_ENABLED && popupBackdrop != null && isGlassSupported()) {
+    val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+    )
+    return if (DROPDOWN_REAL_GLASS_ENABLED && popupBackdrop != null && isGlassSupported() && menusGlassEnabled) {
         this.profileMenuLiquidGlass(backdrop = popupBackdrop, hazeState = hazeState, shape = shape)
     } else {
         this.recordsDropdownLiquidGlass(hazeState = hazeState, shape = shape)

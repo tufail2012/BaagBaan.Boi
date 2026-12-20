@@ -65,14 +65,21 @@ private fun Modifier.inventoryGlass(cornerRadius: Dp, accentColor: Color, isDark
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || isAmoled
     val isMaterialLook = MaterialLookPreference.enabled
-    val isLiquidGlass = LiquidGlassPreference.enabled
+    val isLiquidGlass = LiquidGlassPreference.enabled &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+        )
     val shape = RoundedCornerShape(cornerRadius)
     return when {
         isMaterialLook -> this.material3SoftBlurCard(backdrop = backdrop, shape = shape)
         isLiquidGlass && backdrop != null && isGlassSupported() -> this
             .clip(shape)
-            .liquidGlassNav(shape = shape, backdrop = backdrop)
-            .glassEdge(shape)
+            .liquidGlassNav(
+                shape = shape,
+                backdrop = backdrop,
+                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+            )
+            .glassEdge(shape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
         isLiquidGlass -> this.glassCardBackground(
             cornerRadius = cornerRadius,
             accentColor = accentColor,
@@ -112,7 +119,12 @@ fun InventoryManagementDialog(
 
     val isMaterialLookInv = MaterialLookPreference.enabled
     val isLiquidGlassInv = LiquidGlassPreference.enabled
-    val useRealGlassInv = !isMaterialLookInv && isLiquidGlassInv && isGlassSupported()
+    val useRealGlassInv = !isMaterialLookInv &&
+        isLiquidGlassInv &&
+        isGlassSupported() &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+        )
     val materialInvPrimary = MaterialTheme.colorScheme.primary
     val parsedPaletteColor = remember(effectiveColorHex, isMaterialLookInv, materialInvPrimary) {
         if (isMaterialLookInv) {
@@ -746,8 +758,12 @@ fun InventoryManagementDialog(
                             lightAlpha = 0.72f
                         )
                         useRealGlassInv -> Modifier
-                            .liquidGlassNav(shape = headerShape, backdrop = inventoryHeaderBackdrop)
-                            .glassEdge(headerShape)
+                            .liquidGlassNav(
+                                shape = headerShape,
+                                backdrop = inventoryHeaderBackdrop,
+                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                            )
+                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                         else -> Modifier
                             .background(color = fallbackCardColor, shape = headerShape)
                             .border(width = 0.75.dp, color = fallbackBorderColor, shape = headerShape)

@@ -249,7 +249,11 @@ fun Modifier.bookingDetailLiquidGlass(
         )
     }
 
-    if (isLiquidGlass && backdrop != null && isGlassSupported()) {
+    val isRecordsGlassOn = isLiquidGlass &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
+        )
+    if (isRecordsGlassOn && backdrop != null && isGlassSupported()) {
         val rimBrush = Brush.verticalGradient(
             colors = listOf(
                 Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.55f),
@@ -266,7 +270,11 @@ fun Modifier.bookingDetailLiquidGlass(
         }
         return this
             .clip(shape)
-            .liquidGlassNav(shape = cornerShape, backdrop = backdrop)
+            .liquidGlassNav(
+                shape = cornerShape,
+                backdrop = backdrop,
+                area = com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
+            )
             .background(glassVeil, shape)
             .border(0.8.dp, rimBrush, shape)
     }
@@ -382,7 +390,12 @@ fun BookingRecordDetailDialog(
     )
 
     val isMaterialLookDialog = com.example.ui.theme.MaterialLookPreference.enabled
-    val useRealGlassHeader = !isMaterialLookDialog && com.example.ui.theme.LiquidGlassPreference.enabled && isGlassSupported()
+    val useRealGlassHeader = !isMaterialLookDialog &&
+        com.example.ui.theme.LiquidGlassPreference.enabled &&
+        isGlassSupported() &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
+        )
     val sheetColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val detailAmbientPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
         remember(sheetColor) {
@@ -1477,9 +1490,10 @@ fun BookingRecordDetailDialog(
                                         useRealGlassHeader -> Modifier
                                             .liquidGlassNav(
                                                 shape = headerShape,
-                                                backdrop = detailPopupKyantBackdrop
+                                                backdrop = detailPopupKyantBackdrop,
+                                                area = com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
                                             )
-                                            .glassEdge(headerShape)
+                                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS)
                                         else -> Modifier
                                             .background(
                                                 color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1902,9 +1916,30 @@ fun BookingRecordDetailDialog(
                                     darkAlpha = 0.72f,
                                     lightAlpha = 0.80f
                                 )
-                                receiptGlassEnabled -> Modifier
-                                    .liquidGlassNav(shape = popupShape, backdrop = detailPopupKyantBackdrop)
-                                    .glassEdge(popupShape)
+                                receiptGlassEnabled &&
+                                    com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                                        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                                    ) -> Modifier
+                                    .liquidGlassNav(
+                                        shape = popupShape,
+                                        backdrop = detailPopupKyantBackdrop,
+                                        isMenu = true,
+                                        area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                                    )
+                                    .glassEdge(popupShape, com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS)
+                                com.example.ui.theme.LiquidGlassPreference.enabled &&
+                                    !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                                        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                                    ) -> Modifier
+                                    .background(
+                                        color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        shape = popupShape
+                                    )
+                                    .border(
+                                        0.75.dp,
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                        popupShape
+                                    )
                                 else -> Modifier
                                     .hazeEffect(
                                         state = detailHazeState,

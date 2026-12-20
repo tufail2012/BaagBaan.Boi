@@ -16,8 +16,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -72,9 +74,13 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -270,10 +276,17 @@ fun ThemeColoursDialog(
                 .clip(headerShape)
                 .then(
                     when {
-                        LiquidGlassPreference.enabled -> {
+                        LiquidGlassPreference.enabled &&
+                            com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                                com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+                            ) -> {
                             Modifier
-                                .liquidGlassNav(shape = headerShape, backdrop = headerBackdrop)
-                                .glassEdge(headerShape)
+                                .liquidGlassNav(
+                                    shape = headerShape,
+                                    backdrop = headerBackdrop,
+                                    area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+                                )
+                                .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER)
                         }
                         MaterialLookPreference.enabled -> {
                             Modifier.material3SoftBlurSurface(
@@ -387,10 +400,18 @@ fun ThemeColoursDialog(
             val modalShape = RoundedCornerShape(28.dp)
             val glassSupported = isGlassSupported()
             val modalSurfaceModifier = when {
-                LiquidGlassPreference.enabled -> {
+                LiquidGlassPreference.enabled &&
+                    com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                    ) -> {
                     Modifier
                         .clip(modalShape)
-                        .liquidGlassNav(shape = modalShape, backdrop = headerBackdrop, isMenu = true)
+                        .liquidGlassNav(
+                            shape = modalShape,
+                            backdrop = headerBackdrop,
+                            isMenu = true,
+                            area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                        )
                         .background(
                             color = if (isDark) {
                                 Color(0xFF0E1016).copy(alpha = if (glassSupported) 0.72f else 0.94f)
@@ -399,7 +420,7 @@ fun ThemeColoursDialog(
                             },
                             shape = modalShape
                         )
-                        .glassEdge(modalShape)
+                        .glassEdge(modalShape, com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS)
                 }
                 MaterialLookPreference.enabled -> {
                     Modifier
@@ -749,6 +770,223 @@ fun ThemeColoursContent(
                 onClick = onOpenLiquidGlassSettings,
                 testTag = "liquid_glass_settings_row"
             )
+        }
+
+        // ============================================================
+        // 2B. LIQUID GLASS AREA CONTROL (Visible when Liquid Glass is ON)
+        // ============================================================
+        AnimatedVisibility(
+            visible = isLiquidGlass,
+            enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(180)),
+            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(animationSpec = tween(140))
+        ) {
+            val scopePrefs = com.example.ui.theme.LiquidGlassScopePreferences
+            val isAllOnPreset = scopePrefs.navAndHeaderEnabled &&
+                scopePrefs.recordsCardsEnabled &&
+                scopePrefs.dashboardAndToolsEnabled &&
+                scopePrefs.menusAndDialogsEnabled &&
+                scopePrefs.controlsAndSlidersEnabled &&
+                scopePrefs.newEntryFormsEnabled
+            val isNavOnlyPreset = scopePrefs.navAndHeaderEnabled &&
+                !scopePrefs.recordsCardsEnabled &&
+                !scopePrefs.dashboardAndToolsEnabled &&
+                !scopePrefs.menusAndDialogsEnabled &&
+                !scopePrefs.controlsAndSlidersEnabled &&
+                !scopePrefs.newEntryFormsEnabled
+            val isBalancedPreset = scopePrefs.navAndHeaderEnabled &&
+                scopePrefs.recordsCardsEnabled &&
+                scopePrefs.dashboardAndToolsEnabled &&
+                scopePrefs.menusAndDialogsEnabled &&
+                scopePrefs.controlsAndSlidersEnabled &&
+                !scopePrefs.newEntryFormsEnabled
+
+            SettingsInsetGroup(
+                title = "Liquid Glass Control",
+                isAmoled = isAmoled,
+                isDark = isDark
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val presets = listOf(
+                        Triple("All On", isAllOnPreset, "lg_scope_preset_all"),
+                        Triple("Nav Only", isNavOnlyPreset, "lg_scope_preset_nav"),
+                        Triple("Balanced", isBalancedPreset, "lg_scope_preset_balanced")
+                    )
+                    presets.forEach { (label, active, tag) ->
+                        val chipShape = RoundedCornerShape(percent = 50)
+                        val chipBg by animateColorAsState(
+                            targetValue = if (active) {
+                                currentAccentColor.copy(alpha = if (isDark) 0.24f else 0.14f)
+                            } else if (isAmoled) {
+                                Color(0xFF1C1C21)
+                            } else if (isDark) {
+                                Color.White.copy(alpha = 0.06f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
+                            },
+                            animationSpec = tween(160),
+                            label = "ScopePresetBg"
+                        )
+                        val chipBorder = if (active) {
+                            currentAccentColor.copy(alpha = if (isDark) 0.65f else 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.50f)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .height(38.dp)
+                                .clip(chipShape)
+                                .background(chipBg, chipShape)
+                                .border(width = if (active) 1.dp else 0.75.dp, color = chipBorder, shape = chipShape)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    when (tag) {
+                                        "lg_scope_preset_all" -> scopePrefs.enableAll(context)
+                                        "lg_scope_preset_nav" -> scopePrefs.enableNavOnly(context)
+                                        else -> scopePrefs.resetDefaults(context)
+                                    }
+                                }
+                                .testTag(tag),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (active) currentAccentColor else primaryTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                SettingsInsetDivider()
+
+                SettingsInsetRow(
+                    icon = Icons.Default.ViewAgenda,
+                    tileColor = Color(0xFF0A84FF),
+                    title = "Header & Bottom Bar",
+                    subtitle = "Top pill headers, tabs & bottom nav",
+                    trailingContent = {
+                        GlassRefractToggle(
+                            checked = scopePrefs.navAndHeaderEnabled,
+                            onCheckedChange = { scopePrefs.setNavAndHeaderEnabled(context, it) },
+                            description = "Header & Bottom Bar Liquid Glass",
+                            activeColor = currentAccentColor,
+                            backdrop = backdrop,
+                            modifier = Modifier.testTag("lg_scope_toggle_nav_header")
+                        )
+                    },
+                    onClick = { scopePrefs.setNavAndHeaderEnabled(context, !scopePrefs.navAndHeaderEnabled) }
+                )
+
+                SettingsInsetDivider()
+
+                SettingsInsetRow(
+                    icon = Icons.Default.Layers,
+                    tileColor = Color(0xFF5E5CE6),
+                    title = "Records & Details",
+                    subtitle = "Booking cards, filters & detail screens",
+                    trailingContent = {
+                        GlassRefractToggle(
+                            checked = scopePrefs.recordsCardsEnabled,
+                            onCheckedChange = { scopePrefs.setRecordsCardsEnabled(context, it) },
+                            description = "Records & Details Liquid Glass",
+                            activeColor = currentAccentColor,
+                            backdrop = backdrop,
+                            modifier = Modifier.testTag("lg_scope_toggle_records")
+                        )
+                    },
+                    onClick = { scopePrefs.setRecordsCardsEnabled(context, !scopePrefs.recordsCardsEnabled) }
+                )
+
+                SettingsInsetDivider()
+
+                SettingsInsetRow(
+                    icon = Icons.Default.Dashboard,
+                    tileColor = Color(0xFF30D158),
+                    title = "Dashboard & Tools",
+                    subtitle = "Dashboard, Attendance, Contacts & Inventory",
+                    trailingContent = {
+                        GlassRefractToggle(
+                            checked = scopePrefs.dashboardAndToolsEnabled,
+                            onCheckedChange = { scopePrefs.setDashboardAndToolsEnabled(context, it) },
+                            description = "Dashboard & Tools Liquid Glass",
+                            activeColor = currentAccentColor,
+                            backdrop = backdrop,
+                            modifier = Modifier.testTag("lg_scope_toggle_dashboard")
+                        )
+                    },
+                    onClick = { scopePrefs.setDashboardAndToolsEnabled(context, !scopePrefs.dashboardAndToolsEnabled) }
+                )
+
+                SettingsInsetDivider()
+
+                SettingsInsetRow(
+                    icon = Icons.Default.Widgets,
+                    tileColor = Color(0xFFFF9F0A),
+                    title = "Popups & Menus",
+                    subtitle = "Dropdowns, dialogs & receipt previews",
+                    trailingContent = {
+                        GlassRefractToggle(
+                            checked = scopePrefs.menusAndDialogsEnabled,
+                            onCheckedChange = { scopePrefs.setMenusAndDialogsEnabled(context, it) },
+                            description = "Popups & Menus Liquid Glass",
+                            activeColor = currentAccentColor,
+                            backdrop = backdrop,
+                            modifier = Modifier.testTag("lg_scope_toggle_menus")
+                        )
+                    },
+                    onClick = { scopePrefs.setMenusAndDialogsEnabled(context, !scopePrefs.menusAndDialogsEnabled) }
+                )
+
+                SettingsInsetDivider()
+
+                SettingsInsetRow(
+                    icon = Icons.Default.ToggleOn,
+                    tileColor = Color(0xFFBF5AF2),
+                    title = "Switches & Sliders",
+                    subtitle = "Refractive glass thumbs on toggles & sliders",
+                    trailingContent = {
+                        GlassRefractToggle(
+                            checked = scopePrefs.controlsAndSlidersEnabled,
+                            onCheckedChange = { scopePrefs.setControlsAndSlidersEnabled(context, it) },
+                            description = "Switches & Sliders Liquid Glass",
+                            activeColor = currentAccentColor,
+                            backdrop = backdrop,
+                            modifier = Modifier.testTag("lg_scope_toggle_controls")
+                        )
+                    },
+                    onClick = { scopePrefs.setControlsAndSlidersEnabled(context, !scopePrefs.controlsAndSlidersEnabled) }
+                )
+
+                SettingsInsetDivider()
+
+                SettingsInsetRow(
+                    icon = Icons.Default.EditNote,
+                    tileColor = Color(0xFFFF375F),
+                    title = "New Entry Forms",
+                    subtitle = "Apply glass cards to New Entry across 6 tabs",
+                    trailingContent = {
+                        GlassRefractToggle(
+                            checked = scopePrefs.newEntryFormsEnabled,
+                            onCheckedChange = { scopePrefs.setNewEntryFormsEnabled(context, it) },
+                            description = "New Entry Forms Liquid Glass",
+                            activeColor = currentAccentColor,
+                            backdrop = backdrop,
+                            modifier = Modifier.testTag("lg_scope_toggle_new_entry")
+                        )
+                    },
+                    onClick = { scopePrefs.setNewEntryFormsEnabled(context, !scopePrefs.newEntryFormsEnabled) }
+                )
+            }
         }
 
         // ============================================================

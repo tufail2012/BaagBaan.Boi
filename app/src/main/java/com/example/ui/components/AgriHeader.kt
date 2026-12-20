@@ -420,7 +420,11 @@ fun AgriHeader(
                                     )
                                     .border(0.75.dp, headerBorderColor, headerPillShape)
                             }
-                        } else if (!LiquidGlassPreference.enabled) {
+                        } else if (!LiquidGlassPreference.enabled ||
+                            !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                                com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+                            )
+                        ) {
                             val flatHeaderShape = RoundedCornerShape(percent = 50)
                             val flatHeaderBg = if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
                             Modifier
@@ -1259,7 +1263,12 @@ fun Modifier.frostedLiquidGlassMenuItem(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     shape: Shape = RoundedCornerShape(14.dp)
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) {
+    if (com.example.ui.theme.MaterialLookPreference.enabled ||
+        !LiquidGlassPreference.enabled ||
+        !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+        )
+    ) {
         return this.clip(shape)
     }
     val hazeStyle = if (hazeState != null) {
@@ -1389,10 +1398,15 @@ fun Modifier.profileMenuLiquidGlass(
         )
     )
 
-    if (!LiquidGlassPreference.enabled || !isGlassSupported()) {
+    if (!LiquidGlassPreference.enabled ||
+        !isGlassSupported() ||
+        !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+        )
+    ) {
         val solidColor = when {
             com.example.ui.theme.MaterialLookPreference.enabled -> MaterialTheme.colorScheme.surfaceContainerHigh
-            isAppInAmoledMode() -> Color(0xFF16161A)
+            isAppInAmoledMode() -> Color(0xFF141416)
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         }
         return this

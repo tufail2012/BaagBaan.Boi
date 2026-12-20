@@ -49,6 +49,7 @@ class MainActivity : FragmentActivity() {
 
         appLockManager = AppLockManager.getInstance(applicationContext)
         com.example.ui.theme.LiquidGlassPreference.init(applicationContext)
+        com.example.ui.theme.LiquidGlassScopePreferences.init(applicationContext)
         com.example.ui.theme.MaterialLookPreference.init(applicationContext)
         com.example.ui.theme.LiquidGlassSettings.init(applicationContext)
         com.example.ui.theme.IconPresetSettings.init(applicationContext)

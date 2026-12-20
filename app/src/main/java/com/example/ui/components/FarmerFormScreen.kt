@@ -972,6 +972,13 @@ fun FarmerFormScreen(
         }
 
         val matteCanvasBg = matteStudioCanvasColor(isDark = isDark, isAmoled = isAmoled)
+        val newEntryGlassEnabled = isNewEntryLiquidGlassEnabled()
+        val newEntryAmbientBackdrop = rememberLayerBackdrop(
+            onDraw = {
+                drawRect(matteCanvasBg)
+                drawContent()
+            }
+        )
         val newEntryPageBackdrop = rememberLayerBackdrop(
             onDraw = {
                 drawRect(matteCanvasBg)
@@ -1001,8 +1008,44 @@ fun FarmerFormScreen(
                     .background(matteCanvasBg)
                     .layerBackdrop(newEntryPageBackdrop)
             ) {
+                if (newEntryGlassEnabled) {
+                    val secondaryTint = com.example.ui.theme.LocalAppPalette.current.getSecondary(isDark = isDark, isAmoled = isAmoled)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(newEntryAmbientBackdrop)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        formAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f),
+                                        secondaryTint.copy(alpha = if (isDark || isAmoled) 0.12f else 0.08f),
+                                        matteCanvasBg
+                                    )
+                                )
+                            )
+                    ) {
+                        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(
+                                color = formAccent.copy(alpha = if (isDark || isAmoled) 0.26f else 0.18f),
+                                radius = size.minDimension * 0.48f,
+                                center = Offset(size.width * 0.18f, size.height * 0.16f)
+                            )
+                            drawCircle(
+                                color = secondaryTint.copy(alpha = if (isDark || isAmoled) 0.22f else 0.15f),
+                                radius = size.minDimension * 0.44f,
+                                center = Offset(size.width * 0.86f, size.height * 0.48f)
+                            )
+                            drawCircle(
+                                color = formAccent.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f),
+                                radius = size.minDimension * 0.40f,
+                                center = Offset(size.width * 0.30f, size.height * 0.84f)
+                            )
+                        }
+                    }
+                }
             CompositionLocalProvider(
                 LocalMatteStudioForm provides true,
+                LocalNewEntryGlassBackdrop provides (if (newEntryGlassEnabled) newEntryAmbientBackdrop else null),
                 LocalFieldGlassSpec provides matteFieldSpec
             ) {
             LazyColumn(

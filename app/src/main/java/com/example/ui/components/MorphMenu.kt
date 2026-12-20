@@ -469,7 +469,10 @@ private fun MorphPanel(
     val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
     val backdrop = explicitBackdrop ?: LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
     val effectiveHazeState = popupHazeState ?: LocalAppGlassHazeState.current
-    val glassAllowed = if (requireChatGlass) glassConfig.chatGlassEnabled else true
+    val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+    )
+    val glassAllowed = (if (requireChatGlass) glassConfig.chatGlassEnabled else true) && menusGlassEnabled
     val glassOn = useGlassBackdrop && isGlassSupported() && glassAllowed && backdrop != null
     val surfaceModifier = when {
         panelModifier != Modifier -> panelModifier
@@ -485,10 +488,13 @@ private fun MorphPanel(
             backdrop = backdrop,
             isMenu = true,
         )
-        !LiquidGlassPreference.enabled || !isGlassSupported() -> Modifier
-            .clip(panelShape)
-            .background(MaterialTheme.colorScheme.surface, panelShape)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, panelShape)
+        !LiquidGlassPreference.enabled || !isGlassSupported() || !menusGlassEnabled -> {
+            val solidMenuBg = if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+            Modifier
+                .clip(panelShape)
+                .background(solidMenuBg, panelShape)
+                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), panelShape)
+        }
         effectiveHazeState != null ->
             Modifier.profileMenuLiquidGlass(hazeState = effectiveHazeState, shape = panelShape)
         else -> Modifier

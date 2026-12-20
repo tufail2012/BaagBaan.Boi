@@ -524,7 +524,18 @@ fun ContactDirectoryDialog(
     val isDarkOrAmoled = isDark || contactsIsAmoled
     val isMaterialLookContacts = MaterialLookPreference.enabled
     val isLiquidGlassContacts = LiquidGlassPreference.enabled
-    val useRealGlassContacts = !isMaterialLookContacts && isLiquidGlassContacts && isGlassSupported()
+    val useRealGlassContacts = !isMaterialLookContacts &&
+        isLiquidGlassContacts &&
+        isGlassSupported() &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+        )
+    val useRealGlassContactsMenu = !isMaterialLookContacts &&
+        isLiquidGlassContacts &&
+        isGlassSupported() &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+        )
     val contactAccent = if (isMaterialLookContacts) MaterialTheme.colorScheme.primary else getSectionAccentColor("Contact Directory", customPaletteColor = customPaletteColor)
     val materialContactsBg = if (contactsIsAmoled) Color.Black else MaterialTheme.colorScheme.background
     val contactsBgBrush = remember(isDark, contactsIsAmoled, contactAccent, isMaterialLookContacts, materialContactsBg) {
@@ -643,8 +654,12 @@ fun ContactDirectoryDialog(
                                                 lightAlpha = 0.70f
                                             )
                                             useRealGlassContacts -> Modifier
-                                                .recordsLiquidGlass(backdrop = contactsBackdrop, shape = searchShape)
-                                                .glassEdge(searchShape)
+                                                .recordsLiquidGlass(
+                                                    backdrop = contactsBackdrop,
+                                                    shape = searchShape,
+                                                    area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                                )
+                                                .glassEdge(searchShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                                             else -> Modifier
                                                 .background(color = fallbackCardColor, shape = searchShape)
                                                 .border(width = 0.75.dp, color = fallbackBorderColor, shape = searchShape)
@@ -734,8 +749,12 @@ fun ContactDirectoryDialog(
                                                     shape = contactCardShape
                                                 )
                                                 useRealGlassContacts -> Modifier
-                                                    .liquidGlassNav(shape = contactCardShape, backdrop = contactsBackdrop)
-                                                    .glassEdge(contactCardShape)
+                                                    .liquidGlassNav(
+                                                        shape = contactCardShape,
+                                                        backdrop = contactsBackdrop,
+                                                        area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                                    )
+                                                    .glassEdge(contactCardShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                                                 else -> Modifier
                                                     .background(
                                                         color = fallbackCardColor,
@@ -911,8 +930,12 @@ fun ContactDirectoryDialog(
                             lightAlpha = 0.72f
                         )
                         useRealGlassContacts -> Modifier
-                            .liquidGlassNav(shape = headerShape, backdrop = contactsOverlayBackdrop)
-                            .glassEdge(headerShape)
+                            .liquidGlassNav(
+                                shape = headerShape,
+                                backdrop = contactsOverlayBackdrop,
+                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                            )
+                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                         else -> Modifier
                             .background(color = fallbackCardColor, shape = headerShape)
                             .border(width = 0.75.dp, color = fallbackBorderColor, shape = headerShape)
@@ -1022,8 +1045,12 @@ fun ContactDirectoryDialog(
                             lightAlpha = 0.78f
                         )
                         useRealGlassContacts -> Modifier
-                            .liquidGlassNav(shape = fabShape, backdrop = contactsOverlayBackdrop)
-                            .glassEdge(fabShape)
+                            .liquidGlassNav(
+                                shape = fabShape,
+                                backdrop = contactsOverlayBackdrop,
+                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                            )
+                            .glassEdge(fabShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                         else -> Modifier
                             .background(
                                 color = if (contactsIsAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1151,13 +1178,18 @@ fun ContactDirectoryDialog(
                                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                                             shape = deleteModalShape
                                         )
-                                    useRealGlassContacts -> Modifier
-                                        .liquidGlassNav(shape = deleteModalShape, backdrop = contactsOverlayBackdrop)
+                                    useRealGlassContactsMenu -> Modifier
+                                        .liquidGlassNav(
+                                            shape = deleteModalShape,
+                                            backdrop = contactsOverlayBackdrop,
+                                            isMenu = true,
+                                            area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                                        )
                                         .background(
                                             color = if (isDarkOrAmoled) Color(0xFF0F172A).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.55f),
                                             shape = deleteModalShape
                                         )
-                                        .glassEdge(deleteModalShape)
+                                        .glassEdge(deleteModalShape, com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS)
                                     else -> Modifier
                                         .background(
                                             color = if (contactsIsAmoled) Color(0xFF141418) else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1353,7 +1385,12 @@ fun ContactDetailsDialog(
     val isDarkOrAmoled = isDark || isAmoled
     val isMaterialLook = MaterialLookPreference.enabled
     val isLiquidGlass = LiquidGlassPreference.enabled
-    val useRealGlass = !isMaterialLook && isLiquidGlass && isGlassSupported()
+    val useRealGlass = !isMaterialLook &&
+        isLiquidGlass &&
+        isGlassSupported() &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+        )
     val detailAccent = if (isMaterialLook) MaterialTheme.colorScheme.primary else getSectionAccentColor("Contact Directory")
     val detailBgBrush = remember(isDark, isAmoled, detailAccent, isMaterialLook) {
         if (isMaterialLook) {
@@ -1393,8 +1430,12 @@ fun ContactDetailsDialog(
                         shape = shape
                     )
                     useRealGlass -> Modifier
-                        .liquidGlassNav(shape = shape, backdrop = detailAmbientBackdrop)
-                        .glassEdge(shape)
+                        .liquidGlassNav(
+                            shape = shape,
+                            backdrop = detailAmbientBackdrop,
+                            area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                        )
+                        .glassEdge(shape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                     else -> Modifier
                         .background(
                             color = detailFallbackCardColor,
@@ -1893,8 +1934,12 @@ fun ContactDetailsDialog(
                                 lightAlpha = 0.72f
                             )
                             useRealGlass -> Modifier
-                                .liquidGlassNav(shape = detailHeaderShape, backdrop = detailOverlayBackdrop)
-                                .glassEdge(detailHeaderShape)
+                                .liquidGlassNav(
+                                    shape = detailHeaderShape,
+                                    backdrop = detailOverlayBackdrop,
+                                    area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                )
+                                .glassEdge(detailHeaderShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
                             else -> Modifier
                                 .background(color = detailFallbackCardColor, shape = detailHeaderShape)
                                 .border(width = 0.75.dp, color = detailFallbackBorderColor, shape = detailHeaderShape)
@@ -1968,7 +2013,13 @@ fun ManualAddContactModal(
 
     val isMaterialLook = MaterialLookPreference.enabled
     val isLiquidGlass = LiquidGlassPreference.enabled
-    val useRealGlass = !isMaterialLook && isLiquidGlass && isGlassSupported() && backdrop != null
+    val useRealGlass = !isMaterialLook &&
+        isLiquidGlass &&
+        isGlassSupported() &&
+        backdrop != null &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+        )
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || isAmoled
@@ -2023,12 +2074,17 @@ fun ManualAddContactModal(
                             shape = modalShape
                         )
                     useRealGlass -> Modifier
-                        .liquidGlassNav(shape = modalShape, backdrop = backdrop)
+                        .liquidGlassNav(
+                            shape = modalShape,
+                            backdrop = backdrop,
+                            isMenu = true,
+                            area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                        )
                         .background(
                             color = if (isDarkOrAmoled) Color(0xFF0F172A).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.55f),
                             shape = modalShape
                         )
-                        .glassEdge(modalShape)
+                        .glassEdge(modalShape, com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS)
                     else -> Modifier
                         .background(
                             color = if (isAmoled) Color(0xFF141418) else MaterialTheme.colorScheme.surfaceContainerHigh,

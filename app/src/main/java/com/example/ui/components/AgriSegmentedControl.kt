@@ -142,7 +142,10 @@ fun LiquidGlassSegmentedSwitcher(
         SolidColor(Color(0xFF000000).copy(alpha = 0.08f))
     }
 
-    val isPureFlat = !isMaterialLook && !com.example.ui.theme.LiquidGlassPreference.enabled
+    val isPureFlat = !isMaterialLook && (!com.example.ui.theme.LiquidGlassPreference.enabled ||
+        !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+        ))
     val activeTextColor = if (isMaterialLook || isPureFlat) MaterialTheme.colorScheme.onSecondaryContainer else accentColor
     val inactiveTextColor = if (isMaterialLook || isPureFlat) {
         MaterialTheme.colorScheme.onSurfaceVariant

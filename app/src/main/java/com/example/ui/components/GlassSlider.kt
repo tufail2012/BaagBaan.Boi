@@ -83,7 +83,9 @@ fun GlassSlider(
         reduceMotion = reduceMotion,
     )
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
-    val glassSupported = isGlassSupported()
+    val glassSupported = isGlassSupported() && com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+        com.example.ui.theme.LiquidGlassArea.CONTROLS_AND_SLIDERS
+    )
     val trackBackdrop = rememberLayerBackdrop()
     val vendoredBackdrop = remember(backdrop) { backdrop?.asVendoredBackdrop() }
 

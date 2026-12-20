@@ -18,7 +18,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.backdrop.Backdrop as NavBackdrop
+import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
@@ -29,6 +31,17 @@ fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
 
 fun Modifier.glassEdge(shape: CornerBasedShape): Modifier =
     if (MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) this else border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+
+@Composable
+fun Modifier.glassEdge(
+    shape: CornerBasedShape,
+    area: LiquidGlassArea
+): Modifier =
+    if (MaterialLookPreference.enabled || !LiquidGlassPreference.enabled || !LiquidGlassScopePreferences.isEnabled(area)) {
+        this
+    } else {
+        border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    }
 
 internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR: Brush = Brush.verticalGradient(
@@ -93,17 +106,19 @@ internal fun Backdrop.asVendoredBackdrop(): NavBackdrop {
 
 /**
  * True liquid glass surface sampling [backdrop], reading all parameters from
- * [LocalLiquidGlassConfig]. Returns the receiver unchanged if [backdrop] is null
- * or the device doesn't support glass.
+ * [LocalLiquidGlassConfig]. Returns a solid opaque flat surface if Pure Flat
+ * is active or if the specified [area] has Liquid Glass disabled.
  */
 @Composable
 fun Modifier.liquidGlassNav(
     shape: CornerBasedShape,
     backdrop: Backdrop?,
-    isMenu: Boolean = false
+    isMenu: Boolean = false,
+    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER
 ): Modifier {
     val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
-    if (isPureFlat) {
+    val areaDisabled = LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && !LiquidGlassScopePreferences.isEnabled(area)
+    if (isPureFlat || areaDisabled) {
         val flatBg = if (isAppInAmoledMode()) {
             if (isMenu) Color(0xFF1A1A1E) else Color(0xFF141416)
         } else {
@@ -120,6 +135,7 @@ fun Modifier.liquidGlassNav(
     return this.navLiquidGlass(
         shape = shape,
         backdrop = vendoredBackdrop,
-        isMenu = isMenu
+        isMenu = isMenu,
+        area = area
     )
 }

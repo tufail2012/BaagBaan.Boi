@@ -8,11 +8,14 @@ package com.example.ui.components
 import android.os.Build
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.backdrop.Backdrop
@@ -25,7 +28,11 @@ import com.example.ui.components.backdrop.highlight.Highlight
 import com.example.ui.components.backdrop.highlight.HighlightStyle
 import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.MaterialLookPreference
 
 /**
  * Where a [navLiquidGlass] surface composed under it also records the glass it
@@ -47,8 +54,21 @@ internal val NavGlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 32
 fun Modifier.navLiquidGlass(
     shape: CornerBasedShape,
     backdrop: Backdrop,
-    isMenu: Boolean = false
+    isMenu: Boolean = false,
+    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER
 ): Modifier {
+    if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && !LiquidGlassScopePreferences.isEnabled(area)) {
+        val flatBg = if (isAppInAmoledMode()) {
+            if (isMenu) Color(0xFF1A1A1E) else Color(0xFF141416)
+        } else {
+            if (isMenu) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+        val flatBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        return this
+            .clip(shape)
+            .background(flatBg, shape)
+            .border(0.75.dp, flatBorder, shape)
+    }
     val config = LocalLiquidGlassConfig.current
     val surfaceColor = config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 1f))
 

@@ -201,7 +201,10 @@ fun MorphAlertDialog(
     val backdrop = LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
     val effectiveHazeState: HazeState? = LocalAppGlassHazeState.current
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: RoundedCornerShape(28.dp)
-    val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled
+    val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+    )
+    val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && menusGlassEnabled
     val glassOn = glassEnabled && backdrop != null
 
     val surfaceOpacity = glassConfig.surfaceOpacity.coerceIn(0f, 1f)
@@ -218,7 +221,18 @@ fun MorphAlertDialog(
     )
 
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
-    val solidContainerColor = if (isMaterialLook) MaterialTheme.colorScheme.surfaceContainerHigh else containerColor
+    val areaForcedFlat = LiquidGlassPreference.enabled && !isMaterialLook && !menusGlassEnabled
+    val solidContainerColor = when {
+        areaForcedFlat -> if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+        isMaterialLook -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> containerColor
+    }
+    val solidBorderColor = if (areaForcedFlat) {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+    val solidBorderWidth = if (areaForcedFlat) 0.75.dp else 0.5.dp
 
     val dialogGlassModifier = when {
         glassOn && backdrop != null -> Modifier
@@ -238,11 +252,11 @@ fun MorphAlertDialog(
         else -> Modifier
             .clip(cornerShape)
             .background(solidContainerColor, cornerShape)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, cornerShape)
+            .border(solidBorderWidth, solidBorderColor, cornerShape)
     }
 
     val effectiveContainerColor = if (glassOn || glassEnabled) Color.Transparent else solidContainerColor
-    val effectiveTonalElevation = if (glassOn || glassEnabled) 0.dp else tonalElevation
+    val effectiveTonalElevation = if (glassOn || glassEnabled || areaForcedFlat) 0.dp else tonalElevation
 
     val iconColor = if (glassOn || glassEnabled) {
         if (isDark) Color.White else Color(0xFF111827)

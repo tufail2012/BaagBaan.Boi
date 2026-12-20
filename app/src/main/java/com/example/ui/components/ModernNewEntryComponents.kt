@@ -94,6 +94,24 @@ private val CoralBalance = Color(0xFFF97316)
 val LocalMatteStudioForm = staticCompositionLocalOf { false }
 
 /**
+ * Non-cyclic ambient backdrop provided inside New Entry forms only when
+ * Liquid Glass is active AND the user explicitly enabled [LiquidGlassArea.NEW_ENTRY_FORMS].
+ * Samples a clean subtle palette gradient/orb canvas with zero custom wallpaper.
+ */
+val LocalNewEntryGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+/**
+ * True only when Liquid Glass is active AND the user explicitly enabled the
+ * opt-in "New Entry Forms" toggle inside Liquid Glass Control.
+ */
+@Composable
+fun isNewEntryLiquidGlassEnabled(): Boolean =
+    isGlassSupported() &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.NEW_ENTRY_FORMS
+        )
+
+/**
  * Connects [StudioIconInputRow] with its child input field's [matteStudioInputSurface]
  * so focus changes and taps on read-only pickers/dropdowns/dates animate the external
  * bouncy icon badge with zero repetitive boolean boilerplate.
@@ -453,6 +471,30 @@ fun Modifier.modernFormCardSurface(
     isAmoled: Boolean = isAppInAmoledMode(),
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): Modifier {
+    val resolvedBackdrop = LocalNewEntryGlassBackdrop.current ?: backdrop
+    if (isNewEntryLiquidGlassEnabled() && resolvedBackdrop != null) {
+        val glassVeil = if (isDark || isAmoled) {
+            Color(0xFF0F1420).copy(alpha = 0.36f)
+        } else {
+            Color.White.copy(alpha = 0.48f)
+        }
+        val rimBrush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.65f),
+                accentColor.copy(alpha = if (isDark || isAmoled) 0.16f else 0.12f),
+                Color.White.copy(alpha = if (isDark || isAmoled) 0.05f else 0.18f)
+            )
+        )
+        return this
+            .clip(shape)
+            .liquidGlassNav(
+                shape = shape,
+                backdrop = resolvedBackdrop,
+                area = com.example.ui.theme.LiquidGlassArea.NEW_ENTRY_FORMS
+            )
+            .background(glassVeil, shape)
+            .border(0.9.dp, rimBrush, shape)
+    }
     val bg = matteStudioCardColor(isDark = isDark, isAmoled = isAmoled)
     val borderColor = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled, accentColor = accentColor)
     return this
@@ -619,6 +661,7 @@ fun LiveBookingPassCard(
             .height(IntrinsicSize.Min)
             .modernFormCardSurface(
                 shape = cardShape,
+                backdrop = backdrop,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = primaryAccent
@@ -1025,6 +1068,7 @@ fun ModernFormSectionCard(
                     .fillMaxWidth()
                     .modernFormCardSurface(
                         shape = MATTE_CARD_SHAPE,
+                        backdrop = backdrop,
                         isDark = isDark,
                         isAmoled = isAmoled,
                         accentColor = primaryAccent

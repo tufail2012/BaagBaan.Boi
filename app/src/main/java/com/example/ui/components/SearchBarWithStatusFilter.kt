@@ -144,7 +144,11 @@ fun SearchBarWithStatusFilter(
                             .clip(capsuleShape)
                             .background(MaterialTheme.colorScheme.surfaceContainer, shape = capsuleShape)
                             .border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape = capsuleShape)
-                    } else if (!com.example.ui.theme.LiquidGlassPreference.enabled) {
+                    } else if (!com.example.ui.theme.LiquidGlassPreference.enabled ||
+                        !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                            com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
+                        )
+                    ) {
                         val flatSearchBg = if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
                         Modifier
                             .clip(capsuleShape)
@@ -524,7 +528,10 @@ private fun Modifier.filterPillSurface(
                 } else Modifier
             )
 
-        !com.example.ui.theme.LiquidGlassPreference.enabled -> {
+        !com.example.ui.theme.LiquidGlassPreference.enabled ||
+            !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
+            ) -> {
             val flatPillBg = if (isFilterActive) {
                 MaterialTheme.colorScheme.primaryContainer
             } else if (isAppInAmoledMode()) {

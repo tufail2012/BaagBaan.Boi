@@ -147,7 +147,11 @@ fun AgriBottomNav(
     val n = navItems.size
 
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
-    val isPureFlat = !isMaterialLook && !com.example.ui.theme.LiquidGlassPreference.enabled
+    val navGlassAreaOn = com.example.ui.theme.LiquidGlassPreference.enabled &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+        )
+    val isPureFlat = !isMaterialLook && !navGlassAreaOn
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val config = LocalLiquidGlassConfig.current

@@ -261,6 +261,9 @@ fun Modifier.etchedGlassSurface(
 ): Modifier {
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled
+    val isDashboardGlassOn = isLiquidGlass && com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+        com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+    )
     val dashBackdrop = LocalDashboardBackdrop.current
     val realShape = shape as? CornerBasedShape
     if (isMaterialLook) {
@@ -269,13 +272,17 @@ fun Modifier.etchedGlassSurface(
             shape = shape
         )
     }
-    if (isLiquidGlass && DASHBOARD_REAL_GLASS_ENABLED && dashBackdrop != null && realShape != null && isGlassSupported()) {
+    if (isDashboardGlassOn && DASHBOARD_REAL_GLASS_ENABLED && dashBackdrop != null && realShape != null && isGlassSupported()) {
         return this
             .clip(realShape)
-            .liquidGlassNav(shape = realShape, backdrop = dashBackdrop)
-            .glassEdge(realShape)
+            .liquidGlassNav(
+                shape = realShape,
+                backdrop = dashBackdrop,
+                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+            )
+            .glassEdge(realShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
     }
-    if (!isLiquidGlass) {
+    if (!isDashboardGlassOn) {
         val fallbackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
         val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         return this
@@ -1282,7 +1289,12 @@ fun AgriDashboardScreen(
         val headerShape = RoundedCornerShape(percent = 50)
         val isMaterialLookDash = com.example.ui.theme.MaterialLookPreference.enabled
         val isLiquidGlassDash = com.example.ui.theme.LiquidGlassPreference.enabled
-        val useRealGlassHeaderDash = !isMaterialLookDash && isLiquidGlassDash && isGlassSupported()
+        val useRealGlassHeaderDash = !isMaterialLookDash &&
+            isLiquidGlassDash &&
+            isGlassSupported() &&
+            com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+            )
 
         Box(
             modifier = Modifier
@@ -1301,8 +1313,12 @@ fun AgriDashboardScreen(
                             lightAlpha = 0.72f
                         )
                         useRealGlassHeaderDash -> Modifier
-                            .liquidGlassNav(shape = headerShape, backdrop = dashboardHeaderBackdrop)
-                            .glassEdge(headerShape)
+                            .liquidGlassNav(
+                                shape = headerShape,
+                                backdrop = dashboardHeaderBackdrop,
+                                area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+                            )
+                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER)
                         else -> Modifier
                             .background(
                                 color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -2672,6 +2688,9 @@ fun Modifier.frostedLiquidGlassSurface(
 ): Modifier {
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled
+    val isDashboardGlassOn = isLiquidGlass && com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+        com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+    )
     val dashBackdrop = LocalDashboardBackdrop.current
     val realShape = shape as? CornerBasedShape
     if (isMaterialLook) {
@@ -2680,13 +2699,17 @@ fun Modifier.frostedLiquidGlassSurface(
             shape = shape
         )
     }
-    if (isLiquidGlass && DASHBOARD_REAL_GLASS_ENABLED && dashBackdrop != null && realShape != null && isGlassSupported()) {
+    if (isDashboardGlassOn && DASHBOARD_REAL_GLASS_ENABLED && dashBackdrop != null && realShape != null && isGlassSupported()) {
         return this
             .clip(realShape)
-            .liquidGlassNav(shape = realShape, backdrop = dashBackdrop)
-            .glassEdge(realShape)
+            .liquidGlassNav(
+                shape = realShape,
+                backdrop = dashBackdrop,
+                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+            )
+            .glassEdge(realShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
     }
-    if (!isLiquidGlass) {
+    if (!isDashboardGlassOn) {
         val fallbackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
         val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         return this

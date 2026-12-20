@@ -59,7 +59,10 @@ fun GlassRefractToggle(
     inactiveColor: Color = Color(0xFF787880).copy(alpha = 0.36f),
     backdrop: Backdrop? = null,
 ) {
-    if (!isGlassSupported()) {
+    if (!isGlassSupported() || !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.CONTROLS_AND_SLIDERS
+        )
+    ) {
         GlassToggle(
             checked = checked,
             onCheckedChange = onCheckedChange,

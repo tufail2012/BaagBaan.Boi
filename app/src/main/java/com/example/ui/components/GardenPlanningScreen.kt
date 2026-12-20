@@ -949,6 +949,13 @@ fun GardenPlanningFormTab(
     lazyListState.rememberScrollHapticFeedback()
 
     val matteCanvasBg = matteStudioCanvasColor(isDark = isDark, isAmoled = isAmoled)
+    val newEntryGlassEnabled = isNewEntryLiquidGlassEnabled()
+    val newEntryAmbientBackdrop = rememberLayerBackdrop(
+        onDraw = {
+            drawRect(matteCanvasBg)
+            drawContent()
+        }
+    )
     val newEntryPageBackdrop = rememberLayerBackdrop(
         onDraw = {
             drawRect(matteCanvasBg)
@@ -978,8 +985,44 @@ fun GardenPlanningFormTab(
                 .background(matteCanvasBg)
                 .layerBackdrop(newEntryPageBackdrop)
         ) {
+            if (newEntryGlassEnabled) {
+                val secondaryTint = com.example.ui.theme.LocalAppPalette.current.getSecondary(isDark = isDark, isAmoled = isAmoled)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(newEntryAmbientBackdrop)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    gardenAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f),
+                                    secondaryTint.copy(alpha = if (isDark || isAmoled) 0.12f else 0.08f),
+                                    matteCanvasBg
+                                )
+                            )
+                        )
+                ) {
+                    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(
+                            color = gardenAccent.copy(alpha = if (isDark || isAmoled) 0.26f else 0.18f),
+                            radius = size.minDimension * 0.48f,
+                            center = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.16f)
+                        )
+                        drawCircle(
+                            color = secondaryTint.copy(alpha = if (isDark || isAmoled) 0.22f else 0.15f),
+                            radius = size.minDimension * 0.44f,
+                            center = androidx.compose.ui.geometry.Offset(size.width * 0.86f, size.height * 0.48f)
+                        )
+                        drawCircle(
+                            color = gardenAccent.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f),
+                            radius = size.minDimension * 0.40f,
+                            center = androidx.compose.ui.geometry.Offset(size.width * 0.30f, size.height * 0.84f)
+                        )
+                    }
+                }
+            }
         CompositionLocalProvider(
             LocalMatteStudioForm provides true,
+            LocalNewEntryGlassBackdrop provides (if (newEntryGlassEnabled) newEntryAmbientBackdrop else null),
             LocalFieldGlassSpec provides matteFieldSpec
         ) {
         LazyColumn(
@@ -3832,7 +3875,12 @@ fun GardenBookingRecordDetailDialog(
     )
 
     val isMaterialLookDialog = com.example.ui.theme.MaterialLookPreference.enabled
-    val useRealGlassHeader = !isMaterialLookDialog && com.example.ui.theme.LiquidGlassPreference.enabled && isGlassSupported()
+    val useRealGlassHeader = !isMaterialLookDialog &&
+        com.example.ui.theme.LiquidGlassPreference.enabled &&
+        isGlassSupported() &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
+        )
     val sheetColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val detailAmbientPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
         remember(sheetColor) {
@@ -4690,9 +4738,10 @@ fun GardenBookingRecordDetailDialog(
                                         useRealGlassHeader -> Modifier
                                             .liquidGlassNav(
                                                 shape = headerShape,
-                                                backdrop = detailPopupKyantBackdrop
+                                                backdrop = detailPopupKyantBackdrop,
+                                                area = com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
                                             )
-                                            .glassEdge(headerShape)
+                                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS)
                                         else -> Modifier
                                             .background(
                                                 color = (if (isAmoled) Color(0xFF121215) else if (isDark) Color(0xFF1E293B) else Color.White)
@@ -5056,9 +5105,30 @@ fun GardenBookingRecordDetailDialog(
                                     darkAlpha = 0.72f,
                                     lightAlpha = 0.80f
                                 )
-                                receiptGlassEnabled -> Modifier
-                                    .liquidGlassNav(shape = popupShape, backdrop = detailPopupKyantBackdrop)
-                                    .glassEdge(popupShape)
+                                receiptGlassEnabled &&
+                                    com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                                        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                                    ) -> Modifier
+                                    .liquidGlassNav(
+                                        shape = popupShape,
+                                        backdrop = detailPopupKyantBackdrop,
+                                        isMenu = true,
+                                        area = com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                                    )
+                                    .glassEdge(popupShape, com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS)
+                                com.example.ui.theme.LiquidGlassPreference.enabled &&
+                                    !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                                        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+                                    ) -> Modifier
+                                    .background(
+                                        color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        shape = popupShape
+                                    )
+                                    .border(
+                                        0.75.dp,
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                        popupShape
+                                    )
                                 else -> Modifier
                                     .hazeEffect(
                                         state = detailHazeState,
