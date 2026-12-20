@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.Widgets
@@ -118,11 +119,19 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.AppFontFamilyOption
+import com.example.ui.theme.AppIconOption
+import com.example.ui.theme.FontVisibilityLevel
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.example.ui.AppThemeMode
 import com.example.ui.components.security.SettingsInsetDivider
@@ -601,6 +610,7 @@ fun ThemeColoursContent(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val haptic = LocalHapticFeedback.current
+    val customHaptics = rememberHaptics()
     val isLiquidGlass = LiquidGlassPreference.enabled
     val isMaterialLook = MaterialLookPreference.enabled
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -1398,6 +1408,422 @@ fun ThemeColoursContent(
         }
 
         // ============================================================
+        // 5B. APP ICON GROUP (4 Adaptive Launcher Icons)
+        // ============================================================
+        SettingsInsetGroup(
+            title = "App Icon",
+            isAmoled = isAmoled,
+            isDark = isDark
+        ) {
+            val activeIconId = DisplayPreferences.selectedAppIconId
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AppIconOption.entries.forEach { option ->
+                    val isSelected = activeIconId == option.id
+                    val bgRes = when (option) {
+                        AppIconOption.CLASSIC -> null
+                        AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_bg
+                        AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_bg
+                        AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_bg
+                    }
+                    val fgRes = when (option) {
+                        AppIconOption.CLASSIC -> R.drawable.ic_launcher_foreground
+                        AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_fg
+                        AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_fg
+                        AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_fg
+                    }
+                    val borderColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            currentAccentColor
+                        } else if (isDark || isAmoled) {
+                            Color.White.copy(alpha = 0.14f)
+                        } else {
+                            Color.Black.copy(alpha = 0.08f)
+                        },
+                        animationSpec = tween(160),
+                        label = "AppIconBorder_${option.id}"
+                    )
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                if (option.id != activeIconId) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val changed = DisplayPreferences.setAppIcon(context, option.id)
+                                    if (changed) {
+                                        Toast.makeText(
+                                            context,
+                                            "App icon updated — launcher may take a moment to refresh",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                            .padding(vertical = 4.dp)
+                            .testTag("app_icon_tile_${option.id}")
+                    ) {
+                        Box(
+                            modifier = Modifier.size(62.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val iconShape = RoundedCornerShape(16.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .shadow(
+                                        elevation = if (isSelected) 6.dp else 2.dp,
+                                        shape = iconShape,
+                                        clip = false
+                                    )
+                                    .clip(iconShape)
+                                    .background(
+                                        color = if (option == AppIconOption.CLASSIC) Color(0xFFFAFAFA) else Color.Transparent,
+                                        shape = iconShape
+                                    )
+                                    .border(
+                                        width = if (isSelected) 2.2.dp else 0.9.dp,
+                                        color = borderColor,
+                                        shape = iconShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (bgRes != null) {
+                                    Image(
+                                        painter = painterResource(id = bgRes),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Image(
+                                    painter = painterResource(id = fgRes),
+                                    contentDescription = "${option.label} app icon",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(currentAccentColor, CircleShape)
+                                        .border(1.5.dp, if (isAmoled) Color.Black else Color.White, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Selected",
+                                        tint = if (currentAccentColor.luminance() > 0.55f) Color.Black else Color.White,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = option.label,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) currentAccentColor else secondaryTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+
+        // ============================================================
+        // 5C. TYPOGRAPHY & READABILITY GROUP
+        // ============================================================
+        SettingsInsetGroup(
+            title = "Typography & Readability",
+            isAmoled = isAmoled,
+            isDark = isDark
+        ) {
+            val activeFont = DisplayPreferences.selectedFontFamily
+            val activeFontScale = DisplayPreferences.fontScaleMultiplier
+            val activeVisibility = DisplayPreferences.fontVisibilityLevel
+
+            // 1. Live Text Sample Box
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (isAmoled) Color(0xFF1A1A1F)
+                        else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.45f else 0.65f)
+                    )
+                    .border(
+                        width = 0.75.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.50f),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .testTag("typography_live_sample_box")
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = "BaagBaan Boi · LP-150 · ₹1,81,500",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Preview of active font, size & outdoor visibility",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            SettingsInsetDivider()
+
+            // 2. Font Family 4-column selector row
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Font Style",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = primaryTextColor
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppFontFamilyOption.entries.forEach { option ->
+                        val isSelected = activeFont == option
+                        val tileShape = RoundedCornerShape(14.dp)
+                        val tileBg by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                currentAccentColor.copy(alpha = if (isDark) 0.22f else 0.13f)
+                            } else if (isAmoled) {
+                                Color(0xFF1C1C21)
+                            } else if (isDark) {
+                                Color.White.copy(alpha = 0.05f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+                            },
+                            animationSpec = tween(160),
+                            label = "FontTileBg_${option.id}"
+                        )
+                        val tileBorder = if (isSelected) {
+                            currentAccentColor
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.45f)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .clip(tileShape)
+                                .background(tileBg, tileShape)
+                                .border(width = if (isSelected) 1.5.dp else 0.75.dp, color = tileBorder, shape = tileShape)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    DisplayPreferences.setFontFamily(context, option)
+                                }
+                                .padding(vertical = 10.dp, horizontal = 4.dp)
+                                .testTag("font_family_tile_${option.id}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Aa",
+                                fontFamily = option.toFontFamily(),
+                                fontSize = 19.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) currentAccentColor else primaryTextColor,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = option.label,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) currentAccentColor else secondaryTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            SettingsInsetDivider()
+
+            // 3. Font Size Slider (0.85f..1.25f)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Font Size",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (abs(activeFontScale - 1.0f) > 0.01f) {
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(currentAccentColor.copy(alpha = if (isDark) 0.18f else 0.12f))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        DisplayPreferences.setFontScaleMultiplier(context, 1.0f)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .testTag("font_size_reset_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Reset",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = currentAccentColor
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${(activeFontScale * 100f).roundToInt()}%",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = currentAccentColor,
+                            modifier = Modifier.testTag("font_size_percentage_label")
+                        )
+                    }
+                }
+                GlassSlider(
+                    value = activeFontScale,
+                    onValueChange = { DisplayPreferences.setFontScaleMultiplier(context, it) },
+                    valueRange = DisplayPreferences.MIN_FONT_SCALE..DisplayPreferences.MAX_FONT_SCALE,
+                    activeColor = currentAccentColor,
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("font_size_slider")
+                )
+            }
+
+            SettingsInsetDivider()
+
+            // 4. Font Visibility 3-option segmented pill row
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Font Visibility",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor
+                    )
+                    Text(
+                        text = when (activeVisibility) {
+                            FontVisibilityLevel.NORMAL -> "Standard contrast"
+                            FontVisibilityLevel.CRISP -> "Sharper weight & contrast"
+                            FontVisibilityLevel.HIGH_CONTRAST -> "Max sunlight contrast"
+                        },
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = secondaryTextColor
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FontVisibilityLevel.entries.forEach { level ->
+                        val isSelected = activeVisibility == level
+                        val pillShape = RoundedCornerShape(percent = 50)
+                        val pillBg by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                currentAccentColor.copy(alpha = if (isDark) 0.24f else 0.14f)
+                            } else if (isAmoled) {
+                                Color(0xFF1C1C21)
+                            } else if (isDark) {
+                                Color.White.copy(alpha = 0.06f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
+                            },
+                            animationSpec = tween(160),
+                            label = "VisibilityPillBg_${level.id}"
+                        )
+                        val pillBorder = if (isSelected) {
+                            currentAccentColor.copy(alpha = if (isDark) 0.72f else 0.62f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.32f else 0.48f)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .height(38.dp)
+                                .clip(pillShape)
+                                .background(pillBg, pillShape)
+                                .border(
+                                    width = if (isSelected) 1.25.dp else 0.75.dp,
+                                    color = pillBorder,
+                                    shape = pillShape
+                                )
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    DisplayPreferences.setFontVisibilityLevel(context, level)
+                                }
+                                .testTag("font_visibility_pill_${level.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = level.label,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) currentAccentColor else primaryTextColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ============================================================
         // 6. DISPLAY & IDENTITY GROUP
         // ============================================================
         SettingsInsetGroup(
@@ -1449,6 +1875,37 @@ fun ThemeColoursContent(
                         !DisplayPreferences.highRefreshRateEnabled,
                         activity
                     )
+                }
+            )
+
+            SettingsInsetDivider()
+
+            SettingsInsetRow(
+                icon = Icons.Default.Vibration,
+                tileColor = Color(0xFFFF9500),
+                title = "Haptic Feedback",
+                subtitle = "Touch vibration on taps, switches & scrolling",
+                trailingContent = {
+                    GlassRefractToggle(
+                        checked = DisplayPreferences.hapticsEnabled,
+                        onCheckedChange = { enabled ->
+                            DisplayPreferences.setHapticsEnabled(context, enabled)
+                            if (enabled) {
+                                customHaptics.play(Haptic.ToggleOn)
+                            }
+                        },
+                        modifier = Modifier.testTag("haptic_feedback_switch"),
+                        description = "Haptic Feedback",
+                        activeColor = currentAccentColor,
+                        backdrop = backdrop
+                    )
+                },
+                onClick = {
+                    val next = !DisplayPreferences.hapticsEnabled
+                    DisplayPreferences.setHapticsEnabled(context, next)
+                    if (next) {
+                        customHaptics.play(Haptic.ToggleOn)
+                    }
                 }
             )
 

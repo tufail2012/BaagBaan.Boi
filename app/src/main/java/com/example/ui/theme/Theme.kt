@@ -16,11 +16,20 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.ui.AppThemeMode
+
+private val NoOpHapticFeedback = object : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
 
 private val MaterialExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -226,15 +235,59 @@ fun MyApplicationTheme(
     }
 
     val liquidGlassConfig = LiquidGlassSettings.resolveConfig(isDark = isDark)
+    val visibilityLevel = DisplayPreferences.fontVisibilityLevel
+    val fontOption = DisplayPreferences.selectedFontFamily
+    val fontScaleMultiplier = DisplayPreferences.fontScaleMultiplier.coerceIn(
+        DisplayPreferences.MIN_FONT_SCALE,
+        DisplayPreferences.MAX_FONT_SCALE
+    )
+    val hapticsEnabled = DisplayPreferences.hapticsEnabled
+
+    val boostedColorScheme = when (visibilityLevel) {
+        FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) {
+            colorScheme.copy(
+                onBackground = Color.White,
+                onSurface = Color.White,
+                onSurfaceVariant = Color(0xFFE2E8F0)
+            )
+        } else {
+            colorScheme.copy(
+                onBackground = Color.Black,
+                onSurface = Color.Black,
+                onSurfaceVariant = Color(0xFF111827)
+            )
+        }
+        FontVisibilityLevel.CRISP -> colorScheme.copy(
+            onSurfaceVariant = lerp(
+                colorScheme.onSurfaceVariant,
+                if (isDark || isAmoled) Color.White else Color.Black,
+                0.35f
+            )
+        )
+        FontVisibilityLevel.NORMAL -> colorScheme
+    }
+
+    val appTypography = buildAppTypography(
+        fontOption = fontOption,
+        visibility = visibilityLevel
+    )
+    val currentDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = currentDensity.density,
+        fontScale = currentDensity.fontScale * fontScaleMultiplier
+    )
+    val currentHaptics = LocalHapticFeedback.current
 
     CompositionLocalProvider(
         LocalAppPalette provides localPalette,
-        LocalLiquidGlassConfig provides liquidGlassConfig
+        LocalLiquidGlassConfig provides liquidGlassConfig,
+        LocalDensity provides scaledDensity,
+        LocalHapticFeedback provides (if (hapticsEnabled) currentHaptics else NoOpHapticFeedback)
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = boostedColorScheme,
             shapes = if (isMaterialLook) MaterialExpressiveShapes else MaterialTheme.shapes,
-            typography = Typography,
+            typography = appTypography,
             content = content
         )
     }

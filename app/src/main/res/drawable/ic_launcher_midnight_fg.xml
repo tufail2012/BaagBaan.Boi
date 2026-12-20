@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle emerald ambient glow -->
+    <path android:pathData="M54,22 A32,32 0 1,0 54,86 A32,32 0 1,0 54,22 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="52"
+                android:gradientRadius="32">
+                <item android:offset="0.0" android:color="#3834D399" />
+                <item android:offset="0.6" android:color="#1210B981" />
+                <item android:offset="1.0" android:color="#0010B981" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft ground arc -->
+    <path
+        android:pathData="M37,77 C44,73.5 64,73.5 71,77 C64,79.5 44,79.5 37,77 Z"
+        android:fillColor="#4034D399" />
+
+    <!-- Central sapling stem -->
+    <path
+        android:pathData="M54,75 C54,61 54,51 54,42"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="75"
+                android:endX="54"
+                android:endY="42">
+                <item android:offset="0.0" android:color="#059669" />
+                <item android:offset="0.55" android:color="#10B981" />
+                <item android:offset="1.0" android:color="#6EE7B7" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Left glowing emerald leaf -->
+    <path android:pathData="M54,58 C42,58 31,49 30,36 C43,35 53,43 54,58 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="30"
+                android:startY="36"
+                android:endX="54"
+                android:endY="58">
+                <item android:offset="0.0" android:color="#A7F3D0" />
+                <item android:offset="0.45" android:color="#34D399" />
+                <item android:offset="1.0" android:color="#059669" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Right glowing emerald leaf -->
+    <path android:pathData="M54,52 C66,52 77,43 78,30 C65,29 55,37 54,52 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="78"
+                android:startY="30"
+                android:endX="54"
+                android:endY="52">
+                <item android:offset="0.0" android:color="#A7F3D0" />
+                <item android:offset="0.45" android:color="#34D399" />
+                <item android:offset="1.0" android:color="#047857" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Delicate glowing leaf ribs -->
+    <path
+        android:pathData="M53,57 C45,49 39,43 32,37"
+        android:strokeWidth="1.4"
+        android:strokeColor="#D1FAE5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M55,51 C63,43 69,37 76,31"
+        android:strokeWidth="1.4"
+        android:strokeColor="#D1FAE5"
+        android:strokeLineCap="round" />
+
+    <!-- Top luminous bud dot -->
+    <path
+        android:pathData="M54,28 A2.6,2.6 0 1,0 54,33.2 A2.6,2.6 0 1,0 54,28 Z"
+        android:fillColor="#A7F3D0" />
+</vector>
