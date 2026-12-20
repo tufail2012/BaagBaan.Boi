@@ -92,6 +92,52 @@ enum class CornerRoundnessPreset(
     }
 }
 
+enum class MotionStyle(
+    val id: String,
+    val label: String,
+    val dampingRatio: Float,
+    val stiffnessMultiplier: Float
+) {
+    EXPRESSIVE("expressive", "Expressive", 0.78f, 1.0f),
+    SNAPPY("snappy", "Snappy", 0.94f, 1.45f),
+    GENTLE("gentle", "Gentle", 0.96f, 0.75f);
+
+    companion object {
+        fun fromId(id: String?): MotionStyle =
+            entries.firstOrNull { it.id == id } ?: EXPRESSIVE
+    }
+}
+
+enum class AppearanceProfileId(val id: String, val label: String) {
+    MORNING_DEW("morning_dew", "Morning Dew"),
+    FIELD_SUNLIGHT("field_sunlight", "Field Sunlight"),
+    NIGHT_STUDIO("night_studio", "Night Studio"),
+    CUSTOM("custom", "My Custom Look");
+
+    companion object {
+        fun fromId(id: String?): AppearanceProfileId? =
+            entries.firstOrNull { it.id == id }
+    }
+}
+
+data class SavedCustomAppearanceProfile(
+    val themeModeName: String = "SYSTEM",
+    val pureBlackEnabled: Boolean = false,
+    val materialLookEnabled: Boolean = true,
+    val liquidGlassEnabled: Boolean = false,
+    val selectedPaletteId: String? = null,
+    val fontFamilyId: String = AppFontFamilyOption.MODERN.id,
+    val fontScale: Float = 1.0f,
+    val fontVisibilityId: String = FontVisibilityLevel.NORMAL.id,
+    val customTextColorArgb: Int = 0,
+    val cornerPresetId: String = CornerRoundnessPreset.EXPRESSIVE.id,
+    val customCornerDp: Float? = null,
+    val standardMaterialShapes: Boolean = false,
+    val motionStyleId: String = MotionStyle.EXPRESSIVE.id,
+    val animationSpeed: Float = 1.0f,
+    val animationsEnabled: Boolean = true
+)
+
 enum class FontVisibilityLevel(val id: String, val label: String) {
     NORMAL("normal", "Normal"),
     CRISP("crisp", "Crisp"),
@@ -119,11 +165,34 @@ object DisplayPreferences {
     private const val KEY_CORNER_PRESET = "corner_roundness_preset"
     private const val KEY_CUSTOM_CORNER_DP = "custom_corner_dp"
     private const val KEY_STANDARD_MATERIAL_SHAPES = "standard_material_shapes"
+    private const val KEY_MOTION_STYLE = "motion_style"
+    private const val KEY_ANIMATION_SPEED = "animation_speed"
+    private const val KEY_ANIMATIONS_ENABLED = "animations_enabled"
+    private const val KEY_CUSTOM_TEXT_COLOR_ARGB = "custom_text_color_argb"
+    private const val KEY_ACTIVE_PROFILE_ID = "active_appearance_profile_id"
+    private const val KEY_HAS_SAVED_CUSTOM_PROFILE = "has_saved_custom_profile"
+    private const val KEY_CP_THEME_MODE = "cp_theme_mode"
+    private const val KEY_CP_PURE_BLACK = "cp_pure_black"
+    private const val KEY_CP_MATERIAL_LOOK = "cp_material_look"
+    private const val KEY_CP_LIQUID_GLASS = "cp_liquid_glass"
+    private const val KEY_CP_PALETTE_ID = "cp_palette_id"
+    private const val KEY_CP_FONT_FAMILY = "cp_font_family"
+    private const val KEY_CP_FONT_SCALE = "cp_font_scale"
+    private const val KEY_CP_FONT_VISIBILITY = "cp_font_visibility"
+    private const val KEY_CP_TEXT_COLOR = "cp_text_color"
+    private const val KEY_CP_CORNER_PRESET = "cp_corner_preset"
+    private const val KEY_CP_CUSTOM_CORNER_DP = "cp_custom_corner_dp"
+    private const val KEY_CP_STANDARD_SHAPES = "cp_standard_shapes"
+    private const val KEY_CP_MOTION_STYLE = "cp_motion_style"
+    private const val KEY_CP_ANIMATION_SPEED = "cp_animation_speed"
+    private const val KEY_CP_ANIMATIONS_ENABLED = "cp_animations_enabled"
 
     const val MIN_FONT_SCALE = 0.85f
     const val MAX_FONT_SCALE = 1.25f
     const val MIN_CORNER_DP = 8f
     const val MAX_CORNER_DP = 32f
+    const val MIN_ANIMATION_SPEED = 0.5f
+    const val MAX_ANIMATION_SPEED = 2.0f
 
     val DEFAULT_OPEN_TABS = listOf(
         "Local Plants",
@@ -173,6 +242,27 @@ object DisplayPreferences {
     var standardMaterialShapes by mutableStateOf(false)
         private set
 
+    var motionStyle by mutableStateOf(MotionStyle.EXPRESSIVE)
+        private set
+
+    var animationSpeed by mutableFloatStateOf(1.0f)
+        private set
+
+    var animationsEnabled by mutableStateOf(true)
+        private set
+
+    var customTextColorArgb by mutableStateOf(0)
+        private set
+
+    var activeAppearanceProfileId by mutableStateOf<String?>(null)
+        private set
+
+    var hasSavedCustomProfile by mutableStateOf(false)
+        private set
+
+    var savedCustomProfile by mutableStateOf<SavedCustomAppearanceProfile?>(null)
+        private set
+
     fun effectiveCardCornerDp(): Float = when {
         standardMaterialShapes -> 12f
         else -> (customCornerDp ?: cornerRoundnessPreset.cardDp).coerceIn(MIN_CORNER_DP, MAX_CORNER_DP)
@@ -212,6 +302,43 @@ object DisplayPreferences {
             null
         }
         standardMaterialShapes = prefs.getBoolean(KEY_STANDARD_MATERIAL_SHAPES, false)
+        motionStyle = MotionStyle.fromId(prefs.getString(KEY_MOTION_STYLE, MotionStyle.EXPRESSIVE.id))
+        animationSpeed = prefs.getFloat(KEY_ANIMATION_SPEED, 1.0f).coerceIn(MIN_ANIMATION_SPEED, MAX_ANIMATION_SPEED)
+        animationsEnabled = prefs.getBoolean(KEY_ANIMATIONS_ENABLED, true)
+        customTextColorArgb = prefs.getInt(KEY_CUSTOM_TEXT_COLOR_ARGB, 0)
+        activeAppearanceProfileId = prefs.getString(KEY_ACTIVE_PROFILE_ID, null)
+        hasSavedCustomProfile = prefs.getBoolean(KEY_HAS_SAVED_CUSTOM_PROFILE, false)
+        savedCustomProfile = if (hasSavedCustomProfile) {
+            SavedCustomAppearanceProfile(
+                themeModeName = prefs.getString(KEY_CP_THEME_MODE, "SYSTEM") ?: "SYSTEM",
+                pureBlackEnabled = prefs.getBoolean(KEY_CP_PURE_BLACK, false),
+                materialLookEnabled = prefs.getBoolean(KEY_CP_MATERIAL_LOOK, true),
+                liquidGlassEnabled = prefs.getBoolean(KEY_CP_LIQUID_GLASS, false),
+                selectedPaletteId = prefs.getString(KEY_CP_PALETTE_ID, null),
+                fontFamilyId = prefs.getString(KEY_CP_FONT_FAMILY, AppFontFamilyOption.MODERN.id)
+                    ?: AppFontFamilyOption.MODERN.id,
+                fontScale = prefs.getFloat(KEY_CP_FONT_SCALE, 1.0f).coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE),
+                fontVisibilityId = prefs.getString(KEY_CP_FONT_VISIBILITY, FontVisibilityLevel.NORMAL.id)
+                    ?: FontVisibilityLevel.NORMAL.id,
+                customTextColorArgb = prefs.getInt(KEY_CP_TEXT_COLOR, 0),
+                cornerPresetId = prefs.getString(KEY_CP_CORNER_PRESET, CornerRoundnessPreset.EXPRESSIVE.id)
+                    ?: CornerRoundnessPreset.EXPRESSIVE.id,
+                customCornerDp = if (prefs.contains(KEY_CP_CUSTOM_CORNER_DP)) {
+                    prefs.getFloat(KEY_CP_CUSTOM_CORNER_DP, CornerRoundnessPreset.EXPRESSIVE.cardDp)
+                        .coerceIn(MIN_CORNER_DP, MAX_CORNER_DP)
+                } else {
+                    null
+                },
+                standardMaterialShapes = prefs.getBoolean(KEY_CP_STANDARD_SHAPES, false),
+                motionStyleId = prefs.getString(KEY_CP_MOTION_STYLE, MotionStyle.EXPRESSIVE.id)
+                    ?: MotionStyle.EXPRESSIVE.id,
+                animationSpeed = prefs.getFloat(KEY_CP_ANIMATION_SPEED, 1.0f)
+                    .coerceIn(MIN_ANIMATION_SPEED, MAX_ANIMATION_SPEED),
+                animationsEnabled = prefs.getBoolean(KEY_CP_ANIMATIONS_ENABLED, true)
+            )
+        } else {
+            null
+        }
     }
 
     fun setDefaultOpenTab(context: Context, tab: String) {
@@ -343,6 +470,92 @@ object DisplayPreferences {
             .edit()
             .putBoolean(KEY_STANDARD_MATERIAL_SHAPES, enabled)
             .apply()
+    }
+
+    fun setMotionStyle(context: Context, style: MotionStyle) {
+        motionStyle = style
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_MOTION_STYLE, style.id)
+            .apply()
+    }
+
+    fun setAnimationSpeed(context: Context, speed: Float) {
+        val clamped = speed.coerceIn(MIN_ANIMATION_SPEED, MAX_ANIMATION_SPEED)
+        animationSpeed = clamped
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_ANIMATION_SPEED, clamped)
+            .apply()
+    }
+
+    fun setAnimationsEnabled(context: Context, enabled: Boolean) {
+        animationsEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ANIMATIONS_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setCustomTextColor(context: Context, argb: Int) {
+        customTextColorArgb = argb
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_CUSTOM_TEXT_COLOR_ARGB, argb)
+            .apply()
+    }
+
+    fun resetCustomTextColor(context: Context) {
+        setCustomTextColor(context, 0)
+    }
+
+    fun setActiveAppearanceProfileId(context: Context, id: String?) {
+        activeAppearanceProfileId = id
+        val editor = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+        if (id != null) editor.putString(KEY_ACTIVE_PROFILE_ID, id)
+        else editor.remove(KEY_ACTIVE_PROFILE_ID)
+        editor.apply()
+    }
+
+    fun saveCustomAppearanceProfile(context: Context, profile: SavedCustomAppearanceProfile) {
+        savedCustomProfile = profile
+        hasSavedCustomProfile = true
+        activeAppearanceProfileId = AppearanceProfileId.CUSTOM.id
+        val editor = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_HAS_SAVED_CUSTOM_PROFILE, true)
+            .putString(KEY_ACTIVE_PROFILE_ID, AppearanceProfileId.CUSTOM.id)
+            .putString(KEY_CP_THEME_MODE, profile.themeModeName)
+            .putBoolean(KEY_CP_PURE_BLACK, profile.pureBlackEnabled)
+            .putBoolean(KEY_CP_MATERIAL_LOOK, profile.materialLookEnabled)
+            .putBoolean(KEY_CP_LIQUID_GLASS, profile.liquidGlassEnabled)
+            .putString(KEY_CP_FONT_FAMILY, profile.fontFamilyId)
+            .putFloat(KEY_CP_FONT_SCALE, profile.fontScale)
+            .putString(KEY_CP_FONT_VISIBILITY, profile.fontVisibilityId)
+            .putInt(KEY_CP_TEXT_COLOR, profile.customTextColorArgb)
+            .putString(KEY_CP_CORNER_PRESET, profile.cornerPresetId)
+            .putBoolean(KEY_CP_STANDARD_SHAPES, profile.standardMaterialShapes)
+            .putString(KEY_CP_MOTION_STYLE, profile.motionStyleId)
+            .putFloat(KEY_CP_ANIMATION_SPEED, profile.animationSpeed)
+            .putBoolean(KEY_CP_ANIMATIONS_ENABLED, profile.animationsEnabled)
+        if (profile.selectedPaletteId != null) {
+            editor.putString(KEY_CP_PALETTE_ID, profile.selectedPaletteId)
+        } else {
+            editor.remove(KEY_CP_PALETTE_ID)
+        }
+        if (profile.customCornerDp != null) {
+            editor.putFloat(KEY_CP_CUSTOM_CORNER_DP, profile.customCornerDp)
+        } else {
+            editor.remove(KEY_CP_CUSTOM_CORNER_DP)
+        }
+        editor.apply()
     }
 
     @Suppress("DEPRECATION")

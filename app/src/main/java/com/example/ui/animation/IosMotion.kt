@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -81,40 +82,58 @@ object IosMotion {
         }
     }
 
-    // Mochy-Music physics spring tokens
-    val NavSlide = spring<IntOffset>(
-        dampingRatio = 0.92f,
-        stiffness = 420f
-    )
+    private fun scaledStiffness(baseStiffness: Float): Float {
+        val style = DisplayPreferences.motionStyle
+        val speed = DisplayPreferences.animationSpeed.coerceIn(
+            DisplayPreferences.MIN_ANIMATION_SPEED,
+            DisplayPreferences.MAX_ANIMATION_SPEED
+        )
+        return (baseStiffness * style.stiffnessMultiplier * speed * speed).coerceAtLeast(60f)
+    }
 
-    val NavFade = spring<Float>(
-        dampingRatio = 1.0f,
-        stiffness = 480f
-    )
+    private fun shouldSkipMotion(reducedMotion: Boolean): Boolean =
+        reducedMotion || !DisplayPreferences.animationsEnabled
 
-    val SheetSpring = spring<Float>(
-        dampingRatio = 0.92f,
-        stiffness = 340f,
-        visibilityThreshold = 0.0005f
-    )
+    // Dynamic Mochy-Music physics spring tokens responding live to Motion & Feel Studio
+    val NavSlide
+        get() = spring<IntOffset>(
+            dampingRatio = DisplayPreferences.motionStyle.dampingRatio,
+            stiffness = scaledStiffness(420f)
+        )
 
-    val HeaderSpring = spring<Float>(
-        dampingRatio = 0.90f,
-        stiffness = 360f,
-        visibilityThreshold = 0.001f
-    )
+    val NavFade
+        get() = spring<Float>(
+            dampingRatio = DisplayPreferences.motionStyle.dampingRatio.coerceAtLeast(0.95f),
+            stiffness = scaledStiffness(480f)
+        )
 
-    val MorphSpring = spring<Float>(
-        dampingRatio = 0.88f,
-        stiffness = 300f,
-        visibilityThreshold = 0.0005f
-    )
+    val SheetSpring
+        get() = spring<Float>(
+            dampingRatio = DisplayPreferences.motionStyle.dampingRatio,
+            stiffness = scaledStiffness(340f),
+            visibilityThreshold = 0.0005f
+        )
 
-    val SnappySpring = spring<Float>(
-        dampingRatio = 0.82f,
-        stiffness = 460f,
-        visibilityThreshold = 0.001f
-    )
+    val HeaderSpring
+        get() = spring<Float>(
+            dampingRatio = DisplayPreferences.motionStyle.dampingRatio.coerceAtLeast(0.84f),
+            stiffness = scaledStiffness(360f),
+            visibilityThreshold = 0.001f
+        )
+
+    val MorphSpring
+        get() = spring<Float>(
+            dampingRatio = DisplayPreferences.motionStyle.dampingRatio,
+            stiffness = scaledStiffness(300f),
+            visibilityThreshold = 0.0005f
+        )
+
+    val SnappySpring
+        get() = spring<Float>(
+            dampingRatio = DisplayPreferences.motionStyle.dampingRatio,
+            stiffness = scaledStiffness(460f),
+            visibilityThreshold = 0.001f
+        )
 
     val ExpressivePressSpring = spring<Float>(
         dampingRatio = Spring.DampingRatioLowBouncy,
@@ -132,18 +151,20 @@ object IosMotion {
     )
 
     /**
-     * Forward screen transition using Mochy-Music physics springs:
+     * Forward screen transition using dynamic Motion & Feel physics springs:
      * incoming screen glides in from +1/8th width while outgoing glides out to -1/8th width,
-     * paired with critically damped fade.
+     * paired with smooth fade.
      */
     fun forwardTransition(reducedMotion: Boolean = false): ContentTransform {
-        if (reducedMotion) {
+        if (shouldSkipMotion(reducedMotion)) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        val enter = slideInHorizontally(animationSpec = NavSlide) { fullWidth -> fullWidth / 8 } +
-            fadeIn(animationSpec = NavFade)
-        val exit = slideOutHorizontally(animationSpec = NavSlide) { fullWidth -> -fullWidth / 8 } +
-            fadeOut(animationSpec = NavFade)
+        val slideSpec = NavSlide
+        val fadeSpec = NavFade
+        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth / 8 } +
+            fadeIn(animationSpec = fadeSpec)
+        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> -fullWidth / 8 } +
+            fadeOut(animationSpec = fadeSpec)
         return (enter togetherWith exit).apply {
             targetContentZIndex = 1f
         }
@@ -153,32 +174,36 @@ object IosMotion {
      * Back screen transition: exact mirror of [forwardTransition].
      */
     fun backTransition(reducedMotion: Boolean = false): ContentTransform {
-        if (reducedMotion) {
+        if (shouldSkipMotion(reducedMotion)) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        val enter = slideInHorizontally(animationSpec = NavSlide) { fullWidth -> -fullWidth / 8 } +
-            fadeIn(animationSpec = NavFade)
-        val exit = slideOutHorizontally(animationSpec = NavSlide) { fullWidth -> fullWidth / 8 } +
-            fadeOut(animationSpec = NavFade)
+        val slideSpec = NavSlide
+        val fadeSpec = NavFade
+        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> -fullWidth / 8 } +
+            fadeIn(animationSpec = fadeSpec)
+        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth / 8 } +
+            fadeOut(animationSpec = fadeSpec)
         return (enter togetherWith exit).apply {
             targetContentZIndex = -1f
         }
     }
 
     /**
-     * Directional top-level tab transition using Mochy-Music's subtle 1/8th-width
+     * Directional top-level tab transition using dynamic subtle 1/8th-width
      * spring glide and fade. Pass `direction >= 0` for forward/rightward tab switches
      * and `direction < 0` for backward/leftward switches.
      */
     fun tabCrossfade(reducedMotion: Boolean = false, direction: Int = 1): ContentTransform {
-        if (reducedMotion) {
+        if (shouldSkipMotion(reducedMotion)) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
         val sign = if (direction >= 0) 1 else -1
-        val enter = slideInHorizontally(animationSpec = NavSlide) { fullWidth -> sign * (fullWidth / 8) } +
-            fadeIn(animationSpec = NavFade)
-        val exit = slideOutHorizontally(animationSpec = NavSlide) { fullWidth -> -sign * (fullWidth / 8) } +
-            fadeOut(animationSpec = NavFade)
+        val slideSpec = NavSlide
+        val fadeSpec = NavFade
+        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> sign * (fullWidth / 8) } +
+            fadeIn(animationSpec = fadeSpec)
+        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> -sign * (fullWidth / 8) } +
+            fadeOut(animationSpec = fadeSpec)
         return (enter togetherWith exit).apply {
             targetContentZIndex = sign.toFloat()
         }

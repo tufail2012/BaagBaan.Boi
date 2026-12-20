@@ -34,16 +34,28 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Colorize
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,11 +83,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.window.Dialog
+import android.graphics.Color as AndroidColor
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
 import com.example.ui.components.security.SettingsInsetGroup
@@ -280,12 +297,15 @@ fun TypographySubPage(
                     FontVisibilityLevel.CRISP -> FontWeight.Medium
                     FontVisibilityLevel.HIGH_CONTRAST -> FontWeight.SemiBold
                 }
+                val customTextArgb = DisplayPreferences.customTextColorArgb
                 val previewTitleColor = when {
+                    customTextArgb != 0 -> Color(customTextArgb)
                     activeVisibility == FontVisibilityLevel.HIGH_CONTRAST && (isDark || isAmoled) -> Color.White
                     activeVisibility == FontVisibilityLevel.HIGH_CONTRAST -> Color.Black
                     else -> primaryTextColor
                 }
                 val previewBodyColor = when {
+                    customTextArgb != 0 -> Color(customTextArgb).copy(alpha = 0.72f)
                     activeVisibility == FontVisibilityLevel.HIGH_CONTRAST && (isDark || isAmoled) -> Color(0xFFE2E8F0)
                     activeVisibility == FontVisibilityLevel.HIGH_CONTRAST -> Color(0xFF1F2937)
                     else -> secondaryTextColor
@@ -729,6 +749,350 @@ fun TypographySubPage(
                     }
                 }
 
+                // 5. Global Custom Text Color
+                val activeTextColorArgb = DisplayPreferences.customTextColorArgb
+                var showCustomTextColorDialog by remember { mutableStateOf(false) }
+                val activeSwatchLabel = remember(activeTextColorArgb) {
+                    if (activeTextColorArgb == 0) {
+                        "Auto (Theme)"
+                    } else {
+                        TEXT_COLOR_PRESETS.firstOrNull { it.argb == activeTextColorArgb }?.label
+                            ?: String.format("#%06X", activeTextColorArgb and 0xFFFFFF)
+                    }
+                }
+                val hasLowContrast = remember(activeTextColorArgb, cardFill) {
+                    activeTextColorArgb != 0 && textContrastRatio(Color(activeTextColorArgb), cardFill) < 3.0f
+                }
+
+                SettingsInsetGroup(
+                    title = "Text Color",
+                    isAmoled = isAmoled,
+                    isDark = isDark
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (activeTextColorArgb == 0) primaryTextColor
+                                            else Color(activeTextColorArgb)
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                            shape = CircleShape
+                                        )
+                                )
+                                Column {
+                                    Text(
+                                        text = "Global Text Color",
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = primaryTextColor
+                                    )
+                                    Text(
+                                        text = activeSwatchLabel,
+                                        fontSize = 11.5.sp,
+                                        color = secondaryTextColor
+                                    )
+                                }
+                            }
+
+                            if (activeTextColorArgb != 0) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .background(currentAccentColor.copy(alpha = if (isDark || isAmoled) 0.20f else 0.12f))
+                                        .clickable {
+                                            customHaptics.play(Haptic.Select)
+                                            DisplayPreferences.resetCustomTextColor(context)
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .testTag("text_color_auto_reset")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.RestartAlt,
+                                        contentDescription = "Reset text color to Auto",
+                                        tint = currentAccentColor,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Auto",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = currentAccentColor
+                                    )
+                                }
+                            }
+                        }
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("text_color_swatches_row")
+                        ) {
+                            // Auto (Theme) swatch
+                            item(key = "auto") {
+                                val isSelected = activeTextColorArgb == 0
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            customHaptics.play(Haptic.Select)
+                                            DisplayPreferences.resetCustomTextColor(context)
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                        .testTag("text_color_swatch_auto")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    colors = if (isDark || isAmoled) {
+                                                        listOf(Color(0xFFFFFFFF), Color(0xFF94A3B8))
+                                                    } else {
+                                                        listOf(Color(0xFF0F172A), Color(0xFF64748B))
+                                                    }
+                                                )
+                                            )
+                                            .border(
+                                                width = if (isSelected) 2.5.dp else 1.dp,
+                                                color = if (isSelected) currentAccentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Auto selected",
+                                                tint = if (isDark || isAmoled) Color.Black else Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "A",
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isDark || isAmoled) Color.Black else Color.White
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "Auto",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) currentAccentColor else secondaryTextColor
+                                    )
+                                }
+                            }
+
+                            items(
+                                items = TEXT_COLOR_PRESETS,
+                                key = { it.id }
+                            ) { preset ->
+                                val isSelected = activeTextColorArgb == preset.argb
+                                val swatchColor = Color(preset.argb)
+                                val checkTint = if (swatchColor.luminance() > 0.5f) Color.Black else Color.White
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            customHaptics.play(Haptic.Select)
+                                            DisplayPreferences.setCustomTextColor(context, preset.argb)
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                        .testTag("text_color_swatch_${preset.id}")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(swatchColor)
+                                            .border(
+                                                width = if (isSelected) 2.5.dp else 1.dp,
+                                                color = if (isSelected) currentAccentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "${preset.label} selected",
+                                                tint = checkTint,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = preset.shortLabel,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) currentAccentColor else secondaryTextColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            // Custom HSV/HEX wheel trigger
+                            item(key = "custom") {
+                                val isCustomColor = activeTextColorArgb != 0 &&
+                                    TEXT_COLOR_PRESETS.none { it.argb == activeTextColorArgb }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            customHaptics.play(Haptic.Select)
+                                            showCustomTextColorDialog = true
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                        .testTag("text_color_custom_button")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.sweepGradient(
+                                                    colors = listOf(
+                                                        Color(0xFFFF453A),
+                                                        Color(0xFFFFD60A),
+                                                        Color(0xFF32D74B),
+                                                        Color(0xFF64D2FF),
+                                                        Color(0xFF0A84FF),
+                                                        Color(0xFFBF5AF2),
+                                                        Color(0xFFFF453A)
+                                                    )
+                                                )
+                                            )
+                                            .border(
+                                                width = if (isCustomColor) 2.5.dp else 1.dp,
+                                                color = if (isCustomColor) currentAccentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isCustomColor) Color(activeTextColorArgb) else cardFill
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isCustomColor) Icons.Default.Check else Icons.Default.Colorize,
+                                                contentDescription = "Custom text color",
+                                                tint = if (isCustomColor) {
+                                                    if (Color(activeTextColorArgb).luminance() > 0.5f) Color.Black else Color.White
+                                                } else {
+                                                    primaryTextColor
+                                                },
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "Custom",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (isCustomColor) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isCustomColor) currentAccentColor else secondaryTextColor
+                                    )
+                                }
+                            }
+                        }
+
+                        if (hasLowContrast) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFFF59E0B).copy(alpha = if (isDark || isAmoled) 0.16f else 0.12f))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.WarningAmber,
+                                    contentDescription = null,
+                                    tint = if (isDark || isAmoled) Color(0xFFFBBF24) else Color(0xFFD97706),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Low contrast on current theme",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isDark || isAmoled) Color(0xFFFDE68A) else Color(0xFF92400E),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "Auto",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = currentAccentColor,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            customHaptics.play(Haptic.Select)
+                                            DisplayPreferences.resetCustomTextColor(context)
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (showCustomTextColorDialog) {
+                    CustomTextColorPickerDialog(
+                        initialArgb = if (activeTextColorArgb != 0) activeTextColorArgb else primaryTextColor.toArgb(),
+                        surfaceColor = cardFill,
+                        primaryTextColor = primaryTextColor,
+                        secondaryTextColor = secondaryTextColor,
+                        accentColor = currentAccentColor,
+                        onDismiss = { showCustomTextColorDialog = false },
+                        onApply = { pickedArgb ->
+                            DisplayPreferences.setCustomTextColor(context, pickedArgb)
+                            showCustomTextColorDialog = false
+                        }
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(6.dp))
             }
         }
@@ -842,6 +1206,274 @@ fun TypographySubPage(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+        }
+    }
+}
+
+private data class TextColorPreset(
+    val id: String,
+    val label: String,
+    val shortLabel: String,
+    val argb: Int
+)
+
+private val TEXT_COLOR_PRESETS = listOf(
+    TextColorPreset("pure_white", "Pure White", "White", 0xFFFFFFFF.toInt()),
+    TextColorPreset("soft_ivory", "Soft Ivory", "Ivory", 0xFFF8F4E8.toInt()),
+    TextColorPreset("warm_gold", "Warm Gold", "Gold", 0xFFF5C451.toInt()),
+    TextColorPreset("emerald_mint", "Emerald Mint", "Mint", 0xFF34D399.toInt()),
+    TextColorPreset("sky_ice", "Sky Ice", "Sky", 0xFF60A5FA.toInt()),
+    TextColorPreset("blossom_rose", "Blossom Rose", "Rose", 0xFFFB7185.toInt()),
+    TextColorPreset("crisp_charcoal", "Crisp Charcoal", "Charcoal", 0xFF1E293B.toInt()),
+    TextColorPreset("deep_ink", "Deep Ink", "Ink", 0xFF09090B.toInt())
+)
+
+private fun textContrastRatio(foreground: Color, background: Color): Float {
+    val l1 = foreground.luminance()
+    val l2 = background.luminance()
+    val lighter = maxOf(l1, l2)
+    val darker = minOf(l1, l2)
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+@Composable
+private fun CustomTextColorPickerDialog(
+    initialArgb: Int,
+    surfaceColor: Color,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    accentColor: Color,
+    onDismiss: () -> Unit,
+    onApply: (Int) -> Unit
+) {
+    val initialHsv = remember(initialArgb) {
+        FloatArray(3).also { AndroidColor.colorToHSV(initialArgb, it) }
+    }
+    var hue by remember { mutableFloatStateOf(initialHsv[0]) }
+    var saturation by remember { mutableFloatStateOf(initialHsv[1]) }
+    var brightness by remember { mutableFloatStateOf(initialHsv[2]) }
+    val selectedArgb = remember(hue, saturation, brightness) {
+        AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))
+    }
+    val selectedColor = Color(selectedArgb)
+    var hexInput by remember {
+        mutableStateOf(String.format("#%06X", selectedArgb and 0xFFFFFF))
+    }
+    LaunchedEffect(selectedArgb) {
+        val formatted = String.format("#%06X", selectedArgb and 0xFFFFFF)
+        if (!hexInput.equals(formatted, ignoreCase = true) && hexInput.length == 7) {
+            hexInput = formatted
+        }
+    }
+
+    val lowContrast = textContrastRatio(selectedColor, surfaceColor) < 3.0f
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = surfaceColor,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("custom_text_color_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Custom Text Color",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryTextColor
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(selectedColor)
+                            .border(
+                                width = 1.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                shape = CircleShape
+                            )
+                    )
+                }
+
+                // Live preview strip inside dialog
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = surfaceColor,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "BaagBaan Boi · ₹1,81,500",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = selectedColor
+                        )
+                        Text(
+                            text = if (lowContrast) "Low contrast on current theme" else "Clear contrast preview",
+                            fontSize = 11.5.sp,
+                            color = selectedColor.copy(alpha = 0.72f)
+                        )
+                    }
+                }
+
+                // Hue Slider with rainbow track
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Hue", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = secondaryTextColor)
+                        Text("${hue.roundToInt()}°", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = primaryTextColor)
+                    }
+                    Box(contentAlignment = Alignment.Center) {
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(percent = 50))
+                        ) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFFFF0000),
+                                        Color(0xFFFFFF00),
+                                        Color(0xFF00FF00),
+                                        Color(0xFF00FFFF),
+                                        Color(0xFF0000FF),
+                                        Color(0xFFFF00FF),
+                                        Color(0xFFFF0000)
+                                    )
+                                )
+                            )
+                        }
+                        Slider(
+                            value = hue,
+                            onValueChange = {
+                                hue = it
+                                val next = AndroidColor.HSVToColor(floatArrayOf(it, saturation, brightness))
+                                hexInput = String.format("#%06X", next and 0xFFFFFF)
+                            },
+                            valueRange = 0f..360f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = selectedColor,
+                                activeTrackColor = Color.Transparent,
+                                inactiveTrackColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
+
+                // Saturation Slider
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Saturation", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = secondaryTextColor)
+                        Text("${(saturation * 100f).roundToInt()}%", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = primaryTextColor)
+                    }
+                    Slider(
+                        value = saturation,
+                        onValueChange = {
+                            saturation = it
+                            val next = AndroidColor.HSVToColor(floatArrayOf(hue, it, brightness))
+                            hexInput = String.format("#%06X", next and 0xFFFFFF)
+                        },
+                        valueRange = 0f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = selectedColor,
+                            activeTrackColor = accentColor
+                        )
+                    )
+                }
+
+                // Brightness Slider
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Brightness", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = secondaryTextColor)
+                        Text("${(brightness * 100f).roundToInt()}%", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = primaryTextColor)
+                    }
+                    Slider(
+                        value = brightness,
+                        onValueChange = {
+                            brightness = it
+                            val next = AndroidColor.HSVToColor(floatArrayOf(hue, saturation, it))
+                            hexInput = String.format("#%06X", next and 0xFFFFFF)
+                        },
+                        valueRange = 0f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = selectedColor,
+                            activeTrackColor = accentColor
+                        )
+                    )
+                }
+
+                OutlinedTextField(
+                    value = hexInput,
+                    onValueChange = { raw ->
+                        val cleaned = raw.uppercase().filter { it in "0123456789ABCDEF#" }.take(7)
+                        val normalized = if (cleaned.startsWith("#")) cleaned else "#$cleaned"
+                        hexInput = normalized.take(7)
+                        if (hexInput.length == 7) {
+                            runCatching { AndroidColor.parseColor(hexInput) }.getOrNull()?.let { parsed ->
+                                val hsv = FloatArray(3)
+                                AndroidColor.colorToHSV(parsed, hsv)
+                                hue = hsv[0]
+                                saturation = hsv[1]
+                                brightness = hsv[2]
+                            }
+                        }
+                    },
+                    label = { Text("HEX Color") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("custom_text_color_hex_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = { onApply(selectedArgb) },
+                        colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                        modifier = Modifier.testTag("custom_text_color_apply_button")
+                    ) {
+                        Text(
+                            text = "Apply",
+                            color = if (accentColor.luminance() > 0.5f) Color.Black else Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

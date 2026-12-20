@@ -56,6 +56,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Check
@@ -80,6 +81,7 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material.icons.filled.Tune
@@ -138,6 +140,7 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.AppFontFamilyOption
 import com.example.ui.theme.AppIconOption
+import com.example.ui.theme.AppearanceProfileId
 import com.example.ui.theme.FontVisibilityLevel
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -199,7 +202,9 @@ private enum class AppearanceSubPage {
     COLOR_PALETTES,
     TYPOGRAPHY,
     DISPLAY_IDENTITY,
-    CORNER_ROUNDNESS
+    CORNER_ROUNDNESS,
+    MOTION_FEEL,
+    PROFILES
 }
 
 @Composable
@@ -313,6 +318,30 @@ fun ThemeColoursDialog(
                     modifier = modifier,
                 )
             }
+            AppearanceSubPage.MOTION_FEEL -> {
+                MotionFeelSubPage(
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    currentAccentColor = currentAccentColor,
+                    onBack = { activeSubPage = AppearanceSubPage.MAIN },
+                    modifier = modifier,
+                )
+            }
+            AppearanceSubPage.PROFILES -> {
+                AppearanceProfilesSubPage(
+                    themeMode = themeMode,
+                    pureBlackEnabled = pureBlackEnabled,
+                    selectedPaletteId = selectedPaletteId,
+                    onSelectThemeMode = onSelectThemeMode,
+                    onSetPureBlackEnabled = onSetPureBlackEnabled,
+                    onSelectPaletteId = onSelectPaletteId,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    currentAccentColor = currentAccentColor,
+                    onBack = { activeSubPage = AppearanceSubPage.MAIN },
+                    modifier = modifier,
+                )
+            }
             AppearanceSubPage.MAIN -> {
                 BackHandler(onBack = onDismissRequest)
 
@@ -372,6 +401,8 @@ fun ThemeColoursDialog(
                 onOpenTypography = { activeSubPage = AppearanceSubPage.TYPOGRAPHY },
                 onOpenDisplayIdentity = { activeSubPage = AppearanceSubPage.DISPLAY_IDENTITY },
                 onOpenCornerRoundness = { activeSubPage = AppearanceSubPage.CORNER_ROUNDNESS },
+                onOpenMotionFeel = { activeSubPage = AppearanceSubPage.MOTION_FEEL },
+                onOpenProfiles = { activeSubPage = AppearanceSubPage.PROFILES },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -533,6 +564,8 @@ fun ThemeColoursContent(
     onOpenTypography: () -> Unit = {},
     onOpenDisplayIdentity: () -> Unit = {},
     onOpenCornerRoundness: () -> Unit = {},
+    onOpenMotionFeel: () -> Unit = {},
+    onOpenProfiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -653,7 +686,7 @@ fun ThemeColoursContent(
         }
 
         // ============================================================
-        // 3. STUDIO CUSTOMIZATION GROUP (3 Dedicated Sub-Page Tabs)
+        // 3. STUDIO CUSTOMIZATION GROUP (Dedicated Sub-Page Tabs)
         // ============================================================
         val activePaletteObj = remember(selectedPaletteId) {
             if (selectedPaletteId == null) null
@@ -888,6 +921,128 @@ fun ThemeColoursContent(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "Open Corner Roundness",
+                    tint = secondaryTextColor.copy(alpha = 0.72f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            SettingsInsetDivider()
+
+            // Row 5: Motion & Feel
+            val motionSpeedStr = remember(DisplayPreferences.animationSpeed) {
+                val rounded = (DisplayPreferences.animationSpeed * 100f).roundToInt()
+                when {
+                    rounded % 100 == 0 -> "${rounded / 100}.0x"
+                    rounded % 10 == 0 -> "${rounded / 100}.${(rounded % 100) / 10}x"
+                    else -> String.format("%.2fx", DisplayPreferences.animationSpeed)
+                }
+            }
+            val motionSubtitle = if (!DisplayPreferences.animationsEnabled) {
+                "Off"
+            } else {
+                "${DisplayPreferences.motionStyle.label} · $motionSpeedStr"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenMotionFeel)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("motion_feel_tab_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Color(0xFF007AFF).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Animation,
+                        contentDescription = null,
+                        tint = if (isDark || isAmoled) Color(0xFF60A5FA) else Color(0xFF007AFF),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Motion & Feel",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = motionSubtitle,
+                        fontSize = 12.5.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Open Motion & Feel",
+                    tint = secondaryTextColor.copy(alpha = 0.72f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            SettingsInsetDivider()
+
+            // Row 6: Appearance Profiles
+            val profilesSubtitle = AppearanceProfileId.fromId(DisplayPreferences.activeAppearanceProfileId)?.label ?: "Custom"
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenProfiles)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("appearance_profiles_tab_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Color(0xFFEC4899).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Style,
+                        contentDescription = null,
+                        tint = if (isDark || isAmoled) Color(0xFFF472B6) else Color(0xFFDB2777),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Appearance Profiles",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = profilesSubtitle,
+                        fontSize = 12.5.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Open Appearance Profiles",
                     tint = secondaryTextColor.copy(alpha = 0.72f),
                     modifier = Modifier.size(20.dp)
                 )

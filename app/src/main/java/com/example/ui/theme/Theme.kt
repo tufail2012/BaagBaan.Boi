@@ -308,6 +308,18 @@ fun MyApplicationTheme(
         FontVisibilityLevel.NORMAL -> colorScheme
     }
 
+    val customTextArgb = DisplayPreferences.customTextColorArgb
+    val finalColorScheme = if (customTextArgb != 0) {
+        val customPrimaryText = Color(customTextArgb)
+        boostedColorScheme.copy(
+            onBackground = customPrimaryText,
+            onSurface = customPrimaryText,
+            onSurfaceVariant = customPrimaryText.copy(alpha = 0.72f)
+        )
+    } else {
+        boostedColorScheme
+    }
+
     val appTypography = buildAppTypography(
         fontOption = fontOption,
         visibility = visibilityLevel
@@ -327,7 +339,7 @@ fun MyApplicationTheme(
         LocalHapticFeedback provides (if (hapticsEnabled) currentHaptics else NoOpHapticFeedback)
     ) {
         MaterialTheme(
-            colorScheme = boostedColorScheme,
+            colorScheme = finalColorScheme,
             shapes = dynamicShapes,
             typography = appTypography,
             content = content
