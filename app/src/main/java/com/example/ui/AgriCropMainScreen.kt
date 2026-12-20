@@ -30,12 +30,16 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.example.data.DeviceSessionManager
+import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.zIndex
@@ -251,7 +255,15 @@ fun AgriCropMainScreen(
     }
 
     val performLogout: () -> Unit = {
+        val loggingOutUid = currentUser?.uid
         coroutineScope.launch {
+            if (!loggingOutUid.isNullOrBlank()) {
+                withTimeoutOrNull(1500L) {
+                    runCatching {
+                        DeviceSessionManager.markCurrentSessionLoggedOut(context, loggingOutUid)
+                    }
+                }
+            }
             auth?.signOut()
             try {
                 val credentialManager = CredentialManager.create(context)
@@ -266,6 +278,44 @@ fun AgriCropMainScreen(
                 isSettingsActive = false
                 isLoginActive = true
             }
+        }
+    }
+
+    DisposableEffect(currentUser?.uid) {
+        val activeUid = currentUser?.uid
+        var listener: ListenerRegistration? = null
+        var isDisposed = false
+        var hasTriggeredRevocation = false
+
+        val setupJob = if (!activeUid.isNullOrBlank()) {
+            coroutineScope.launch {
+                // Register/refresh FIRST so any stale revoked=true doc from a prior logout
+                // is cleared before the real-time revocation listener attaches.
+                DeviceSessionManager.registerOrRefreshSession(context, activeUid)
+                if (isDisposed) return@launch
+                listener = DeviceSessionManager.observeCurrentSessionRevocation(context, activeUid) {
+                    if (isDisposed || hasTriggeredRevocation) return@observeCurrentSessionRevocation
+                    hasTriggeredRevocation = true
+                    android.widget.Toast.makeText(
+                        context,
+                        "You were logged out from another device",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("You were logged out from another device")
+                    }
+                    performLogout()
+                }
+            }
+        } else {
+            null
+        }
+
+        onDispose {
+            isDisposed = true
+            setupJob?.cancel()
+            listener?.remove()
+            listener = null
         }
     }
 
@@ -431,9 +481,15 @@ fun AgriCropMainScreen(
             "LOGIN" -> {
                 LoginScreen(
                     onLoginSuccess = { userEmail ->
-                        currentUser = auth?.currentUser
+                        val signedInUser = auth?.currentUser
+                        currentUser = signedInUser
                         userDashboardViewModel.refreshUser()
                         isLoginActive = false
+                        signedInUser?.uid?.let { uid ->
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                DeviceSessionManager.registerOrRefreshSession(context, uid)
+                            }
+                        }
                         coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                             try {
                                 com.example.data.FirestoreSyncManager().syncFromCloudToLocal(db.cropRecordDao(), db.attendanceDao(), db.gardenPlanningDao())

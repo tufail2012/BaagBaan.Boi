@@ -37,10 +37,12 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -53,10 +55,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,7 +93,12 @@ import com.example.ui.components.glassEdge
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import com.example.data.DeviceSession
+import com.example.data.DeviceSessionManager
 import com.example.ui.AppThemeMode
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.google.firebase.auth.EmailAuthProvider
@@ -179,6 +190,40 @@ fun AccountSettingsScreen(
     var showDeleteStep1 by remember { mutableStateOf(false) }
     var showDeleteStep2 by remember { mutableStateOf(false) }
     var showReauthPromptMessage by remember { mutableStateOf<String?>(null) }
+
+    // Active Devices & Remote Logout state
+    val haptics = rememberHaptics()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val currentDeviceFallback = remember(context) {
+        DeviceSession(
+            deviceId = DeviceSessionManager.getDeviceId(context),
+            deviceName = DeviceSessionManager.getDeviceName(),
+            androidVersion = DeviceSessionManager.getAndroidVersionLabel(),
+            appVersion = DeviceSessionManager.getAppVersionLabel(context),
+            active = true,
+            revoked = false,
+            lastActiveAt = System.currentTimeMillis(),
+            isCurrentDevice = true
+        )
+    }
+    var activeSessions by remember(user.uid) { mutableStateOf(listOf(currentDeviceFallback)) }
+    var deviceToRevoke by remember { mutableStateOf<DeviceSession?>(null) }
+    var showRevokeAllConfirm by remember { mutableStateOf(false) }
+    var revokingDeviceId by remember { mutableStateOf<String?>(null) }
+    var isRevokingAll by remember { mutableStateOf(false) }
+
+    DisposableEffect(user.uid) {
+        val registration = DeviceSessionManager.observeActiveSessions(context, user.uid) { sessions ->
+            activeSessions = if (sessions.isEmpty()) {
+                listOf(currentDeviceFallback)
+            } else {
+                sessions
+            }
+        }
+        onDispose {
+            registration?.remove()
+        }
+    }
 
     // Non-cyclic backdrop + haze for floating pill header & progressive scroll scrim
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -384,6 +429,28 @@ fun AccountSettingsScreen(
                 }
 
                 // ==========================================
+                // GROUP 3B: ACTIVE DEVICES & REMOTE LOGOUT
+                // ==========================================
+                item(key = "group_active_devices") {
+                    ActiveDevicesCard(
+                        sessions = activeSessions,
+                        revokingDeviceId = revokingDeviceId,
+                        isRevokingAll = isRevokingAll,
+                        accentColor = accentTint,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onRevokeSingle = { device ->
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            deviceToRevoke = device
+                        },
+                        onRevokeAllOthers = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            showRevokeAllConfirm = true
+                        }
+                    )
+                }
+
+                // ==========================================
                 // GROUP 4: ACCOUNT ACTIONS
                 // ==========================================
                 item(key = "group_actions") {
@@ -424,6 +491,13 @@ fun AccountSettingsScreen(
             isDark = isDark,
             isAmoled = isAmoled,
             modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = navBarBottomPadding + 16.dp, start = 16.dp, end = 16.dp)
         )
 
         // Floating pill header ("Account") respecting all 3 visual modes
@@ -506,6 +580,138 @@ fun AccountSettingsScreen(
     // ==========================================
     // DIALOGS
     // ==========================================
+
+    deviceToRevoke?.let { target ->
+        AlertDialog(
+            onDismissRequest = { if (revokingDeviceId == null) deviceToRevoke = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.PhoneAndroid,
+                    contentDescription = null,
+                    tint = Color(0xFFFF3B30)
+                )
+            },
+            title = { Text("Log out ${target.deviceName}?") },
+            text = {
+                Text("That device will be signed out of your account immediately.")
+            },
+            confirmButton = {
+                Button(
+                    enabled = revokingDeviceId == null,
+                    onClick = {
+                        revokingDeviceId = target.deviceId
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                        scope.launch {
+                            val result = runCatching {
+                                DeviceSessionManager.revokeDeviceSession(user.uid, target.deviceId)
+                            }
+                            revokingDeviceId = null
+                            deviceToRevoke = null
+                            if (result.isSuccess) {
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                snackbarHostState.showSnackbar("${target.deviceName} logged out")
+                            } else {
+                                haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
+                                snackbarHostState.showSnackbar(
+                                    result.exceptionOrNull()?.localizedMessage ?: "Failed to log out device"
+                                )
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFF3B30),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_revoke_single_device_button")
+                ) {
+                    if (revokingDeviceId == target.deviceId) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                    } else {
+                        Text("Log out")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = revokingDeviceId == null,
+                    onClick = { deviceToRevoke = null }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showRevokeAllConfirm) {
+        val otherCount = activeSessions.count { !it.isCurrentDevice }
+        val pluralLabel = if (otherCount == 1) "1 other device" else "$otherCount other devices"
+        AlertDialog(
+            onDismissRequest = { if (!isRevokingAll) showRevokeAllConfirm = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Devices,
+                    contentDescription = null,
+                    tint = Color(0xFFFF3B30)
+                )
+            },
+            title = { Text("Log out from $pluralLabel?") },
+            text = {
+                Text("They will be signed out immediately. This device will stay logged in.")
+            },
+            confirmButton = {
+                Button(
+                    enabled = !isRevokingAll,
+                    onClick = {
+                        isRevokingAll = true
+                        scope.launch {
+                            val result = runCatching {
+                                DeviceSessionManager.revokeAllOtherDevices(context, user.uid)
+                            }
+                            isRevokingAll = false
+                            showRevokeAllConfirm = false
+                            result.onSuccess { count ->
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                val label = if (count == 1) "1 other device" else "$count other devices"
+                                snackbarHostState.showSnackbar("Logged out from $label")
+                            }.onFailure { err ->
+                                haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
+                                snackbarHostState.showSnackbar(
+                                    err.localizedMessage ?: "Could not log out other devices"
+                                )
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFF3B30),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_revoke_all_devices_button")
+                ) {
+                    if (isRevokingAll) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                    } else {
+                        Text("Log out all")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isRevokingAll,
+                    onClick = { showRevokeAllConfirm = false }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     if (showEditNameDialog) {
         EditDisplayNameDialog(
@@ -1424,4 +1630,310 @@ private fun DeleteAccountConfirmDialog(
             }
         }
     )
+}
+
+@Composable
+private fun ActiveDevicesCard(
+    sessions: List<DeviceSession>,
+    revokingDeviceId: String?,
+    isRevokingAll: Boolean,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onRevokeSingle: (DeviceSession) -> Unit,
+    onRevokeAllOthers: () -> Unit
+) {
+    val currentSession = sessions.firstOrNull { it.isCurrentDevice } ?: sessions.firstOrNull()
+    val otherSessions = sessions.filter { !it.isCurrentDevice }
+    val totalCount = sessions.size.coerceAtLeast(1)
+    val countLabel = if (totalCount == 1) "1 device" else "$totalCount devices"
+    val surfaceColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
+    val primaryTextColor = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondaryTextColor = if (isDark || isAmoled) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant
+    val subtleBorder = BorderStroke(
+        width = 0.75.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isAmoled) 0.36f else 0.28f)
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("active_devices_section"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // Header row matching SettingsInsetGroup titles with live count badge
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.Default.Devices,
+                    contentDescription = null,
+                    tint = secondaryTextColor,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = "ACTIVE DEVICES",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                    color = secondaryTextColor
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = countLabel,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    modifier = Modifier.testTag("active_devices_count_badge")
+                )
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = surfaceColor,
+            border = subtleBorder,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Current Device Row (pinned at top)
+                if (currentSession != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .testTag("active_device_current_row"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(accentColor.copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.PhoneAndroid,
+                                contentDescription = "Current device",
+                                tint = accentColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = currentSession.deviceName,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primaryTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "This device · ${currentSession.androidVersion} · Active now",
+                                fontSize = 12.sp,
+                                color = secondaryTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(Color(0xFF34C759).copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "Current",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
+                            )
+                        }
+                    }
+                }
+
+                // Other Logged-In Devices
+                if (otherSessions.isNotEmpty()) {
+                    otherSessions.forEach { device ->
+                        SettingsInsetDivider()
+                        val isBusy = revokingDeviceId == device.deviceId || isRevokingAll
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .testTag("active_device_row_${device.deviceId}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(
+                                        if (isDark || isAmoled) Color.White.copy(alpha = 0.08f)
+                                        else Color.Black.copy(alpha = 0.05f)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.PhoneAndroid,
+                                    contentDescription = device.deviceName,
+                                    tint = secondaryTextColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = device.deviceName,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = primaryTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val relTime = DeviceSessionManager.formatRelativeLastActive(
+                                    lastActiveAt = device.lastActiveAt,
+                                    isCurrentDevice = false
+                                )
+                                Text(
+                                    text = "${device.androidVersion} · $relTime",
+                                    fontSize = 12.sp,
+                                    color = secondaryTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = Color(0xFFFF3B30).copy(alpha = if (isDark || isAmoled) 0.18f else 0.10f),
+                                border = BorderStroke(
+                                    0.75.dp,
+                                    Color(0xFFFF3B30).copy(alpha = if (isDark || isAmoled) 0.36f else 0.25f)
+                                ),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable(enabled = !isBusy) { onRevokeSingle(device) }
+                                    .testTag("revoke_device_button_${device.deviceId}")
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (revokingDeviceId == device.deviceId) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(13.dp),
+                                            strokeWidth = 1.8.dp,
+                                            color = Color(0xFFFF3B30)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "Log out",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isDark || isAmoled) Color(0xFFFF6961) else Color(0xFFDC2626)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsInsetDivider()
+
+                    // Full-width "Log out from all other devices" pill button
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = Color(0xFFFF3B30).copy(alpha = if (isDark || isAmoled) 0.18f else 0.10f),
+                            border = BorderStroke(
+                                1.dp,
+                                Color(0xFFFF3B30).copy(alpha = if (isDark || isAmoled) 0.42f else 0.30f)
+                            ),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable(enabled = !isRevokingAll && revokingDeviceId == null) {
+                                    onRevokeAllOthers()
+                                }
+                                .testTag("revoke_all_other_devices_button")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isRevokingAll) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = if (isDark || isAmoled) Color(0xFFFF6961) else Color(0xFFDC2626)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                        contentDescription = null,
+                                        tint = if (isDark || isAmoled) Color(0xFFFF6961) else Color(0xFFDC2626),
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Log out from all other devices",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark || isAmoled) Color(0xFFFF6961) else Color(0xFFDC2626)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    SettingsInsetDivider()
+                    Text(
+                        text = "Only this device is currently signed in.",
+                        fontSize = 12.5.sp,
+                        color = secondaryTextColor,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
+                }
+            }
+        }
+    }
 }
