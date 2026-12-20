@@ -155,16 +155,20 @@ fun AgriBottomNav(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val config = LocalLiquidGlassConfig.current
-    val contentColor = if (isMaterialLook || isPureFlat) MaterialTheme.colorScheme.onSurface else glassContentColor()
-    val selectedTabColor = if (isMaterialLook || isPureFlat) MaterialTheme.colorScheme.onSecondaryContainer else (accentColor ?: MaterialTheme.colorScheme.primary)
-    val unselectedColor = if (isMaterialLook || isPureFlat) MaterialTheme.colorScheme.onSurfaceVariant else contentColor.copy(alpha = 0.65f)
+    val navGlassEnabled = config.navBarGlassEnabled &&
+        com.example.ui.theme.LiquidGlassScopePreferences.navAndHeaderEnabled &&
+        !isMaterialLook &&
+        !isPureFlat
+    val useFlatColors = isMaterialLook || isPureFlat || !navGlassEnabled
+    val contentColor = if (useFlatColors) MaterialTheme.colorScheme.onSurface else glassContentColor()
+    val selectedTabColor = if (useFlatColors) MaterialTheme.colorScheme.onSecondaryContainer else (accentColor ?: MaterialTheme.colorScheme.primary)
+    val unselectedColor = if (useFlatColors) MaterialTheme.colorScheme.onSurfaceVariant else contentColor.copy(alpha = 0.65f)
     val indicatorColor = when {
         isMaterialLook -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.80f else 0.88f)
-        isPureFlat -> MaterialTheme.colorScheme.secondaryContainer
+        isPureFlat || !navGlassEnabled -> MaterialTheme.colorScheme.secondaryContainer
         else -> config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
     }
 
-    val navGlassEnabled = config.navBarGlassEnabled && !isMaterialLook && !isPureFlat
     val useGlass = navGlassEnabled && glassBackdrop != null && isGlassSupported()
 
     // --- Pill geometry (reference ExpandedTabs) -------------------------------------
@@ -282,9 +286,11 @@ fun AgriBottomNav(
                                 .background(flatNavBg, pillShape)
                                 .border(0.75.dp, flatNavBorder, pillShape)
                         } else if (!navGlassEnabled) {
+                            val flatNavBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+                            val flatNavBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                             Modifier
-                                .background(container.copy(alpha = 0.92f), pillShape)
-                                .border(0.5.dp, contentColor.copy(alpha = 0.12f), pillShape)
+                                .background(flatNavBg, pillShape)
+                                .border(0.75.dp, flatNavBorder, pillShape)
                         } else if (useGlass && glassBackdrop != null) {
                             Modifier.navLiquidGlass(shape = pillShape, backdrop = glassBackdrop)
                         } else {

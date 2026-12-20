@@ -51,12 +51,14 @@ object LiquidGlassScopePreferences {
         menusAndDialogsEnabled = prefs.getBoolean(KEY_MENUS_AND_DIALOGS, true)
         controlsAndSlidersEnabled = prefs.getBoolean(KEY_CONTROLS_AND_SLIDERS, true)
         newEntryFormsEnabled = prefs.getBoolean(KEY_NEW_ENTRY_FORMS, false)
+        LiquidGlassSettings.setNavBarGlassEnabled(context, navAndHeaderEnabled)
         initialized = true
     }
 
     fun setNavAndHeaderEnabled(context: Context, value: Boolean) {
         navAndHeaderEnabled = value
         persist(context, KEY_NAV_AND_HEADER, value)
+        LiquidGlassSettings.setNavBarGlassEnabled(context, value)
     }
 
     fun setRecordsCardsEnabled(context: Context, value: Boolean) {
@@ -154,6 +156,7 @@ object LiquidGlassScopePreferences {
         menusAndDialogsEnabled = menus
         controlsAndSlidersEnabled = controls
         newEntryFormsEnabled = newEntry
+        LiquidGlassSettings.setNavBarGlassEnabled(context, nav)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_NAV_AND_HEADER, nav)

@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,27 +37,31 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BlurCircular
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.CenterFocusStrong
-import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FilterTiltShift
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.FormatColorText
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -72,11 +78,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +94,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.theme.GlassStyle
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LiquidGlassSettings
 import kotlin.math.roundToInt
 
@@ -279,7 +289,29 @@ fun LiquidGlassSettingsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 if (!showAdvancedPage) {
-                    // 3. On the main page: one group "More controls" with one row
+                    val haptic = LocalHapticFeedback.current
+                    val scopePrefs = LiquidGlassScopePreferences
+                    val useGlassToggles = isGlassSupported() && scopePrefs.controlsAndSlidersEnabled
+                    val isAllOnPreset = scopePrefs.navAndHeaderEnabled &&
+                        scopePrefs.recordsCardsEnabled &&
+                        scopePrefs.dashboardAndToolsEnabled &&
+                        scopePrefs.menusAndDialogsEnabled &&
+                        scopePrefs.controlsAndSlidersEnabled &&
+                        scopePrefs.newEntryFormsEnabled
+                    val isNavOnlyPreset = scopePrefs.navAndHeaderEnabled &&
+                        !scopePrefs.recordsCardsEnabled &&
+                        !scopePrefs.dashboardAndToolsEnabled &&
+                        !scopePrefs.menusAndDialogsEnabled &&
+                        !scopePrefs.controlsAndSlidersEnabled &&
+                        !scopePrefs.newEntryFormsEnabled
+                    val isBalancedPreset = scopePrefs.navAndHeaderEnabled &&
+                        scopePrefs.recordsCardsEnabled &&
+                        scopePrefs.dashboardAndToolsEnabled &&
+                        scopePrefs.menusAndDialogsEnabled &&
+                        scopePrefs.controlsAndSlidersEnabled &&
+                        !scopePrefs.newEntryFormsEnabled
+
+                    // 3. On the main page: "More controls" row
                     SettingsGroupTitle(
                         title = "More controls",
                         secondaryLabelColor = secondaryLabelColor,
@@ -288,7 +320,7 @@ fun LiquidGlassSettingsScreen(
                         SettingsRow(
                             icon = Icons.Default.Tune,
                             title = "Advanced glass settings",
-                            subtitle = "Style, color, highlights and per-component effects",
+                            subtitle = "Style, color, refraction and highlights",
                             accentColor = accentColor,
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
@@ -305,6 +337,232 @@ fun LiquidGlassSettingsScreen(
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
+                            },
+                        )
+                    }
+
+                    // 4. Dedicated "Liquid Glass Control" section (quick presets + 6 BaagBaan Boi areas)
+                    SettingsGroupTitle(
+                        title = "Liquid Glass Control",
+                        secondaryLabelColor = secondaryLabelColor,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val presets = listOf(
+                            Triple("All On", isAllOnPreset, "lg_scope_preset_all"),
+                            Triple("Nav Only", isNavOnlyPreset, "lg_scope_preset_nav"),
+                            Triple("Balanced", isBalancedPreset, "lg_scope_preset_balanced"),
+                        )
+                        presets.forEach { (label, active, tag) ->
+                            val chipShape = RoundedCornerShape(percent = 50)
+                            val chipBg by animateColorAsState(
+                                targetValue = if (active) {
+                                    accentColor.copy(alpha = if (isDark) 0.24f else 0.14f)
+                                } else {
+                                    cardFill
+                                },
+                                animationSpec = tween(160),
+                                label = "ScopePresetBg",
+                            )
+                            val chipBorder = if (active) {
+                                accentColor.copy(alpha = if (isDark) 0.70f else 0.60f)
+                            } else {
+                                separatorColor.copy(alpha = 0.65f)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .height(38.dp)
+                                    .clip(chipShape)
+                                    .background(chipBg, chipShape)
+                                    .border(
+                                        width = if (active) 1.dp else 0.75.dp,
+                                        color = chipBorder,
+                                        shape = chipShape,
+                                    )
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        when (tag) {
+                                            "lg_scope_preset_all" -> scopePrefs.enableAll(context)
+                                            "lg_scope_preset_nav" -> scopePrefs.enableNavOnly(context)
+                                            else -> scopePrefs.resetDefaults(context)
+                                        }
+                                    }
+                                    .testTag(tag),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (active) accentColor else labelColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsGroupCard(cardFill = cardFill) {
+                        val renderScopeToggle: @Composable (Boolean, (Boolean) -> Unit, String, String) -> Unit =
+                            { checked, onChange, description, tag ->
+                                if (useGlassToggles) {
+                                    GlassRefractToggle(
+                                        checked = checked,
+                                        onCheckedChange = onChange,
+                                        description = description,
+                                        activeColor = accentColor,
+                                        backdrop = pageKyantBackdrop,
+                                        modifier = Modifier.testTag(tag),
+                                    )
+                                } else {
+                                    IosSwitch(
+                                        checked = checked,
+                                        isDark = isDark,
+                                        onCheckedChange = onChange,
+                                    )
+                                }
+                            }
+
+                        SettingsRow(
+                            icon = Icons.Default.ViewAgenda,
+                            title = "Header & Bottom Bar",
+                            subtitle = "Floating top headers, bottom navigation bar, and New Entry / Records pill switcher.",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                scopePrefs.setNavAndHeaderEnabled(context, !scopePrefs.navAndHeaderEnabled)
+                            },
+                            testTag = "row_lg_scope_nav_header",
+                            trailing = {
+                                renderScopeToggle(
+                                    scopePrefs.navAndHeaderEnabled,
+                                    { scopePrefs.setNavAndHeaderEnabled(context, it) },
+                                    "Header & Bottom Bar Liquid Glass",
+                                    "lg_scope_toggle_nav_header",
+                                )
+                            },
+                        )
+                        SettingsRowDivider(separatorColor = separatorColor)
+
+                        SettingsRow(
+                            icon = Icons.Default.Layers,
+                            title = "Records & Details",
+                            subtitle = "Booking cards, summary cards, search/filter bars, and detail overlays.",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                scopePrefs.setRecordsCardsEnabled(context, !scopePrefs.recordsCardsEnabled)
+                            },
+                            testTag = "row_lg_scope_records",
+                            trailing = {
+                                renderScopeToggle(
+                                    scopePrefs.recordsCardsEnabled,
+                                    { scopePrefs.setRecordsCardsEnabled(context, it) },
+                                    "Records & Details Liquid Glass",
+                                    "lg_scope_toggle_records",
+                                )
+                            },
+                        )
+                        SettingsRowDivider(separatorColor = separatorColor)
+
+                        SettingsRow(
+                            icon = Icons.Default.Dashboard,
+                            title = "Dashboard & Tools",
+                            subtitle = "Dashboard analytics cards, reminders, inventory, and contacts.",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                scopePrefs.setDashboardAndToolsEnabled(context, !scopePrefs.dashboardAndToolsEnabled)
+                            },
+                            testTag = "row_lg_scope_dashboard",
+                            trailing = {
+                                renderScopeToggle(
+                                    scopePrefs.dashboardAndToolsEnabled,
+                                    { scopePrefs.setDashboardAndToolsEnabled(context, it) },
+                                    "Dashboard & Tools Liquid Glass",
+                                    "lg_scope_toggle_dashboard",
+                                )
+                            },
+                        )
+                        SettingsRowDivider(separatorColor = separatorColor)
+
+                        SettingsRow(
+                            icon = Icons.Default.Widgets,
+                            title = "Popups & Menus",
+                            subtitle = "Dropdown menus, profile menu, and in-window dialogs.",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                scopePrefs.setMenusAndDialogsEnabled(context, !scopePrefs.menusAndDialogsEnabled)
+                            },
+                            testTag = "row_lg_scope_menus",
+                            trailing = {
+                                renderScopeToggle(
+                                    scopePrefs.menusAndDialogsEnabled,
+                                    { scopePrefs.setMenusAndDialogsEnabled(context, it) },
+                                    "Popups & Menus Liquid Glass",
+                                    "lg_scope_toggle_menus",
+                                )
+                            },
+                        )
+                        SettingsRowDivider(separatorColor = separatorColor)
+
+                        SettingsRow(
+                            icon = Icons.Default.ToggleOn,
+                            title = "Switches & Sliders",
+                            subtitle = "Refractive glass toggles and sliders across settings.",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                scopePrefs.setControlsAndSlidersEnabled(context, !scopePrefs.controlsAndSlidersEnabled)
+                            },
+                            testTag = "row_lg_scope_controls",
+                            trailing = {
+                                renderScopeToggle(
+                                    scopePrefs.controlsAndSlidersEnabled,
+                                    { scopePrefs.setControlsAndSlidersEnabled(context, it) },
+                                    "Switches & Sliders Liquid Glass",
+                                    "lg_scope_toggle_controls",
+                                )
+                            },
+                        )
+                        SettingsRowDivider(separatorColor = separatorColor)
+
+                        SettingsRow(
+                            icon = Icons.Default.EditNote,
+                            title = "New Entry Forms",
+                            subtitle = "Optional glass styling on New Entry form cards and inputs (keeps Matte Studio solid when OFF).",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                scopePrefs.setNewEntryFormsEnabled(context, !scopePrefs.newEntryFormsEnabled)
+                            },
+                            testTag = "row_lg_scope_new_entry",
+                            trailing = {
+                                renderScopeToggle(
+                                    scopePrefs.newEntryFormsEnabled,
+                                    { scopePrefs.setNewEntryFormsEnabled(context, it) },
+                                    "New Entry Forms Liquid Glass",
+                                    "lg_scope_toggle_new_entry",
+                                )
                             },
                         )
                     }
@@ -683,68 +941,6 @@ fun LiquidGlassSettingsScreen(
                                 },
                             )
                         }
-                    }
-
-                    // Group 3: "Per Component"
-                    SettingsGroupTitle(
-                        title = "Per Component",
-                        secondaryLabelColor = secondaryLabelColor,
-                    )
-                    SettingsGroupCard(cardFill = cardFill) {
-                        // q. Bottom navigation bar
-                        SettingsRow(
-                            icon = Icons.Default.Navigation,
-                            title = "Bottom navigation bar",
-                            subtitle = "Liquid glass on the main navigation bar",
-                            accentColor = accentColor,
-                            labelColor = labelColor,
-                            secondaryLabelColor = secondaryLabelColor,
-                            isDark = isDark,
-                            onClick = {
-                                LiquidGlassSettings.setNavBarGlassEnabled(
-                                    context,
-                                    !LiquidGlassSettings.navBarGlassEnabled
-                                )
-                            },
-                            testTag = "row_nav_bar_glass",
-                            trailing = {
-                                IosSwitch(
-                                    checked = LiquidGlassSettings.navBarGlassEnabled,
-                                    isDark = isDark,
-                                    onCheckedChange = { newValue ->
-                                        LiquidGlassSettings.setNavBarGlassEnabled(context, newValue)
-                                    },
-                                )
-                            },
-                        )
-                        SettingsRowDivider(separatorColor = separatorColor)
-
-                        // r. Chat input & header
-                        SettingsRow(
-                            icon = Icons.Default.ChatBubbleOutline,
-                            title = "Chat input & header",
-                            subtitle = "Liquid glass on message bar and top bar",
-                            accentColor = accentColor,
-                            labelColor = labelColor,
-                            secondaryLabelColor = secondaryLabelColor,
-                            isDark = isDark,
-                            onClick = {
-                                LiquidGlassSettings.setChatGlassEnabled(
-                                    context,
-                                    !LiquidGlassSettings.chatGlassEnabled
-                                )
-                            },
-                            testTag = "row_chat_glass",
-                            trailing = {
-                                IosSwitch(
-                                    checked = LiquidGlassSettings.chatGlassEnabled,
-                                    isDark = isDark,
-                                    onCheckedChange = { newValue ->
-                                        LiquidGlassSettings.setChatGlassEnabled(context, newValue)
-                                    },
-                                )
-                            },
-                        )
                     }
                 }
 
