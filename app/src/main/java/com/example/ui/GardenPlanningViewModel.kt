@@ -462,9 +462,13 @@ class GardenPlanningViewModel(
         }
 
         val sn = serialNumber.value.ifBlank { generateNextSerialNumber("GP-01", allEntries.value) }
+        val editingId = editingEntryId.value
+        val existingEntry = if (editingId != null) {
+            repository.getEntryByIdSync(editingId) ?: allEntries.value.firstOrNull { it.id == editingId }
+        } else null
 
         val entry = GardenPlanningEntry(
-            id = editingEntryId.value ?: 0L,
+            id = editingId ?: 0L,
             serialNumber = sn,
             farmerName = farmerName.value.trim(),
             farmerAddress = farmerAddress.value.trim(),
@@ -484,7 +488,10 @@ class GardenPlanningViewModel(
             bookingDate = bookingDate.value,
             expectedDelivery = expectedDelivery.value,
             notes = notes.value.trim(),
+            installmentHistoryJson = existingEntry?.installmentHistoryJson ?: "",
             varietyLinesJson = vLinesJson,
+            trellisCompleted = existingEntry?.trellisCompleted ?: false,
+            trellisCompletedDate = existingEntry?.trellisCompletedDate ?: "",
             timestamp = System.currentTimeMillis()
         )
 
@@ -511,6 +518,22 @@ class GardenPlanningViewModel(
                 userMessage.value = "Entry updated successfully"
             } catch (e: Exception) {
                 userMessage.value = "Error updating entry: ${e.message}"
+            }
+        }
+    }
+
+    fun setTrellisCompleted(entry: GardenPlanningEntry, completed: Boolean) {
+        val dateStr = if (completed) dateFormatter.format(Date()) else ""
+        val updated = entry.copy(
+            trellisCompleted = completed,
+            trellisCompletedDate = dateStr,
+            timestamp = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            try {
+                repository.update(updated)
+            } catch (e: Exception) {
+                userMessage.value = "Error updating trellis status: ${e.message}"
             }
         }
     }

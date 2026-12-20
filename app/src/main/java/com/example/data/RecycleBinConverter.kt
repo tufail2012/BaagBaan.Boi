@@ -118,6 +118,8 @@ object RecycleBinConverter {
         json.put("notes", entry.notes)
         json.put("installmentHistoryJson", entry.installmentHistoryJson)
         json.put("varietyLinesJson", entry.varietyLinesJson)
+        json.put("trellisCompleted", entry.trellisCompleted)
+        json.put("trellisCompletedDate", entry.trellisCompletedDate)
         json.put("timestamp", entry.timestamp)
         return json.toString()
     }
@@ -147,6 +149,8 @@ object RecycleBinConverter {
             notes = json.optString("notes", ""),
             installmentHistoryJson = json.optString("installmentHistoryJson", ""),
             varietyLinesJson = json.optString("varietyLinesJson", ""),
+            trellisCompleted = json.optBoolean("trellisCompleted", false),
+            trellisCompletedDate = json.optString("trellisCompletedDate", ""),
             timestamp = json.optLong("timestamp", System.currentTimeMillis())
         )
     }

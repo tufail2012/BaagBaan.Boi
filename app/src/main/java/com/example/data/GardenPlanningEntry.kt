@@ -28,5 +28,7 @@ data class GardenPlanningEntry(
     val notes: String = "",
     val installmentHistoryJson: String = "",
     val varietyLinesJson: String = "",
+    val trellisCompleted: Boolean = false,
+    val trellisCompletedDate: String = "",
     val timestamp: Long = System.currentTimeMillis()
 )

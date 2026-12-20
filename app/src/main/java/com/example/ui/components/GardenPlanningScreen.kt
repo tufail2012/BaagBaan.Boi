@@ -127,6 +127,8 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
@@ -3485,28 +3487,74 @@ private fun GardenPlanningRecordCard(
                 }
             }
 
-            if (entry.contactNumber.isNotBlank()) {
+            if (entry.contactNumber.isNotBlank() || entry.trellisCompleted) {
+                val isAmoledCard = isAppInAmoledMode()
+                val trellisEmerald = if (isDark || isAmoledCard) Color(0xFF34D399) else Color(0xFF047857)
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.clickable {
-                        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entry.contactNumber}"))
-                        try { context.startActivity(dialIntent) } catch (e: Exception) {}
-                    }
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Call,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = entry.contactNumber,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1
-                    )
+                    if (entry.contactNumber.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .clickable {
+                                    val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entry.contactNumber}"))
+                                    try { context.startActivity(dialIntent) } catch (e: Exception) {}
+                                }
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Call,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = entry.contactNumber,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+
+                    if (entry.trellisCompleted) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFF10B981).copy(alpha = if (isDark || isAmoledCard) 0.18f else 0.14f),
+                            border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.55f)),
+                            modifier = Modifier.testTag("trellis_completed_badge_${entry.id}")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Trellis Completed",
+                                    tint = trellisEmerald,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Trellis Comp.",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = trellisEmerald,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -3815,7 +3863,15 @@ fun GardenBookingRecordDetailDialog(
 
     val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
 
+    val trellisHaptics = com.example.ui.haptics.rememberHaptics()
     var currentEntry by remember { mutableStateOf(entry) }
+    val allEntriesForDetailSync by viewModel.allEntries.collectAsState()
+    LaunchedEffect(allEntriesForDetailSync, currentEntry.id) {
+        val latest = allEntriesForDetailSync.firstOrNull { it.id == currentEntry.id }
+        if (latest != null && latest.timestamp > currentEntry.timestamp) {
+            currentEntry = latest
+        }
+    }
     var installments by remember(currentEntry.installmentHistoryJson, currentEntry.amountPaid) {
         mutableStateOf(parseGardenInstallments(currentEntry.installmentHistoryJson, currentEntry.amountPaid, currentEntry.bookingDate))
     }
@@ -4165,6 +4221,112 @@ fun GardenBookingRecordDetailDialog(
                         DetailRowItem(label = "Expected Delivery", value = currentEntry.expectedDelivery.ifBlank { "Not set" }, isDark = isDark)
                         if (currentEntry.notes.isNotBlank()) {
                             DetailRowItem(label = "Orchard / Notes", value = currentEntry.notes, isDark = isDark)
+                        }
+                    }
+                }
+
+                // 3B. Site Trellis Work Status Card
+                val trellisEmeraldColor = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF047857)
+                val trellisTintBg = Color(0xFF10B981).copy(
+                    alpha = when {
+                        currentEntry.trellisCompleted && isDarkOrAmoled -> 0.22f
+                        currentEntry.trellisCompleted -> 0.16f
+                        isDarkOrAmoled -> 0.12f
+                        else -> 0.10f
+                    }
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bookingDetailLiquidGlass(
+                            backdrop = detailAmbientBackdrop,
+                            shape = RoundedCornerShape(24.dp)
+                        )
+                        .testTag("site_trellis_work_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Site Trellis Work",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = sectionTitleColor
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(trellisTintBg)
+                                    .border(
+                                        width = 1.dp,
+                                        color = Color(0xFF10B981).copy(alpha = if (currentEntry.trellisCompleted) 0.55f else 0.28f),
+                                        shape = RoundedCornerShape(13.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (currentEntry.trellisCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.GridOn,
+                                    contentDescription = if (currentEntry.trellisCompleted) "Trellis Completed" else "Trellis Pending",
+                                    tint = trellisEmeraldColor,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Trellis Completed",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = detailValueColor
+                                )
+                                Text(
+                                    text = if (currentEntry.trellisCompleted) {
+                                        if (currentEntry.trellisCompletedDate.isNotBlank()) {
+                                            "Completed on ${currentEntry.trellisCompletedDate}"
+                                        } else {
+                                            "Site trellis installation done"
+                                        }
+                                    } else {
+                                        "Mark when trellis is installed on site"
+                                    },
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (currentEntry.trellisCompleted) trellisEmeraldColor else detailLabelColor
+                                )
+                            }
+                            GlassRefractToggle(
+                                checked = currentEntry.trellisCompleted,
+                                onCheckedChange = { newValue ->
+                                    val dateStr = if (newValue) {
+                                        SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
+                                    } else ""
+                                    viewModel.setTrellisCompleted(currentEntry, newValue)
+                                    currentEntry = currentEntry.copy(
+                                        trellisCompleted = newValue,
+                                        trellisCompletedDate = dateStr,
+                                        timestamp = System.currentTimeMillis()
+                                    )
+                                    trellisHaptics.play(
+                                        if (newValue) com.example.ui.haptics.Haptic.Success else com.example.ui.haptics.Haptic.ToggleOff,
+                                        com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS
+                                    )
+                                },
+                                description = "Toggle Trellis Completed",
+                                activeColor = Color(0xFF10B981),
+                                backdrop = detailAmbientBackdrop,
+                                modifier = Modifier.testTag("trellis_completed_toggle")
+                            )
                         }
                     }
                 }

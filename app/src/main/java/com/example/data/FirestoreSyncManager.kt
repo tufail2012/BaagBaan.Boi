@@ -178,6 +178,8 @@ class FirestoreSyncManager {
                 "notes" to entry.notes,
                 "installmentHistoryJson" to entry.installmentHistoryJson,
                 "varietyLinesJson" to entry.varietyLinesJson,
+                "trellisCompleted" to entry.trellisCompleted,
+                "trellisCompletedDate" to entry.trellisCompletedDate,
                 "timestamp" to entry.timestamp
             )
 
@@ -385,6 +387,8 @@ class FirestoreSyncManager {
                         val notes = doc.getString("notes") ?: ""
                         val installmentHistoryJson = doc.getString("installmentHistoryJson") ?: ""
                         val varietyLinesJson = doc.getString("varietyLinesJson") ?: ""
+                        val trellisCompleted = doc.getBoolean("trellisCompleted") ?: false
+                        val trellisCompletedDate = doc.getString("trellisCompletedDate") ?: ""
                         val timestamp = doc.getLong("timestamp") ?: System.currentTimeMillis()
 
                         val cloudEntry = GardenPlanningEntry(
@@ -410,6 +414,8 @@ class FirestoreSyncManager {
                             notes = notes,
                             installmentHistoryJson = installmentHistoryJson,
                             varietyLinesJson = varietyLinesJson,
+                            trellisCompleted = trellisCompleted,
+                            trellisCompletedDate = trellisCompletedDate,
                             timestamp = timestamp
                         )
 
