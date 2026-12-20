@@ -149,7 +149,7 @@ fun ThemeColoursDialog(
     selectedPaletteId: String? = null,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onSelectColorHex: (String) -> Unit,
-    onSelectPaletteId: (String) -> Unit = {},
+    onSelectPaletteId: (String?) -> Unit = {},
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -168,16 +168,16 @@ fun ThemeColoursDialog(
     val activePalette = remember(selectedPaletteId, selectedColorHex) {
         resolveAppPalette(selectedPaletteId, selectedColorHex)
     }
+    val isMaterialLook = MaterialLookPreference.enabled
     val currentAccentColor = remember(
         activePalette,
         materialPrimary,
-        MaterialLookPreference.enabled,
+        isMaterialLook,
+        selectedPaletteId,
         isDark,
         isAmoled
     ) {
-        if (activePalette.isPredefinedPalette) {
-            activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
-        } else if (MaterialLookPreference.enabled) {
+        if (isMaterialLook && selectedPaletteId == null) {
             materialPrimary
         } else {
             activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
@@ -564,7 +564,7 @@ fun ThemeColoursContent(
     selectedPaletteId: String? = null,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onSelectColorHex: (String) -> Unit,
-    onSelectPaletteId: (String) -> Unit = {},
+    onSelectPaletteId: (String?) -> Unit = {},
     onClose: () -> Unit,
     isDark: Boolean = false,
     isAmoled: Boolean = false,
@@ -583,15 +583,6 @@ fun ThemeColoursContent(
     val isLiquidGlass = LiquidGlassPreference.enabled
     val isMaterialLook = MaterialLookPreference.enabled
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-    val activePalette = remember(selectedPaletteId, selectedColorHex) {
-        resolveAppPalette(selectedPaletteId, selectedColorHex)
-    }
-    val previewAccent by animateColorAsState(
-        targetValue = activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "PreviewAccent"
-    )
 
     // Custom wallpaper state
     val wallpaperEnabled = CustomBackgroundPreference.enabled
@@ -622,7 +613,7 @@ fun ThemeColoursContent(
             null
         }
     }
-    val effectivePreviewBitmap = if (wallpaperEnabled) activeWallpaperBitmap else null
+
 
     val wallpaperPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -668,22 +659,8 @@ fun ThemeColoursContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // ============================================================
-        // 1. HERO LIVE INTERACTIVE PREVIEW CARD + 1-TAP PRESETS
+        // 1. QUICK 1-TAP STYLE PRESETS STRIP
         // ============================================================
-        HeroLivePreviewCard(
-            themeMode = themeMode,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            isLiquidGlass = isLiquidGlass,
-            isMaterialLook = isMaterialLook,
-            accentColor = previewAccent,
-            palette = activePalette,
-            wallpaperBitmap = effectivePreviewBitmap,
-            wallpaperBlurDp = wallpaperBlurDp,
-            wallpaperDimAlpha = wallpaperDimAlpha,
-            modifier = Modifier.fillMaxWidth()
-        )
-
         QuickStylePresetsStrip(
             themeMode = themeMode,
             isLiquidGlass = isLiquidGlass,
@@ -697,7 +674,10 @@ fun ThemeColoursContent(
                 onSelectThemeMode(preset.mode)
                 when (preset.style) {
                     PresetVisualStyle.LIQUID_GLASS -> LiquidGlassPreference.setEnabled(context, true)
-                    PresetVisualStyle.MATERIAL_SOFT_BLUR -> MaterialLookPreference.setEnabled(context, true)
+                    PresetVisualStyle.MATERIAL_SOFT_BLUR -> {
+                        MaterialLookPreference.setEnabled(context, true)
+                        onSelectPaletteId(null)
+                    }
                     PresetVisualStyle.PURE_FLAT -> {
                         MaterialLookPreference.setEnabled(context, false)
                         LiquidGlassPreference.setEnabled(context, false)
@@ -730,7 +710,11 @@ fun ThemeColoursContent(
                     isAmoled = isAmoled,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        MaterialLookPreference.setEnabled(context, !isMaterialLook)
+                        val next = !isMaterialLook
+                        MaterialLookPreference.setEnabled(context, next)
+                        if (next) {
+                            onSelectPaletteId(null)
+                        }
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -821,6 +805,18 @@ fun ThemeColoursContent(
                     .fillMaxWidth()
                     .padding(14.dp)
             ) {
+                if (isMaterialLook && selectedPaletteId == null) {
+                    Text(
+                        text = "Using phone dynamic theme · toggle any palette to override",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = secondaryTextColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 2.dp, vertical = 2.dp)
+                            .testTag("dynamic_theme_active_label")
+                    )
+                }
                 PredefinedThemePalettes.chunked(2).forEach { rowPalettes ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -836,7 +832,13 @@ fun ThemeColoursContent(
                                 backdrop = backdrop,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectPaletteId(palette.id)
+                                    if (isSelected) {
+                                        if (isMaterialLook) {
+                                            onSelectPaletteId(null)
+                                        }
+                                    } else {
+                                        onSelectPaletteId(palette.id)
+                                    }
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -1294,310 +1296,6 @@ fun ThemeColoursContent(
     }
 }
 
-// ============================================================
-// HERO LIVE INTERACTIVE PREVIEW CARD
-// ============================================================
-@Composable
-private fun HeroLivePreviewCard(
-    themeMode: AppThemeMode,
-    isDark: Boolean,
-    isAmoled: Boolean,
-    isLiquidGlass: Boolean,
-    isMaterialLook: Boolean,
-    accentColor: Color,
-    palette: AppPalette,
-    wallpaperBitmap: ImageBitmap?,
-    wallpaperBlurDp: Float,
-    wallpaperDimAlpha: Float,
-    modifier: Modifier = Modifier
-) {
-    val frameShape = RoundedCornerShape(26.dp)
-    val styleLabel = when {
-        isLiquidGlass -> "Liquid Glass"
-        isMaterialLook -> "Soft Blur"
-        else -> "Flat"
-    }
-    val modeLabel = when (themeMode) {
-        AppThemeMode.SYSTEM -> "System"
-        AppThemeMode.LIGHT -> "Light"
-        AppThemeMode.DARK -> "Dark"
-        AppThemeMode.AMOLED -> "AMOLED"
-    }
-
-    val bgBase by animateColorAsState(
-        targetValue = when {
-            isAmoled -> Color(0xFF040406)
-            isDark -> Color(0xFF0E131A)
-            else -> Color(0xFFF3F6FA)
-        },
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "PreviewBgBase"
-    )
-    val glowPrimary by animateColorAsState(
-        targetValue = accentColor.copy(alpha = if (isAmoled) 0.34f else if (isDark) 0.38f else 0.24f),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "PreviewGlowPrimary"
-    )
-    val glowSecondary by animateColorAsState(
-        targetValue = palette.getSecondary(isDark = isDark, isAmoled = isAmoled).copy(
-            alpha = if (isAmoled) 0.22f else if (isDark) 0.26f else 0.18f
-        ),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "PreviewGlowSecondary"
-    )
-
-    val previewBackdrop = rememberLayerBackdrop(onDraw = { drawContent() })
-
-    val useRealGlass = isLiquidGlass && isGlassSupported()
-    val useRealSoftBlur = isMaterialLook && !isLiquidGlass
-
-    val miniOnTextColor = if (isDark || wallpaperBitmap != null) Color.White else Color(0xFF0F172A)
-    val miniSubTextColor = if (isDark || wallpaperBitmap != null) {
-        Color.White.copy(alpha = 0.72f)
-    } else {
-        Color(0xFF475569)
-    }
-
-    val flatMiniBg = when {
-        isAmoled -> Color(0xFF141418)
-        isDark -> Color(0xFF1C232E)
-        else -> Color.White
-    }
-    val flatMiniBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
-
-    Box(
-        modifier = modifier
-            .height(184.dp)
-            .clip(frameShape)
-            .border(
-                width = 0.75.dp,
-                color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
-                shape = frameShape
-            )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(previewBackdrop)
-        ) {
-            if (wallpaperBitmap != null) {
-                Image(
-                    bitmap = wallpaperBitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (wallpaperBlurDp > 0.5f) {
-                                Modifier.blur(
-                                    radius = wallpaperBlurDp.dp,
-                                    edgeTreatment = BlurredEdgeTreatment.Rectangle
-                                )
-                            } else Modifier
-                        )
-                )
-                val dimOverlay = wallpaperDimAlpha.coerceAtLeast(if (isDark) 0.25f else 0.12f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = dimOverlay))
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(bgBase)
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(glowPrimary, Color.Transparent),
-                                radius = 480f,
-                                center = Offset(140f, 80f)
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(glowSecondary, Color.Transparent),
-                                radius = 520f,
-                                center = Offset(880f, 440f)
-                            )
-                        )
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val pillShape = RoundedCornerShape(percent = 50)
-                Row(
-                    modifier = Modifier
-                        .clip(pillShape)
-                        .then(
-                            when {
-                                useRealGlass -> Modifier
-                                    .liquidGlassNav(shape = pillShape, backdrop = previewBackdrop)
-                                    .glassEdge(pillShape)
-                                useRealSoftBlur -> Modifier.material3SoftBlurSurface(
-                                    backdrop = previewBackdrop,
-                                    shape = pillShape,
-                                    blurRadius = 16.dp
-                                )
-                                else -> Modifier
-                                    .background(flatMiniBg.copy(alpha = 0.92f), pillShape)
-                                    .border(0.75.dp, flatMiniBorder, pillShape)
-                            }
-                        )
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(accentColor)
-                    )
-                    Text(
-                        text = "Local Plants",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = miniOnTextColor
-                    )
-                }
-
-                Surface(
-                    color = if (isDark || wallpaperBitmap != null) {
-                        Color.Black.copy(alpha = 0.50f)
-                    } else {
-                        Color.White.copy(alpha = 0.78f)
-                    },
-                    shape = RoundedCornerShape(percent = 50),
-                    border = BorderStroke(
-                        0.75.dp,
-                        if (isDark || wallpaperBitmap != null) Color.White.copy(alpha = 0.18f)
-                        else Color.Black.copy(alpha = 0.08f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (isLiquidGlass) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(11.dp)
-                            )
-                        }
-                        Text(
-                            text = "$styleLabel • $modeLabel",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = miniOnTextColor
-                        )
-                    }
-                }
-            }
-
-            val kpiShape = RoundedCornerShape(18.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(kpiShape)
-                    .then(
-                        when {
-                            useRealGlass -> Modifier
-                                .liquidGlassNav(shape = kpiShape, backdrop = previewBackdrop)
-                                .glassEdge(kpiShape)
-                            useRealSoftBlur -> Modifier.material3SoftBlurSurface(
-                                backdrop = previewBackdrop,
-                                shape = kpiShape,
-                                blurRadius = 18.dp
-                            )
-                            else -> Modifier
-                                .background(flatMiniBg.copy(alpha = 0.94f), kpiShape)
-                                .border(0.75.dp, flatMiniBorder, kpiShape)
-                        }
-                    )
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                if (isLiquidGlass) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .height(1.dp)
-                            .align(Alignment.TopCenter)
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.White.copy(alpha = if (isDark) 0.5f else 0.85f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "TOTAL BOOKINGS",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.6.sp,
-                            color = miniSubTextColor
-                        )
-                        Text(
-                            text = "₹1,81,500",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.5).sp,
-                            color = miniOnTextColor
-                        )
-                    }
-
-                    val btnContentColor = if (accentColor.luminance() > 0.5f) Color.Black else Color.White
-                    Surface(
-                        color = accentColor,
-                        shape = RoundedCornerShape(percent = 50),
-                        shadowElevation = 0.dp
-                    ) {
-                        Text(
-                            text = "View Details",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = btnContentColor,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 // ============================================================
 // 1-TAP QUICK STYLE PRESETS STRIP
@@ -1921,7 +1619,7 @@ private fun PaletteCard(
             GlassRefractToggle(
                 checked = isSelected,
                 onCheckedChange = { checked ->
-                    if (checked && !isSelected) onClick()
+                    if (checked != isSelected) onClick()
                 },
                 activeColor = toggleActiveColor,
                 backdrop = backdrop,

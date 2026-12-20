@@ -149,18 +149,27 @@ class MainActivity : FragmentActivity() {
                 }
                 val effectiveIsAmoled = themeMode == AppThemeMode.AMOLED
 
-                val resolvedPalette = androidx.compose.runtime.remember(selectedPaletteId, accentHex) {
-                    com.example.ui.theme.resolveAppPalette(selectedPaletteId, accentHex)
+                val manualPalette = androidx.compose.runtime.remember(selectedPaletteId) {
+                    com.example.ui.theme.getPredefinedPaletteById(selectedPaletteId)
+                }
+                val isMaterialLookEnabled = com.example.ui.theme.MaterialLookPreference.enabled
+                val effectivePaletteForTheme = androidx.compose.runtime.remember(manualPalette, isMaterialLookEnabled, accentHex) {
+                    when {
+                        manualPalette != null -> manualPalette
+                        isMaterialLookEnabled -> null
+                        else -> com.example.ui.theme.resolveAppPalette("apple_bloom", accentHex)
+                    }
                 }
 
-                val accentColor = androidx.compose.runtime.remember(resolvedPalette, effectiveIsDark, effectiveIsAmoled) {
-                    resolvedPalette.getPrimary(isDark = effectiveIsDark, isAmoled = effectiveIsAmoled)
+                val accentColor = androidx.compose.runtime.remember(effectivePaletteForTheme, effectiveIsDark, effectiveIsAmoled) {
+                    effectivePaletteForTheme?.getPrimary(isDark = effectiveIsDark, isAmoled = effectiveIsAmoled)
+                        ?: com.example.ui.theme.AgriRedPrimary
                 }
 
                 MyApplicationTheme(
                     themeMode = themeMode,
                     accentColor = accentColor,
-                    palette = resolvedPalette
+                    palette = effectivePaletteForTheme
                 ) {
                     com.example.ui.theme.EnsureLegibleStatusBarIcons(
                         isDark = effectiveIsDark,

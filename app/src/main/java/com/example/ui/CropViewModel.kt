@@ -50,8 +50,8 @@ class CropViewModel(
     private val _accentColorHex = MutableStateFlow("#E53935")
     val accentColorHex: StateFlow<String> = _accentColorHex.asStateFlow()
 
-    // Predefined 4-color / 2-color palette selection (always defaults to a curated palette)
-    private val _selectedPaletteId = MutableStateFlow<String?>("apple_bloom")
+    // Predefined 4-color / 2-color palette selection (null = follow phone dynamic theme in Material 3)
+    private val _selectedPaletteId = MutableStateFlow<String?>(null)
     val selectedPaletteId: StateFlow<String?> = _selectedPaletteId.asStateFlow()
 
     fun loadThemeSettings(context: android.content.Context) {
@@ -66,10 +66,10 @@ class CropViewModel(
 
         val savedPaletteId = prefs.getString("agri_selected_palette_id", null)
         val resolvedPalette = com.example.ui.theme.getPredefinedPaletteById(savedPaletteId)
-            ?: com.example.ui.theme.getPredefinedPaletteById("apple_bloom")
-            ?: com.example.ui.theme.PredefinedThemePalettes.first()
-        _selectedPaletteId.value = resolvedPalette.id
-        _accentColorHex.value = resolvedPalette.primaryHex
+        _selectedPaletteId.value = resolvedPalette?.id
+        if (resolvedPalette != null) {
+            _accentColorHex.value = resolvedPalette.primaryHex
+        }
     }
 
     fun setThemeMode(mode: AppThemeMode) {
@@ -97,9 +97,10 @@ class CropViewModel(
         _selectedPaletteId.value = paletteId
         val prefs = context.getSharedPreferences("AgriCropThemePrefs", android.content.Context.MODE_PRIVATE)
         val editor = prefs.edit()
-        editor.putString("agri_selected_palette_id", paletteId)
-
-        if (paletteId != null) {
+        if (paletteId == null) {
+            editor.remove("agri_selected_palette_id")
+        } else {
+            editor.putString("agri_selected_palette_id", paletteId)
             val palette = com.example.ui.theme.getPredefinedPaletteById(paletteId)
             if (palette != null) {
                 _accentColorHex.value = palette.primaryHex

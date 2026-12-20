@@ -79,7 +79,8 @@ fun MyApplicationTheme(
     val effectiveTertiary = effectivePalette.getTertiary(isDark, isAmoled)
 
     val isMaterialLook = MaterialLookPreference.enabled
-    val useDynamicColor = (dynamicColor || isMaterialLook) && !(palette?.isPredefinedPalette == true)
+    val hasManualPalette = palette?.isPredefinedPalette == true
+    val useDynamicColor = (dynamicColor || isMaterialLook) && !hasManualPalette
 
     val colorScheme = when {
         useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
