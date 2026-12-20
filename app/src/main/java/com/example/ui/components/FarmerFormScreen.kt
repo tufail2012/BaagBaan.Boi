@@ -222,6 +222,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 fun FarmerFormScreen(
     viewModel: CropViewModel,
     modifier: Modifier = Modifier,
+    pageCategory: String = "",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
     backdrop: LayerBackdrop? = null,
     lazyListState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -487,6 +488,7 @@ fun FarmerFormScreen(
     val paymentProofName by viewModel.paymentProofName.collectAsState()
     val editingId by viewModel.editingRecordId.collectAsState()
     val selectedService by viewModel.selectedService.collectAsState()
+    val effectiveCategory = pageCategory.ifBlank { selectedService }
     val selectedPruningSubTab by viewModel.selectedPruningSubTab.collectAsState()
     val selectedRootstockSubTab by viewModel.selectedRootstockSubTab.collectAsState()
     val selectedGenevaOption by viewModel.selectedGenevaOption.collectAsState()
@@ -835,7 +837,7 @@ fun FarmerFormScreen(
     val isMaterialLookForm = com.example.ui.theme.MaterialLookPreference.enabled
     val materialFormPrimary = MaterialTheme.colorScheme.primary
     val parsedPaletteColor = materialFormPrimary
-    val formAccent = getSectionAccentColor(selectedService, customPaletteColor = parsedPaletteColor)
+    val formAccent = getSectionAccentColor(effectiveCategory, customPaletteColor = parsedPaletteColor)
     val isAmoled = themeMode == com.example.ui.AppThemeMode.AMOLED
     val kineticAccent = com.example.ui.theme.LocalAppPalette.current.getPrimary(isDark = isDark, isAmoled = isAmoled)
     val kineticTextColor = matteStudioPrimaryText(isDark)
@@ -856,13 +858,13 @@ fun FarmerFormScreen(
             val viewMode by viewModel.viewMode.collectAsState()
             val isEditing = editingId != null
             val allCropRecords by viewModel.allRecords.collectAsState(initial = emptyList())
-            val cropRecordsCount = remember(allCropRecords, selectedService, selectedPruningSubTab, selectedRootstockSubTab, selectedGenevaOption) {
+            val cropRecordsCount = remember(allCropRecords, effectiveCategory, selectedPruningSubTab, selectedRootstockSubTab, selectedGenevaOption) {
                 allCropRecords.count { record ->
-                    if (!record.serviceType.equals(selectedService, ignoreCase = true)) return@count false
+                    if (!record.serviceType.equals(effectiveCategory, ignoreCase = true)) return@count false
                     when {
-                        selectedService.equals("Pruning", ignoreCase = true) ->
+                        effectiveCategory.equals("Pruning", ignoreCase = true) ->
                             record.plantVariety.equals(selectedPruningSubTab, ignoreCase = true)
-                        selectedService.equals("Rootstocks", ignoreCase = true) -> {
+                        effectiveCategory.equals("Rootstocks", ignoreCase = true) -> {
                             if (selectedRootstockSubTab.startsWith("Geneva") && selectedGenevaOption != null) {
                                 record.rootstock.contains(selectedGenevaOption!!, ignoreCase = true)
                             } else {
@@ -3686,34 +3688,27 @@ fun FarmerFormScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        AnimatedVisibility(
-            visible = selectedService.equals("Pruning", ignoreCase = true) ||
-                selectedService.equals("Rootstocks", ignoreCase = true),
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
-        ) {
-            if (selectedService.equals("Pruning", ignoreCase = true)) {
-                PruningSubTabs(
-                    selectedSubTab = selectedPruningSubTab,
-                    onSelectSubTab = { viewModel.selectPruningSubTab(it) },
-                    accentColor = formAccent,
-                    hazeState = hazeState,
-                    backdrop = newEntryPageBackdrop,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else if (selectedService.equals("Rootstocks", ignoreCase = true)) {
-                RootstockSubTabs(
-                    selectedSubTab = selectedRootstockSubTab,
-                    selectedGenevaOption = selectedGenevaOption,
-                    onSelectSubTab = { subTab, genevaOpt ->
-                        viewModel.selectRootstockSubTab(subTab, genevaOpt)
-                    },
-                    accentColor = formAccent,
-                    hazeState = hazeState,
-                    backdrop = newEntryPageBackdrop,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        if (effectiveCategory.equals("Pruning", ignoreCase = true)) {
+            PruningSubTabs(
+                selectedSubTab = selectedPruningSubTab,
+                onSelectSubTab = { viewModel.selectPruningSubTab(it) },
+                accentColor = formAccent,
+                hazeState = hazeState,
+                backdrop = newEntryPageBackdrop,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else if (effectiveCategory.equals("Rootstocks", ignoreCase = true)) {
+            RootstockSubTabs(
+                selectedSubTab = selectedRootstockSubTab,
+                selectedGenevaOption = selectedGenevaOption,
+                onSelectSubTab = { subTab, genevaOpt ->
+                    viewModel.selectRootstockSubTab(subTab, genevaOpt)
+                },
+                accentColor = formAccent,
+                hazeState = hazeState,
+                backdrop = newEntryPageBackdrop,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

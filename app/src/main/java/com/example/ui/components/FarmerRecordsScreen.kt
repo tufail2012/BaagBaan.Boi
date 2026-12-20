@@ -141,6 +141,7 @@ import java.util.Locale
 fun FarmerRecordsScreen(
     viewModel: CropViewModel,
     modifier: Modifier = Modifier,
+    pageCategory: String = "",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
     backdrop: Backdrop? = null,
     contentBackdrop: LayerBackdrop? = null,
@@ -157,9 +158,10 @@ fun FarmerRecordsScreen(
     val searchQuery by viewModel.recordsSearchQuery.collectAsState()
     val selectedPaymentFilter by viewModel.selectedPaymentFilter.collectAsState()
     val selectedService by viewModel.selectedService.collectAsState()
+    val effectiveCategory = pageCategory.ifBlank { selectedService }
     val selectedRootstockFilter by viewModel.selectedRootstockFilter.collectAsState()
-    val showRootstockFilter = selectedService.equals("Local Plants", ignoreCase = true) ||
-        selectedService.equals("Imported", ignoreCase = true)
+    val showRootstockFilter = effectiveCategory.equals("Local Plants", ignoreCase = true) ||
+        effectiveCategory.equals("Imported", ignoreCase = true)
     val rootstockFilterOptions by viewModel.rootstockFilterOptions.collectAsState()
     val selectedPruningSubTab by viewModel.selectedPruningSubTab.collectAsState()
     val selectedRootstockSubTab by viewModel.selectedRootstockSubTab.collectAsState()
@@ -175,25 +177,25 @@ fun FarmerRecordsScreen(
     val context = LocalContext.current
 
     val bookTitleName = when {
-        selectedService.equals("Pruning", ignoreCase = true) -> selectedPruningSubTab
-        selectedService.equals("Rootstocks", ignoreCase = true) -> {
+        effectiveCategory.equals("Pruning", ignoreCase = true) -> selectedPruningSubTab
+        effectiveCategory.equals("Rootstocks", ignoreCase = true) -> {
             if (selectedRootstockSubTab.startsWith("Geneva") && selectedGenevaOption != null) {
                 "Geneva ($selectedGenevaOption)"
             } else {
                 selectedRootstockSubTab
             }
         }
-        selectedService.equals("Imported", ignoreCase = true) -> "Imported Plants"
-        else -> selectedService
+        effectiveCategory.equals("Imported", ignoreCase = true) -> "Imported Plants"
+        else -> effectiveCategory
     }
 
-    val bookTitle = if (selectedService.equals("Imported", ignoreCase = true)) "Imported Plants" else "$bookTitleName Recording Book"
+    val bookTitle = if (effectiveCategory.equals("Imported", ignoreCase = true)) "Imported Plants" else "$bookTitleName Recording Book"
 
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val searchShape = RoundedCornerShape(24.dp)
-    val isPruning = selectedService.equals("Pruning", ignoreCase = true)
-    val isSiteVisit = selectedService.equals("Site Visit", ignoreCase = true)
+    val isPruning = effectiveCategory.equals("Pruning", ignoreCase = true)
+    val isSiteVisit = effectiveCategory.equals("Site Visit", ignoreCase = true)
 
     val accentColorHex by viewModel.accentColorHex.collectAsState()
     val isMaterialLookRecords = com.example.ui.theme.MaterialLookPreference.enabled
@@ -215,10 +217,10 @@ fun FarmerRecordsScreen(
     val totalQuantity = remember(records) {
         records.sumOf { it.countedQuantity() }
     }
-    val quantityUnitLabel = remember(selectedService) {
+    val quantityUnitLabel = remember(effectiveCategory) {
         when {
-            selectedService.equals("Site Visit", ignoreCase = true) -> "Visits"
-            selectedService.equals("Rootstocks", ignoreCase = true) || selectedService.contains("Rootstock", ignoreCase = true) -> "Roots"
+            effectiveCategory.equals("Site Visit", ignoreCase = true) -> "Visits"
+            effectiveCategory.equals("Rootstocks", ignoreCase = true) || effectiveCategory.contains("Rootstock", ignoreCase = true) -> "Roots"
             else -> "Plants"
         }
     }
@@ -384,7 +386,7 @@ fun FarmerRecordsScreen(
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         ThemedIcon(
-                                            imageVector = if (selectedService.equals("Rootstocks", ignoreCase = true)) Icons.Default.Spa else Icons.Default.Park,
+                                            imageVector = if (effectiveCategory.equals("Rootstocks", ignoreCase = true)) Icons.Default.Spa else Icons.Default.Park,
                                             contentDescription = null,
                                             modifier = Modifier.size(64.dp),
                                             tint = Color.Gray
@@ -480,37 +482,30 @@ fun FarmerRecordsScreen(
                     )
                 }
 
-                // 2. Dedicated Sub-Tabs for Pruning & Rootstocks
-                AnimatedVisibility(
-                    visible = selectedService.equals("Pruning", ignoreCase = true) ||
-                        selectedService.equals("Rootstocks", ignoreCase = true),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    if (selectedService.equals("Pruning", ignoreCase = true)) {
-                        android.util.Log.d("RECORDS_DEBUG", "Rendering Records SubTabs (Pruning)")
-                        PruningSubTabs(
-                            selectedSubTab = selectedPruningSubTab,
-                            onSelectSubTab = { viewModel.selectPruningSubTab(it) },
-                            accentColor = paletteColor,
-                            hazeState = effectiveHazeState,
-                            backdrop = recordsBackdrop,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else if (selectedService.equals("Rootstocks", ignoreCase = true)) {
-                        android.util.Log.d("RECORDS_DEBUG", "Rendering Records SubTabs (Rootstocks)")
-                        RootstockSubTabs(
-                            selectedSubTab = selectedRootstockSubTab,
-                            selectedGenevaOption = selectedGenevaOption,
-                            onSelectSubTab = { subTab, genevaOpt ->
-                                viewModel.selectRootstockSubTab(subTab, genevaOpt)
-                            },
-                            accentColor = paletteColor,
-                            hazeState = effectiveHazeState,
-                            backdrop = recordsBackdrop,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                // 2. Dedicated Sub-Tabs for Pruning & Rootstocks (baked directly into this page so they glide in lockstep)
+                if (effectiveCategory.equals("Pruning", ignoreCase = true)) {
+                    android.util.Log.d("RECORDS_DEBUG", "Rendering Records SubTabs (Pruning)")
+                    PruningSubTabs(
+                        selectedSubTab = selectedPruningSubTab,
+                        onSelectSubTab = { viewModel.selectPruningSubTab(it) },
+                        accentColor = paletteColor,
+                        hazeState = effectiveHazeState,
+                        backdrop = recordsBackdrop,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else if (effectiveCategory.equals("Rootstocks", ignoreCase = true)) {
+                    android.util.Log.d("RECORDS_DEBUG", "Rendering Records SubTabs (Rootstocks)")
+                    RootstockSubTabs(
+                        selectedSubTab = selectedRootstockSubTab,
+                        selectedGenevaOption = selectedGenevaOption,
+                        onSelectSubTab = { subTab, genevaOpt ->
+                            viewModel.selectRootstockSubTab(subTab, genevaOpt)
+                        },
+                        accentColor = paletteColor,
+                        hazeState = effectiveHazeState,
+                        backdrop = recordsBackdrop,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 

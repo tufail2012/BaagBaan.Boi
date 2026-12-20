@@ -1176,6 +1176,7 @@ fun AgriCropMainScreen(
                                                             when (activeMode) {
                                                                 0 -> FarmerFormScreen(
                                                                     viewModel = viewModel,
+                                                                    pageCategory = tabCategory,
                                                                     hazeState = hazeState,
                                                                     backdrop = recordsBackdrop,
                                                                     lazyListState = formListState
@@ -1185,6 +1186,7 @@ fun AgriCropMainScreen(
                                                                     com.example.util.CrashReporter.currentScreenName = "Records (FarmerRecordsScreen)"
                                                                     FarmerRecordsScreen(
                                                                         viewModel = viewModel,
+                                                                        pageCategory = tabCategory,
                                                                         hazeState = hazeState,
                                                                         backdrop = recordsBackdrop,
                                                                         contentBackdrop = recordsContentBackdrop,
