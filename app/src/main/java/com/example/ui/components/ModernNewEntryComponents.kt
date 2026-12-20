@@ -229,7 +229,7 @@ fun LiveBookingPassCard(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            accentColor.copy(alpha = if (isDark) 0.22f else 0.18f),
+                            accentColor.copy(alpha = 0.16f),
                             Color.Transparent
                         )
                     )
@@ -692,7 +692,7 @@ fun ModernFormSectionCard(
     }
 
     val badgeLabel = when (badgeState) {
-        SectionBadgeState.COMPLETE -> "Complete"
+        SectionBadgeState.COMPLETE -> "Done"
         SectionBadgeState.REQUIRED -> "Required"
         SectionBadgeState.OPTIONAL -> "Optional"
     }

@@ -78,11 +78,7 @@ import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -869,19 +865,13 @@ fun ThemeColoursContent(
                 title = "Enable Custom Wallpaper",
                 subtitle = if (isDark) "Applies to Dark & AMOLED screens" else "Applies to Light mode screens",
                 trailingContent = {
-                    Switch(
+                    GlassRefractToggle(
                         checked = wallpaperEnabled,
                         onCheckedChange = { CustomBackgroundPreference.setEnabled(context, it) },
-                        thumbContent = if (wallpaperEnabled) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        } else null,
-                        modifier = Modifier.testTag("custom_bg_enabled_switch")
+                        modifier = Modifier.testTag("custom_bg_enabled_switch"),
+                        description = "Enable Custom Wallpaper",
+                        activeColor = currentAccentColor,
+                        backdrop = backdrop
                     )
                 },
                 onClick = { CustomBackgroundPreference.setEnabled(context, !wallpaperEnabled) }
@@ -1115,16 +1105,16 @@ fun ThemeColoursContent(
                         color = currentAccentColor
                     )
                 }
-                Slider(
+                GlassSlider(
                     value = wallpaperBlurDp,
                     onValueChange = { CustomBackgroundPreference.setBlurDp(context, it) },
                     valueRange = 0f..24f,
                     enabled = wallpaperEnabled,
-                    colors = SliderDefaults.colors(
-                        thumbColor = currentAccentColor,
-                        activeTrackColor = currentAccentColor
-                    ),
-                    modifier = Modifier.testTag("wallpaper_blur_slider")
+                    activeColor = currentAccentColor,
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("wallpaper_blur_slider")
                 )
             }
 
@@ -1155,16 +1145,16 @@ fun ThemeColoursContent(
                         color = currentAccentColor
                     )
                 }
-                Slider(
+                GlassSlider(
                     value = wallpaperDimAlpha,
                     onValueChange = { CustomBackgroundPreference.setDimAlpha(context, it) },
                     valueRange = 0f..0.75f,
                     enabled = wallpaperEnabled,
-                    colors = SliderDefaults.colors(
-                        thumbColor = currentAccentColor,
-                        activeTrackColor = currentAccentColor
-                    ),
-                    modifier = Modifier.testTag("wallpaper_dim_slider")
+                    activeColor = currentAccentColor,
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("wallpaper_dim_slider")
                 )
             }
         }
@@ -1204,21 +1194,15 @@ fun ThemeColoursContent(
                     "Active: ${activeHzLabel}Hz · Standard 60Hz / battery saver"
                 },
                 trailingContent = {
-                    Switch(
+                    GlassRefractToggle(
                         checked = DisplayPreferences.highRefreshRateEnabled,
                         onCheckedChange = { enabled ->
                             DisplayPreferences.setHighRefreshRateEnabled(context, enabled, activity)
                         },
-                        thumbContent = if (DisplayPreferences.highRefreshRateEnabled) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        } else null,
-                        modifier = Modifier.testTag("high_refresh_rate_switch")
+                        modifier = Modifier.testTag("high_refresh_rate_switch"),
+                        description = "High Refresh Rate",
+                        activeColor = currentAccentColor,
+                        backdrop = backdrop
                     )
                 },
                 onClick = {
@@ -1244,7 +1228,7 @@ fun ThemeColoursContent(
                         modifier = Modifier.testTag("icon_preset_switch"),
                         description = "Default Icon Colours",
                         activeColor = currentAccentColor,
-                        backdrop = null
+                        backdrop = backdrop
                     )
                 },
                 onClick = { IconPresetSettings.setEnabled(context, !IconPresetSettings.enabled) }
