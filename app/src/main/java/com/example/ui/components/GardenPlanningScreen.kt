@@ -29,6 +29,9 @@ import com.example.ui.components.BrandedPullToRefreshBox
 
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.security.settingsPageBackgroundColor
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundColor
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
@@ -919,14 +922,61 @@ fun GardenPlanningFormTab(
     val remainingBalance = viewModel.calculateRemainingBalance()
     val previewMsg = viewModel.getGeneratedPreviewMessage()
 
+    val isPureFlatForm = !LiquidGlassPreference.enabled && !MaterialLookPreference.enabled
+    val isEditingGarden = editingEntryId != null
+    val farmerComplete = farmerName.isNotBlank() && contactNumber.replace("[^0-9]".toRegex(), "").length >= 10
+    val specsComplete = if (isMultiVarietyEnabled) {
+        varietyLines.any { it.variety.isNotBlank() || it.totalPlants > 0 || it.quantity > 0 }
+    } else {
+        plantVariety.isNotBlank() || rootStock.isNotBlank()
+    }
+    val orchardComplete = calculatedCost > 0.0
+    val paymentComplete = paymentStatus.isNotBlank()
+    val datesComplete = bookingDate.isNotBlank()
+    val notesComplete = notes.isNotBlank()
+    val completedRequiredCount = listOf(farmerComplete, specsComplete, orchardComplete, datesComplete).count { it }
+    val totalRequiredCount = 4
+
+    val scaleDisplayText = remember(isMultiVarietyEnabled, varietyLines, totalKanalArea, totalPlants) {
+        val multiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
+        val areaLabel = totalKanalArea.trim().takeIf { it.isNotBlank() && it != "—" }?.let { "$it Kanal" }
+        val plantsLabel = when {
+            isMultiVarietyEnabled && multiPlants > 0 -> "$multiPlants Plants"
+            totalPlants.trim().isNotBlank() && totalPlants.trim() != "—" -> "${totalPlants.trim()} Plants"
+            else -> null
+        }
+        when {
+            areaLabel != null && plantsLabel != null -> "$areaLabel · $plantsLabel"
+            areaLabel != null -> areaLabel
+            plantsLabel != null -> plantsLabel
+            else -> "0 Kanal"
+        }
+    }
+
+    val gardenJumpSteps = remember(farmerComplete, specsComplete, orchardComplete, paymentComplete, datesComplete) {
+        listOf(
+            FormSectionStep("Farmer", farmerComplete, 2),
+            FormSectionStep("Specs", specsComplete, 3),
+            FormSectionStep("Orchard", orchardComplete, 4),
+            FormSectionStep("Payment", paymentComplete, 5),
+            FormSectionStep("Dates", datesComplete, 6)
+        )
+    }
+
     lazyListState.rememberScrollHapticFeedback()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .flatSheetBackground(isDark = isDark, isAmoled = isAmoled)
+            .then(
+                if (isPureFlatForm) {
+                    Modifier.background(settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled))
+                } else {
+                    Modifier
+                }
+            )
     ) {
-        CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, effectiveHaze, isDark, flat = true, accent = gardenAccent, isAmoled = isAmoled)) {
+        CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, effectiveHaze, isDark, flat = isPureFlatForm, accent = gardenAccent, isAmoled = isAmoled)) {
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
@@ -936,103 +986,62 @@ fun GardenPlanningFormTab(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp) + floatingControlsHeightDp,
-                bottom = 110.dp
+                top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp) + floatingControlsHeightDp + 6.dp,
+                bottom = 186.dp
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
 
-        // Section 1: SERIAL NUMBER (Liquid Glass Card)
+        // Hero Live Booking Pass Card (GP Serial + Progress + Summary Strip)
         item(key = "section_serial_number") {
-            ClaySectionCard(
-            backdrop = backdrop,
-            hazeState = effectiveHaze,
-            isDark = isDark
-        ) {
-            FormSectionHeader(
-                title = "SERIAL NUMBER",
+            LiveBookingPassCard(
+                serviceName = "Garden Planning",
+                serviceIcon = Icons.Default.Park,
+                serialNumber = serialNumber,
+                onSerialNumberChange = { viewModel.updateSerialNumber(it) },
+                isSerialLocked = isSerialLocked,
+                onSaveSerial = { viewModel.lockSerialNumber() },
+                onNewSerial = { viewModel.resetSerialNumber() },
+                isEditing = isEditingGarden,
+                completedSections = completedRequiredCount,
+                totalSections = totalRequiredCount,
+                farmerName = farmerName,
+                scaleText = scaleDisplayText,
+                totalAmount = calculatedCost,
                 accentColor = gardenAccent,
                 isDark = isDark,
+                isAmoled = isAmoled,
                 backdrop = backdrop,
-                hazeState = effectiveHaze
-            )
-
-            val serialIcon = Icons.Default.ConfirmationNumber
-            val serialFieldAccent = iconTileColor(serialIcon, formAccent, isDark)
-            TextField(
-                value = serialNumber,
-                onValueChange = { 
-                    if (!isSerialLocked) {
-                        viewModel.updateSerialNumber(it)
-                    }
-                },
-                readOnly = isSerialLocked,
-                label = { Text("Serial No. (Garden Planning) *") },
-                placeholder = { Text("Type serial number (e.g. GP-1001)") },
-                shape = CLAY_FIELD_SHAPE,
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = serialFieldAccent)
-                    .bringIntoViewOnFocus()
-                    .testTag("garden_serial_number_input"),
-                colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent),
-                leadingIcon = {
-                    ClayFieldIcon(accentColor = gardenAccent, icon = serialIcon) {
-                        Icon(
-                            imageVector = if (isSerialLocked) Icons.Default.Lock else serialIcon,
-                            contentDescription = if (isSerialLocked) "Locked" else "Serial Number",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                },
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!isSerialLocked) {
-                            IconButton(
-                                onClick = { viewModel.lockSerialNumber() },
-                                modifier = Modifier.testTag("save_serial_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Save,
-                                    contentDescription = "Save Serial Number",
-                                    tint = gardenAccent,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = { viewModel.resetSerialNumber() },
-                            modifier = Modifier.testTag("new_serial_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "New Serial",
-                                tint = gardenAccent,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                }
+                serialInputTestTag = "garden_serial_number_input",
+                placeholderText = "Type serial (e.g. GP-1001)"
             )
         }
-    }
 
-    // Section 2: FARMER DETAILS (Liquid Glass Card)
-    item(key = "section_farmer_details") {
-        ClaySectionCard(
-            backdrop = backdrop,
-            hazeState = effectiveHaze,
-            isDark = isDark
-        ) {
-            FormSectionHeader(
-                title = "FARMER DETAILS",
+        // Horizontal Quick-Jump Stepper Rail
+        item(key = "garden_section_jump_rail") {
+            FormSectionJumpRail(
+                steps = gardenJumpSteps,
+                listState = lazyListState,
                 accentColor = gardenAccent,
                 isDark = isDark,
-                backdrop = backdrop,
-                hazeState = effectiveHaze
+                isAmoled = isAmoled,
+                backdrop = backdrop
             )
+        }
+
+    // Section 2: FARMER DETAILS
+    item(key = "section_farmer_details") {
+        ModernFormSectionCard(
+            title = "Farmer Details",
+            icon = Icons.Default.Person,
+            badgeState = if (farmerComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+            iconTileColor = iconTileColor(Icons.Default.Person, formAccent, isDark),
+            accentColor = gardenAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            backdrop = backdrop,
+            hazeState = effectiveHaze
+        ) {
 
             // Farmer Name
             val farmerNameIcon = Icons.Default.Person
@@ -1180,20 +1189,19 @@ fun GardenPlanningFormTab(
         }
     }
 
-    // Section 3: GARDEN PLANNING SPECIFICATION (Liquid Glass Card)
+    // Section 3: GARDEN PLANNING SPECIFICATION
     item(key = "section_garden_planning_specification") {
-        ClaySectionCard(
+        ModernFormSectionCard(
+            title = "Orchard Specifications",
+            icon = Icons.Default.Yard,
+            badgeState = if (specsComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+            iconTileColor = iconTileColor(Icons.Default.Yard, formAccent, isDark),
+            accentColor = gardenAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
             backdrop = backdrop,
-            hazeState = effectiveHaze,
-            isDark = isDark
+            hazeState = effectiveHaze
         ) {
-            FormSectionHeader(
-                title = "GARDEN PLANNING SPECIFICATION",
-                accentColor = gardenAccent,
-                isDark = isDark,
-                backdrop = backdrop,
-                hazeState = effectiveHaze
-            )
 
             if (isMultiVarietyEnabled) {
                 Column(
@@ -1537,18 +1545,17 @@ fun GardenPlanningFormTab(
 
     // Section 4: COST & QUANTITY DETAILS (Liquid Glass Card)
     item(key = "section_cost_quantity_details") {
-        ClaySectionCard(
+        ModernFormSectionCard(
+            title = "Orchard Scale & Cost",
+            icon = Icons.Default.CurrencyRupee,
+            badgeState = if (orchardComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+            iconTileColor = iconTileColor(Icons.Default.CurrencyRupee, formAccent, isDark),
+            accentColor = gardenAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
             backdrop = backdrop,
-            hazeState = effectiveHaze,
-            isDark = isDark
+            hazeState = effectiveHaze
         ) {
-            FormSectionHeader(
-                title = "COST & QUANTITY DETAILS",
-                accentColor = gardenAccent,
-                isDark = isDark,
-                backdrop = backdrop,
-                hazeState = effectiveHaze
-            )
 
             if (isMultiVarietyEnabled && varietyLines.isNotEmpty()) {
                 val totalMultiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
@@ -1602,10 +1609,13 @@ fun GardenPlanningFormTab(
                     }
                 }
             } else {
-                // 3-Field Row: Total Kanal Area, Plants per Kanal, Total Plants
+                // 2-Column Bento Pair 1: Total Kanal Area + Plants per Kanal
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Field 1: Total Kanal Area
                     TextField(
@@ -1627,15 +1637,16 @@ fun GardenPlanningFormTab(
                             }
                             viewModel.recalculatePaymentStatus()
                         },
-                        label = { Text("Kanal Area *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text("Total Kanal Area *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         placeholder = { Text("e.g. 1.2") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .fieldGlass(shape = CLAY_FIELD_SHAPE)
-                    .bringIntoViewOnFocus()
+                            .bringIntoViewOnFocus()
                             .testTag("garden_kanal_area_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
                     )
@@ -1678,19 +1689,29 @@ fun GardenPlanningFormTab(
                             }
                             viewModel.recalculatePaymentStatus()
                         },
-                        label = { Text("Plants/Kanal *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text("Plants / Kanal *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         placeholder = { Text("e.g. 100") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .fieldGlass(shape = CLAY_FIELD_SHAPE)
-                    .bringIntoViewOnFocus()
+                            .bringIntoViewOnFocus()
                             .testTag("garden_plants_per_kanal_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
                     )
+                }
 
+                // 2-Column Bento Pair 2: Total Plants + Cost / Plant (₹)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     // Field 3: Total Plants
                     TextField(
                         value = totalPlants,
@@ -1723,43 +1744,46 @@ fun GardenPlanningFormTab(
                         singleLine = true,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .fieldGlass(shape = CLAY_FIELD_SHAPE)
-                    .bringIntoViewOnFocus()
+                            .bringIntoViewOnFocus()
                             .testTag("garden_total_plants_input"),
                         colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
                     )
-                }
 
-                // Field 4: Unit Price per Plant
-                val costPerPlantIcon = Icons.Default.CurrencyRupee
-                val costPerPlantFieldAccent = iconTileColor(costPerPlantIcon, formAccent, isDark)
-                TextField(
-                    value = costPerPlant,
-                    onValueChange = { 
-                        viewModel.costPerPlant.value = it
-                        viewModel.recalculatePaymentStatus()
-                    },
-                    label = { Text("Unit Price per Plant *") },
-                    placeholder = { Text("e.g. 150") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = CLAY_FIELD_SHAPE,
-                    singleLine = true,
-                    leadingIcon = {
-                        ClayFieldIcon(accentColor = gardenAccent, icon = costPerPlantIcon) {
-                            Icon(
-                                imageVector = costPerPlantIcon,
-                                contentDescription = null,
-                                tint = Color.White
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = costPerPlantFieldAccent)
-                    .bringIntoViewOnFocus()
-                        .testTag("garden_cost_per_plant_input"),
-                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                )
+                    // Field 4: Cost per Plant
+                    val costPerPlantIcon = Icons.Default.CurrencyRupee
+                    val costPerPlantFieldAccent = iconTileColor(costPerPlantIcon, formAccent, isDark)
+                    TextField(
+                        value = costPerPlant,
+                        onValueChange = {
+                            viewModel.costPerPlant.value = it
+                            viewModel.recalculatePaymentStatus()
+                        },
+                        label = { Text("Cost / Plant (₹) *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("e.g. 150") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        leadingIcon = {
+                            ClayFieldIcon(accentColor = gardenAccent, icon = costPerPlantIcon) {
+                                Icon(
+                                    imageVector = costPerPlantIcon,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = costPerPlantFieldAccent)
+                            .bringIntoViewOnFocus()
+                            .testTag("garden_cost_per_plant_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                    )
+                }
 
                 // Computed Total Cost & Summary Box
                 val areaVal = totalKanalArea.toDoubleOrNull()
@@ -1839,20 +1863,19 @@ fun GardenPlanningFormTab(
         }
     }
 
-    // Section 5: PAYMENT STATUS (Liquid Glass Card)
+    // Section 5: PAYMENT & BILLING
     item(key = "section_payment_status") {
-        ClaySectionCard(
+        ModernFormSectionCard(
+            title = "Payment & Billing",
+            icon = Icons.Default.Payments,
+            badgeState = if (paymentComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+            iconTileColor = iconTileColor(Icons.Default.Payments, formAccent, isDark),
+            accentColor = gardenAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
             backdrop = backdrop,
-            hazeState = effectiveHaze,
-            isDark = isDark
+            hazeState = effectiveHaze
         ) {
-            FormSectionHeader(
-                title = "PAYMENT STATUS",
-                accentColor = gardenAccent,
-                isDark = isDark,
-                backdrop = backdrop,
-                hazeState = effectiveHaze
-            )
 
             PaymentStatusSelector(
                 selectedStatus = paymentStatus,
@@ -1864,87 +1887,100 @@ fun GardenPlanningFormTab(
                 hazeState = effectiveHaze
             )
 
-            // Amount Paid Input Field
-            val amountPaidIcon = Icons.Default.Payments
-            val amountPaidFieldAccent = iconTileColor(amountPaidIcon, formAccent, isDark)
-            TextField(
-                value = amountPaid,
-                onValueChange = { viewModel.onAmountPaidChanged(it) },
-                label = { Text("Amount Paid (₹) *") },
-                placeholder = { Text("0") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = CLAY_FIELD_SHAPE,
-                singleLine = true,
-                leadingIcon = {
-                    ClayFieldIcon(accentColor = gardenAccent, icon = amountPaidIcon) {
-                        Icon(
-                            imageVector = amountPaidIcon,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
-                    }
-                },
+            // 2-Column Bento Pair: Amount Paid + Remaining Balance
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
-                    .bringIntoViewOnFocus()
-                    .testTag("garden_amount_paid_input"),
-                colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-            )
-
-            FormFieldDivider(isDark = isDark)
-
-            // Calculated Payment Summary Box (Amount Breakdown)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fieldLiquidGlass(shape = CLAY_FIELD_SHAPE, backdrop = backdrop, hazeState = hazeState, isDark = isDark, accentColor = gardenAccent)
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Total Amount:", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(calculatedCost.toLong())}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = gardenAccent)
-                }
+                val amountPaidIcon = Icons.Default.Payments
+                val amountPaidFieldAccent = iconTileColor(amountPaidIcon, formAccent, isDark)
+                TextField(
+                    value = amountPaid,
+                    onValueChange = { viewModel.onAmountPaidChanged(it) },
+                    label = { Text("Amount Paid (₹) *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("0") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = CLAY_FIELD_SHAPE,
+                    singleLine = true,
+                    leadingIcon = {
+                        ClayFieldIcon(accentColor = gardenAccent, icon = amountPaidIcon) {
+                            Icon(
+                                imageVector = amountPaidIcon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
+                        .bringIntoViewOnFocus()
+                        .testTag("garden_amount_paid_input"),
+                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Amount Paid:", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(amountPaidDouble.toLong())}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (isDark) gardenAccent.copy(alpha = 0.90f) else gardenAccent)
-                }
+                ModernReadonlyBalancePod(
+                    label = "Remaining Balance",
+                    amount = remainingBalance,
+                    accentColor = gardenAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
 
-                HorizontalDivider(color = if (isDark) MaterialTheme.colorScheme.outline.copy(alpha = 0.25f) else Color(0xFFCBD5E1).copy(alpha = 0.50f))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Remaining Balance:", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = gardenAccent)
-                    Text("₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(remainingBalance.toLong())}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = gardenAccent)
-                }
+            // Compact Total Payable Summary Strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(gardenAccent.copy(alpha = if (isDark) 0.14f else 0.08f))
+                    .border(
+                        width = 0.75.dp,
+                        color = gardenAccent.copy(alpha = if (isDark) 0.35f else 0.22f),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Total Payable Amount",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
+                )
+                Text(
+                    text = "₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(calculatedCost.toLong())}",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isDark) Color.White else gardenAccent,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
+                )
             }
         }
     }
 
-    // Section 6: SCHEDULE & DATES (Liquid Glass Card)
+    // Section 6: SCHEDULE & DATES
     item(key = "section_schedule_dates") {
-        ClaySectionCard(
+        ModernFormSectionCard(
+            title = "Schedule & Dates",
+            icon = Icons.Default.CalendarMonth,
+            badgeState = if (datesComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+            iconTileColor = iconTileColor(Icons.Default.CalendarMonth, formAccent, isDark),
+            accentColor = gardenAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
             backdrop = backdrop,
-            hazeState = effectiveHaze,
-            isDark = isDark
+            hazeState = effectiveHaze
         ) {
-            FormSectionHeader(
-                title = "SCHEDULE & DATES",
-                accentColor = gardenAccent,
-                isDark = isDark,
-                backdrop = backdrop,
-                hazeState = effectiveHaze
-            )
 
             Row(
                 modifier = Modifier
@@ -2048,20 +2084,19 @@ fun GardenPlanningFormTab(
         }
     }
 
-    // Section 7: SPECIAL INSTRUCTIONS / NOTES (Liquid Glass Card)
+    // Section 7: NOTES & PREVIEW
     item(key = "section_special_instructions_notes") {
-        ClaySectionCard(
+        ModernFormSectionCard(
+            title = "Notes & Preview",
+            icon = Icons.Default.Description,
+            badgeState = if (notesComplete) SectionBadgeState.COMPLETE else SectionBadgeState.OPTIONAL,
+            iconTileColor = iconTileColor(Icons.Default.Description, formAccent, isDark),
+            accentColor = gardenAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
             backdrop = backdrop,
-            hazeState = effectiveHaze,
-            isDark = isDark
+            hazeState = effectiveHaze
         ) {
-            FormSectionHeader(
-                title = "SPECIAL INSTRUCTIONS / NOTES",
-                accentColor = gardenAccent,
-                isDark = isDark,
-                backdrop = backdrop,
-                hazeState = effectiveHaze
-            )
 
             // Notes
             val notesIcon = Icons.Default.Description
@@ -2122,20 +2157,19 @@ fun GardenPlanningFormTab(
         }
     }
 
-    // Section 8: ACTIONS (Liquid Glass Card)
+    // Section 8: SHARE & ACTIONS
     item(key = "section_actions") {
-        ClaySectionCard(
+        ModernFormSectionCard(
+            title = "Share & Actions",
+            icon = Icons.Default.Share,
+            badgeState = SectionBadgeState.OPTIONAL,
+            iconTileColor = iconTileColor(Icons.Default.Share, formAccent, isDark),
+            accentColor = gardenAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
             backdrop = backdrop,
-            hazeState = effectiveHaze,
-            isDark = isDark
+            hazeState = effectiveHaze
         ) {
-            FormSectionHeader(
-                title = "ACTIONS",
-                accentColor = gardenAccent,
-                isDark = isDark,
-                backdrop = backdrop,
-                hazeState = effectiveHaze
-            )
 
             // 1. New Booking Entry / Update Booking Entry
             Button(
@@ -2374,6 +2408,32 @@ fun GardenPlanningFormTab(
             modifier = Modifier.fillMaxWidth()
         )
     }
+
+    FloatingSaveSummaryDock(
+        totalAmount = calculatedCost,
+        remainingBalance = remainingBalance,
+        isEditing = editingEntryId != null,
+        isSaving = isSaving,
+        accentColor = gardenAccent,
+        isDark = isDark,
+        isAmoled = isAmoled,
+        backdrop = backdrop,
+        hasBottomNavOverlay = !showHeader,
+        onSaveClick = {
+            if (!isSaving) {
+                isSaving = true
+                scope.launch {
+                    val success = viewModel.saveEntrySync()
+                    isSaving = false
+                    if (success) {
+                        onSaved()
+                    }
+                }
+            }
+        },
+        saveTestTag = "garden_floating_save_button",
+        modifier = Modifier.align(Alignment.BottomCenter)
+    )
 }
 
     if (showDatePickerDialog) {

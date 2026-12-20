@@ -1490,7 +1490,24 @@ fun Modifier.fieldGlass(
             accent = resolvedAccent
         )
     }
-    if (!FIELD_GLASS_ENABLED || !isGlassSupported()) return this
+    if (!FIELD_GLASS_ENABLED || !isGlassSupported()) {
+        var isFocused by remember { mutableStateOf(false) }
+        val innerFill = modernInputInnerFill(isDark = spec.isDark, isAmoled = spec.isAmoled)
+        val idleBorder = if (spec.isDark) {
+            Color.White.copy(alpha = 0.14f)
+        } else {
+            Color(0xFF0F172A).copy(alpha = 0.10f)
+        }
+        return this
+            .onFocusChanged { isFocused = it.isFocused }
+            .clip(shape)
+            .background(innerFill, shape)
+            .border(
+                width = if (isFocused) 1.5.dp else 1.dp,
+                color = if (isFocused) resolvedAccent else idleBorder,
+                shape = shape
+            )
+    }
     return this.fieldLiquidGlass(
         shape = shape,
         backdrop = spec.backdrop,

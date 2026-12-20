@@ -185,6 +185,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.window.Dialog
+import com.example.ui.components.security.settingsPageBackgroundColor
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.MaterialLookPreference
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -908,13 +911,108 @@ fun FarmerFormScreen(
         val remainingBalance = maxOf(0.0, totalPayment - paidAmountNum)
 
         val pillShape = textFieldShape
+        val isPureFlatForm = !LiquidGlassPreference.enabled && !MaterialLookPreference.enabled
+
+        val serviceTabIcon = when {
+            isImportedPlants -> Icons.Default.Public
+            isImportedRootstocks -> Icons.Default.Spa
+            isSiteVisit -> Icons.Default.LocationOn
+            isPruning -> Icons.Default.ContentCut
+            else -> Icons.Outlined.LocalFlorist
+        }
+        val scaleSummaryText = when {
+            isSiteVisit -> if (qtyNum > 0) "$qtyNum Visits" else "Site Visit"
+            isPruning -> selectedPruningSubTab.ifBlank { "Pruning" }
+            qtyNum > 0 -> "$qtyNum Plants"
+            else -> "0 Plants"
+        }
+        val farmerComplete = farmerName.isNotBlank() && contactNumber.replace("[^0-9]".toRegex(), "").length >= 10
+        val specsComplete = when {
+            isMultiVariety -> varietyLines.any { it.variety.isNotBlank() || it.quantity > 0 }
+            isImportedRootstocks -> rootstock.isNotBlank() || selectedRootstockSubTab.isNotBlank()
+            isSiteVisit -> location.isNotBlank() || plantVariety.isNotBlank()
+            isPruning -> selectedPruningSubTab.isNotBlank() || plantVariety.isNotBlank()
+            else -> plantVariety.isNotBlank()
+        }
+        val pricingComplete = totalPayment > 0.0
+        val paymentComplete = paymentStatus.isNotBlank()
+        val datesComplete = bookingDate.isNotBlank()
+        val notesComplete = notes.isNotBlank()
+
+        val completedRequiredCount = listOf(farmerComplete, specsComplete, pricingComplete, datesComplete).count { it }
+        val totalRequiredCount = 4
+
+        val jumpFarmerIdx = 2
+        val jumpOffsetAfterLookup = if (matchingPreviousBookings.isNotEmpty()) 1 else 0
+        val jumpSpecsIdx = 3 + jumpOffsetAfterLookup
+        val jumpGraftingOffset = if (isImportedRootstocks) 1 else 0
+        val jumpPricingIdx = jumpSpecsIdx + 1 + jumpGraftingOffset
+        val jumpPaymentIdx = jumpPricingIdx + 1
+        val jumpDatesIdx = jumpPaymentIdx + 1
+        val jumpNotesIdx = jumpDatesIdx + 2
+
+        val jumpSteps = remember(
+            farmerComplete, specsComplete, pricingComplete, paymentComplete, datesComplete, notesComplete,
+            jumpFarmerIdx, jumpSpecsIdx, jumpPricingIdx, jumpPaymentIdx, jumpDatesIdx, jumpNotesIdx
+        ) {
+            listOf(
+                FormSectionStep("Farmer", farmerComplete, jumpFarmerIdx),
+                FormSectionStep("Specs", specsComplete, jumpSpecsIdx),
+                FormSectionStep("Pricing", pricingComplete, jumpPricingIdx),
+                FormSectionStep("Payment", paymentComplete, jumpPaymentIdx),
+                FormSectionStep("Dates", datesComplete, jumpDatesIdx),
+                FormSectionStep("Notes", notesComplete, jumpNotesIdx)
+            )
+        }
+
+        val generateReceipt = {
+            val isRootstockForm = selectedService.equals("Rootstocks", ignoreCase = true) || selectedService.contains("Rootstock", ignoreCase = true)
+            val actualRootstockVal = if (rootstock.isNotBlank()) rootstock else if (isRootstockForm) selectedRootstockSubTab else ""
+            val actualScionVal = if (scionVariety.isNotBlank()) scionVariety else plantVariety
+            val actualDiamVal = if (rootDiameter.isNotBlank()) rootDiameter else "9 to 12 mm"
+
+            val rData = ReceiptData(
+                serialNumber = if (serialNumber.isBlank()) "N/A" else serialNumber,
+                bookingDate = if (bookingDate.isBlank()) "N/A" else bookingDate,
+                farmerName = if (farmerName.isBlank()) "N/A" else farmerName,
+                contactNumber = if (contactNumber.isBlank()) "N/A" else contactNumber,
+                address = if (farmerAddress.isBlank()) "N/A" else farmerAddress,
+                orchardLocation = if (location.isBlank()) "N/A" else location,
+                serviceCategory = if (isRootstockForm) "Imported Rootstocks" else selectedService,
+                plantVariety = if (isRootstockForm) actualScionVal.ifBlank { "N/A" } else if (varietyLines.isNotEmpty()) "${varietyLines.size} Varieties" else if (plantVariety.isBlank()) selectedService else plantVariety,
+                quantity = if (varietyLines.isNotEmpty()) "${varietyLines.sumOf { it.quantity }}" else (if (quantity.isBlank()) "0" else quantity),
+                totalAmount = totalPayment,
+                amountPaid = paidAmountNum,
+                remainingBalance = remainingBalance,
+                paymentStatus = paymentStatus,
+                expectedDelivery = if (expectedDelivery.isBlank()) "TBD" else expectedDelivery,
+                rootstock = actualRootstockVal,
+                feathers = feathers.trim(),
+                rootDiameter = actualDiamVal,
+                scionVariety = actualScionVal,
+                recordType = "croprecord",
+                recordId = editingId ?: 0L,
+                varietyLinesJson = if (varietyLines.isNotEmpty()) serializeVarietyLines(varietyLines.filter { it.variety.isNotBlank() || it.quantity > 0 }) else ""
+            )
+            val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
+            val uri = ReceiptGenerator.saveReceiptImageAndGetUri(context, bmp, serialNumber)
+            generatedReceiptBitmap = bmp
+            generatedReceiptUri = uri
+            showReceiptDialog = true
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .flatSheetBackground(isDark = isDark, isAmoled = isAmoled)
+                .then(
+                    if (isPureFlatForm) {
+                        Modifier.background(settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled))
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
-            CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, hazeState, isDark, flat = true, accent = formAccent, isAmoled = isAmoled)) {
+            CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, hazeState, isDark, flat = isPureFlatForm, accent = formAccent, isAmoled = isAmoled)) {
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier
@@ -924,114 +1022,73 @@ fun FarmerFormScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp,
-                    bottom = 110.dp
+                    top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 6.dp,
+                    bottom = 186.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
 
-            // Serial Number Field
+            // Hero Live Booking Pass Card (Serial Number + Progress + Summary Strip)
             item(key = "serial_number_field") {
-                ClaySectionCard(
-                    backdrop = backdrop,
-                    isDark = isDark,
-                    hazeState = hazeState
-                ) {
-                    GlassSectionHeaderLabel(
-                        text = "SERIAL NUMBER",
-                        backdrop = backdrop,
-                        hazeState = hazeState,
-                        isDark = isDark,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
-
-                    val serialIcon = Icons.Default.ConfirmationNumber
-                    val serialFieldAccent = iconTileColor(serialIcon, formAccent, isDark)
-                    TextField(
-                        value = serialNumber,
-                        onValueChange = { 
-                            if (!isSerialLocked) {
-                                viewModel.updateSerialNumber(it)
-                            }
-                        },
-                        readOnly = isSerialLocked,
-                        label = { Text("Serial No. ($serviceType) *") },
-                        placeholder = { Text("Type serial number (e.g. LP-1001)") },
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = serialFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("serial_number_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent),
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = serialIcon) {
-                                Icon(
-                                    imageVector = if (isSerialLocked) Icons.Default.Lock else serialIcon,
-                                    contentDescription = if (isSerialLocked) "Locked" else "Serial Number",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        },
-                        trailingIcon = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (!isSerialLocked) {
-                                    IconButton(
-                                        onClick = {
-                                            val currentSerial = serialNumber
-                                            if (currentSerial.isNotBlank()) {
-                                                coroutineScope.launch {
-                                                    val key = stringPreferencesKey("saved_serial_number_$serviceType")
-                                                    context.dataStore.edit { preferences ->
-                                                        preferences[key] = currentSerial
-                                                    }
-                                                }
-                                            }
-                                            viewModel.lockSerialNumber()
-                                        },
-                                        modifier = Modifier.testTag("save_serial_button")
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Save,
-                                            contentDescription = "Save Serial Number",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = { viewModel.generateNewSerialNumber() },
-                                    modifier = Modifier.testTag("new_serial_button")
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Refresh,
-                                        contentDescription = "New Serial",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
+                LiveBookingPassCard(
+                    serviceName = serviceType.ifBlank { selectedService },
+                    serviceIcon = serviceTabIcon,
+                    serialNumber = serialNumber,
+                    onSerialNumberChange = { viewModel.updateSerialNumber(it) },
+                    isSerialLocked = isSerialLocked,
+                    onSaveSerial = {
+                        val currentSerial = serialNumber
+                        if (currentSerial.isNotBlank()) {
+                            coroutineScope.launch {
+                                val key = stringPreferencesKey("saved_serial_number_$serviceType")
+                                context.dataStore.edit { preferences ->
+                                    preferences[key] = currentSerial
                                 }
                             }
                         }
-                    )
-                }
+                        viewModel.lockSerialNumber()
+                    },
+                    onNewSerial = { viewModel.generateNewSerialNumber() },
+                    isEditing = isEditing,
+                    completedSections = completedRequiredCount,
+                    totalSections = totalRequiredCount,
+                    farmerName = farmerName,
+                    scaleText = scaleSummaryText,
+                    totalAmount = totalPayment,
+                    accentColor = formAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop,
+                    serialInputTestTag = "serial_number_input",
+                    placeholderText = "Type serial (e.g. LP-1001)"
+                )
+            }
+
+            // Horizontal Quick-Jump Stepper Rail
+            item(key = "section_jump_rail") {
+                FormSectionJumpRail(
+                    steps = jumpSteps,
+                    listState = lazyListState,
+                    accentColor = formAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop
+                )
             }
 
             // Section 1: FARMER DETAILS
             item(key = "section_farmer_details") {
-                ClaySectionCard(
-                    backdrop = backdrop,
+                ModernFormSectionCard(
+                    title = "Farmer Details",
+                    icon = Icons.Default.Person,
+                    badgeState = if (farmerComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+                    iconTileColor = iconTileColor(Icons.Default.Person, formAccent, isDark),
+                    accentColor = formAccent,
                     isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop,
                     hazeState = hazeState
                 ) {
-                    GlassSectionHeaderLabel(
-                        text = "FARMER DETAILS",
-                        backdrop = backdrop,
-                        hazeState = hazeState,
-                        isDark = isDark,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
 
                     // Farmer Name
                     val farmerNameField = @Composable {
@@ -1217,18 +1274,24 @@ fun FarmerFormScreen(
 
             // Section 2: CROP / PLANT / SITE VISIT SPECIFICATION
             item(key = "section_crop_specification") {
-                ClaySectionCard(
-                    backdrop = backdrop,
+                val specSectionTitle = when {
+                    isImportedPlants -> "Imported Plants Specs"
+                    isImportedRootstocks -> "Rootstock Specifications"
+                    isSiteVisit -> "Site Visit Specifications"
+                    isPruning -> "Pruning Specifications"
+                    else -> "Plant Specifications"
+                }
+                ModernFormSectionCard(
+                    title = specSectionTitle,
+                    icon = serviceTabIcon,
+                    badgeState = if (specsComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+                    iconTileColor = iconTileColor(serviceTabIcon, formAccent, isDark),
+                    accentColor = formAccent,
                     isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop,
                     hazeState = hazeState
                 ) {
-                    GlassSectionHeaderLabel(
-                        text = specTitle,
-                        backdrop = backdrop,
-                        hazeState = hazeState,
-                        isDark = isDark,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
 
                     if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
                 Row(
@@ -2190,18 +2253,17 @@ fun FarmerFormScreen(
             // Section 3: GRAFTING DETAILS (Only for Imported Rootstocks)
             if (isImportedRootstocks) {
                 item(key = "section_grafting_details") {
-                    ClaySectionCard(
-                        backdrop = backdrop,
+                    ModernFormSectionCard(
+                        title = "Grafting Details",
+                        icon = Icons.Default.ContentCut,
+                        badgeState = if (scionVariety.isNotBlank() || graftType.isNotBlank()) SectionBadgeState.COMPLETE else SectionBadgeState.OPTIONAL,
+                        iconTileColor = iconTileColor(Icons.Default.ContentCut, formAccent, isDark),
+                        accentColor = formAccent,
                         isDark = isDark,
+                        isAmoled = isAmoled,
+                        backdrop = backdrop,
                         hazeState = hazeState
                     ) {
-                        GlassSectionHeaderLabel(
-                            text = "GRAFTING DETAILS",
-                            backdrop = backdrop,
-                            hazeState = hazeState,
-                            isDark = isDark,
-                            accentColor = MaterialTheme.colorScheme.primary
-                        )
 
                         // Scion Variety (Manual Text Field)
                 val scionIcon = Icons.Default.Nature
@@ -2318,18 +2380,17 @@ fun FarmerFormScreen(
                     }
                 }
 
-                ClaySectionCard(
-                    backdrop = backdrop,
+                ModernFormSectionCard(
+                    title = if (isSiteVisit) "Pricing & Visit Details" else "Pricing & Quantity",
+                    icon = Icons.Default.CurrencyRupee,
+                    badgeState = if (pricingComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+                    iconTileColor = iconTileColor(Icons.Default.CurrencyRupee, formAccent, isDark),
+                    accentColor = formAccent,
                     isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop,
                     hazeState = hazeState
                 ) {
-                    GlassSectionHeaderLabel(
-                        text = if (isSiteVisit) "PRICING & VISIT DETAILS" else "PRICING & QUANTITY",
-                        backdrop = backdrop,
-                        hazeState = hazeState,
-                        isDark = isDark,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
 
                     if (isStockApplicable && matchedInventoryItem != null) {
                 Surface(
@@ -2671,20 +2732,19 @@ fun FarmerFormScreen(
         }
             }
 
-            // Section 5: PAYMENT STATUS
+            // Section 5: PAYMENT & BILLING
             item(key = "section_payment_status") {
-                ClaySectionCard(
-                    backdrop = backdrop,
+                ModernFormSectionCard(
+                    title = "Payment & Billing",
+                    icon = Icons.Default.Payments,
+                    badgeState = if (paymentComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+                    iconTileColor = iconTileColor(Icons.Default.Payments, formAccent, isDark),
+                    accentColor = formAccent,
                     isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop,
                     hazeState = hazeState
                 ) {
-                    GlassSectionHeaderLabel(
-                        text = "PAYMENT STATUS",
-                        backdrop = backdrop,
-                        hazeState = hazeState,
-                        isDark = isDark,
-                        accentColor = formAccent
-                    )
 
                     PaymentStatusSelector(
                         selectedStatus = paymentStatus,
@@ -2696,89 +2756,100 @@ fun FarmerFormScreen(
                         hazeState = hazeState
                     )
 
-            FormFieldDivider(isDark = isDark)
-
-            // Input Field: Amount Paid (₹)
-            val amountPaidIcon = Icons.Default.Payments
-            val amountPaidFieldAccent = iconTileColor(amountPaidIcon, formAccent, isDark)
-            TextField(
-                value = amountPaid,
-                onValueChange = { viewModel.updateAmountPaid(it) },
-                label = { Text("Amount Paid (₹)") },
-                placeholder = { Text("Enter amount paid") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = CLAY_FIELD_SHAPE,
-                singleLine = true,
-                leadingIcon = {
-                    ClayFieldIcon(accentColor = formAccent, icon = amountPaidIcon) {
-                        Icon(
-                            imageVector = amountPaidIcon,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
-                    }
-                },
+            // 2-Column Bento Pair: Amount Paid + Remaining Balance pod
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
-                            .bringIntoViewOnFocus()
-                    .testTag("amount_paid_input"),
-                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-            )
-
-            FormFieldDivider(isDark = isDark)
-
-            // Calculated Payment Summary Box (Amount Breakdown)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fieldLiquidGlass(shape = CLAY_FIELD_SHAPE, backdrop = backdrop, hazeState = hazeState, isDark = isDark, accentColor = formAccent)
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Total Amount:", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(totalPayment.toLong())}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                }
+                val amountPaidIcon = Icons.Default.Payments
+                val amountPaidFieldAccent = iconTileColor(amountPaidIcon, formAccent, isDark)
+                TextField(
+                    value = amountPaid,
+                    onValueChange = { viewModel.updateAmountPaid(it) },
+                    label = { Text("Amount Paid (₹)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("0") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = CLAY_FIELD_SHAPE,
+                    singleLine = true,
+                    leadingIcon = {
+                        ClayFieldIcon(accentColor = formAccent, icon = amountPaidIcon) {
+                            Icon(
+                                imageVector = amountPaidIcon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
+                        .bringIntoViewOnFocus()
+                        .testTag("amount_paid_input"),
+                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Amount Paid:", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(paidAmountNum.toLong())}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (isDark) formAccent.copy(alpha = 0.90f) else formAccent)
-                }
+                ModernReadonlyBalancePod(
+                    label = "Remaining Balance",
+                    amount = remainingBalance,
+                    accentColor = formAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
 
-                androidx.compose.material3.HorizontalDivider(color = if (isDark) MaterialTheme.colorScheme.outline.copy(alpha = 0.25f) else Color(0xFFCBD5E1).copy(alpha = 0.50f))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Remaining Balance:", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text("₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(remainingBalance.toLong())}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                }
+            // Compact Total Amount Summary Strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(formAccent.copy(alpha = if (isDark) 0.14f else 0.08f))
+                    .border(
+                        width = 0.75.dp,
+                        color = formAccent.copy(alpha = if (isDark) 0.35f else 0.22f),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Total Payable Amount",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
+                )
+                Text(
+                    text = "₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(totalPayment.toLong())}",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isDark) Color.White else formAccent,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
+                )
             }
         }
             }
 
             // Section 6: SCHEDULE & DATES
             item(key = "section_schedule_dates") {
-                ClaySectionCard(
-                    backdrop = backdrop,
+                ModernFormSectionCard(
+                    title = "Schedule & Dates",
+                    icon = Icons.Default.CalendarMonth,
+                    badgeState = if (datesComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+                    iconTileColor = iconTileColor(Icons.Default.CalendarMonth, formAccent, isDark),
+                    accentColor = formAccent,
                     isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop,
                     hazeState = hazeState
                 ) {
-                    GlassSectionHeaderLabel(
-                        text = "SCHEDULE & DATES",
-                        backdrop = backdrop,
-                        hazeState = hazeState,
-                        isDark = isDark,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
 
                     Row(
                 modifier = Modifier
@@ -2896,18 +2967,17 @@ fun FarmerFormScreen(
 
             // Section: ATTACH UPI PAYMENT PROOF
             item(key = "section_upi_payment_proof") {
-                ClaySectionCard(
-                    backdrop = backdrop,
+                ModernFormSectionCard(
+                    title = "Payment Proof",
+                    icon = Icons.Default.AttachFile,
+                    badgeState = if (paymentProofUri.isNotBlank()) SectionBadgeState.COMPLETE else SectionBadgeState.OPTIONAL,
+                    iconTileColor = iconTileColor(Icons.Default.AttachFile, formAccent, isDark),
+                    accentColor = formAccent,
                     isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop,
                     hazeState = hazeState
                 ) {
-                    GlassSectionHeaderLabel(
-                        text = "ATTACH UPI PAYMENT PROOF",
-                        backdrop = backdrop,
-                        hazeState = hazeState,
-                        isDark = isDark,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
 
                     Row(
                         modifier = Modifier
@@ -2959,20 +3029,19 @@ fun FarmerFormScreen(
                 }
             }
 
-            // Section 8: SPECIAL INSTRUCTIONS / NOTES (Liquid Glass Card)
+            // Section 8: SCHEDULE & NOTES
             item(key = "section_special_instructions_notes") {
-                ClaySectionCard(
-                    backdrop = backdrop,
+                ModernFormSectionCard(
+                    title = "Notes & Preview",
+                    icon = Icons.Default.Description,
+                    badgeState = if (notesComplete) SectionBadgeState.COMPLETE else SectionBadgeState.OPTIONAL,
+                    iconTileColor = iconTileColor(Icons.Default.Description, formAccent, isDark),
+                    accentColor = formAccent,
                     isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop,
                     hazeState = hazeState
                 ) {
-                    GlassSectionHeaderLabel(
-                        text = "SPECIAL INSTRUCTIONS / NOTES",
-                        backdrop = backdrop,
-                        hazeState = hazeState,
-                        isDark = isDark,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
 
                     // Notes & Special Observations
                     val notesIcon = Icons.Default.Description
@@ -3203,57 +3272,19 @@ fun FarmerFormScreen(
                 }
             }
 
-            // Action Buttons
+            // Action Buttons (Secondary Actions: WhatsApp, SMS, Digital Receipt, Clear)
             item(key = "action_buttons_section") {
-                // Action Buttons
-        val generateReceipt = {
-            val isRootstockForm = selectedService.equals("Rootstocks", ignoreCase = true) || selectedService.contains("Rootstock", ignoreCase = true)
-            val actualRootstockVal = if (rootstock.isNotBlank()) rootstock else if (isRootstockForm) selectedRootstockSubTab else ""
-            val actualScionVal = if (scionVariety.isNotBlank()) scionVariety else plantVariety
-            val actualDiamVal = if (rootDiameter.isNotBlank()) rootDiameter else "9 to 12 mm"
-
-            val rData = ReceiptData(
-                serialNumber = if (serialNumber.isBlank()) "N/A" else serialNumber,
-                bookingDate = if (bookingDate.isBlank()) "N/A" else bookingDate,
-                farmerName = if (farmerName.isBlank()) "N/A" else farmerName,
-                contactNumber = if (contactNumber.isBlank()) "N/A" else contactNumber,
-                address = if (farmerAddress.isBlank()) "N/A" else farmerAddress,
-                orchardLocation = if (location.isBlank()) "N/A" else location,
-                serviceCategory = if (isRootstockForm) "Imported Rootstocks" else selectedService,
-                plantVariety = if (isRootstockForm) actualScionVal.ifBlank { "N/A" } else if (varietyLines.isNotEmpty()) "${varietyLines.size} Varieties" else if (plantVariety.isBlank()) selectedService else plantVariety,
-                quantity = if (varietyLines.isNotEmpty()) "${varietyLines.sumOf { it.quantity }}" else (if (quantity.isBlank()) "0" else quantity),
-                totalAmount = totalPayment,
-                amountPaid = paidAmountNum,
-                remainingBalance = remainingBalance,
-                paymentStatus = paymentStatus,
-                expectedDelivery = if (expectedDelivery.isBlank()) "TBD" else expectedDelivery,
-                rootstock = actualRootstockVal,
-                feathers = feathers.trim(),
-                rootDiameter = actualDiamVal,
-                scionVariety = actualScionVal,
-                recordType = "croprecord",
-                recordId = editingId ?: 0L,
-                varietyLinesJson = if (varietyLines.isNotEmpty()) serializeVarietyLines(varietyLines.filter { it.variety.isNotBlank() || it.quantity > 0 }) else ""
-            )
-            val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
-            val uri = ReceiptGenerator.saveReceiptImageAndGetUri(context, bmp, serialNumber)
-            generatedReceiptBitmap = bmp
-            generatedReceiptUri = uri
-            showReceiptDialog = true
-        }
-
-        ClaySectionCard(
-            backdrop = backdrop,
+        ModernFormSectionCard(
+            title = "Share & Actions",
+            icon = Icons.Default.Share,
+            badgeState = SectionBadgeState.OPTIONAL,
+            iconTileColor = iconTileColor(Icons.Default.Share, formAccent, isDark),
+            accentColor = formAccent,
             isDark = isDark,
+            isAmoled = isAmoled,
+            backdrop = backdrop,
             hazeState = hazeState
         ) {
-            GlassSectionHeaderLabel(
-                text = "ACTIONS",
-                backdrop = backdrop,
-                hazeState = hazeState,
-                isDark = isDark,
-                accentColor = MaterialTheme.colorScheme.primary
-            )
 
             // 1. Save Booking Entry
             val saveButtonInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -3471,6 +3502,24 @@ fun FarmerFormScreen(
             }
         }
     }
+
+    FloatingSaveSummaryDock(
+        totalAmount = totalPayment,
+        remainingBalance = remainingBalance,
+        isEditing = isEditing,
+        isSaving = false,
+        accentColor = formAccent,
+        isDark = isDark,
+        isAmoled = isAmoled,
+        backdrop = backdrop,
+        hasBottomNavOverlay = true,
+        onSaveClick = {
+            viewModel.saveRecord()
+            generateReceipt()
+        },
+        saveTestTag = "floating_save_booking_button",
+        modifier = Modifier.align(Alignment.BottomCenter)
+    )
 }
 
     // Multiple Phone Numbers Selection Dialog
