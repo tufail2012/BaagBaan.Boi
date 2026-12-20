@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -54,6 +55,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Check
@@ -90,6 +92,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -144,6 +147,7 @@ import com.example.ui.theme.CustomBackgroundPreference
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.IconPresetSettings
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.PredefinedThemePalettes
 import com.example.ui.theme.presetIconColor
@@ -152,8 +156,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import android.os.Build
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -196,8 +199,10 @@ fun ThemeColoursDialog(
     modifier: Modifier = Modifier
 ) {
     var showLiquidGlassSettings by rememberSaveable { mutableStateOf(false) }
+    var showColorPalettesPage by rememberSaveable { mutableStateOf(false) }
     var showDefaultTabPicker by remember { mutableStateOf(false) }
     val modalContext = LocalContext.current
+    val isReducedMotion = remember(modalContext) { IosMotion.isReducedMotion(modalContext) }
 
     val isDark = when (themeMode) {
         AppThemeMode.LIGHT -> false
@@ -226,30 +231,57 @@ fun ThemeColoursDialog(
         }
     }
 
-    if (showLiquidGlassSettings) {
-        LiquidGlassSettingsScreen(
-            isDark = isDark,
-            accentColor = currentAccentColor,
-            onBack = { showLiquidGlassSettings = false },
-            modifier = modifier,
-        )
-        return
+    val activeSubPage = when {
+        showLiquidGlassSettings -> "LIQUID_GLASS"
+        showColorPalettesPage -> "COLOR_PALETTES"
+        else -> "MAIN"
     }
 
-    BackHandler(onBack = onDismissRequest)
+    AnimatedContent(
+        targetState = activeSubPage,
+        transitionSpec = {
+            if (targetState != "MAIN" && initialState == "MAIN") {
+                IosMotion.forwardTransition(isReducedMotion)
+            } else {
+                IosMotion.backTransition(isReducedMotion)
+            }
+        },
+        label = "AppearanceSubPageTransition"
+    ) { page ->
+        when (page) {
+            "LIQUID_GLASS" -> {
+                LiquidGlassSettingsScreen(
+                    isDark = isDark,
+                    accentColor = currentAccentColor,
+                    onBack = { showLiquidGlassSettings = false },
+                    modifier = modifier,
+                )
+            }
+            "COLOR_PALETTES" -> {
+                ColorPalettesSubPage(
+                    selectedPaletteId = selectedPaletteId,
+                    onSelectPaletteId = onSelectPaletteId,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onBack = { showColorPalettesPage = false },
+                    modifier = modifier,
+                )
+            }
+            else -> {
+                BackHandler(onBack = onDismissRequest)
 
-    val themeScrollState = rememberScrollState()
-    val themeHazeState = remember { HazeState() }
-    val flatBgColor = settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
-        {
-            drawRect(flatBgColor)
-            drawContent()
-        }
-    }
-    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val cardBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val headerShape = RoundedCornerShape(percent = 50)
+                val themeScrollState = rememberScrollState()
+                val themeHazeState = remember { HazeState() }
+                val flatBgColor = settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+                val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+                    {
+                        drawRect(flatBgColor)
+                        drawContent()
+                    }
+                }
+                val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                val cardBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
         modifier = modifier
@@ -290,6 +322,7 @@ fun ThemeColoursDialog(
                 hazeState = null,
                 scrollState = themeScrollState,
                 onOpenLiquidGlassSettings = { showLiquidGlassSettings = true },
+                onOpenColorPalettes = { showColorPalettesPage = true },
                 onOpenDefaultTabPicker = { showDefaultTabPicker = true },
                 modifier = Modifier.fillMaxSize()
             )
@@ -613,6 +646,9 @@ fun ThemeColoursDialog(
                 }
             }
         }
+                }
+            }
+        }
     }
 }
 
@@ -635,6 +671,7 @@ fun ThemeColoursContent(
     hazeState: HazeState? = null,
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     onOpenLiquidGlassSettings: () -> Unit = {},
+    onOpenColorPalettes: () -> Unit = {},
     onOpenDefaultTabPicker: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -720,39 +757,28 @@ fun ThemeColoursContent(
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        val vendoredPageBackdrop = remember(backdrop) { backdrop?.asVendoredBackdrop() }
+
         // ============================================================
-        // 1. QUICK 1-TAP STYLE PRESETS STRIP
+        // 1. THEME GROUP (Real Liquid Glass Pill + Pure black)
         // ============================================================
-        QuickStylePresetsStrip(
+        ThemeModeGlassGroup(
             themeMode = themeMode,
             pureBlackEnabled = pureBlackEnabled,
-            isLiquidGlass = isLiquidGlass,
-            isMaterialLook = isMaterialLook,
-            isDark = isDark,
-            accentColor = currentAccentColor,
+            onSelectThemeMode = { mode ->
+                onSelectThemeMode(mode)
+            },
+            onSetPureBlackEnabled = { enabled ->
+                onSetPureBlackEnabled(enabled)
+            },
+            currentAccentColor = currentAccentColor,
             containerColor = groupContainerColor,
             border = subtleBorder,
-            onApplyPreset = { preset ->
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                if (preset.id == "amoled_glass") {
-                    onSelectThemeMode(AppThemeMode.DARK)
-                    onSetPureBlackEnabled(true)
-                } else {
-                    onSelectThemeMode(preset.mode)
-                    onSetPureBlackEnabled(false)
-                }
-                when (preset.style) {
-                    PresetVisualStyle.LIQUID_GLASS -> LiquidGlassPreference.setEnabled(context, true)
-                    PresetVisualStyle.MATERIAL_SOFT_BLUR -> {
-                        MaterialLookPreference.setEnabled(context, true)
-                        onSelectPaletteId(null)
-                    }
-                    PresetVisualStyle.PURE_FLAT -> {
-                        MaterialLookPreference.setEnabled(context, false)
-                        LiquidGlassPreference.setEnabled(context, false)
-                    }
-                }
-            }
+            isDark = isDark,
+            isAmoled = isAmoled,
+            backdrop = backdrop,
+            pageBackdrop = vendoredPageBackdrop,
+            primaryTextColor = primaryTextColor,
         )
 
         // ============================================================
@@ -810,547 +836,72 @@ fun ThemeColoursContent(
 
             SettingsInsetDivider()
 
-            val scopePrefs = com.example.ui.theme.LiquidGlassScopePreferences
-            val activeGlassAreasCount = listOf(
-                scopePrefs.navAndHeaderEnabled,
-                scopePrefs.recordsCardsEnabled,
-                scopePrefs.dashboardAndToolsEnabled,
-                scopePrefs.menusAndDialogsEnabled,
-                scopePrefs.controlsAndSlidersEnabled,
-                scopePrefs.newEntryFormsEnabled
-            ).count { it }
             SettingsInsetRow(
                 icon = Icons.Default.Tune,
                 tileColor = Color(0xFF007AFF),
                 title = "Liquid Glass Settings",
-                trailingValue = if (isLiquidGlass) "$activeGlassAreasCount/6 areas" else "Off",
+                trailingValue = "",
                 onClick = onOpenLiquidGlassSettings,
                 testTag = "liquid_glass_settings_row"
             )
         }
 
         // ============================================================
-        // 3. THEME GROUP (Draggable Liquid Glass Pill + Pure black)
+        // 3. COLOR PALETTES TAB ROW (Opens Dedicated Liquid Glass Wheel)
         // ============================================================
-        ThemeModeGlassGroup(
-            themeMode = themeMode,
-            pureBlackEnabled = pureBlackEnabled,
-            onSelectThemeMode = { mode ->
-                onSelectThemeMode(mode)
-            },
-            onSetPureBlackEnabled = { enabled ->
-                onSetPureBlackEnabled(enabled)
-            },
-            currentAccentColor = currentAccentColor,
-            containerColor = groupContainerColor,
-            border = subtleBorder,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            backdrop = backdrop,
-            primaryTextColor = primaryTextColor,
-        )
-
-        // ============================================================
-        // 4. COLOR PALETTES GROUP (8 Curated Multi-Color Palettes)
-        // ============================================================
+        val activePaletteObj = remember(selectedPaletteId) {
+            if (selectedPaletteId == null) null
+            else PredefinedThemePalettes.firstOrNull { it.id.equals(selectedPaletteId, ignoreCase = true) }
+        }
+        val paletteSubtitle = when {
+            activePaletteObj != null -> activePaletteObj.displayTitle()
+            isMaterialLook -> "Phone Dynamic Theme"
+            else -> resolveAppPalette(null, selectedColorHex).displayTitle()
+        }
         SettingsInsetGroup(
             title = "Color Palettes",
             isAmoled = isAmoled,
             isDark = isDark
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp)
-            ) {
-                if (isMaterialLook && selectedPaletteId == null) {
-                    Text(
-                        text = "Using phone dynamic theme · toggle any palette to override",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = secondaryTextColor,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 2.dp, vertical = 2.dp)
-                            .testTag("dynamic_theme_active_label")
-                    )
-                }
-                PredefinedThemePalettes.chunked(2).forEach { rowPalettes ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        rowPalettes.forEach { palette ->
-                            val isSelected = selectedPaletteId.equals(palette.id, ignoreCase = true)
-                            PaletteCard(
-                                palette = palette,
-                                isSelected = isSelected,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                backdrop = backdrop,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    if (isSelected) {
-                                        if (isMaterialLook) {
-                                            onSelectPaletteId(null)
-                                        }
-                                    } else {
-                                        onSelectPaletteId(palette.id)
-                                    }
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (rowPalettes.size < 2) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-        }
-
-        // ============================================================
-        // 5. WALLPAPER STUDIO GROUP
-        // ============================================================
-        SettingsInsetGroup(
-            title = "Wallpaper Studio",
-            isAmoled = isAmoled,
-            isDark = isDark
-        ) {
-            SettingsInsetRow(
-                icon = Icons.Default.Wallpaper,
-                tileColor = Color(0xFFAF52DE),
-                title = "Enable Custom Wallpaper",
-                subtitle = if (isDark) "Applies to Dark & AMOLED screens" else "Applies to Light mode screens",
-                trailingContent = {
-                    GlassRefractToggle(
-                        checked = wallpaperEnabled,
-                        onCheckedChange = { CustomBackgroundPreference.setEnabled(context, it) },
-                        modifier = Modifier.testTag("custom_bg_enabled_switch"),
-                        description = "Enable Custom Wallpaper",
-                        activeColor = currentAccentColor,
-                        backdrop = backdrop
-                    )
-                },
-                onClick = { CustomBackgroundPreference.setEnabled(context, !wallpaperEnabled) }
-            )
-
-            SettingsInsetDivider()
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Live Wallpaper Preview Frame (with live blur & dim)
-                val previewFrameShape = RoundedCornerShape(18.dp)
-                val dashColor = MaterialTheme.colorScheme.outlineVariant.copy(
-                    alpha = if (isAmoled) 0.5f else 0.7f
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(124.dp)
-                        .clip(previewFrameShape)
-                        .background(
-                            if (isAmoled) Color(0xFF1A1A1F)
-                            else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.4f else 0.65f)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val bmp = activeWallpaperBitmap
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp,
-                            contentDescription = "Active custom wallpaper preview",
-                            contentScale = ContentScale.Crop,
-                            alpha = if (wallpaperEnabled) 1f else 0.35f,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .then(
-                                    if (wallpaperEnabled && wallpaperBlurDp > 0.5f) {
-                                        Modifier.blur(
-                                            radius = wallpaperBlurDp.dp,
-                                            edgeTreatment = BlurredEdgeTreatment.Rectangle
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                        )
-                        if (wallpaperEnabled && wallpaperDimAlpha > 0.005f) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = wallpaperDimAlpha))
-                            )
-                        }
-                    } else {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawRoundRect(
-                                color = dashColor,
-                                cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
-                                style = Stroke(
-                                    width = 1.5.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
-                                )
-                            )
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Image,
-                                contentDescription = null,
-                                tint = secondaryTextColor.copy(alpha = 0.75f),
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = "Using default ambient scene",
-                                fontSize = 12.sp,
-                                color = secondaryTextColor
-                            )
-                        }
-                    }
-
-                    Surface(
-                        color = if (bmp != null) Color.Black.copy(alpha = 0.58f)
-                        else if (isDark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.06f),
-                        shape = RoundedCornerShape(percent = 50),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp)
-                    ) {
-                        val badgeLabel = when {
-                            bmp == null -> "No wallpaper set"
-                            !wallpaperEnabled -> "Hidden"
-                            else -> "Applied to app screens"
-                        }
-                        Text(
-                            text = badgeLabel,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (bmp != null) Color.White else secondaryTextColor,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-
-                // Choose Photo / Remove pills
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    val chooseTag = if (isDark) "custom_bg_dark_choose" else "custom_bg_light_choose"
-                    val removeTag = if (isDark) "custom_bg_dark_remove" else "custom_bg_light_remove"
-                    val btnOnColor = if (currentAccentColor.luminance() > 0.5f) Color.Black else Color.White
-
-                    Surface(
-                        onClick = {
-                            wallpaperPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                        color = currentAccentColor,
-                        shape = RoundedCornerShape(percent = 50),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                            .testTag(chooseTag)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PhotoLibrary,
-                                contentDescription = null,
-                                tint = btnOnColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Choose Photo",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = btnOnColor,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    val errorColor = MaterialTheme.colorScheme.error
-                    Surface(
-                        onClick = {
-                            if (hasActiveWallpaper) {
-                                if (isDark) CustomBackgroundPreference.clearDark(context)
-                                else CustomBackgroundPreference.clearLight(context)
-                            }
-                        },
-                        enabled = hasActiveWallpaper,
-                        color = if (hasActiveWallpaper) {
-                            errorColor.copy(alpha = if (isDark) 0.18f else 0.1f)
-                        } else {
-                            if (isAmoled) Color(0xFF1A1A1F)
-                            else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
-                        },
-                        shape = RoundedCornerShape(percent = 50),
-                        border = BorderStroke(
-                            width = 0.75.dp,
-                            color = if (hasActiveWallpaper) {
-                                errorColor.copy(alpha = if (isDark) 0.4f else 0.25f)
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                            }
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                            .testTag(removeTag)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = null,
-                                tint = if (hasActiveWallpaper) errorColor else secondaryTextColor.copy(alpha = 0.45f),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Remove",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (hasActiveWallpaper) errorColor else secondaryTextColor.copy(alpha = 0.45f),
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-
-            SettingsInsetDivider(startPadding = 16.dp)
-
-            // Wallpaper Blur Slider (0f..24f dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Wallpaper Blur",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = primaryTextColor
-                    )
-                    Text(
-                        text = "${wallpaperBlurDp.roundToInt()} dp",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = currentAccentColor
-                    )
-                }
-                GlassSlider(
-                    value = wallpaperBlurDp,
-                    onValueChange = { CustomBackgroundPreference.setBlurDp(context, it) },
-                    valueRange = 0f..24f,
-                    enabled = wallpaperEnabled,
-                    activeColor = currentAccentColor,
-                    backdrop = backdrop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("wallpaper_blur_slider")
-                )
-            }
-
-            SettingsInsetDivider(startPadding = 16.dp)
-
-            // Wallpaper Dim Slider (0f..0.75f)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Wallpaper Dim",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = primaryTextColor
-                    )
-                    Text(
-                        text = "${(wallpaperDimAlpha * 100f).roundToInt()}%",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = currentAccentColor
-                    )
-                }
-                GlassSlider(
-                    value = wallpaperDimAlpha,
-                    onValueChange = { CustomBackgroundPreference.setDimAlpha(context, it) },
-                    valueRange = 0f..0.75f,
-                    enabled = wallpaperEnabled,
-                    activeColor = currentAccentColor,
-                    backdrop = backdrop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("wallpaper_dim_slider")
-                )
-            }
-        }
-
-        // ============================================================
-        // 5B. APP ICON GROUP (4 Adaptive Launcher Icons)
-        // ============================================================
-        SettingsInsetGroup(
-            title = "App Icon",
-            isAmoled = isAmoled,
-            isDark = isDark
-        ) {
-            val activeIconId = DisplayPreferences.selectedAppIconId
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    .clickable(onClick = onOpenColorPalettes)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("color_palettes_tab_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                AppIconOption.entries.forEach { option ->
-                    val isSelected = activeIconId == option.id
-                    val bgRes = when (option) {
-                        AppIconOption.CLASSIC -> null
-                        AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_bg
-                        AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_bg
-                        AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_bg
-                    }
-                    val fgRes = when (option) {
-                        AppIconOption.CLASSIC -> R.drawable.ic_launcher_foreground
-                        AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_fg
-                        AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_fg
-                        AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_fg
-                    }
-                    val borderColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            currentAccentColor
-                        } else if (isDark || isAmoled) {
-                            Color.White.copy(alpha = 0.14f)
-                        } else {
-                            Color.Black.copy(alpha = 0.08f)
-                        },
-                        animationSpec = tween(160),
-                        label = "AppIconBorder_${option.id}"
+                PaletteWheelMiniSwatch(
+                    palette = activePaletteObj,
+                    size = 40.dp
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Color Palettes",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                if (option.id != activeIconId) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    val changed = DisplayPreferences.setAppIcon(context, option.id)
-                                    if (changed) {
-                                        Toast.makeText(
-                                            context,
-                                            "App icon updated — launcher may take a moment to refresh",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }
-                            }
-                            .padding(vertical = 4.dp)
-                            .testTag("app_icon_tile_${option.id}")
-                    ) {
-                        Box(
-                            modifier = Modifier.size(62.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val iconShape = RoundedCornerShape(16.dp)
-                            Box(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .shadow(
-                                        elevation = if (isSelected) 6.dp else 2.dp,
-                                        shape = iconShape,
-                                        clip = false
-                                    )
-                                    .clip(iconShape)
-                                    .background(
-                                        color = if (option == AppIconOption.CLASSIC) Color(0xFFFAFAFA) else Color.Transparent,
-                                        shape = iconShape
-                                    )
-                                    .border(
-                                        width = if (isSelected) 2.2.dp else 0.9.dp,
-                                        color = borderColor,
-                                        shape = iconShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (bgRes != null) {
-                                    Image(
-                                        painter = painterResource(id = bgRes),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                                Image(
-                                    painter = painterResource(id = fgRes),
-                                    contentDescription = "${option.label} app icon",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                            if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .size(18.dp)
-                                        .clip(CircleShape)
-                                        .background(currentAccentColor, CircleShape)
-                                        .border(1.5.dp, if (isAmoled) Color.Black else Color.White, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Selected",
-                                        tint = if (currentAccentColor.luminance() > 0.55f) Color.Black else Color.White,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = option.label,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) currentAccentColor else secondaryTextColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    Text(
+                        text = paletteSubtitle,
+                        fontSize = 12.5.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Open Color Palettes",
+                    tint = secondaryTextColor.copy(alpha = 0.72f),
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
 
@@ -1839,122 +1390,450 @@ fun ThemeColoursContent(
                 }
             }
         }
-    }
-}
 
-
-// ============================================================
-// 1-TAP QUICK STYLE PRESETS STRIP
-// ============================================================
-private enum class PresetVisualStyle {
-    LIQUID_GLASS,
-    MATERIAL_SOFT_BLUR,
-    PURE_FLAT
-}
-
-private data class QuickStylePreset(
-    val id: String,
-    val label: String,
-    val mode: AppThemeMode,
-    val style: PresetVisualStyle
-)
-
-@Composable
-private fun QuickStylePresetsStrip(
-    themeMode: AppThemeMode,
-    pureBlackEnabled: Boolean,
-    isLiquidGlass: Boolean,
-    isMaterialLook: Boolean,
-    isDark: Boolean,
-    accentColor: Color,
-    containerColor: Color,
-    border: BorderStroke,
-    onApplyPreset: (QuickStylePreset) -> Unit
-) {
-    val presets = remember {
-        listOf(
-            QuickStylePreset("amoled_glass", "AMOLED Glass", AppThemeMode.DARK, PresetVisualStyle.LIQUID_GLASS),
-            QuickStylePreset("soft_blur_dark", "Soft Blur Dark", AppThemeMode.DARK, PresetVisualStyle.MATERIAL_SOFT_BLUR),
-            QuickStylePreset("crystal_light", "Crystal Light", AppThemeMode.LIGHT, PresetVisualStyle.LIQUID_GLASS),
-            QuickStylePreset("pure_flat", "Pure Flat", AppThemeMode.SYSTEM, PresetVisualStyle.PURE_FLAT)
-        )
-    }
-
-    val currentStyle = when {
-        isLiquidGlass -> PresetVisualStyle.LIQUID_GLASS
-        isMaterialLook -> PresetVisualStyle.MATERIAL_SOFT_BLUR
-        else -> PresetVisualStyle.PURE_FLAT
-    }
-
-    val pillShape = RoundedCornerShape(percent = 50)
-
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 2.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        items(presets, key = { it.id }) { preset ->
-            val isActive = if (preset.id == "amoled_glass") {
-                isDark && pureBlackEnabled && currentStyle == preset.style
-            } else {
-                themeMode == preset.mode && !pureBlackEnabled && currentStyle == preset.style
-            }
-            val bg by animateColorAsState(
-                targetValue = if (isActive) {
-                    accentColor.copy(alpha = if (isDark) 0.22f else 0.12f)
-                } else {
-                    containerColor
-                },
-                animationSpec = tween(160),
-                label = "PresetBg_${preset.id}"
-            )
-            val fg by animateColorAsState(
-                targetValue = if (isActive) {
-                    if (isDark) Color.White else accentColor
-                } else {
-                    if (isDark) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                animationSpec = tween(160),
-                label = "PresetFg_${preset.id}"
-            )
-            val activeBorder = BorderStroke(1.25.dp, accentColor)
-
-            Box(
+        // ============================================================
+        // 5B. APP ICON GROUP (4 Adaptive Launcher Icons)
+        // ============================================================
+        SettingsInsetGroup(
+            title = "App Icon",
+            isAmoled = isAmoled,
+            isDark = isDark
+        ) {
+            val activeIconId = DisplayPreferences.selectedAppIconId
+            Row(
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .height(38.dp)
-                    .clip(pillShape)
-                    .background(bg, pillShape)
-                    .border(if (isActive) activeBorder else border, pillShape)
-                    .clickable { onApplyPreset(preset) }
-                    .padding(horizontal = 14.dp)
-                    .testTag("style_preset_${preset.id}"),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (isActive) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Active preset",
-                            tint = accentColor,
-                            modifier = Modifier.size(14.dp)
+                AppIconOption.entries.forEach { option ->
+                    val isSelected = activeIconId == option.id
+                    val bgRes = when (option) {
+                        AppIconOption.CLASSIC -> null
+                        AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_bg
+                        AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_bg
+                        AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_bg
+                    }
+                    val fgRes = when (option) {
+                        AppIconOption.CLASSIC -> R.drawable.ic_launcher_foreground
+                        AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_fg
+                        AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_fg
+                        AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_fg
+                    }
+                    val borderColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            currentAccentColor
+                        } else if (isDark || isAmoled) {
+                            Color.White.copy(alpha = 0.14f)
+                        } else {
+                            Color.Black.copy(alpha = 0.08f)
+                        },
+                        animationSpec = tween(160),
+                        label = "AppIconBorder_${option.id}"
+                    )
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                if (option.id != activeIconId) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val changed = DisplayPreferences.setAppIcon(context, option.id)
+                                    if (changed) {
+                                        Toast.makeText(
+                                            context,
+                                            "App icon updated — launcher may take a moment to refresh",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                            .padding(vertical = 4.dp)
+                            .testTag("app_icon_tile_${option.id}")
+                    ) {
+                        Box(
+                            modifier = Modifier.size(62.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val iconShape = RoundedCornerShape(16.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .shadow(
+                                        elevation = if (isSelected) 6.dp else 2.dp,
+                                        shape = iconShape,
+                                        clip = false
+                                    )
+                                    .clip(iconShape)
+                                    .background(
+                                        color = if (option == AppIconOption.CLASSIC) Color(0xFFFAFAFA) else Color.Transparent,
+                                        shape = iconShape
+                                    )
+                                    .border(
+                                        width = if (isSelected) 2.2.dp else 0.9.dp,
+                                        color = borderColor,
+                                        shape = iconShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (bgRes != null) {
+                                    Image(
+                                        painter = painterResource(id = bgRes),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Image(
+                                    painter = painterResource(id = fgRes),
+                                    contentDescription = "${option.label} app icon",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(currentAccentColor, CircleShape)
+                                        .border(1.5.dp, if (isAmoled) Color.Black else Color.White, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Selected",
+                                        tint = if (currentAccentColor.luminance() > 0.55f) Color.Black else Color.White,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = option.label,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) currentAccentColor else secondaryTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
                         )
                     }
+                }
+            }
+        }
+
+        // ============================================================
+        // 6. WALLPAPER STUDIO GROUP
+        // ============================================================
+        SettingsInsetGroup(
+            title = "Wallpaper Studio",
+            isAmoled = isAmoled,
+            isDark = isDark
+        ) {
+            SettingsInsetRow(
+                icon = Icons.Default.Wallpaper,
+                tileColor = Color(0xFFAF52DE),
+                title = "Enable Custom Wallpaper",
+                subtitle = if (isDark) "Applies to Dark & AMOLED screens" else "Applies to Light mode screens",
+                trailingContent = {
+                    GlassRefractToggle(
+                        checked = wallpaperEnabled,
+                        onCheckedChange = { CustomBackgroundPreference.setEnabled(context, it) },
+                        modifier = Modifier.testTag("custom_bg_enabled_switch"),
+                        description = "Enable Custom Wallpaper",
+                        activeColor = currentAccentColor,
+                        backdrop = backdrop
+                    )
+                },
+                onClick = { CustomBackgroundPreference.setEnabled(context, !wallpaperEnabled) }
+            )
+
+            SettingsInsetDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val previewFrameShape = RoundedCornerShape(18.dp)
+                val dashColor = MaterialTheme.colorScheme.outlineVariant.copy(
+                    alpha = if (isAmoled) 0.5f else 0.7f
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(124.dp)
+                        .clip(previewFrameShape)
+                        .background(
+                            if (isAmoled) Color(0xFF1A1A1F)
+                            else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.4f else 0.65f)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bmp = activeWallpaperBitmap
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = "Active custom wallpaper preview",
+                            contentScale = ContentScale.Crop,
+                            alpha = if (wallpaperEnabled) 1f else 0.35f,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (wallpaperEnabled && wallpaperBlurDp > 0.5f) {
+                                        Modifier.blur(
+                                            radius = wallpaperBlurDp.dp,
+                                            edgeTreatment = BlurredEdgeTreatment.Rectangle
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                        )
+                        if (wallpaperEnabled && wallpaperDimAlpha > 0.005f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = wallpaperDimAlpha))
+                            )
+                        }
+                    } else {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawRoundRect(
+                                color = dashColor,
+                                cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
+                                style = Stroke(
+                                    width = 1.5.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
+                                )
+                            )
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Image,
+                                contentDescription = null,
+                                tint = secondaryTextColor.copy(alpha = 0.75f),
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = "Using default ambient scene",
+                                fontSize = 12.sp,
+                                color = secondaryTextColor
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = if (bmp != null) Color.Black.copy(alpha = 0.58f)
+                        else if (isDark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.06f),
+                        shape = RoundedCornerShape(percent = 50),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                    ) {
+                        val badgeLabel = when {
+                            bmp == null -> "No wallpaper set"
+                            !wallpaperEnabled -> "Hidden"
+                            else -> "Applied to app screens"
+                        }
+                        Text(
+                            text = badgeLabel,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (bmp != null) Color.White else secondaryTextColor,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val chooseTag = if (isDark) "custom_bg_dark_choose" else "custom_bg_light_choose"
+                    val removeTag = if (isDark) "custom_bg_dark_remove" else "custom_bg_light_remove"
+                    val btnOnColor = if (currentAccentColor.luminance() > 0.5f) Color.Black else Color.White
+
+                    Surface(
+                        onClick = {
+                            wallpaperPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        color = currentAccentColor,
+                        shape = RoundedCornerShape(percent = 50),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .testTag(chooseTag)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoLibrary,
+                                contentDescription = null,
+                                tint = btnOnColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Choose Photo",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = btnOnColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    val errorColor = MaterialTheme.colorScheme.error
+                    Surface(
+                        onClick = {
+                            if (hasActiveWallpaper) {
+                                if (isDark) CustomBackgroundPreference.clearDark(context)
+                                else CustomBackgroundPreference.clearLight(context)
+                            }
+                        },
+                        enabled = hasActiveWallpaper,
+                        color = if (hasActiveWallpaper) {
+                            errorColor.copy(alpha = if (isDark) 0.18f else 0.1f)
+                        } else {
+                            if (isAmoled) Color(0xFF1A1A1F)
+                            else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+                        },
+                        shape = RoundedCornerShape(percent = 50),
+                        border = BorderStroke(
+                            width = 0.75.dp,
+                            color = if (hasActiveWallpaper) {
+                                errorColor.copy(alpha = if (isDark) 0.4f else 0.25f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .testTag(removeTag)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = null,
+                                tint = if (hasActiveWallpaper) errorColor else secondaryTextColor.copy(alpha = 0.45f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Remove",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (hasActiveWallpaper) errorColor else secondaryTextColor.copy(alpha = 0.45f),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            SettingsInsetDivider(startPadding = 16.dp)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = preset.label,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                        color = fg,
-                        maxLines = 1
+                        text = "Wallpaper Blur",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor
+                    )
+                    Text(
+                        text = "${wallpaperBlurDp.roundToInt()} dp",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = currentAccentColor
                     )
                 }
+                GlassSlider(
+                    value = wallpaperBlurDp,
+                    onValueChange = { CustomBackgroundPreference.setBlurDp(context, it) },
+                    valueRange = 0f..24f,
+                    enabled = wallpaperEnabled,
+                    activeColor = currentAccentColor,
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("wallpaper_blur_slider")
+                )
+            }
+
+            SettingsInsetDivider(startPadding = 16.dp)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Wallpaper Dim",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor
+                    )
+                    Text(
+                        text = "${(wallpaperDimAlpha * 100f).roundToInt()}%",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = currentAccentColor
+                    )
+                }
+                GlassSlider(
+                    value = wallpaperDimAlpha,
+                    onValueChange = { CustomBackgroundPreference.setDimAlpha(context, it) },
+                    valueRange = 0f..0.75f,
+                    enabled = wallpaperEnabled,
+                    activeColor = currentAccentColor,
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("wallpaper_dim_slider")
+                )
             }
         }
     }
 }
+
+
 
 // ============================================================
 // VISUAL STYLE TILE (Material 3 vs Liquid Glass)
@@ -2266,7 +2145,7 @@ private fun CircularPalettePreview(
 }
 
 // ============================================================
-// THEME GROUP: DRAGGABLE LIQUID GLASS PILL + PURE BLACK TOGGLE
+// THEME GROUP: REAL NAV-BAR LIQUID GLASS PILL + PURE BLACK TOGGLE
 // ============================================================
 @Composable
 private fun ThemeModeGlassGroup(
@@ -2280,11 +2159,11 @@ private fun ThemeModeGlassGroup(
     isDark: Boolean,
     isAmoled: Boolean,
     backdrop: Backdrop?,
+    pageBackdrop: com.example.ui.components.backdrop.Backdrop?,
     primaryTextColor: Color,
 ) {
     val cardShape = RoundedCornerShape(24.dp)
     val titleColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
     Column(
@@ -2345,9 +2224,9 @@ private fun ThemeModeGlassGroup(
                     ThemeSegmentedGlassPill(
                         themeMode = themeMode,
                         onSelectThemeMode = onSelectThemeMode,
-                        accentColor = currentAccentColor,
                         isDark = isDark,
-                        isAmoled = isAmoled
+                        isAmoled = isAmoled,
+                        pageBackdrop = pageBackdrop
                     )
                 }
 
@@ -2387,9 +2266,9 @@ private fun ThemeModeGlassGroup(
 private fun ThemeSegmentedGlassPill(
     themeMode: AppThemeMode,
     onSelectThemeMode: (AppThemeMode) -> Unit,
-    accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
+    pageBackdrop: com.example.ui.components.backdrop.Backdrop?,
 ) {
     val segments = remember {
         listOf(
@@ -2407,18 +2286,26 @@ private fun ThemeSegmentedGlassPill(
     val context = LocalContext.current
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val haptic = LocalHapticFeedback.current
+    val customHaptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    val config = LocalLiquidGlassConfig.current
 
+    val glassActive = LiquidGlassPreference.enabled &&
+        isGlassSupported() &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
+        pageBackdrop != null
+
+    // Exact AgriBottomNav.kt optical lens architecture: sibling barGlass + tabRow exports.
     val motion = remember { GlassPillMotion(scope, selectedIndex) }
     motion.reduceMotion = reduceMotion
+    val barGlass = rememberVendoredLayerBackdrop()
+    val tabRow = rememberVendoredLayerBackdrop()
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticSegment by remember { mutableIntStateOf(selectedIndex) }
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
     val currentOnSelect by rememberUpdatedState(onSelectThemeMode)
-    val currentRowWidth by rememberUpdatedState(rowSize.width.toFloat())
 
     val n = segments.size
     val padDp = 4.dp
@@ -2428,20 +2315,17 @@ private fun ThemeSegmentedGlassPill(
 
     val rowHeightPx = rowSize.height.toFloat()
     val restSize = Size(segWidthPx, rowHeightPx)
-    val liftedHeightPx = rowHeightPx + padPx * 2f + with(density) { 8.dp.toPx() }
+    val liftedHeightPx = rowHeightPx + padPx * 2f + with(density) { PILL_GROW_HEIGHT.toPx() }
     val liftedSize = if (rowHeightPx > 0f) {
-        Size(
-            width = (segWidthPx + with(density) { 10.dp.toPx() }).coerceAtLeast(segWidthPx),
-            height = liftedHeightPx
-        )
+        Size(liftedHeightPx * segWidthPx / rowHeightPx, liftedHeightPx)
     } else {
         restSize
     }
-    val pillCenterInTrack: (Float) -> Offset = { pos ->
+    val pillCenterInRow: (Float) -> Offset = { pos ->
         val x = pos * segWidthPx + segWidthPx / 2f
-        val orientedX = if (isRtl) rowSize.width - x else x
-        Offset(orientedX + padPx, rowHeightPx / 2f + padPx)
+        Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
     }
+    val showPill = segWidthPx > 0f
 
     LaunchedEffect(selectedIndex) {
         if (!motion.isFlat && motion.index == selectedIndex) return@LaunchedEffect
@@ -2460,237 +2344,181 @@ private fun ThemeSegmentedGlassPill(
     } else {
         Color.Black.copy(alpha = 0.06f)
     }
-    val thumbColor = when {
+    val flatThumbColor = when {
         isAmoled -> Color(0xFF34343A)
         isDark -> Color(0xFF38383E)
         else -> Color.White
     }
+    val indicatorColor = if (glassActive) {
+        config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
+    } else {
+        flatThumbColor
+    }
 
-    val glassActive = isGlassSupported() && LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
-    val trackBackdrop = rememberVendoredLayerBackdrop()
-    val rawBlurPx = with(density) { 16.dp.toPx() }
-    val clampedBlurPx = mochyClampedBlurPx(rawBlurPx)
-    val blurScale = mochyBackdropScale(clampedBlurPx)
-    val effectiveBlurPx = clampedBlurPx * blurScale
-
-    // Outer unclipped Box so the lifted pill can spring-stretch slightly beyond the track edges.
+    // Unclipped outer box: the lifted GlassSelectionPill stands past the track's edges,
+    // drawn OVER the track and text labels identically to AgriBottomNav.kt.
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp)
             .testTag("theme_mode_glass_pill")
     ) {
-        // Sibling childless capsule track recorded into trackBackdrop (never wraps the pill itself).
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clip(capsuleShape)
-                .background(trackColor, capsuleShape)
-                .border(0.75.dp, trackBorderColor, capsuleShape)
-                .then(if (glassActive) Modifier.vendoredLayerBackdrop(trackBackdrop) else Modifier)
-        )
-
-        // Sliding thumb pill sampling only the sibling trackBackdrop (zero cycles).
-        if (segWidthPx > 0f) {
-            val pillTint = if (glassActive) {
-                thumbColor.copy(alpha = if (isDark || isAmoled) 0.72f else 0.88f)
-            } else {
-                thumbColor
-            }
-            val pillBorderColor = if (isDark || isAmoled) {
-                Color.White.copy(alpha = 0.16f)
-            } else {
-                Color.Black.copy(alpha = 0.08f)
-            }
+        CompositionLocalProvider(LocalNavGlassExport provides barGlass) {
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .pillPlacement(
-                        center = { pillCenterInTrack(motion.position) },
-                        size = { motion.liveSize(restSize, liftedSize) }
-                    )
+                    .fillMaxSize()
+                    .clip(capsuleShape)
                     .then(
-                        if (glassActive) {
-                            Modifier.drawVendoredBackdrop(
-                                backdrop = trackBackdrop,
-                                shape = { capsuleShape },
-                                effects = {
-                                    if (effectiveBlurPx > 0.5f) {
-                                        vendoredBlur(
-                                            radius = effectiveBlurPx,
-                                            edgeTreatment = TileMode.Clamp
-                                        )
-                                    }
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        val liftP = motion.material.coerceIn(0f, 1f)
-                                        vendoredLens(
-                                            refractionHeight = 10.dp.toPx() * (0.4f + 0.6f * liftP),
-                                            refractionAmount = 14.dp.toPx() * (0.35f + 0.65f * liftP),
-                                            depthEffect = false,
-                                            chromaticAberration = false
-                                        )
-                                    }
-                                },
-                                highlight = {
-                                    VendoredHighlight(
-                                        alpha = if (isDark || isAmoled) 0.55f else 0.85f,
-                                        style = VendoredHighlightStyle.Default(color = Color.White)
-                                    )
-                                },
-                                shadow = {
-                                    VendoredShadow(
-                                        radius = 8.dp,
-                                        color = Color.Black.copy(alpha = if (isDark || isAmoled) 0.32f else 0.14f)
-                                    )
-                                },
-                                onDrawSurface = {
-                                    drawRect(color = pillTint, size = size)
-                                },
-                                backdropScale = blurScale
-                            )
+                        if (glassActive && pageBackdrop != null) {
+                            Modifier.navLiquidGlass(shape = capsuleShape, backdrop = pageBackdrop)
                         } else {
                             Modifier
-                                .shadow(
-                                    elevation = if (motion.isFlat) 3.dp else 7.dp,
-                                    shape = capsuleShape,
-                                    spotColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.35f else 0.14f),
-                                    ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.25f else 0.08f)
-                                )
-                                .background(pillTint, capsuleShape)
-                                .border(0.75.dp, pillBorderColor, capsuleShape)
+                                .background(trackColor, capsuleShape)
+                                .border(0.75.dp, trackBorderColor, capsuleShape)
                         }
                     )
-            )
-        }
+                    .padding(padDp)
+            ) {
+                if (showPill && (!glassActive || motion.isFlat)) {
+                    if (glassActive) {
+                        FlatSelectionPill(
+                            color = indicatorColor,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .pillPlacement(
+                                    center = { pillCenterInRow(motion.position) },
+                                    size = { motion.liveSize(restSize, liftedSize) },
+                                ),
+                        )
+                    } else {
+                        val pillBorderColor = if (isDark || isAmoled) {
+                            Color.White.copy(alpha = 0.14f)
+                        } else {
+                            Color.Black.copy(alpha = 0.08f)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .pillPlacement(
+                                    center = { pillCenterInRow(motion.position) },
+                                    size = { motion.liveSize(restSize, liftedSize) },
+                                )
+                                .shadow(
+                                    elevation = if (motion.isFlat) 3.dp else 6.dp,
+                                    shape = capsuleShape,
+                                    spotColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.35f else 0.12f),
+                                    ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.25f else 0.06f)
+                                )
+                                .background(flatThumbColor, capsuleShape)
+                                .border(0.75.dp, pillBorderColor, capsuleShape)
+                        )
+                    }
+                }
 
-        // Sharp label & unified tap/drag overlay on top of the thumb pill.
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padDp)
-                .onSizeChanged { rowSize = it }
-                .pointerInput(isRtl) {
-                    val touchSlop = viewConfiguration.touchSlop
-                    val direction = if (isRtl) -1f else 1f
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val pointerId = down.id
-                        var isDragging = false
-                        val startIdx = currentSelectedIndex
-                        var totalDragPx = 0f
-                        var prevX = down.position.x
-
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                            val w = currentRowWidth
-                            val stepPx = if (w > 0f) w / n else 0f
-
-                            if (!change.pressed) {
-                                if (!isDragging) {
-                                    if (stepPx > 0f) {
-                                        val rawX = if (isRtl) w - down.position.x else down.position.x
-                                        val tappedIdx = (rawX / stepPx).toInt().coerceIn(0, n - 1)
-                                        if (tappedIdx != currentSelectedIndex) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            lastHapticSegment = tappedIdx
-                                            currentOnSelect(segments[tappedIdx].first)
-                                        }
-                                        motion.animateTo(tappedIdx)
-                                    }
-                                } else if (stepPx > 0f) {
-                                    val draggedPos = (startIdx + totalDragPx / stepPx).coerceIn(0f, (n - 1).toFloat())
-                                    val targetIdx = draggedPos.roundToInt().coerceIn(0, n - 1)
-                                    motion.release(targetIdx)
-                                    if (targetIdx != currentSelectedIndex) {
-                                        currentOnSelect(segments[targetIdx].first)
-                                    }
-                                } else {
-                                    motion.release(currentSelectedIndex)
-                                }
-                                break
-                            }
-
-                            if (change.isConsumed) {
-                                if (isDragging) motion.release(currentSelectedIndex)
-                                break
-                            }
-
-                            if (!isDragging) {
-                                val dx = change.position.x - down.position.x
-                                val dy = change.position.y - down.position.y
-                                if (abs(dx) > touchSlop && abs(dx) >= abs(dy)) {
-                                    isDragging = true
-                                    totalDragPx = 0f
-                                    prevX = change.position.x
+                // Labels Row recorded into tabRow so GlassSelectionPill optically refracts & magnifies text.
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { rowSize = it }
+                        .then(if (glassActive) Modifier.vendoredLayerBackdrop(tabRow) else Modifier)
+                        .pointerInput(n, segWidthPx, currentSelectedIndex, isRtl) {
+                            if (segWidthPx <= 0f) return@pointerInput
+                            val direction = if (isRtl) -1f else 1f
+                            var totalDrag = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    totalDrag = 0f
                                     motion.startDrag()
-                                    if (stepPx > 0f) {
-                                        val delta = (change.position.x - down.position.x) * direction
-                                        totalDragPx += delta
-                                        val pos = (startIdx + totalDragPx / stepPx).coerceIn(0f, (n - 1).toFloat())
-                                        motion.dragTo(pos)
+                                },
+                                onDragCancel = { motion.release(currentSelectedIndex) },
+                                onDragEnd = {
+                                    val ratio = totalDrag / segWidthPx
+                                    val shift = when {
+                                        ratio > 0.35f -> maxOf(1, ratio.roundToInt())
+                                        ratio < -0.35f -> minOf(-1, ratio.roundToInt())
+                                        else -> 0
                                     }
-                                    change.consume()
-                                } else if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
-                                    // Yield cleanly to verticalScroll
-                                    break
-                                }
-                            } else {
-                                val delta = (change.position.x - prevX) * direction
-                                prevX = change.position.x
-                                totalDragPx += delta
-                                if (stepPx > 0f) {
-                                    val rubber = when {
-                                        startIdx + totalDragPx / stepPx < 0f -> (totalDragPx + startIdx * stepPx) * 0.25f - startIdx * stepPx
-                                        startIdx + totalDragPx / stepPx > n - 1 -> {
-                                            val maxDrag = ((n - 1) - startIdx) * stepPx
-                                            maxDrag + (totalDragPx - maxDrag) * 0.25f
-                                        }
-                                        else -> totalDragPx
+                                    val newIndex = (currentSelectedIndex + shift).coerceIn(0, n - 1)
+                                    motion.release(newIndex)
+                                    if (newIndex != currentSelectedIndex) {
+                                        currentOnSelect(segments[newIndex].first)
                                     }
-                                    val pos = startIdx + rubber / stepPx
+                                },
+                                onHorizontalDrag = { _, delta ->
+                                    totalDrag += delta * direction
+                                    val dragOffset = when {
+                                        totalDrag > 0 && currentSelectedIndex == n - 1 -> totalDrag * 0.25f
+                                        totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
+                                        else -> totalDrag
+                                    }
+                                    val pos = currentSelectedIndex + dragOffset / segWidthPx
                                     motion.dragTo(pos)
                                     val approx = pos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
                                     if (approx != lastHapticSegment) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        customHaptics.play(Haptic.Tick)
                                         lastHapticSegment = approx
                                     }
                                 }
-                                change.consume()
-                            }
+                            )
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    segments.forEachIndexed { index, (mode, label, tag) ->
+                        val isSelected = index == selectedIndex
+                        val textColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                if (isDark || isAmoled) Color.White else Color(0xFF111827)
+                            } else {
+                                if (isDark || isAmoled) Color.White.copy(alpha = 0.65f) else Color(0xFF4B5563)
+                            },
+                            animationSpec = tween(150),
+                            label = "ThemeSegText_$tag"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    if (index != currentSelectedIndex) {
+                                        customHaptics.play(Haptic.Select)
+                                        lastHapticSegment = index
+                                        currentOnSelect(mode)
+                                    }
+                                }
+                                .testTag(tag),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = textColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
-                },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            segments.forEachIndexed { index, (_, label, tag) ->
-                val isSelected = index == selectedIndex
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        if (isDark || isAmoled) Color.White else Color(0xFF111827)
-                    } else {
-                        if (isDark || isAmoled) Color.White.copy(alpha = 0.65f) else Color(0xFF4B5563)
-                    },
-                    animationSpec = tween(150),
-                    label = "ThemeSegText_$tag"
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .testTag(tag),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        fontSize = 14.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = textColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
+        }
+
+        if (glassActive && pageBackdrop != null && showPill && !motion.isFlat) {
+            GlassSelectionPill(
+                motion = motion,
+                fillColor = indicatorColor,
+                page = pageBackdrop,
+                barGlass = barGlass,
+                tabRow = tabRow,
+                modifier = Modifier
+                    .matchParentSize()
+                    .pillPlacement(
+                        center = { pillCenterInRow(motion.position) + Offset(padPx, padPx) },
+                        size = { motion.liveSize(restSize, liftedSize) },
+                    ),
+            )
         }
     }
 }
