@@ -368,9 +368,19 @@ fun AgriCropMainScreen(
             val isTopLevelTransition = initialState in topLevelScreens && targetState in topLevelScreens
 
             if (isTopLevelTransition) {
-                IosMotion.tabCrossfade(isReduced)
+                val tabOrder = { s: String ->
+                    when (s) {
+                        "MAIN" -> 0
+                        "DASHBOARD" -> 1
+                        "ATTENDANCE" -> 2
+                        else -> 0
+                    }
+                }
+                val direction = if (tabOrder(targetState) >= tabOrder(initialState)) 1 else -1
+                IosMotion.tabCrossfade(isReduced, direction)
             } else if (initialState == "LOGIN" || targetState == "LOGIN") {
-                IosMotion.tabCrossfade(isReduced)
+                val direction = if (targetState == "LOGIN") -1 else 1
+                IosMotion.tabCrossfade(isReduced, direction)
             } else {
                 val rootRank = { s: String ->
                     when (s) {

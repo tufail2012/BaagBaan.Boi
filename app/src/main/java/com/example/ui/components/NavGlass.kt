@@ -16,6 +16,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.backdrop.Backdrop
@@ -80,16 +81,20 @@ fun Modifier.navLiquidGlass(
 
     val exportedBackdrop = LocalNavGlassExport.current
     val density = LocalDensity.current
+    val rawBlurPx = with(density) { config.blurRadius.dp.toPx() }
+    val clampedRawPx = mochyClampedBlurPx(rawBlurPx)
+    val mochyScale = mochyBackdropScale(clampedRawPx)
     val captureScale = if (isMenu) {
-        config.menuBackdropResolution.coerceIn(0.3f, 1.0f)
+        config.menuBackdropResolution.coerceIn(0.25f, 1.0f).coerceAtMost(mochyScale)
     } else {
-        config.normalCaptureScale
+        mochyScale
     }
     val saturation = config.backdropSaturation
-    val blurPx = with(density) { config.blurRadius.dp.toPx() } * captureScale
+    val blurPx = clampedRawPx * captureScale
     val lensHeightPx = with(density) { config.lensRefractionHeightDp.dp.toPx() } * captureScale
     val lensAmountPx = with(density) { config.lensRefractionAmountDp.dp.toPx() } * captureScale
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
+    val isBlurStyle = config.glassStyle == GlassStyle.BLUR
     val clampedHighlightAlpha = config.highlightOpacity.coerceIn(0f, 1f)
 
     return drawBackdrop(
@@ -97,7 +102,9 @@ fun Modifier.navLiquidGlass(
         shape = { shape },
         effects = {
             colorControls(saturation = saturation)
-            blur(blurPx)
+            if (blurPx > 0.5f) {
+                blur(radius = blurPx, edgeTreatment = TileMode.Clamp)
+            }
             if (isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 lens(
                     refractionHeight = lensHeightPx,
@@ -124,6 +131,9 @@ fun Modifier.navLiquidGlass(
         },
         onDrawSurface = {
             drawRect(color = surfaceColor, size = size)
+            if (isBlurStyle) {
+                drawRect(brush = FrostGrainBrush, alpha = 0.035f, size = size)
+            }
         },
         exportedBackdrop = exportedBackdrop,
         backdropScale = captureScale,

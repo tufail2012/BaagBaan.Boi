@@ -81,10 +81,41 @@ object IosMotion {
         }
     }
 
-    /**
-     * iOS forward screen transition: new screen slides in from right (100%),
-     * outgoing screen slides left by 30% (parallax) and dims slightly.
-     */
+    // Mochy-Music physics spring tokens
+    val NavSlide = spring<IntOffset>(
+        dampingRatio = 0.92f,
+        stiffness = 420f
+    )
+
+    val NavFade = spring<Float>(
+        dampingRatio = 1.0f,
+        stiffness = 480f
+    )
+
+    val SheetSpring = spring<Float>(
+        dampingRatio = 0.92f,
+        stiffness = 340f,
+        visibilityThreshold = 0.0005f
+    )
+
+    val HeaderSpring = spring<Float>(
+        dampingRatio = 0.90f,
+        stiffness = 360f,
+        visibilityThreshold = 0.001f
+    )
+
+    val MorphSpring = spring<Float>(
+        dampingRatio = 0.88f,
+        stiffness = 300f,
+        visibilityThreshold = 0.0005f
+    )
+
+    val SnappySpring = spring<Float>(
+        dampingRatio = 0.82f,
+        stiffness = 460f,
+        visibilityThreshold = 0.001f
+    )
+
     val ExpressivePressSpring = spring<Float>(
         dampingRatio = Spring.DampingRatioLowBouncy,
         stiffness = Spring.StiffnessMediumLow
@@ -100,50 +131,56 @@ object IosMotion {
         stiffness = Spring.StiffnessMediumLow
     )
 
+    /**
+     * Forward screen transition using Mochy-Music physics springs:
+     * incoming screen glides in from +1/8th width while outgoing glides out to -1/8th width,
+     * paired with critically damped fade.
+     */
     fun forwardTransition(reducedMotion: Boolean = false): ContentTransform {
         if (reducedMotion) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        val slideSpec = if (MaterialLookPreference.enabled) ExpressiveSlideSpring else ScreenSlideSpec
-        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth }
-        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> -(fullWidth * 0.30f).toInt() } +
-                fadeOut(animationSpec = ScreenFadeSpec, targetAlpha = 0.70f)
+        val enter = slideInHorizontally(animationSpec = NavSlide) { fullWidth -> fullWidth / 8 } +
+            fadeIn(animationSpec = NavFade)
+        val exit = slideOutHorizontally(animationSpec = NavSlide) { fullWidth -> -fullWidth / 8 } +
+            fadeOut(animationSpec = NavFade)
         return (enter togetherWith exit).apply {
             targetContentZIndex = 1f
         }
     }
 
     /**
-     * iOS back screen transition: exact reverse of forward screen transition.
-     * Returning screen slides in from -30% left and brightens from dim,
-     * outgoing screen slides out to right (100%).
+     * Back screen transition: exact mirror of [forwardTransition].
      */
     fun backTransition(reducedMotion: Boolean = false): ContentTransform {
         if (reducedMotion) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        val slideSpec = if (MaterialLookPreference.enabled) ExpressiveSlideSpring else ScreenSlideSpec
-        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> -(fullWidth * 0.30f).toInt() } +
-                fadeIn(animationSpec = ScreenFadeSpec, initialAlpha = 0.70f)
-        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth }
+        val enter = slideInHorizontally(animationSpec = NavSlide) { fullWidth -> -fullWidth / 8 } +
+            fadeIn(animationSpec = NavFade)
+        val exit = slideOutHorizontally(animationSpec = NavSlide) { fullWidth -> fullWidth / 8 } +
+            fadeOut(animationSpec = NavFade)
         return (enter togetherWith exit).apply {
             targetContentZIndex = -1f
         }
     }
 
     /**
-     * iOS crossfade transition for top-level tabs and root destinations (no slide).
+     * Directional top-level tab transition using Mochy-Music's subtle 1/8th-width
+     * spring glide and fade. Pass `direction >= 0` for forward/rightward tab switches
+     * and `direction < 0` for backward/leftward switches.
      */
-    fun tabCrossfade(reducedMotion: Boolean = false): ContentTransform {
+    fun tabCrossfade(reducedMotion: Boolean = false, direction: Int = 1): ContentTransform {
         if (reducedMotion) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        return if (MaterialLookPreference.enabled) {
-            fadeIn(animationSpec = ExpressiveEnterSpring) togetherWith
-                    fadeOut(animationSpec = tween(160, easing = ScreenTransitionEasing))
-        } else {
-            fadeIn(animationSpec = tween(220, easing = ScreenTransitionEasing)) togetherWith
-                    fadeOut(animationSpec = tween(180, easing = ScreenTransitionEasing))
+        val sign = if (direction >= 0) 1 else -1
+        val enter = slideInHorizontally(animationSpec = NavSlide) { fullWidth -> sign * (fullWidth / 8) } +
+            fadeIn(animationSpec = NavFade)
+        val exit = slideOutHorizontally(animationSpec = NavSlide) { fullWidth -> -sign * (fullWidth / 8) } +
+            fadeOut(animationSpec = NavFade)
+        return (enter togetherWith exit).apply {
+            targetContentZIndex = sign.toFloat()
         }
     }
 }

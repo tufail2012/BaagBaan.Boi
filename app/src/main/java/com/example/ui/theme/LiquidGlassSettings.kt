@@ -81,7 +81,7 @@ object LiquidGlassSettings {
     private const val KEY_CHAT_GLASS_ENABLED = "chat_glass_enabled"
 
     const val DEFAULT_VIBRANCY = 2.0f
-    const val DEFAULT_BLUR_RADIUS = 3.0f
+    const val DEFAULT_BLUR_RADIUS = 16.0f
     const val DEFAULT_MENU_BACKDROP_RESOLUTION = 1.0f
     const val DEFAULT_LENS_HEIGHT = 0.60f
     const val DEFAULT_LENS_AMOUNT = 0.69f

@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Shader
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,7 +17,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -22,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
 import com.example.ui.components.backdrop.effects.blur as vendoredBlur
+import java.util.Random
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -133,8 +139,48 @@ internal const val DROPDOWN_REAL_GLASS_ENABLED = true   // kill switch: false = 
 val LocalDropdownGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /**
+ * Cached 64x64 procedural monochrome film-grain tile matching Mochy-Music's
+ * frosted chrome texture (deterministic seed 0x6A55, drawn at alpha = 0.035f).
+ */
+internal val FrostGrainBrush: ShaderBrush by lazy {
+    val size = 64
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val pixels = IntArray(size * size)
+    val rng = Random(0x6A55L)
+    for (i in pixels.indices) {
+        val v = rng.nextInt(256)
+        pixels[i] = android.graphics.Color.argb(255, v, v, v)
+    }
+    bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
+    val shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    ShaderBrush(shader)
+}
+
+/**
+ * Clamps backdrop blur radius on API 31–34 to 54f px to stay within RenderNode limits.
+ */
+internal fun mochyClampedBlurPx(rawPx: Float): Float {
+    return if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        rawPx.coerceAtMost(54f)
+    } else {
+        rawPx
+    }
+}
+
+/**
+ * Mochy-Music GPU downscale rule for backdrop capture layers.
+ */
+internal fun mochyBackdropScale(blurPx: Float): Float = when {
+    blurPx >= 64f -> 0.25f
+    blurPx >= 16f -> 0.5f
+    else -> 1.0f
+}
+
+/**
  * Shared Material 3 blur-only frosted surface using the vendored LayerBackdrop pipeline
- * (blur + tinted surface + hairline border, no lens/refraction/specular highlight).
+ * calibrated to Mochy-Music's frosted chrome parameters (16.dp default blur, 0.78f tint
+ * alpha, 0.035f film grain overlay, 0.75.dp hairline border with subtle top highlight,
+ * and 6.3.dp ambient drop shadow).
  *
  * Uses [Build.VERSION_CODES.S] (API 31+) directly because [isGlassSupported] returns false
  * when Material look is enabled.
@@ -143,59 +189,83 @@ val LocalDropdownGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 fun Modifier.material3SoftBlurSurface(
     backdrop: Backdrop?,
     shape: Shape = RoundedCornerShape(24.dp),
-    blurRadius: Dp = 20.dp,
-    darkAlpha: Float = 0.68f,
+    blurRadius: Dp = 16.dp,
+    darkAlpha: Float = 0.78f,
     lightAlpha: Float = 0.78f
 ): Modifier {
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isAppInDarkMode() || isAmoled
     val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(24.dp)
-    val borderColor = if (isDarkOrAmoled) {
-        Color.White.copy(alpha = 0.14f)
+    val borderBrush = if (isDarkOrAmoled) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.10f),
+                Color.White.copy(alpha = 0.08f)
+            )
+        )
     } else {
-        lerp(MaterialTheme.colorScheme.outlineVariant, Color.White, 0.55f).copy(alpha = 0.85f)
+        val lightBorder = lerp(MaterialTheme.colorScheme.outlineVariant, Color.White, 0.55f).copy(alpha = 0.85f)
+        Brush.verticalGradient(colors = listOf(lightBorder, lightBorder))
     }
-    val effectiveLightAlpha = maxOf(lightAlpha, 0.78f)
-    val effectiveDarkAlpha = maxOf(darkAlpha, 0.68f)
+    val effectiveLightAlpha = lightAlpha.coerceIn(0f, 1f)
+    val effectiveDarkAlpha = darkAlpha.coerceIn(0f, 1f)
     val surfaceTint = if (isDarkOrAmoled) {
-        val darkBase = if (isAmoled) Color(0xFF0A0A0E) else MaterialTheme.colorScheme.surfaceContainerHigh
+        val darkBase = if (isAmoled) Color.Black else Color(0xFF131313)
         darkBase.copy(alpha = effectiveDarkAlpha)
     } else {
         lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.72f)
             .copy(alpha = effectiveLightAlpha)
     }
+    val shadowModifier = Modifier.shadow(
+        elevation = 6.3.dp,
+        shape = cornerShape,
+        spotColor = Color.Black.copy(alpha = 0.12f),
+        ambientColor = Color.Black.copy(alpha = 0.12f)
+    )
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     if (backdrop != null && supportsBlur) {
         val density = LocalDensity.current
         val vendoredBackdrop = remember(backdrop) { backdrop.asVendoredBackdrop() }
-        val blurPx = with(density) { blurRadius.toPx() }
+        val rawBlurPx = with(density) { blurRadius.toPx() }
+        val clampedRawPx = mochyClampedBlurPx(rawBlurPx)
+        val scale = mochyBackdropScale(clampedRawPx)
+        val effectiveBlurPx = clampedRawPx * scale
         return this
+            .then(shadowModifier)
             .drawVendoredBackdrop(
                 backdrop = vendoredBackdrop,
                 shape = { cornerShape },
                 effects = {
-                    vendoredBlur(blurPx)
+                    if (effectiveBlurPx > 0.5f) {
+                        vendoredBlur(
+                            radius = effectiveBlurPx,
+                            edgeTreatment = TileMode.Clamp
+                        )
+                    }
                 },
                 onDrawSurface = {
                     drawRect(color = surfaceTint, size = size)
-                }
+                    drawRect(brush = FrostGrainBrush, alpha = 0.035f, size = size)
+                },
+                backdropScale = scale
             )
-            .border(0.8.dp, borderColor, cornerShape)
+            .border(0.75.dp, borderBrush, cornerShape)
     }
     val fallbackTint = if (isDarkOrAmoled) {
-        (if (isAmoled) Color(0xFF101014) else MaterialTheme.colorScheme.surfaceContainerHigh)
-            .copy(alpha = 0.84f)
+        (if (isAmoled) Color.Black else Color(0xFF131313))
+            .copy(alpha = maxOf(effectiveDarkAlpha, 0.88f))
     } else {
         lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.78f)
-            .copy(alpha = 0.90f)
+            .copy(alpha = maxOf(effectiveLightAlpha, 0.90f))
     }
     return this
+        .then(shadowModifier)
         .clip(cornerShape)
         .background(
             color = fallbackTint,
             shape = cornerShape
         )
-        .border(0.8.dp, borderColor, cornerShape)
+        .border(0.75.dp, borderBrush, cornerShape)
 }
 
 /**
@@ -209,8 +279,8 @@ fun Modifier.material3SoftBlurCard(
 ): Modifier = material3SoftBlurSurface(
     backdrop = backdrop,
     shape = shape,
-    blurRadius = 22.dp,
-    darkAlpha = 0.70f,
+    blurRadius = 16.dp,
+    darkAlpha = 0.78f,
     lightAlpha = 0.78f
 )
 
