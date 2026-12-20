@@ -129,7 +129,9 @@ fun AgriCropMainScreen(
     var currentUser by remember { mutableStateOf(auth?.currentUser) }
     var isAttendanceActive by remember { mutableStateOf(false) }
     var isGardenPlanningActive by remember { mutableStateOf(false) }
-    var isDashboardActive by remember { mutableStateOf(false) }
+    var isDashboardActive by remember {
+        mutableStateOf(com.example.ui.theme.DisplayPreferences.defaultOpenTab == "Dashboard")
+    }
     var isSettingsActive by remember { mutableStateOf(false) }
 
     val effectiveAppLockManager = remember { appLockManager ?: AppLockManager.getInstance(context.applicationContext) }
@@ -161,6 +163,10 @@ fun AgriCropMainScreen(
     var isMessageTemplatesActive by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        val startTab = com.example.ui.theme.DisplayPreferences.defaultOpenTab
+        if (startTab != "Dashboard") {
+            viewModel.selectServiceCategory(startTab)
+        }
         BusinessInfoRepository.startListening(context)
         MessageTemplateRepository.startListening(context)
     }

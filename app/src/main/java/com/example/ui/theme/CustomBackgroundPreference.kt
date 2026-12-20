@@ -20,6 +20,9 @@ object CustomBackgroundPreference {
     private const val PREFS_NAME = "custom_background_prefs"
     private const val KEY_LIGHT_VERSION = "custom_bg_light_version"
     private const val KEY_DARK_VERSION = "custom_bg_dark_version"
+    private const val KEY_ENABLED = "custom_bg_enabled"
+    private const val KEY_BLUR_DP = "custom_bg_blur_dp"
+    private const val KEY_DIM_ALPHA = "custom_bg_dim_alpha"
     private const val LIGHT_FILE_NAME = "custom_bg_light.jpg"
     private const val DARK_FILE_NAME = "custom_bg_dark.jpg"
     private const val MAX_DIMENSION = 1600
@@ -30,6 +33,12 @@ object CustomBackgroundPreference {
         private set
     var darkVersion by mutableStateOf(0L)
         private set
+    var enabled by mutableStateOf(true)
+        private set
+    var blurDp by mutableStateOf(0f)
+        private set
+    var dimAlpha by mutableStateOf(0f)
+        private set
 
     fun init(context: Context) {
         if (initialized) return
@@ -37,6 +46,9 @@ object CustomBackgroundPreference {
         val p = prefs(context)
         lightVersion = p.getLong(KEY_LIGHT_VERSION, 0L)
         darkVersion = p.getLong(KEY_DARK_VERSION, 0L)
+        enabled = p.getBoolean(KEY_ENABLED, true)
+        blurDp = p.getFloat(KEY_BLUR_DP, 0f).coerceIn(0f, 24f)
+        dimAlpha = p.getFloat(KEY_DIM_ALPHA, 0f).coerceIn(0f, 0.75f)
     }
 
     fun lightFile(context: Context): File = File(context.applicationContext.filesDir, LIGHT_FILE_NAME)
@@ -44,6 +56,23 @@ object CustomBackgroundPreference {
 
     fun hasLight(context: Context): Boolean = lightVersion > 0L && lightFile(context).exists()
     fun hasDark(context: Context): Boolean = darkVersion > 0L && darkFile(context).exists()
+
+    fun setEnabled(context: Context, value: Boolean) {
+        enabled = value
+        prefs(context).edit().putBoolean(KEY_ENABLED, value).apply()
+    }
+
+    fun setBlurDp(context: Context, value: Float) {
+        val clamped = value.coerceIn(0f, 24f)
+        blurDp = clamped
+        prefs(context).edit().putFloat(KEY_BLUR_DP, clamped).apply()
+    }
+
+    fun setDimAlpha(context: Context, value: Float) {
+        val clamped = value.coerceIn(0f, 0.75f)
+        dimAlpha = clamped
+        prefs(context).edit().putFloat(KEY_DIM_ALPHA, clamped).apply()
+    }
 
     /** Returns true on success. Downsamples + re-encodes the picked image before saving. */
     fun setLightImage(context: Context, uri: Uri): Boolean =

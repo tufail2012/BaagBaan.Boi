@@ -18,6 +18,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -26,6 +28,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.example.ui.theme.CustomBackgroundPreference
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalAppPalette
@@ -47,7 +50,7 @@ fun PremiumGlassAmbientBackdrop(accentColor: Color, isDark: Boolean, isAmoled: B
     val dark = isDark || isAmoled
 
     val customVersion = if (dark) CustomBackgroundPreference.darkVersion else CustomBackgroundPreference.lightVersion
-    if (customVersion > 0L) {
+    if (CustomBackgroundPreference.enabled && customVersion > 0L) {
         var customBitmap by remember(customVersion, dark) { mutableStateOf<ImageBitmap?>(null) }
         LaunchedEffect(customVersion, dark) {
             customBitmap = withContext(Dispatchers.IO) {
@@ -57,12 +60,34 @@ fun PremiumGlassAmbientBackdrop(accentColor: Color, isDark: Boolean, isAmoled: B
         }
         val bmp = customBitmap
         if (bmp != null) {
-            Image(
-                bitmap = bmp,
-                contentDescription = null,
-                modifier = modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
+            val blurRadius = CustomBackgroundPreference.blurDp
+            val dim = CustomBackgroundPreference.dimAlpha
+            Box(modifier = modifier.fillMaxSize()) {
+                Image(
+                    bitmap = bmp,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (blurRadius > 0.5f) {
+                                Modifier.blur(
+                                    radius = blurRadius.dp,
+                                    edgeTreatment = BlurredEdgeTreatment.Rectangle
+                                )
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    contentScale = ContentScale.Crop
+                )
+                if (dim > 0.005f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = dim))
+                    )
+                }
+            }
         } else {
             Box(modifier = modifier.fillMaxSize().background(if (isAmoled) Color.Black else MaterialTheme.colorScheme.background))
         }
