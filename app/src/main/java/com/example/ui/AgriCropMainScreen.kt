@@ -734,6 +734,17 @@ fun AgriCropMainScreen(
                         isHeaderBlurActive = false
                         activeHeaderScrollOffset = 0f
                     }
+                    val currentPageCategory = mainTabs.getOrElse(pagerState.currentPage) { "Local Plants" }
+                    val isCurrentPageNewEntry = if (currentPageCategory.equals("Garden Planning", ignoreCase = true)) {
+                        gardenTabIndex == 0
+                    } else {
+                        viewMode == 0
+                    }
+                    com.example.ui.theme.EnsureLegibleStatusBarIcons(
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        forceSolidLightCanvas = isCurrentPageNewEntry && !isDark && !isAmoled
+                    )
 
                     Box(
                         modifier = modifier

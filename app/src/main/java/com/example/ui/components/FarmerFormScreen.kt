@@ -200,6 +200,7 @@ import com.example.ui.CropViewModel
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.ui.theme.getAppDimBackgroundColor
 import com.example.ui.theme.getSectionAccentColor
+import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.datastore.core.DataStore
@@ -969,6 +970,12 @@ fun FarmerFormScreen(
         }
 
         val matteCanvasBg = matteStudioCanvasColor(isDark = isDark, isAmoled = isAmoled)
+        val newEntryPageBackdrop = rememberLayerBackdrop(
+            onDraw = {
+                drawRect(matteCanvasBg)
+                drawContent()
+            }
+        )
         val matteFieldSpec = remember(isDark, isAmoled, formAccent) {
             FieldGlassSpec(
                 backdrop = null,
@@ -986,6 +993,12 @@ fun FarmerFormScreen(
                 .fillMaxSize()
                 .background(matteCanvasBg)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(matteCanvasBg)
+                    .layerBackdrop(newEntryPageBackdrop)
+            ) {
             CompositionLocalProvider(
                 LocalMatteStudioForm provides true,
                 LocalFieldGlassSpec provides matteFieldSpec
@@ -1059,155 +1072,149 @@ fun FarmerFormScreen(
                     val farmerNameField = @Composable {
                         val farmerNameIcon = Icons.Default.Person
                         val farmerNameFieldAccent = iconTileColor(farmerNameIcon, formAccent, isDark)
-                        TextField(
-                            value = farmerName,
-                            onValueChange = { viewModel.farmerName.value = capitalizeWordsNaturally(it) },
-                            label = { Text("Farmer Name *") },
-                            placeholder = { Text("e.g. Mohammad Abdullah") },
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            keyboardOptions = AppDefaultWordKeyboardOptions,
-                            leadingIcon = {
-                                ClayFieldIcon(accentColor = formAccent, icon = farmerNameIcon) {
-                                    Icon(
-                                        imageVector = farmerNameIcon,
-                                        contentDescription = null,
-                                        tint = Color.White
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerNameFieldAccent)
-                            .bringIntoViewOnFocus()
-                                .testTag("farmer_name_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                        )
+                        StudioIconInputRow(
+                            icon = farmerNameIcon,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        ) {
+                            TextField(
+                                value = farmerName,
+                                onValueChange = { viewModel.farmerName.value = capitalizeWordsNaturally(it) },
+                                label = { Text("Farmer Name *") },
+                                placeholder = { Text("e.g. Mohammad Abdullah") },
+                                shape = CLAY_FIELD_SHAPE,
+                                singleLine = true,
+                                keyboardOptions = AppDefaultWordKeyboardOptions,
+                                leadingIcon = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerNameFieldAccent)
+                                    .bringIntoViewOnFocus()
+                                    .testTag("farmer_name_input"),
+                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                            )
+                        }
                     }
 
                     // Farmer Address
                     val farmerAddressField = @Composable {
                         val farmerAddressIcon = Icons.Default.LocationOn
                         val farmerAddressFieldAccent = iconTileColor(farmerAddressIcon, formAccent, isDark)
-                        TextField(
-                            value = farmerAddress,
-                            onValueChange = { viewModel.farmerAddress.value = capitalizeWordsNaturally(it) },
-                            label = { Text("Farmer Address *") },
-                            placeholder = { Text("e.g. Village Green Valley, Sector 4") },
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = false,
-                            maxLines = 2,
-                            keyboardOptions = AppDefaultWordKeyboardOptions,
-                            leadingIcon = {
-                                ClayFieldIcon(accentColor = formAccent, icon = farmerAddressIcon) {
-                                    Icon(
-                                        imageVector = farmerAddressIcon,
-                                        contentDescription = null,
-                                        tint = Color.White
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerAddressFieldAccent)
-                            .bringIntoViewOnFocus()
-                                .testTag("farmer_address_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                        )
+                        StudioIconInputRow(
+                            icon = farmerAddressIcon,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        ) {
+                            TextField(
+                                value = farmerAddress,
+                                onValueChange = { viewModel.farmerAddress.value = capitalizeWordsNaturally(it) },
+                                label = { Text("Farmer Address *") },
+                                placeholder = { Text("e.g. Village Green Valley, Sector 4") },
+                                shape = CLAY_FIELD_SHAPE,
+                                singleLine = false,
+                                maxLines = 2,
+                                keyboardOptions = AppDefaultWordKeyboardOptions,
+                                leadingIcon = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerAddressFieldAccent)
+                                    .bringIntoViewOnFocus()
+                                    .testTag("farmer_address_input"),
+                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                            )
+                        }
                     }
 
                     // Contact Number
                     val contactNumberField = @Composable {
                         val contactIcon = Icons.Default.Phone
                         val contactFieldAccent = iconTileColor(contactIcon, formAccent, isDark)
-                        TextField(
-                            value = contactTextFieldValue,
-                            onValueChange = { newValue ->
-                                val rawText = newValue.text
+                        StudioIconInputRow(
+                            icon = contactIcon,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        ) {
+                            TextField(
+                                value = contactTextFieldValue,
+                                onValueChange = { newValue ->
+                                    val rawText = newValue.text
 
-                                // Extract digits typed after "+91 " prefix or from user input
-                                var cleanDigits = if (rawText.startsWith(prefix)) {
-                                    rawText.substring(prefix.length).filter { it.isDigit() }
-                                } else {
-                                    // If user tried to delete or backspace into "+91 "
-                                    rawText.removePrefix("+91").removePrefix("+").filter { it.isDigit() }
-                                }
+                                    // Extract digits typed after "+91 " prefix or from user input
+                                    var cleanDigits = if (rawText.startsWith(prefix)) {
+                                        rawText.substring(prefix.length).filter { it.isDigit() }
+                                    } else {
+                                        // If user tried to delete or backspace into "+91 "
+                                        rawText.removePrefix("+91").removePrefix("+").filter { it.isDigit() }
+                                    }
 
-                                if (cleanDigits.length > 10) {
-                                    cleanDigits = cleanDigits.take(10)
-                                }
+                                    if (cleanDigits.length > 10) {
+                                        cleanDigits = cleanDigits.take(10)
+                                    }
 
-                                val formattedText = prefix + cleanDigits
+                                    val formattedText = prefix + cleanDigits
 
-                                // Prevent cursor from going before "+91 "
-                                val targetSelStart = maxOf(prefix.length, minOf(newValue.selection.start, formattedText.length))
-                                val targetSelEnd = maxOf(prefix.length, minOf(newValue.selection.end, formattedText.length))
+                                    // Prevent cursor from going before "+91 "
+                                    val targetSelStart = maxOf(prefix.length, minOf(newValue.selection.start, formattedText.length))
+                                    val targetSelEnd = maxOf(prefix.length, minOf(newValue.selection.end, formattedText.length))
 
-                                val updatedValue = TextFieldValue(
-                                    text = formattedText,
-                                    selection = TextRange(targetSelStart, targetSelEnd)
-                                )
-
-                                contactTextFieldValue = updatedValue
-                                viewModel.contactNumber.value = formattedText
-                            },
-                            label = { Text("Contact Number *") },
-                            placeholder = { Text("e.g. 9876543210") },
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            leadingIcon = {
-                                ClayFieldIcon(accentColor = formAccent, icon = contactIcon) {
-                                    Icon(
-                                        imageVector = contactIcon,
-                                        contentDescription = null,
-                                        tint = Color.White
+                                    val updatedValue = TextFieldValue(
+                                        text = formattedText,
+                                        selection = TextRange(targetSelStart, targetSelEnd)
                                     )
-                                }
-                            },
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = {
-                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                                            launchContactPicker()
-                                        } else {
-                                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("contacts_picker_button")
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.ContactPhone,
-                                        contentDescription = "Contact Picker",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = contactFieldAccent)
-                            .bringIntoViewOnFocus()
-                                .onFocusChanged { focusState ->
-                                    if (focusState.isFocused) {
-                                        if (contactNumber.isEmpty() || !contactNumber.startsWith(prefix)) {
-                                            val initialText = prefix
-                                            viewModel.contactNumber.value = initialText
-                                            contactTextFieldValue = TextFieldValue(
-                                                text = initialText,
-                                                selection = TextRange(initialText.length)
-                                            )
-                                        } else {
-                                            val selStart = maxOf(prefix.length, contactTextFieldValue.selection.start)
-                                            val selEnd = maxOf(prefix.length, contactTextFieldValue.selection.end)
-                                            contactTextFieldValue = contactTextFieldValue.copy(
-                                                selection = TextRange(selStart, selEnd)
-                                            )
+
+                                    contactTextFieldValue = updatedValue
+                                    viewModel.contactNumber.value = formattedText
+                                },
+                                label = { Text("Contact Number *") },
+                                placeholder = { Text("e.g. 9876543210") },
+                                shape = CLAY_FIELD_SHAPE,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                leadingIcon = null,
+                                trailingIcon = {
+                                    IconButton(
+                                        onClick = {
+                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                                                launchContactPicker()
+                                            } else {
+                                                contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("contacts_picker_button")
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.ContactPhone,
+                                            contentDescription = "Contact Picker",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = contactFieldAccent)
+                                    .bringIntoViewOnFocus()
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused) {
+                                            if (contactNumber.isEmpty() || !contactNumber.startsWith(prefix)) {
+                                                val initialText = prefix
+                                                viewModel.contactNumber.value = initialText
+                                                contactTextFieldValue = TextFieldValue(
+                                                    text = initialText,
+                                                    selection = TextRange(initialText.length)
+                                                )
+                                            } else {
+                                                val selStart = maxOf(prefix.length, contactTextFieldValue.selection.start)
+                                                val selEnd = maxOf(prefix.length, contactTextFieldValue.selection.end)
+                                                contactTextFieldValue = contactTextFieldValue.copy(
+                                                    selection = TextRange(selStart, selEnd)
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                                .testTag("contact_number_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                        )
+                                    .testTag("contact_number_input"),
+                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                            )
+                        }
                     }
 
                     if (isLocalPlants) {
@@ -1333,35 +1340,33 @@ fun FarmerFormScreen(
                             // Variety Name
                             val varietyLineIcon = if (isImportedRootstocks) Icons.Default.Spa else Icons.Outlined.LocalFlorist
                             val varietyLineFieldAccent = iconTileColor(varietyLineIcon, formAccent, isDark)
-                            TextField(
-                                value = line.variety,
-                                onValueChange = { newName ->
-                                    viewModel.updateVarietyLine(
-                                        index,
-                                        line.copy(variety = capitalizeWordsNaturally(newName))
-                                    )
-                                },
-                                label = { Text(if (isImportedRootstocks) "Rootstock *" else "Variety Name *") },
-                                placeholder = { Text(if (isImportedRootstocks) "e.g. M9, MM106" else "e.g. Gala Apple, Red Delicious") },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                keyboardOptions = AppDefaultWordKeyboardOptions,
-                                leadingIcon = {
-                                    ClayFieldIcon(accentColor = formAccent, icon = varietyLineIcon) {
-                                        Icon(
-                                            imageVector = varietyLineIcon,
-                                            contentDescription = null,
-                                            tint = Color.White
+                            StudioIconInputRow(
+                                icon = varietyLineIcon,
+                                isDark = isDark,
+                                isAmoled = isAmoled
+                            ) {
+                                TextField(
+                                    value = line.variety,
+                                    onValueChange = { newName ->
+                                        viewModel.updateVarietyLine(
+                                            index,
+                                            line.copy(variety = capitalizeWordsNaturally(newName))
                                         )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = varietyLineFieldAccent)
-                            .bringIntoViewOnFocus()
-                                    .testTag("variety_line_name_${index}"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                            )
+                                    },
+                                    label = { Text(if (isImportedRootstocks) "Rootstock *" else "Variety Name *") },
+                                    placeholder = { Text(if (isImportedRootstocks) "e.g. M9, MM106" else "e.g. Gala Apple, Red Delicious") },
+                                    shape = CLAY_FIELD_SHAPE,
+                                    singleLine = true,
+                                    keyboardOptions = AppDefaultWordKeyboardOptions,
+                                    leadingIcon = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = varietyLineFieldAccent)
+                                        .bringIntoViewOnFocus()
+                                        .testTag("variety_line_name_${index}"),
+                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                )
+                            }
 
                             // Rootstock & Feathers Row (if not imported rootstocks and not site visit/pruning)
                             if (!isImportedRootstocks) {
@@ -1371,59 +1376,67 @@ fun FarmerFormScreen(
                                 ) {
                                     val lineRootstockIcon = Icons.Default.Spa
                                     val lineRootstockFieldAccent = iconTileColor(lineRootstockIcon, formAccent, isDark)
-                                    TextField(
-                                        value = line.rootstock,
-                                        onValueChange = { newRoot ->
-                                            viewModel.updateVarietyLine(
-                                                index,
-                                                line.copy(rootstock = capitalizeWordsNaturally(newRoot))
-                                            )
-                                        },
-                                        label = { Text("Rootstock", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                        placeholder = { Text("e.g. M9", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                        shape = CLAY_FIELD_SHAPE,
-                                        singleLine = true,
-                                        keyboardOptions = AppDefaultWordKeyboardOptions,
-                                        leadingIcon = {
-                                            ClayFieldIcon(accentColor = formAccent, icon = lineRootstockIcon) {
-                                                Icon(lineRootstockIcon, contentDescription = null, tint = Color.White)
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .weight(1.1f)
-                                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = lineRootstockFieldAccent)
-                            .bringIntoViewOnFocus()
-                                            .testTag("variety_line_rootstock_${index}"),
-                                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                                    )
+                                    StudioIconInputRow(
+                                        icon = lineRootstockIcon,
+                                        isCompact = true,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        modifier = Modifier.weight(1.1f)
+                                    ) {
+                                        TextField(
+                                            value = line.rootstock,
+                                            onValueChange = { newRoot ->
+                                                viewModel.updateVarietyLine(
+                                                    index,
+                                                    line.copy(rootstock = capitalizeWordsNaturally(newRoot))
+                                                )
+                                            },
+                                            label = { Text("Rootstock", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                            placeholder = { Text("e.g. M9", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                            shape = CLAY_FIELD_SHAPE,
+                                            singleLine = true,
+                                            keyboardOptions = AppDefaultWordKeyboardOptions,
+                                            leadingIcon = null,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = lineRootstockFieldAccent)
+                                                .bringIntoViewOnFocus()
+                                                .testTag("variety_line_rootstock_${index}"),
+                                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                        )
+                                    }
 
                                     val lineFeathersIcon = Icons.Default.Nature
                                     val lineFeathersFieldAccent = iconTileColor(lineFeathersIcon, formAccent, isDark)
-                                    TextField(
-                                        value = line.feathers,
-                                        onValueChange = { newF ->
-                                            viewModel.updateVarietyLine(index, line.copy(feathers = newF))
-                                        },
-                                        label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                        placeholder = { Text("e.g. 3, 3F, 5A, 2-3", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                        shape = CLAY_FIELD_SHAPE,
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(
-                                            keyboardType = KeyboardType.Text,
-                                            capitalization = KeyboardCapitalization.Characters
-                                        ),
-                                        leadingIcon = {
-                                            ClayFieldIcon(accentColor = formAccent, icon = lineFeathersIcon) {
-                                                Icon(lineFeathersIcon, contentDescription = null, tint = Color.White)
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .weight(0.9f)
-                                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = lineFeathersFieldAccent)
-                            .bringIntoViewOnFocus()
-                                            .testTag("variety_line_feathers_${index}"),
-                                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                                    )
+                                    StudioIconInputRow(
+                                        icon = lineFeathersIcon,
+                                        isCompact = true,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        modifier = Modifier.weight(0.9f)
+                                    ) {
+                                        TextField(
+                                            value = line.feathers,
+                                            onValueChange = { newF ->
+                                                viewModel.updateVarietyLine(index, line.copy(feathers = newF))
+                                            },
+                                            label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                            placeholder = { Text("e.g. 3, 3F, 5A, 2-3", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                            shape = CLAY_FIELD_SHAPE,
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(
+                                                keyboardType = KeyboardType.Text,
+                                                capitalization = KeyboardCapitalization.Characters
+                                            ),
+                                            leadingIcon = null,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = lineFeathersFieldAccent)
+                                                .bringIntoViewOnFocus()
+                                                .testTag("variety_line_feathers_${index}"),
+                                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                        )
+                                    }
                                 }
                             }
 
@@ -1434,68 +1447,76 @@ fun FarmerFormScreen(
                             ) {
                                 val lineQtyIcon = Icons.Default.FormatListNumbered
                                 val lineQtyFieldAccent = iconTileColor(lineQtyIcon, formAccent, isDark)
-                                TextField(
-                                    value = if (line.quantity == 0) "" else line.quantity.toString(),
-                                    onValueChange = { newQ ->
-                                        val q = newQ.filter { it.isDigit() }.toIntOrNull() ?: 0
-                                        viewModel.updateVarietyLine(
-                                            index,
-                                            line.copy(
-                                                quantity = q,
-                                                totalPlants = q,
-                                                totalPlantsStr = if (q > 0) q.toString() else ""
+                                StudioIconInputRow(
+                                    icon = lineQtyIcon,
+                                    isCompact = true,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    TextField(
+                                        value = if (line.quantity == 0) "" else line.quantity.toString(),
+                                        onValueChange = { newQ ->
+                                            val q = newQ.filter { it.isDigit() }.toIntOrNull() ?: 0
+                                            viewModel.updateVarietyLine(
+                                                index,
+                                                line.copy(
+                                                    quantity = q,
+                                                    totalPlants = q,
+                                                    totalPlantsStr = if (q > 0) q.toString() else ""
+                                                )
                                             )
-                                        )
-                                    },
-                                    label = { Text("Quantity *") },
-                                    placeholder = { Text("Qty") },
-                                    shape = CLAY_FIELD_SHAPE,
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    leadingIcon = {
-                                        ClayFieldIcon(accentColor = formAccent, icon = lineQtyIcon) {
-                                            Icon(lineQtyIcon, contentDescription = null, tint = Color.White)
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = lineQtyFieldAccent)
-                            .bringIntoViewOnFocus()
-                                        .testTag("variety_line_qty_${index}"),
-                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                                )
+                                        },
+                                        label = { Text("Quantity *") },
+                                        placeholder = { Text("Qty") },
+                                        shape = CLAY_FIELD_SHAPE,
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        leadingIcon = null,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = lineQtyFieldAccent)
+                                            .bringIntoViewOnFocus()
+                                            .testTag("variety_line_qty_${index}"),
+                                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                    )
+                                }
 
                                 val linePriceIcon = Icons.Default.CurrencyRupee
                                 val linePriceFieldAccent = iconTileColor(linePriceIcon, formAccent, isDark)
-                                TextField(
-                                    value = if (line.unitPrice == 0.0) "" else (if (line.unitPrice % 1.0 == 0.0) line.unitPrice.toInt().toString() else line.unitPrice.toString()),
-                                    onValueChange = { newP ->
-                                        val p = newP.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
-                                        viewModel.updateVarietyLine(
-                                            index,
-                                            line.copy(
-                                                unitPrice = p,
-                                                unitPriceStr = if (p > 0.0) p.toString() else ""
+                                StudioIconInputRow(
+                                    icon = linePriceIcon,
+                                    isCompact = true,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    TextField(
+                                        value = if (line.unitPrice == 0.0) "" else (if (line.unitPrice % 1.0 == 0.0) line.unitPrice.toInt().toString() else line.unitPrice.toString()),
+                                        onValueChange = { newP ->
+                                            val p = newP.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
+                                            viewModel.updateVarietyLine(
+                                                index,
+                                                line.copy(
+                                                    unitPrice = p,
+                                                    unitPriceStr = if (p > 0.0) p.toString() else ""
+                                                )
                                             )
-                                        )
-                                    },
-                                    label = { Text("Rate (₹) *") },
-                                    placeholder = { Text("Price") },
-                                    shape = CLAY_FIELD_SHAPE,
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    leadingIcon = {
-                                        ClayFieldIcon(accentColor = formAccent, icon = linePriceIcon) {
-                                            Icon(linePriceIcon, contentDescription = null, tint = Color.White)
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = linePriceFieldAccent)
-                            .bringIntoViewOnFocus()
-                                        .testTag("variety_line_price_${index}"),
-                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                                )
+                                        },
+                                        label = { Text("Rate (₹) *") },
+                                        placeholder = { Text("Price") },
+                                        shape = CLAY_FIELD_SHAPE,
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        leadingIcon = null,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = linePriceFieldAccent)
+                                            .bringIntoViewOnFocus()
+                                            .testTag("variety_line_price_${index}"),
+                                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                    )
+                                }
                             }
 
                             // Subtotal
@@ -1546,28 +1567,33 @@ fun FarmerFormScreen(
                     // 1. Visit Date
                     val visitDateIcon = Icons.Default.CalendarToday
                     val visitDateFieldAccent = iconTileColor(visitDateIcon, formAccent, isDark)
-                    TextField(
-                        value = visitDateTFV,
-                        onValueChange = { newVal ->
-                            val formatted = formatAutoSlashDate(visitDateTFV.text, newVal.text)
-                            val newPos = if (formatted.length > visitDateTFV.text.length && formatted.endsWith("/")) {
-                                formatted.length
-                            } else if (newVal.selection.end <= formatted.length) {
-                                newVal.selection.end
-                            } else {
-                                formatted.length
-                            }
-                            visitDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                            viewModel.visitDate.value = formatted
-                        },
-                        textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
-                        label = { Text("Visit Date *") },
-                        placeholder = { Text("DD/MM/YYYY") },
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = visitDateIcon) {
+                    StudioIconInputRow(
+                        icon = visitDateIcon,
+                        isDark = isDark,
+                        isAmoled = isAmoled
+                    ) {
+                        TextField(
+                            value = visitDateTFV,
+                            onValueChange = { newVal ->
+                                val formatted = formatAutoSlashDate(visitDateTFV.text, newVal.text)
+                                val newPos = if (formatted.length > visitDateTFV.text.length && formatted.endsWith("/")) {
+                                    formatted.length
+                                } else if (newVal.selection.end <= formatted.length) {
+                                    newVal.selection.end
+                                } else {
+                                    formatted.length
+                                }
+                                visitDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
+                                viewModel.visitDate.value = formatted
+                            },
+                            textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+                            label = { Text("Visit Date *") },
+                            placeholder = { Text("DD/MM/YYYY") },
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            leadingIcon = null,
+                            trailingIcon = {
                                 IconButton(
                                     onClick = {
                                         showDatePicker(visitDate) {
@@ -1575,233 +1601,223 @@ fun FarmerFormScreen(
                                             visitDateTFV = TextFieldValue(text = it, selection = TextRange(it.length))
                                         }
                                     },
-                                    modifier = Modifier.size(36.dp).testTag("visit_date_picker_button")
+                                    modifier = Modifier.testTag("visit_date_picker_button")
                                 ) {
-                                    Icon(
+                                    ThemedIcon(
                                         imageVector = visitDateIcon,
                                         contentDescription = "Select Visit Date",
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = visitDateFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("visit_date_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = visitDateFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("visit_date_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
 
                     FormFieldDivider(isDark = isDark)
 
                     // 2. Soil Health Observations
                     val soilHealthIcon = Icons.Default.Landscape
                     val soilHealthFieldAccent = iconTileColor(soilHealthIcon, formAccent, isDark)
-                    TextField(
-                        value = soilHealthObservations,
-                        onValueChange = { viewModel.soilHealthObservations.value = it },
-                        label = { Text("Soil Health Observations") },
-                        placeholder = { Text("e.g. Moisture, pH, texture") },
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = false,
-                        maxLines = 3,
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = soilHealthIcon) {
-                                Icon(
-                                    imageVector = soilHealthIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = soilHealthFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("soil_health_observations_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                    StudioIconInputRow(
+                        icon = soilHealthIcon,
+                        isDark = isDark,
+                        isAmoled = isAmoled
+                    ) {
+                        TextField(
+                            value = soilHealthObservations,
+                            onValueChange = { viewModel.soilHealthObservations.value = it },
+                            label = { Text("Soil Health Observations") },
+                            placeholder = { Text("e.g. Moisture, pH, texture") },
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = false,
+                            maxLines = 3,
+                            leadingIcon = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = soilHealthFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("soil_health_observations_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
 
                     FormFieldDivider(isDark = isDark)
 
                     // 3. Plant Health Observations
                     val plantHealthIcon = Icons.Default.HealthAndSafety
                     val plantHealthFieldAccent = iconTileColor(plantHealthIcon, formAccent, isDark)
-                    TextField(
-                        value = plantHealthObservations,
-                        onValueChange = { viewModel.plantHealthObservations.value = it },
-                        label = { Text("Plant Health Observations") },
-                        placeholder = { Text("e.g. Pests, diseases, growth") },
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = false,
-                        maxLines = 3,
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = plantHealthIcon) {
-                                Icon(
-                                    imageVector = plantHealthIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantHealthFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("plant_health_observations_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                    StudioIconInputRow(
+                        icon = plantHealthIcon,
+                        isDark = isDark,
+                        isAmoled = isAmoled
+                    ) {
+                        TextField(
+                            value = plantHealthObservations,
+                            onValueChange = { viewModel.plantHealthObservations.value = it },
+                            label = { Text("Plant Health Observations") },
+                            placeholder = { Text("e.g. Pests, diseases, growth") },
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = false,
+                            maxLines = 3,
+                            leadingIcon = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantHealthFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("plant_health_observations_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
 
                     FormFieldDivider(isDark = isDark)
 
                     // 4. Orchard/Site Location
                     val siteLocationIcon = Icons.Default.Place
                     val siteLocationFieldAccent = iconTileColor(siteLocationIcon, formAccent, isDark)
-                    TextField(
-                        value = location,
-                        onValueChange = { input ->
-                            viewModel.location.value = if (MapHelper.isGoogleMapsUrl(input) || 
-                                input.startsWith("http://", ignoreCase = true) || 
-                                input.startsWith("https://", ignoreCase = true) || 
-                                input.startsWith("maps.", ignoreCase = true) || 
-                                input.startsWith("www.google.", ignoreCase = true) || 
-                                input.startsWith("goo.gl/", ignoreCase = true)) {
-                                input
-                            } else {
-                                capitalizeWordsNaturally(input)
-                            }
-                        },
-                        label = { Text("Orchard/Site Location *") },
-                        placeholder = { Text("e.g. Block A, North Field or Maps link") },
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = false,
-                        maxLines = 3,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.None,
-                            keyboardType = KeyboardType.Text,
-                            imeAction = ImeAction.Next
-                        ),
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = siteLocationIcon) {
-                                Icon(
-                                    imageVector = siteLocationIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        trailingIcon = if (MapHelper.isGoogleMapsUrl(location)) {
-                            {
-                                IconButton(
-                                    onClick = {
-                                        MapHelper.openGoogleMaps(context, location)
-                                    }
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.OpenInNew,
-                                        contentDescription = "Open in Google Maps",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                    StudioIconInputRow(
+                        icon = siteLocationIcon,
+                        isDark = isDark,
+                        isAmoled = isAmoled
+                    ) {
+                        TextField(
+                            value = location,
+                            onValueChange = { input ->
+                                viewModel.location.value = if (MapHelper.isGoogleMapsUrl(input) || 
+                                    input.startsWith("http://", ignoreCase = true) || 
+                                    input.startsWith("https://", ignoreCase = true) || 
+                                    input.startsWith("maps.", ignoreCase = true) || 
+                                    input.startsWith("www.google.", ignoreCase = true) || 
+                                    input.startsWith("goo.gl/", ignoreCase = true)) {
+                                    input
+                                } else {
+                                    capitalizeWordsNaturally(input)
                                 }
-                            }
-                        } else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = siteLocationFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("orchard_site_location_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                            },
+                            label = { Text("Orchard/Site Location *") },
+                            placeholder = { Text("e.g. Block A, North Field or Maps link") },
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = false,
+                            maxLines = 3,
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.None,
+                                keyboardType = KeyboardType.Text,
+                                imeAction = ImeAction.Next
+                            ),
+                            leadingIcon = null,
+                            trailingIcon = if (MapHelper.isGoogleMapsUrl(location)) {
+                                {
+                                    IconButton(
+                                        onClick = {
+                                            MapHelper.openGoogleMaps(context, location)
+                                        }
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.OpenInNew,
+                                            contentDescription = "Open in Google Maps",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            } else null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = siteLocationFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("orchard_site_location_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
                 } else if (isPruning) {
                     // Orchard Location (Single field for Pruning Specification)
                     val orchardLocationIcon = Icons.Default.Place
                     val orchardLocationFieldAccent = iconTileColor(orchardLocationIcon, formAccent, isDark)
-                    TextField(
-                        value = location,
-                        onValueChange = { input ->
-                            viewModel.location.value = if (MapHelper.isGoogleMapsUrl(input) || 
-                                input.startsWith("http://", ignoreCase = true) || 
-                                input.startsWith("https://", ignoreCase = true) || 
-                                input.startsWith("maps.", ignoreCase = true) || 
-                                input.startsWith("www.google.", ignoreCase = true) || 
-                                input.startsWith("goo.gl/", ignoreCase = true)) {
-                                input
-                            } else {
-                                capitalizeWordsNaturally(input)
-                            }
-                        },
-                        label = { Text("Orchard Location *") },
-                        placeholder = { Text("e.g. Block A, North Field or Maps link") },
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = false,
-                        maxLines = 3,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.None,
-                            keyboardType = KeyboardType.Text,
-                            imeAction = ImeAction.Next
-                        ),
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = orchardLocationIcon) {
-                                Icon(
-                                    imageVector = orchardLocationIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        trailingIcon = if (MapHelper.isGoogleMapsUrl(location)) {
-                            {
-                                IconButton(
-                                    onClick = {
-                                        MapHelper.openGoogleMaps(context, location)
-                                    }
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.OpenInNew,
-                                        contentDescription = "Open in Google Maps",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                    StudioIconInputRow(
+                        icon = orchardLocationIcon,
+                        isDark = isDark,
+                        isAmoled = isAmoled
+                    ) {
+                        TextField(
+                            value = location,
+                            onValueChange = { input ->
+                                viewModel.location.value = if (MapHelper.isGoogleMapsUrl(input) || 
+                                    input.startsWith("http://", ignoreCase = true) || 
+                                    input.startsWith("https://", ignoreCase = true) || 
+                                    input.startsWith("maps.", ignoreCase = true) || 
+                                    input.startsWith("www.google.", ignoreCase = true) || 
+                                    input.startsWith("goo.gl/", ignoreCase = true)) {
+                                    input
+                                } else {
+                                    capitalizeWordsNaturally(input)
                                 }
-                            }
-                        } else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = orchardLocationFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("orchard_location_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                            },
+                            label = { Text("Orchard Location *") },
+                            placeholder = { Text("e.g. Block A, North Field or Maps link") },
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = false,
+                            maxLines = 3,
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.None,
+                                keyboardType = KeyboardType.Text,
+                                imeAction = ImeAction.Next
+                            ),
+                            leadingIcon = null,
+                            trailingIcon = if (MapHelper.isGoogleMapsUrl(location)) {
+                                {
+                                    IconButton(
+                                        onClick = {
+                                            MapHelper.openGoogleMaps(context, location)
+                                        }
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.OpenInNew,
+                                            contentDescription = "Open in Google Maps",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            } else null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = orchardLocationFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("orchard_location_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
                 } else {
                     // 1. Plant Variety (Removed for Imported Rootstocks)
                     if (!isImportedRootstocks) {
                         val plantVarietyIcon = Icons.Outlined.LocalFlorist
                         val plantVarietyFieldAccent = iconTileColor(plantVarietyIcon, formAccent, isDark)
-                        TextField(
-                            value = plantVariety,
-                            onValueChange = { viewModel.plantVariety.value = capitalizeWordsNaturally(it) },
-                            label = { Text("Plant Variety *") },
-                            placeholder = { Text("Type plant variety (e.g. Gala Apple, Cherry, Wheat)") },
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            keyboardOptions = AppDefaultWordKeyboardOptions,
-                            leadingIcon = {
-                                ClayFieldIcon(accentColor = formAccent, icon = plantVarietyIcon) {
-                                    Icon(
-                                        imageVector = plantVarietyIcon,
-                                        contentDescription = null,
-                                        tint = Color.White
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantVarietyFieldAccent)
-                            .bringIntoViewOnFocus()
-                                .testTag("plant_variety_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                        )
+                        StudioIconInputRow(
+                            icon = plantVarietyIcon,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        ) {
+                            TextField(
+                                value = plantVariety,
+                                onValueChange = { viewModel.plantVariety.value = capitalizeWordsNaturally(it) },
+                                label = { Text("Plant Variety *") },
+                                placeholder = { Text("Type plant variety (e.g. Gala Apple, Cherry, Wheat)") },
+                                shape = CLAY_FIELD_SHAPE,
+                                singleLine = true,
+                                keyboardOptions = AppDefaultWordKeyboardOptions,
+                                leadingIcon = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantVarietyFieldAccent)
+                                    .bringIntoViewOnFocus()
+                                    .testTag("plant_variety_input"),
+                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                            )
+                        }
                     }
 
                     // 2. Local Plants: Rootstock | Feathers side-by-side, then Sapling Age
@@ -1816,228 +1832,78 @@ fun FarmerFormScreen(
                         ) {
                             val localRootstockIcon = Icons.Default.Spa
                             val localRootstockFieldAccent = iconTileColor(localRootstockIcon, formAccent, isDark)
-                            TextField(
-                                value = rootstock,
-                                onValueChange = { viewModel.rootstock.value = capitalizeWordsNaturally(it) },
-                                label = { Text("Rootstock *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                placeholder = { Text("e.g. M9, MM106", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                keyboardOptions = AppDefaultWordKeyboardOptions,
-                                leadingIcon = {
-                                    ClayFieldIcon(accentColor = formAccent, icon = localRootstockIcon) {
-                                        Icon(
-                                            imageVector = localRootstockIcon,
-                                            contentDescription = null,
-                                            tint = Color.White
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1.1f)
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = localRootstockFieldAccent)
-                            .bringIntoViewOnFocus()
-                                    .testTag("rootstock_input"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                            )
+                            StudioIconInputRow(
+                                icon = localRootstockIcon,
+                                isCompact = true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                modifier = Modifier.weight(1.1f)
+                            ) {
+                                TextField(
+                                    value = rootstock,
+                                    onValueChange = { viewModel.rootstock.value = capitalizeWordsNaturally(it) },
+                                    label = { Text("Rootstock *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                    placeholder = { Text("e.g. M9, MM106", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                    shape = CLAY_FIELD_SHAPE,
+                                    singleLine = true,
+                                    keyboardOptions = AppDefaultWordKeyboardOptions,
+                                    leadingIcon = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = localRootstockFieldAccent)
+                                        .bringIntoViewOnFocus()
+                                        .testTag("rootstock_input"),
+                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                )
+                            }
 
                             val localFeathersIcon = Icons.Default.Nature
                             val localFeathersFieldAccent = iconTileColor(localFeathersIcon, formAccent, isDark)
-                            TextField(
-                                value = feathers,
-                                onValueChange = { viewModel.feathers.value = it },
-                                label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                placeholder = { Text("e.g. 3, 3F, 5A, 2-3", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Text,
-                                    capitalization = KeyboardCapitalization.Characters
-                                ),
-                                leadingIcon = {
-                                    ClayFieldIcon(accentColor = formAccent, icon = localFeathersIcon) {
-                                        Icon(
-                                            imageVector = localFeathersIcon,
-                                            contentDescription = null,
-                                            tint = Color.White
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(0.9f)
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = localFeathersFieldAccent)
-                            .bringIntoViewOnFocus()
-                                    .testTag("feathers_input"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                            )
+                            StudioIconInputRow(
+                                icon = localFeathersIcon,
+                                isCompact = true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                modifier = Modifier.weight(0.9f)
+                            ) {
+                                TextField(
+                                    value = feathers,
+                                    onValueChange = { viewModel.feathers.value = it },
+                                    label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                    placeholder = { Text("e.g. 3, 3F, 5A, 2-3", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                    shape = CLAY_FIELD_SHAPE,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Text,
+                                        capitalization = KeyboardCapitalization.Characters
+                                    ),
+                                    leadingIcon = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = localFeathersFieldAccent)
+                                        .bringIntoViewOnFocus()
+                                        .testTag("feathers_input"),
+                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                )
+                            }
                         }
 
                         FormFieldDivider(isDark = isDark)
 
                         // Sapling Age
                         var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { saplingAgeMenuExpanded = true }
+                        val localSaplingAgeIcon = Icons.Default.HourglassTop
+                        val localSaplingAgeFieldAccent = iconTileColor(localSaplingAgeIcon, formAccent, isDark)
+                        StudioIconInputRow(
+                            icon = localSaplingAgeIcon,
+                            isDark = isDark,
+                            isAmoled = isAmoled
                         ) {
-                            val localSaplingAgeIcon = Icons.Default.HourglassTop
-                            val localSaplingAgeFieldAccent = iconTileColor(localSaplingAgeIcon, formAccent, isDark)
-                            TextField(
-                                value = healthStage.ifBlank { "1 Year" },
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Sapling Age *") },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                leadingIcon = {
-                                    ClayFieldIcon(accentColor = formAccent, icon = localSaplingAgeIcon) {
-                                        Icon(
-                                            imageVector = localSaplingAgeIcon,
-                                            contentDescription = null,
-                                            tint = Color.White
-                                        )
-                                    }
-                                },
-                                trailingIcon = {
-                                    IconButton(onClick = { saplingAgeMenuExpanded = true }) {
-                                        ThemedIcon(imageVector = Icons.Default.ArrowDropDown, contentDescription = "Dropdown")
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onGloballyPositioned { saplingAgeAnchorBounds = it.boundsInWindow() }
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = localSaplingAgeFieldAccent)
-                                    .clickable { saplingAgeMenuExpanded = true }
-                                    .testTag("sapling_age_dropdown"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                            )
-
-                            MorphPopupMenu(
-                                expanded = saplingAgeMenuExpanded,
-                                anchorBounds = saplingAgeAnchorBounds,
-                                onDismissRequest = { saplingAgeMenuExpanded = false }
-                            ) {
-                                saplingAgeOptions.forEach { age ->
-                                    DropdownMenuItem(
-                                        text = { Text(age) },
-                                        onClick = {
-                                            viewModel.healthStage.value = age
-                                            saplingAgeMenuExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    } else if (isImportedPlants) {
-                        FormFieldDivider(isDark = isDark)
-
-                        // Imported Plants: Rootstock | Feathers side-by-side
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            val importedRootstockIcon = Icons.Default.Spa
-                            val importedRootstockFieldAccent = iconTileColor(importedRootstockIcon, formAccent, isDark)
-                            TextField(
-                                value = rootstock,
-                                onValueChange = { viewModel.rootstock.value = it },
-                                label = { Text("Rootstock *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                placeholder = { Text("e.g. M9, MM106", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                                leadingIcon = {
-                                    ClayFieldIcon(accentColor = formAccent, icon = importedRootstockIcon) {
-                                        Icon(
-                                            imageVector = importedRootstockIcon,
-                                            contentDescription = null,
-                                            tint = Color.White
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1.1f)
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedRootstockFieldAccent)
-                            .bringIntoViewOnFocus()
-                                    .testTag("rootstock_input"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                            )
-
-                            val importedFeathersIcon = Icons.Default.Nature
-                            val importedFeathersFieldAccent = iconTileColor(importedFeathersIcon, formAccent, isDark)
-                            TextField(
-                                value = feathers,
-                                onValueChange = { viewModel.feathers.value = it },
-                                label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                placeholder = { Text("e.g. 3, 3F, 5A, 2-3", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Text,
-                                    capitalization = KeyboardCapitalization.Characters
-                                ),
-                                leadingIcon = {
-                                    ClayFieldIcon(accentColor = formAccent, icon = importedFeathersIcon) {
-                                        Icon(
-                                            imageVector = importedFeathersIcon,
-                                            contentDescription = null,
-                                            tint = Color.White
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(0.9f)
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedFeathersFieldAccent)
-                            .bringIntoViewOnFocus()
-                                    .testTag("feathers_input"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                            )
-                        }
-
-                        FormFieldDivider(isDark = isDark)
-
-                        // Country / Source of Import & Sapling Age side-by-side
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            val importedCountryIcon = Icons.Default.Public
-                            val importedCountryFieldAccent = iconTileColor(importedCountryIcon, formAccent, isDark)
-                            TextField(
-                                value = importCountry,
-                                onValueChange = { viewModel.importCountry.value = it },
-                                label = { Text("Country / Source *") },
-                                placeholder = { Text("e.g. Italy") },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                                leadingIcon = {
-                                    ClayFieldIcon(accentColor = formAccent, icon = importedCountryIcon) {
-                                        Icon(
-                                            imageVector = importedCountryIcon,
-                                            contentDescription = null,
-                                            tint = Color.White
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedCountryFieldAccent)
-                            .bringIntoViewOnFocus()
-                                    .testTag("import_country_input"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                            )
-
-                            var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .onGloballyPositioned { saplingAgeAnchorBounds = it.boundsInWindow() }
+                                    .fillMaxWidth()
                                     .clickable { saplingAgeMenuExpanded = true }
                             ) {
-                                val importedSaplingAgeIcon = Icons.Default.HourglassTop
-                                val importedSaplingAgeFieldAccent = iconTileColor(importedSaplingAgeIcon, formAccent, isDark)
                                 TextField(
                                     value = healthStage.ifBlank { "1 Year" },
                                     onValueChange = {},
@@ -2045,15 +1911,7 @@ fun FarmerFormScreen(
                                     label = { Text("Sapling Age *") },
                                     shape = CLAY_FIELD_SHAPE,
                                     singleLine = true,
-                                    leadingIcon = {
-                                        ClayFieldIcon(accentColor = formAccent, icon = importedSaplingAgeIcon) {
-                                            Icon(
-                                                imageVector = importedSaplingAgeIcon,
-                                                contentDescription = null,
-                                                tint = Color.White
-                                            )
-                                        }
-                                    },
+                                    leadingIcon = null,
                                     trailingIcon = {
                                         IconButton(onClick = { saplingAgeMenuExpanded = true }) {
                                             ThemedIcon(imageVector = Icons.Default.ArrowDropDown, contentDescription = "Dropdown")
@@ -2061,7 +1919,8 @@ fun FarmerFormScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedSaplingAgeFieldAccent)
+                                        .onGloballyPositioned { saplingAgeAnchorBounds = it.boundsInWindow() }
+                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = localSaplingAgeFieldAccent)
                                         .clickable { saplingAgeMenuExpanded = true }
                                         .testTag("sapling_age_dropdown"),
                                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
@@ -2084,34 +1943,187 @@ fun FarmerFormScreen(
                                 }
                             }
                         }
+                    } else if (isImportedPlants) {
+                        FormFieldDivider(isDark = isDark)
+
+                        // Imported Plants: Rootstock | Feathers side-by-side
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            val importedRootstockIcon = Icons.Default.Spa
+                            val importedRootstockFieldAccent = iconTileColor(importedRootstockIcon, formAccent, isDark)
+                            StudioIconInputRow(
+                                icon = importedRootstockIcon,
+                                isCompact = true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                modifier = Modifier.weight(1.1f)
+                            ) {
+                                TextField(
+                                    value = rootstock,
+                                    onValueChange = { viewModel.rootstock.value = it },
+                                    label = { Text("Rootstock *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                    placeholder = { Text("e.g. M9, MM106", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                    shape = CLAY_FIELD_SHAPE,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                    leadingIcon = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedRootstockFieldAccent)
+                                        .bringIntoViewOnFocus()
+                                        .testTag("rootstock_input"),
+                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                )
+                            }
+
+                            val importedFeathersIcon = Icons.Default.Nature
+                            val importedFeathersFieldAccent = iconTileColor(importedFeathersIcon, formAccent, isDark)
+                            StudioIconInputRow(
+                                icon = importedFeathersIcon,
+                                isCompact = true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                modifier = Modifier.weight(0.9f)
+                            ) {
+                                TextField(
+                                    value = feathers,
+                                    onValueChange = { viewModel.feathers.value = it },
+                                    label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                    placeholder = { Text("e.g. 3, 3F, 5A, 2-3", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                                    shape = CLAY_FIELD_SHAPE,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Text,
+                                        capitalization = KeyboardCapitalization.Characters
+                                    ),
+                                    leadingIcon = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedFeathersFieldAccent)
+                                        .bringIntoViewOnFocus()
+                                        .testTag("feathers_input"),
+                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                )
+                            }
+                        }
+
+                        FormFieldDivider(isDark = isDark)
+
+                        // Country / Source of Import & Sapling Age side-by-side
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            val importedCountryIcon = Icons.Default.Public
+                            val importedCountryFieldAccent = iconTileColor(importedCountryIcon, formAccent, isDark)
+                            StudioIconInputRow(
+                                icon = importedCountryIcon,
+                                isCompact = true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                TextField(
+                                    value = importCountry,
+                                    onValueChange = { viewModel.importCountry.value = it },
+                                    label = { Text("Country / Source *") },
+                                    placeholder = { Text("e.g. Italy") },
+                                    shape = CLAY_FIELD_SHAPE,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                    leadingIcon = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedCountryFieldAccent)
+                                        .bringIntoViewOnFocus()
+                                        .testTag("import_country_input"),
+                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                )
+                            }
+
+                            var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                            val importedSaplingAgeIcon = Icons.Default.HourglassTop
+                            val importedSaplingAgeFieldAccent = iconTileColor(importedSaplingAgeIcon, formAccent, isDark)
+                            StudioIconInputRow(
+                                icon = importedSaplingAgeIcon,
+                                isCompact = true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onGloballyPositioned { saplingAgeAnchorBounds = it.boundsInWindow() }
+                                        .clickable { saplingAgeMenuExpanded = true }
+                                ) {
+                                    TextField(
+                                        value = healthStage.ifBlank { "1 Year" },
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text("Sapling Age *") },
+                                        shape = CLAY_FIELD_SHAPE,
+                                        singleLine = true,
+                                        leadingIcon = null,
+                                        trailingIcon = {
+                                            IconButton(onClick = { saplingAgeMenuExpanded = true }) {
+                                                ThemedIcon(imageVector = Icons.Default.ArrowDropDown, contentDescription = "Dropdown")
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = importedSaplingAgeFieldAccent)
+                                            .clickable { saplingAgeMenuExpanded = true }
+                                            .testTag("sapling_age_dropdown"),
+                                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                    )
+
+                                    MorphPopupMenu(
+                                        expanded = saplingAgeMenuExpanded,
+                                        anchorBounds = saplingAgeAnchorBounds,
+                                        onDismissRequest = { saplingAgeMenuExpanded = false }
+                                    ) {
+                                        saplingAgeOptions.forEach { age ->
+                                            DropdownMenuItem(
+                                                text = { Text(age) },
+                                                onClick = {
+                                                    viewModel.healthStage.value = age
+                                                    saplingAgeMenuExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     } else if (isImportedRootstocks) {
                         // Imported Rootstocks: Rootstock (Full Width)
                         val rootstockOnlyIcon = Icons.Default.Spa
                         val rootstockOnlyFieldAccent = iconTileColor(rootstockOnlyIcon, formAccent, isDark)
-                        TextField(
-                            value = rootstock,
-                            onValueChange = { viewModel.rootstock.value = it },
-                            label = { Text("Rootstock *") },
-                            placeholder = { Text("Type rootstock (e.g. M9, MM106, Seedling)") },
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                            leadingIcon = {
-                                ClayFieldIcon(accentColor = formAccent, icon = rootstockOnlyIcon) {
-                                    Icon(
-                                        imageVector = rootstockOnlyIcon,
-                                        contentDescription = null,
-                                        tint = Color.White
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootstockOnlyFieldAccent)
-                            .bringIntoViewOnFocus()
-                                .testTag("rootstock_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                        )
+                        StudioIconInputRow(
+                            icon = rootstockOnlyIcon,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        ) {
+                            TextField(
+                                value = rootstock,
+                                onValueChange = { viewModel.rootstock.value = it },
+                                label = { Text("Rootstock *") },
+                                placeholder = { Text("Type rootstock (e.g. M9, MM106, Seedling)") },
+                                shape = CLAY_FIELD_SHAPE,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                leadingIcon = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootstockOnlyFieldAccent)
+                                    .bringIntoViewOnFocus()
+                                    .testTag("rootstock_input"),
+                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                            )
+                        }
 
                         FormFieldDivider(isDark = isDark)
 
@@ -2122,56 +2134,56 @@ fun FarmerFormScreen(
                         ) {
                             val rootstockCountryIcon = Icons.Default.Public
                             val rootstockCountryFieldAccent = iconTileColor(rootstockCountryIcon, formAccent, isDark)
-                            TextField(
-                                value = importCountry,
-                                onValueChange = { viewModel.importCountry.value = it },
-                                label = { Text("Country / Source *") },
-                                placeholder = { Text("e.g. Italy") },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                                leadingIcon = {
-                                    ClayFieldIcon(accentColor = formAccent, icon = rootstockCountryIcon) {
-                                        Icon(
-                                            imageVector = rootstockCountryIcon,
-                                            contentDescription = null,
-                                            tint = Color.White
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootstockCountryFieldAccent)
-                            .bringIntoViewOnFocus()
-                                    .testTag("import_country_input"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                            )
+                            StudioIconInputRow(
+                                icon = rootstockCountryIcon,
+                                isCompact = true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                TextField(
+                                    value = importCountry,
+                                    onValueChange = { viewModel.importCountry.value = it },
+                                    label = { Text("Country / Source *") },
+                                    placeholder = { Text("e.g. Italy") },
+                                    shape = CLAY_FIELD_SHAPE,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                    leadingIcon = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootstockCountryFieldAccent)
+                                        .bringIntoViewOnFocus()
+                                        .testTag("import_country_input"),
+                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                )
+                            }
 
                             val rootDiaIcon = Icons.Default.Straighten
                             val rootDiaFieldAccent = iconTileColor(rootDiaIcon, formAccent, isDark)
-                            TextField(
-                                value = rootDiameter,
-                                onValueChange = { viewModel.rootDiameter.value = it },
-                                label = { Text("Root Dia (mm) *") },
-                                placeholder = { Text("e.g. 9-12 mm") },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                leadingIcon = {
-                                    ClayFieldIcon(accentColor = formAccent, icon = rootDiaIcon) {
-                                        Icon(
-                                            imageVector = rootDiaIcon,
-                                            contentDescription = null,
-                                            tint = Color.White
-                                        )
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootDiaFieldAccent)
-                            .bringIntoViewOnFocus()
-                                    .testTag("root_diameter_input"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                            )
+                            StudioIconInputRow(
+                                icon = rootDiaIcon,
+                                isCompact = true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                TextField(
+                                    value = rootDiameter,
+                                    onValueChange = { viewModel.rootDiameter.value = it },
+                                    label = { Text("Root Dia (mm) *") },
+                                    placeholder = { Text("e.g. 9-12 mm") },
+                                    shape = CLAY_FIELD_SHAPE,
+                                    singleLine = true,
+                                    leadingIcon = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootDiaFieldAccent)
+                                        .bringIntoViewOnFocus()
+                                        .testTag("root_diameter_input"),
+                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                                )
+                            }
                         }
                     }
                 }
@@ -2233,30 +2245,28 @@ fun FarmerFormScreen(
                         // Scion Variety (Manual Text Field)
                 val scionIcon = Icons.Default.Nature
                 val scionFieldAccent = iconTileColor(scionIcon, formAccent, isDark)
-                TextField(
-                    value = scionVariety,
-                    onValueChange = { viewModel.scionVariety.value = capitalizeWordsNaturally(it) },
-                    label = { Text("Scion Variety") },
-                    placeholder = { Text("Enter scion variety (e.g. Honeycrisp, Gala)") },
-                    shape = CLAY_FIELD_SHAPE,
-                    singleLine = true,
-                    keyboardOptions = AppDefaultWordKeyboardOptions,
-                    leadingIcon = {
-                        ClayFieldIcon(accentColor = formAccent, icon = scionIcon) {
-                            Icon(
-                                imageVector = scionIcon,
-                                contentDescription = null,
-                                tint = Color.White
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = scionFieldAccent)
+                StudioIconInputRow(
+                    icon = scionIcon,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                ) {
+                    TextField(
+                        value = scionVariety,
+                        onValueChange = { viewModel.scionVariety.value = capitalizeWordsNaturally(it) },
+                        label = { Text("Scion Variety") },
+                        placeholder = { Text("Enter scion variety (e.g. Honeycrisp, Gala)") },
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        keyboardOptions = AppDefaultWordKeyboardOptions,
+                        leadingIcon = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = scionFieldAccent)
                             .bringIntoViewOnFocus()
-                        .testTag("scion_variety_input"),
-                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                )
+                            .testTag("scion_variety_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                    )
+                }
 
                 FormFieldDivider(isDark = isDark)
 
@@ -2264,56 +2274,54 @@ fun FarmerFormScreen(
                 var graftTypeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
                 val graftTypeOptions = listOf("Bench Grafting", "Tongue Grafting", "T-Budding", "Chip Budding", "Cleft Grafting", "Whip & Tongue", "Bark Grafting")
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onGloballyPositioned { graftTypeAnchorBounds = it.boundsInWindow() }
+                val graftTypeIcon = Icons.Default.ContentCut
+                val graftTypeFieldAccent = iconTileColor(graftTypeIcon, formAccent, isDark)
+                StudioIconInputRow(
+                    icon = graftTypeIcon,
+                    isDark = isDark,
+                    isAmoled = isAmoled
                 ) {
-                    val graftTypeIcon = Icons.Default.ContentCut
-                    val graftTypeFieldAccent = iconTileColor(graftTypeIcon, formAccent, isDark)
-                    TextField(
-                        value = graftType,
-                        onValueChange = { viewModel.graftType.value = capitalizeWordsNaturally(it) },
-                        label = { Text("Graft Type") },
-                        placeholder = { Text("Type or select graft type (e.g. Bench Grafting)") },
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        keyboardOptions = AppDefaultWordKeyboardOptions,
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = graftTypeIcon) {
-                                Icon(
-                                    imageVector = graftTypeIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { graftTypeMenuExpanded = true }) {
-                                ThemedIcon(imageVector = Icons.Default.ArrowDropDown, contentDescription = "Select Graft Type")
-                            }
-                        },
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = graftTypeFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("graft_type_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
-
-                    MorphPopupMenu(
-                        expanded = graftTypeMenuExpanded,
-                        anchorBounds = graftTypeAnchorBounds,
-                        onDismissRequest = { graftTypeMenuExpanded = false }
+                            .onGloballyPositioned { graftTypeAnchorBounds = it.boundsInWindow() }
                     ) {
-                        graftTypeOptions.forEach { typeOption ->
-                            DropdownMenuItem(
-                                text = { Text(typeOption) },
-                                onClick = {
-                                    viewModel.graftType.value = typeOption
-                                    graftTypeMenuExpanded = false
+                        TextField(
+                            value = graftType,
+                            onValueChange = { viewModel.graftType.value = capitalizeWordsNaturally(it) },
+                            label = { Text("Graft Type") },
+                            placeholder = { Text("Type or select graft type (e.g. Bench Grafting)") },
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = true,
+                            keyboardOptions = AppDefaultWordKeyboardOptions,
+                            leadingIcon = null,
+                            trailingIcon = {
+                                IconButton(onClick = { graftTypeMenuExpanded = true }) {
+                                    ThemedIcon(imageVector = Icons.Default.ArrowDropDown, contentDescription = "Select Graft Type")
                                 }
-                            )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = graftTypeFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("graft_type_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+
+                        MorphPopupMenu(
+                            expanded = graftTypeMenuExpanded,
+                            anchorBounds = graftTypeAnchorBounds,
+                            onDismissRequest = { graftTypeMenuExpanded = false }
+                        ) {
+                            graftTypeOptions.forEach { typeOption ->
+                                DropdownMenuItem(
+                                    text = { Text(typeOption) },
+                                    onClick = {
+                                        viewModel.graftType.value = typeOption
+                                        graftTypeMenuExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -2437,29 +2445,31 @@ fun FarmerFormScreen(
 
                         val multiGraftChargeIcon = Icons.Default.CurrencyRupee
                         val multiGraftChargeFieldAccent = iconTileColor(multiGraftChargeIcon, formAccent, isDark)
-                        TextField(
-                            value = perUnitGraftingCharge,
-                            onValueChange = { 
-                                viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
-                                viewModel.updateQuantityOrPrice()
-                            },
-                            label = { Text("Graft Charge / Unit (₹)") },
-                            placeholder = { Text("Per unit charge") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            leadingIcon = {
-                                ClayFieldIcon(accentColor = formAccent, icon = multiGraftChargeIcon) {
-                                    Icon(multiGraftChargeIcon, contentDescription = null, tint = Color.White)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = multiGraftChargeFieldAccent)
-                            .bringIntoViewOnFocus()
-                                .testTag("grafting_charges_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                        )
+                        StudioIconInputRow(
+                            icon = multiGraftChargeIcon,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        ) {
+                            TextField(
+                                value = perUnitGraftingCharge,
+                                onValueChange = { 
+                                    viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
+                                    viewModel.updateQuantityOrPrice()
+                                },
+                                label = { Text("Graft Charge / Unit (₹)") },
+                                placeholder = { Text("Per unit charge") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                shape = CLAY_FIELD_SHAPE,
+                                singleLine = true,
+                                leadingIcon = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = multiGraftChargeFieldAccent)
+                                    .bringIntoViewOnFocus()
+                                    .testTag("grafting_charges_input"),
+                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                            )
+                        }
                     }
                 }
             } else if (isImportedRootstocks) {
@@ -2469,37 +2479,35 @@ fun FarmerFormScreen(
                 // 1. Quantity (Roots)
                 val rootQtyIcon = Icons.Default.FormatListNumbered
                 val rootQtyFieldAccent = iconTileColor(rootQtyIcon, formAccent, isDark)
-                TextField(
-                    value = quantity,
-                    onValueChange = { 
-                        viewModel.quantity.value = it 
-                        viewModel.updateQuantityOrPrice()
-                    },
-                    label = { Text("Quantity (Roots) *") },
-                    placeholder = { Text("Enter quantity") },
-                    isError = isInsufficientStock,
-                    supportingText = if (isInsufficientStock) {
-                        { Text("Insufficient stock. Only $effectiveAvailableStock units are available.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = CLAY_FIELD_SHAPE,
-                    singleLine = true,
-                    leadingIcon = {
-                        ClayFieldIcon(accentColor = formAccent, icon = rootQtyIcon) {
-                            Icon(
-                                imageVector = rootQtyIcon,
-                                contentDescription = null,
-                                tint = Color.White
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootQtyFieldAccent)
+                StudioIconInputRow(
+                    icon = rootQtyIcon,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                ) {
+                    TextField(
+                        value = quantity,
+                        onValueChange = { 
+                            viewModel.quantity.value = it 
+                            viewModel.updateQuantityOrPrice()
+                        },
+                        label = { Text("Quantity (Roots) *") },
+                        placeholder = { Text("Enter quantity") },
+                        isError = isInsufficientStock,
+                        supportingText = if (isInsufficientStock) {
+                            { Text("Insufficient stock. Only $effectiveAvailableStock units are available.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                        } else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        leadingIcon = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootQtyFieldAccent)
                             .bringIntoViewOnFocus()
-                        .testTag("quantity_input"),
-                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                )
+                            .testTag("quantity_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                    )
+                }
 
                 FormFieldDivider(isDark = isDark)
 
@@ -2514,102 +2522,100 @@ fun FarmerFormScreen(
                     // Unit Price
                     val rootUnitPriceIcon = Icons.Default.CurrencyRupee
                     val rootUnitPriceFieldAccent = iconTileColor(rootUnitPriceIcon, formAccent, isDark)
-                    TextField(
-                        value = landAreaAcres,
-                        onValueChange = { 
-                            viewModel.landAreaAcres.value = sanitizeCurrencyInput(it)
-                            viewModel.updateQuantityOrPrice()
-                        },
-                        label = { 
-                            Text(
-                                text = "Unit Price (₹) *", 
-                                fontSize = 12.sp,
-                                maxLines = 1, 
-                                overflow = TextOverflow.Ellipsis
-                            ) 
-                        },
-                        placeholder = { 
-                            Text(
-                                text = "Enter price", 
-                                fontSize = 12.sp,
-                                maxLines = 1, 
-                                overflow = TextOverflow.Ellipsis
-                            ) 
-                        },
-                        isError = isUnitPriceError,
-                        supportingText = if (isUnitPriceError) {
-                            { Text("Must be > 0", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = rootUnitPriceIcon) {
-                                Icon(
-                                    imageVector = rootUnitPriceIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootUnitPriceFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("unit_price_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                    StudioIconInputRow(
+                        icon = rootUnitPriceIcon,
+                        isCompact = true,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        TextField(
+                            value = landAreaAcres,
+                            onValueChange = { 
+                                viewModel.landAreaAcres.value = sanitizeCurrencyInput(it)
+                                viewModel.updateQuantityOrPrice()
+                            },
+                            label = { 
+                                Text(
+                                    text = "Unit Price (₹) *", 
+                                    fontSize = 12.sp,
+                                    maxLines = 1, 
+                                    overflow = TextOverflow.Ellipsis
+                                ) 
+                            },
+                            placeholder = { 
+                                Text(
+                                    text = "Enter price", 
+                                    fontSize = 12.sp,
+                                    maxLines = 1, 
+                                    overflow = TextOverflow.Ellipsis
+                                ) 
+                            },
+                            isError = isUnitPriceError,
+                            supportingText = if (isUnitPriceError) {
+                                { Text("Must be > 0", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+                            } else null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = true,
+                            leadingIcon = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootUnitPriceFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("unit_price_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
 
                     // Graft Charge / Unit
                     val rootGraftChargeIcon = Icons.Default.CurrencyRupee
                     val rootGraftChargeFieldAccent = iconTileColor(rootGraftChargeIcon, formAccent, isDark)
-                    TextField(
-                        value = perUnitGraftingCharge,
-                        onValueChange = { 
-                            viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
-                            viewModel.updateQuantityOrPrice()
-                        },
-                        label = { 
-                            Text(
-                                text = "Graft Charge / Unit (₹)", 
-                                fontSize = 12.sp,
-                                maxLines = 1, 
-                                overflow = TextOverflow.Ellipsis
-                            ) 
-                        },
-                        placeholder = { 
-                            Text(
-                                text = "Per unit charge", 
-                                fontSize = 12.sp,
-                                maxLines = 1, 
-                                overflow = TextOverflow.Ellipsis
-                            ) 
-                        },
-                        isError = isGraftChargeError,
-                        supportingText = if (isGraftChargeError) {
-                            { Text("Must be ≥ 0", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = rootGraftChargeIcon) {
-                                Icon(
-                                    imageVector = rootGraftChargeIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootGraftChargeFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("grafting_charges_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                    StudioIconInputRow(
+                        icon = rootGraftChargeIcon,
+                        isCompact = true,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        TextField(
+                            value = perUnitGraftingCharge,
+                            onValueChange = { 
+                                viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
+                                viewModel.updateQuantityOrPrice()
+                            },
+                            label = { 
+                                Text(
+                                    text = "Graft Charge / Unit (₹)", 
+                                    fontSize = 12.sp,
+                                    maxLines = 1, 
+                                    overflow = TextOverflow.Ellipsis
+                                ) 
+                            },
+                            placeholder = { 
+                                Text(
+                                    text = "Per unit charge", 
+                                    fontSize = 12.sp,
+                                    maxLines = 1, 
+                                    overflow = TextOverflow.Ellipsis
+                                ) 
+                            },
+                            isError = isGraftChargeError,
+                            supportingText = if (isGraftChargeError) {
+                                { Text("Must be ≥ 0", color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+                            } else null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = true,
+                            leadingIcon = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootGraftChargeFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("grafting_charges_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
                 }
 
                 if (graftingCharges.isNotBlank() && (graftingCharges.toDoubleOrNull() ?: 0.0) > 0.0) {
@@ -2630,68 +2636,68 @@ fun FarmerFormScreen(
                     // 1. Quantity (Plants / Visits)
                     val stdQtyIcon = Icons.Default.FormatListNumbered
                     val stdQtyFieldAccent = iconTileColor(stdQtyIcon, formAccent, isDark)
-                    TextField(
-                        value = quantity,
-                        onValueChange = { 
-                            viewModel.quantity.value = it 
-                            viewModel.updateQuantityOrPrice()
-                        },
-                        label = { Text(if (isSiteVisit) "No. of Visits *" else "Quantity *") },
-                        placeholder = { Text(if (isSiteVisit) "e.g. 1" else "Enter quantity") },
-                        isError = isInsufficientStock,
-                        supportingText = if (isInsufficientStock) {
-                            { Text("Insufficient stock. Only $effectiveAvailableStock units available.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = stdQtyIcon) {
-                                Icon(
-                                    imageVector = stdQtyIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = stdQtyFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("quantity_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                    StudioIconInputRow(
+                        icon = stdQtyIcon,
+                        isCompact = true,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        TextField(
+                            value = quantity,
+                            onValueChange = { 
+                                viewModel.quantity.value = it 
+                                viewModel.updateQuantityOrPrice()
+                            },
+                            label = { Text(if (isSiteVisit) "No. of Visits *" else "Quantity *") },
+                            placeholder = { Text(if (isSiteVisit) "e.g. 1" else "Enter quantity") },
+                            isError = isInsufficientStock,
+                            supportingText = if (isInsufficientStock) {
+                                { Text("Insufficient stock. Only $effectiveAvailableStock units available.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                            } else null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = true,
+                            leadingIcon = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = stdQtyFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("quantity_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
 
                     // 2. Unit Price / Visit Charge
                     val stdUnitPriceIcon = Icons.Default.CurrencyRupee
                     val stdUnitPriceFieldAccent = iconTileColor(stdUnitPriceIcon, formAccent, isDark)
-                    TextField(
-                        value = landAreaAcres,
-                        onValueChange = { 
-                            viewModel.landAreaAcres.value = it 
-                            viewModel.updateQuantityOrPrice()
-                        },
-                        label = { Text(if (isSiteVisit) "Visit Fee (₹) *" else "Unit Price (₹) *") },
-                        placeholder = { Text("Enter price") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = stdUnitPriceIcon) {
-                                Icon(
-                                    imageVector = stdUnitPriceIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = stdUnitPriceFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("unit_price_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                    StudioIconInputRow(
+                        icon = stdUnitPriceIcon,
+                        isCompact = true,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        TextField(
+                            value = landAreaAcres,
+                            onValueChange = { 
+                                viewModel.landAreaAcres.value = it 
+                                viewModel.updateQuantityOrPrice()
+                            },
+                            label = { Text(if (isSiteVisit) "Visit Fee (₹) *" else "Unit Price (₹) *") },
+                            placeholder = { Text("Enter price") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = true,
+                            leadingIcon = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = stdUnitPriceFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("unit_price_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
                 }
             }
         }
@@ -2731,32 +2737,30 @@ fun FarmerFormScreen(
             ) {
                 val amountPaidIcon = Icons.Default.Payments
                 val amountPaidFieldAccent = iconTileColor(amountPaidIcon, formAccent, isDark)
-                TextField(
-                    value = amountPaid,
-                    onValueChange = { viewModel.updateAmountPaid(it) },
-                    label = { Text("Amount Paid (₹)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("0") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = CLAY_FIELD_SHAPE,
-                    singleLine = true,
-                    leadingIcon = {
-                        ClayFieldIcon(accentColor = formAccent, icon = amountPaidIcon) {
-                            Icon(
-                                imageVector = amountPaidIcon,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
-                        .bringIntoViewOnFocus()
-                        .testTag("amount_paid_input"),
-                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                )
+                StudioIconInputRow(
+                    icon = amountPaidIcon,
+                    isCompact = true,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    TextField(
+                        value = amountPaid,
+                        onValueChange = { viewModel.updateAmountPaid(it) },
+                        label = { Text("Amount Paid (₹)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("0") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        leadingIcon = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
+                            .bringIntoViewOnFocus()
+                            .testTag("amount_paid_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                    )
+                }
 
                 ModernReadonlyBalancePod(
                     label = "Remaining Balance",
@@ -2826,28 +2830,35 @@ fun FarmerFormScreen(
                 // 1. Booking Date
                 val bookingDateIcon = Icons.Default.CalendarMonth
                 val bookingDateFieldAccent = iconTileColor(bookingDateIcon, formAccent, isDark)
-                TextField(
-                    value = bookingDateTFV,
-                    onValueChange = { newVal ->
-                        val formatted = formatAutoSlashDate(bookingDateTFV.text, newVal.text)
-                        val newPos = if (formatted.length > bookingDateTFV.text.length && formatted.endsWith("/")) {
-                            formatted.length
-                        } else if (newVal.selection.end <= formatted.length) {
-                            newVal.selection.end
-                        } else {
-                            formatted.length
-                        }
-                        bookingDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                        viewModel.bookingDate.value = formatted
-                    },
-                    textStyle = LocalTextStyle.current.copy(fontSize = 12.5.sp),
-                    label = { Text("Booking Date", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("DD/MM/YYYY") },
-                    shape = CLAY_FIELD_SHAPE,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    leadingIcon = {
-                        ClayFieldIcon(accentColor = formAccent, icon = bookingDateIcon) {
+                StudioIconInputRow(
+                    icon = bookingDateIcon,
+                    isCompact = true,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    TextField(
+                        value = bookingDateTFV,
+                        onValueChange = { newVal ->
+                            val formatted = formatAutoSlashDate(bookingDateTFV.text, newVal.text)
+                            val newPos = if (formatted.length > bookingDateTFV.text.length && formatted.endsWith("/")) {
+                                formatted.length
+                            } else if (newVal.selection.end <= formatted.length) {
+                                newVal.selection.end
+                            } else {
+                                formatted.length
+                            }
+                            bookingDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
+                            viewModel.bookingDate.value = formatted
+                        },
+                        textStyle = LocalTextStyle.current.copy(fontSize = 12.5.sp),
+                        label = { Text("Booking Date", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("DD/MM/YYYY") },
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        leadingIcon = null,
+                        trailingIcon = {
                             IconButton(
                                 onClick = {
                                     showDatePicker(bookingDate) {
@@ -2855,51 +2866,57 @@ fun FarmerFormScreen(
                                         bookingDateTFV = TextFieldValue(text = it, selection = TextRange(it.length))
                                     }
                                 },
-                                modifier = Modifier.size(36.dp).testTag("booking_date_picker_button")
+                                modifier = Modifier.testTag("booking_date_picker_button")
                             ) {
-                                Icon(
+                                ThemedIcon(
                                     imageVector = bookingDateIcon,
                                     contentDescription = "Select Booking Date",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = formAccent,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = bookingDateFieldAccent)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = bookingDateFieldAccent)
                             .bringIntoViewOnFocus()
-                        .testTag("booking_date_input"),
-                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                )
+                            .testTag("booking_date_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                    )
+                }
 
                 // 2. Expected Delivery
                 val expectedDeliveryIcon = Icons.Default.LocalShipping
                 val expectedDeliveryFieldAccent = iconTileColor(expectedDeliveryIcon, formAccent, isDark)
-                TextField(
-                    value = expectedDeliveryTFV,
-                    onValueChange = { newVal ->
-                        val formatted = formatAutoSlashDate(expectedDeliveryTFV.text, newVal.text)
-                        val newPos = if (formatted.length > expectedDeliveryTFV.text.length && formatted.endsWith("/")) {
-                            formatted.length
-                        } else if (newVal.selection.end <= formatted.length) {
-                            newVal.selection.end
-                        } else {
-                            formatted.length
-                        }
-                        expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                        viewModel.expectedDelivery.value = formatted
-                    },
-                    textStyle = LocalTextStyle.current.copy(fontSize = 12.5.sp),
-                    label = { Text("Expected Delivery", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("DD/MM/YYYY") },
-                    shape = CLAY_FIELD_SHAPE,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    leadingIcon = {
-                        ClayFieldIcon(accentColor = formAccent, icon = expectedDeliveryIcon) {
+                StudioIconInputRow(
+                    icon = expectedDeliveryIcon,
+                    isCompact = true,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    TextField(
+                        value = expectedDeliveryTFV,
+                        onValueChange = { newVal ->
+                            val formatted = formatAutoSlashDate(expectedDeliveryTFV.text, newVal.text)
+                            val newPos = if (formatted.length > expectedDeliveryTFV.text.length && formatted.endsWith("/")) {
+                                formatted.length
+                            } else if (newVal.selection.end <= formatted.length) {
+                                newVal.selection.end
+                            } else {
+                                formatted.length
+                            }
+                            expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
+                            viewModel.expectedDelivery.value = formatted
+                        },
+                        textStyle = LocalTextStyle.current.copy(fontSize = 12.5.sp),
+                        label = { Text("Expected Delivery", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("DD/MM/YYYY") },
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        leadingIcon = null,
+                        trailingIcon = {
                             IconButton(
                                 onClick = {
                                     showDatePicker(if (expectedDelivery.isBlank()) bookingDate else expectedDelivery) {
@@ -2907,25 +2924,24 @@ fun FarmerFormScreen(
                                         expectedDeliveryTFV = TextFieldValue(text = it, selection = TextRange(it.length))
                                     }
                                 },
-                                modifier = Modifier.size(36.dp).testTag("expected_delivery_picker_button")
+                                modifier = Modifier.testTag("expected_delivery_picker_button")
                             ) {
-                                Icon(
+                                ThemedIcon(
                                     imageVector = expectedDeliveryIcon,
                                     contentDescription = "Select Expected Delivery Date",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = formAccent,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = expectedDeliveryFieldAccent)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = expectedDeliveryFieldAccent)
                             .bringIntoViewOnFocus()
-                        .testTag("expected_delivery_input"),
-                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                )
+                            .testTag("expected_delivery_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                    )
+                }
             }
         }
             }
@@ -3011,49 +3027,47 @@ fun FarmerFormScreen(
                     // Notes & Special Observations
                     val notesIcon = Icons.Default.Description
                     val notesFieldAccent = iconTileColor(notesIcon, formAccent, isDark)
-                    TextField(
-                        value = notes,
-                        onValueChange = { viewModel.notes.value = capitalizeWordsNaturally(it) },
-                        label = { Text("Notes / Inspection Remarks") },
-                        placeholder = { Text("Enter pruning history, soil treatment, disease status, or special requests...") },
-                        shape = CLAY_FIELD_SHAPE,
-                        minLines = 2,
-                        maxLines = 4,
-                        keyboardOptions = AppDefaultWordKeyboardOptions,
-                        leadingIcon = {
-                            ClayFieldIcon(accentColor = formAccent, icon = notesIcon) {
-                                Icon(
-                                    imageVector = notesIcon,
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-                        },
-                        trailingIcon = {
-                            IconButton(
-                                onClick = {
-                                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                        launchSpeechToText()
-                                    } else {
-                                        recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    }
-                                },
-                                modifier = Modifier.testTag("notes_voice_input_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Mic,
-                                    contentDescription = "Voice Input",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = notesFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("farmer_notes_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
-                    )
+                    StudioIconInputRow(
+                        icon = notesIcon,
+                        isDark = isDark,
+                        isAmoled = isAmoled
+                    ) {
+                        TextField(
+                            value = notes,
+                            onValueChange = { viewModel.notes.value = capitalizeWordsNaturally(it) },
+                            label = { Text("Notes / Inspection Remarks") },
+                            placeholder = { Text("Enter pruning history, soil treatment, disease status, or special requests...") },
+                            shape = CLAY_FIELD_SHAPE,
+                            minLines = 2,
+                            maxLines = 4,
+                            keyboardOptions = AppDefaultWordKeyboardOptions,
+                            leadingIcon = null,
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                            launchSpeechToText()
+                                        } else {
+                                            recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("notes_voice_input_button")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Mic,
+                                        contentDescription = "Voice Input",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = notesFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("farmer_notes_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
+                        )
+                    }
 
                     // Collapsible Message Preview Section (Collapsed by default)
                     val messageCardShape = RoundedCornerShape(16.dp)
@@ -3422,6 +3436,7 @@ fun FarmerFormScreen(
         }
     }
             }
+            }
 
     Column(
         modifier = Modifier
@@ -3439,7 +3454,7 @@ fun FarmerFormScreen(
                 newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                 recordsLabel = "Records ($cropRecordsCount)",
                 accentColor = formAccent,
-                backdrop = backdrop,
+                backdrop = newEntryPageBackdrop,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -3455,7 +3470,7 @@ fun FarmerFormScreen(
                     onSelectSubTab = { viewModel.selectPruningSubTab(it) },
                     accentColor = formAccent,
                     hazeState = hazeState,
-                    backdrop = backdrop,
+                    backdrop = newEntryPageBackdrop,
                     modifier = Modifier.fillMaxWidth()
                 )
             } else if (selectedService.equals("Rootstocks", ignoreCase = true)) {
@@ -3467,7 +3482,7 @@ fun FarmerFormScreen(
                     },
                     accentColor = formAccent,
                     hazeState = hazeState,
-                    backdrop = backdrop,
+                    backdrop = newEntryPageBackdrop,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

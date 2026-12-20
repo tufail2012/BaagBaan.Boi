@@ -626,13 +626,18 @@ fun Modifier.glassCardBackground(
         val matteBg = if (isFocused) {
             matteStudioInputFocusedFillColor(accentColor = accentColor, isDark = matteDark, isAmoled = matteAmoled)
         } else {
-            matteStudioInputFillColor(isDark = matteDark, isAmoled = matteAmoled)
+            matteStudioInputFillColor(isDark = matteDark, isAmoled = matteAmoled, accentColor = accentColor)
         }
-        val matteBorder = if (isFocused) accentColor else matteStudioCardBorderColor(isDark = matteDark, isAmoled = matteAmoled)
+        val matteBorder = matteStudioInputBorderColor(
+            isDark = matteDark,
+            isAmoled = matteAmoled,
+            isFocused = isFocused,
+            accentColor = accentColor
+        )
         return this
             .clip(matteShape)
             .background(matteBg, matteShape)
-            .border(if (isFocused) 1.5.dp else 0.75.dp, matteBorder, matteShape)
+            .border(if (isFocused) 2.dp else 1.1.dp, matteBorder, matteShape)
     }
     if (com.example.ui.theme.MaterialLookPreference.enabled) {
         val m3Shape = if (cornerRadius != null && shape == null) RoundedCornerShape(maxOf(cornerRadius, 24.dp)) else effectiveShape

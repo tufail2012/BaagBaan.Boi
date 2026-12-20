@@ -1,11 +1,18 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +21,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,7 +42,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,15 +52,22 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -58,9 +75,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.IconPresetSettings
+import com.example.ui.theme.LocalAppPalette
 import com.kyant.backdrop.Backdrop
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.abs
 
 private val EmeraldReady = Color(0xFF10B981)
 private val AmberIncomplete = Color(0xFFF59E0B)
@@ -68,21 +89,42 @@ private val CoralBalance = Color(0xFFF97316)
 
 /**
  * Marks a subtree (the 6 New Entry forms) as rendering in 100% solid Matte Studio mode:
- * zero custom wallpaper bleed-through, zero Liquid Glass, zero backdrop blur, lightweight vector icons.
+ * zero custom wallpaper bleed-through, zero Liquid Glass, zero backdrop blur.
  */
 val LocalMatteStudioForm = staticCompositionLocalOf { false }
+
+/**
+ * Connects [StudioIconInputRow] with its child input field's [matteStudioInputSurface]
+ * so focus changes and taps on read-only pickers/dropdowns/dates animate the external
+ * bouncy icon badge with zero repetitive boolean boilerplate.
+ */
+class StudioFieldInteractionController {
+    var isFocused by mutableStateOf(false)
+    var tapBounceToken by mutableIntStateOf(0)
+
+    fun notifyTap() {
+        tapBounceToken++
+    }
+}
+
+val LocalStudioFieldController = staticCompositionLocalOf<StudioFieldInteractionController?> { null }
 
 val MATTE_CARD_SHAPE = RoundedCornerShape(20.dp)
 val MATTE_FIELD_SHAPE = RoundedCornerShape(14.dp)
 
 // ============================================================
-// MATTE STUDIO COLOR TOKENS
+// PALETTE-HARMONIZED STUDIO COLOR TOKENS
 // ============================================================
 
-fun matteStudioCanvasColor(isDark: Boolean, isAmoled: Boolean): Color = when {
-    isAmoled -> Color(0xFF000000)
-    isDark -> Color(0xFF0F1116)
-    else -> Color(0xFFF4F6F9)
+@Composable
+fun matteStudioCanvasColor(isDark: Boolean, isAmoled: Boolean): Color {
+    val activePalette = LocalAppPalette.current
+    val primaryAccent = activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    return when {
+        isAmoled -> Color.Black
+        isDark -> if (activePalette.isTwoColor) Color(0xFF0F1116) else lerp(Color(0xFF0F1116), primaryAccent, 0.06f)
+        else -> if (activePalette.isTwoColor) Color(0xFFF6F7FA) else lerp(Color(0xFFF6F7FA), primaryAccent, 0.045f)
+    }
 }
 
 fun matteStudioCardColor(isDark: Boolean, isAmoled: Boolean): Color = when {
@@ -91,22 +133,92 @@ fun matteStudioCardColor(isDark: Boolean, isAmoled: Boolean): Color = when {
     else -> Color(0xFFFFFFFF)
 }
 
-fun matteStudioCardBorderColor(isDark: Boolean, isAmoled: Boolean): Color = when {
-    isAmoled -> Color(0xFF222228)
-    isDark -> Color(0xFF262B36)
-    else -> Color(0xFFE2E8F0)
+@Composable
+fun matteStudioCardBorderColor(
+    isDark: Boolean,
+    isAmoled: Boolean,
+    accentColor: Color = Color.Unspecified
+): Color {
+    val activePalette = LocalAppPalette.current
+    val primaryAccent = if (accentColor != Color.Unspecified) {
+        accentColor
+    } else {
+        activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    }
+    return if (activePalette.isTwoColor) {
+        when {
+            isAmoled -> Color(0xFF27272A)
+            isDark -> Color(0xFF2E2E34)
+            else -> Color(0xFFD4D4D8)
+        }
+    } else {
+        primaryAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.16f)
+    }
 }
 
-fun matteStudioInputFillColor(isDark: Boolean, isAmoled: Boolean): Color = when {
-    isAmoled -> Color(0xFF1A1A1F)
-    isDark -> Color(0xFF20242E)
-    else -> Color(0xFFF1F4F8)
+@Composable
+fun matteStudioInputFillColor(
+    isDark: Boolean,
+    isAmoled: Boolean,
+    accentColor: Color = Color.Unspecified
+): Color {
+    val activePalette = LocalAppPalette.current
+    val primaryAccent = if (accentColor != Color.Unspecified) {
+        accentColor
+    } else {
+        activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    }
+    return when {
+        isAmoled -> Color(0xFF16161B)
+        isDark -> if (activePalette.isTwoColor) Color(0xFF1E1E22) else lerp(Color(0xFF1E222B), primaryAccent, 0.10f)
+        else -> if (activePalette.isTwoColor) Color(0xFFF4F4F5) else lerp(Color.White, primaryAccent, 0.055f)
+    }
 }
 
-fun matteStudioInputFocusedFillColor(accentColor: Color, isDark: Boolean, isAmoled: Boolean): Color = when {
-    isAmoled -> lerp(Color(0xFF1A1A1F), accentColor, 0.10f)
-    isDark -> lerp(Color(0xFF20242E), accentColor, 0.10f)
-    else -> lerp(Color.White, accentColor, 0.06f)
+@Composable
+fun matteStudioInputFocusedFillColor(accentColor: Color, isDark: Boolean, isAmoled: Boolean): Color {
+    val activePalette = LocalAppPalette.current
+    val primaryAccent = if (accentColor != Color.Unspecified) {
+        accentColor
+    } else {
+        activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    }
+    return when {
+        isAmoled -> lerp(Color(0xFF1B1B21), primaryAccent, 0.14f)
+        isDark -> if (activePalette.isTwoColor) Color(0xFF25252A) else lerp(Color(0xFF232834), primaryAccent, 0.15f)
+        else -> Color.White
+    }
+}
+
+@Composable
+fun matteStudioInputBorderColor(
+    isDark: Boolean,
+    isAmoled: Boolean,
+    isFocused: Boolean,
+    accentColor: Color = Color.Unspecified
+): Color {
+    val activePalette = LocalAppPalette.current
+    val primaryAccent = if (accentColor != Color.Unspecified) {
+        accentColor
+    } else {
+        activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    }
+    if (isFocused) return primaryAccent
+    return if (activePalette.isTwoColor) {
+        when {
+            isAmoled -> Color(0xFF3F3F46)
+            isDark -> Color(0xFF3F3F46)
+            else -> Color(0xFFA1A1AA)
+        }
+    } else {
+        primaryAccent.copy(
+            alpha = when {
+                isAmoled -> 0.30f
+                isDark -> 0.28f
+                else -> 0.22f
+            }
+        )
+    }
 }
 
 fun matteStudioPrimaryText(isDark: Boolean): Color =
@@ -116,8 +228,204 @@ fun matteStudioSecondaryText(isDark: Boolean): Color =
     if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
 /**
- * 100% solid Matte Studio card surface (no Liquid Glass, no backdrop blur, no haze).
- * Applies regardless of the global Liquid Glass / Material 3 Soft Blur / Pure Flat setting.
+ * Resolves the vibrant external squircle badge color for a New Entry input field.
+ * Uses [iconTileColor] when IconPresetSettings is enabled, otherwise draws from the
+ * active curated palette's primary / secondary / tertiary tones (and high-contrast
+ * ink/graphite for Monochrome and Black & White).
+ */
+@Composable
+fun resolveStudioBadgeColor(
+    icon: ImageVector,
+    explicitColor: Color = Color.Unspecified,
+    isDark: Boolean,
+    isAmoled: Boolean
+): Color {
+    val activePalette = LocalAppPalette.current
+    val primaryAccent = activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    val secondaryAccent = activePalette.getSecondary(isDark = isDark, isAmoled = isAmoled)
+    val tertiaryAccent = activePalette.getTertiary(isDark = isDark, isAmoled = isAmoled)
+
+    if (activePalette.isTwoColor) {
+        return if (IconPresetSettings.enabled) {
+            if (explicitColor != Color.Unspecified && explicitColor != primaryAccent) {
+                explicitColor
+            } else {
+                iconTileColor(icon, primaryAccent, isDark)
+            }
+        } else {
+            if (isDark || isAmoled) Color(0xFF52525B) else Color(0xFF18181B)
+        }
+    }
+
+    if (IconPresetSettings.enabled) {
+        return if (explicitColor != Color.Unspecified && explicitColor != primaryAccent) {
+            explicitColor
+        } else {
+            iconTileColor(icon, primaryAccent, isDark)
+        }
+    }
+
+    val safeSecondary = if (!isDark && secondaryAccent.luminance() > 0.80f) primaryAccent else secondaryAccent
+    val safeTertiary = if (!isDark && tertiaryAccent.luminance() > 0.80f) primaryAccent else tertiaryAccent
+    return when (abs(icon.name.hashCode()) % 3) {
+        0 -> primaryAccent
+        1 -> safeSecondary
+        else -> safeTertiary
+    }
+}
+
+/**
+ * External vibrant glossy squircle icon badge placed OUTSIDE the input box with a joyful
+ * spring bounce + subtle rotation wiggle + glowing focus ring + colored shadow.
+ */
+@Composable
+fun StudioIconInputRow(
+    icon: ImageVector,
+    iconColor: Color = Color.Unspecified,
+    isFocused: Boolean = false,
+    isCompact: Boolean = false,
+    isDark: Boolean = isAppInDarkMode(),
+    isAmoled: Boolean = isAppInAmoledMode(),
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val controller = remember { StudioFieldInteractionController() }
+    val haptic = LocalHapticFeedback.current
+    val effectiveFocused = isFocused || controller.isFocused
+    val badgeColor = resolveStudioBadgeColor(
+        icon = icon,
+        explicitColor = iconColor,
+        isDark = isDark,
+        isAmoled = isAmoled
+    )
+    val badgeSize = if (isCompact) 38.dp else 46.dp
+    val iconSize = if (isCompact) 21.dp else 24.dp
+    val badgeShape = RoundedCornerShape(if (isCompact) 12.dp else 15.dp)
+    val spacing = if (isCompact) 8.dp else 11.dp
+
+    val iconTint = if (badgeColor.luminance() > 0.58f) Color(0xFF0F172A) else Color.White
+    val topColor = lerp(badgeColor, Color.White, 0.16f)
+    val bottomColor = lerp(badgeColor, Color.Black, 0.18f)
+
+    val scaleAnim = remember { Animatable(1f) }
+    val rotationAnim = remember { Animatable(0f) }
+    var lastTapToken by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(effectiveFocused, controller.tapBounceToken) {
+        val isTapBounce = controller.tapBounceToken != lastTapToken
+        lastTapToken = controller.tapBounceToken
+
+        if (effectiveFocused || isTapBounce) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            val settleScale = if (effectiveFocused) 1.08f else 1f
+            launch {
+                scaleAnim.snapTo(1.22f)
+                scaleAnim.animateTo(
+                    targetValue = settleScale,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                )
+            }
+            launch {
+                rotationAnim.snapTo(0f)
+                rotationAnim.animateTo(-10f, animationSpec = tween(durationMillis = 65))
+                rotationAnim.animateTo(7f, animationSpec = tween(durationMillis = 80))
+                rotationAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                )
+            }
+        } else {
+            scaleAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            rotationAnim.animateTo(0f, animationSpec = tween(durationMillis = 120))
+        }
+    }
+
+    val ringBorderColor by animateColorAsState(
+        targetValue = if (effectiveFocused) badgeColor.copy(alpha = 0.75f) else Color.White.copy(alpha = if (isDark) 0.18f else 0.35f),
+        animationSpec = tween(durationMillis = 160),
+        label = "StudioBadgeRing"
+    )
+    val shadowElev by animateDpAsState(
+        targetValue = if (effectiveFocused) 10.dp else 4.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "StudioBadgeShadow"
+    )
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(badgeSize)
+                .graphicsLayer {
+                    scaleX = scaleAnim.value
+                    scaleY = scaleAnim.value
+                    rotationZ = rotationAnim.value
+                }
+                .shadow(
+                    elevation = shadowElev,
+                    shape = badgeShape,
+                    clip = false,
+                    spotColor = badgeColor.copy(alpha = 0.45f),
+                    ambientColor = badgeColor.copy(alpha = 0.25f)
+                )
+                .clip(badgeShape)
+                .background(Brush.verticalGradient(listOf(topColor, bottomColor)), badgeShape)
+                .border(
+                    width = if (effectiveFocused) 1.75.dp else 0.75.dp,
+                    color = ringBorderColor,
+                    shape = badgeShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            // Subtle top inner glossy sheen
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.46f)
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.32f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+
+        Box(modifier = Modifier.weight(1f)) {
+            CompositionLocalProvider(LocalStudioFieldController provides controller) {
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * 100% solid elevated Studio card surface (no Liquid Glass, no backdrop blur, no haze).
+ * Subtle palette-tinted hairline border harmonizes with the active curated palette.
  */
 @Composable
 fun Modifier.modernFormCardSurface(
@@ -128,17 +436,19 @@ fun Modifier.modernFormCardSurface(
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): Modifier {
     val bg = matteStudioCardColor(isDark = isDark, isAmoled = isAmoled)
-    val borderColor = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled)
+    val borderColor = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled, accentColor = accentColor)
     return this
         .clip(shape)
         .background(bg, shape)
-        .border(0.75.dp, borderColor, shape)
+        .border(0.9.dp, borderColor, shape)
 }
 
 /**
- * Clean solid tonal input modifier for Matte Studio forms:
- * - Unfocused: #F1F4F8 (Light), #20242E (Dark), #1A1A1F (AMOLED) + 0.75.dp hairline border
- * - Focused: subtle accent tint over white/slate + crisp 1.5.dp accentColor focus ring
+ * Lively palette-tinted solid input box modifier for Studio forms:
+ * - Unfocused: fresh palette-tinted surface + 1.1.dp accent border (zero flat dull grey)
+ * - Focused: crisp bright fill + 2.dp accentColor ring + notifies [LocalStudioFieldController]
+ *   so the external bouncy icon badge springs and wiggles smoothly.
+ * Also notifies on tap release so read-only picker / dropdown / date fields bounce joyfully!
  */
 @Composable
 fun Modifier.matteStudioInputSurface(
@@ -147,27 +457,61 @@ fun Modifier.matteStudioInputSurface(
     isAmoled: Boolean = isAppInAmoledMode(),
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): Modifier {
+    val activePalette = LocalAppPalette.current
+    val resolvedAccent = if (accentColor != Color.Unspecified) {
+        accentColor
+    } else {
+        activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    }
+    val controller = LocalStudioFieldController.current
     var isFocused by remember { mutableStateOf(false) }
+
     val fillColor by animateColorAsState(
         targetValue = if (isFocused) {
-            matteStudioInputFocusedFillColor(accentColor = accentColor, isDark = isDark, isAmoled = isAmoled)
+            matteStudioInputFocusedFillColor(accentColor = resolvedAccent, isDark = isDark, isAmoled = isAmoled)
         } else {
-            matteStudioInputFillColor(isDark = isDark, isAmoled = isAmoled)
+            matteStudioInputFillColor(isDark = isDark, isAmoled = isAmoled, accentColor = resolvedAccent)
         },
-        animationSpec = tween(durationMillis = 150),
-        label = "MatteFieldFill"
+        animationSpec = tween(durationMillis = 160),
+        label = "StudioFieldFill"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) accentColor else matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled),
-        animationSpec = tween(durationMillis = 150),
-        label = "MatteFieldBorder"
+        targetValue = matteStudioInputBorderColor(
+            isDark = isDark,
+            isAmoled = isAmoled,
+            isFocused = isFocused,
+            accentColor = resolvedAccent
+        ),
+        animationSpec = tween(durationMillis = 160),
+        label = "StudioFieldBorder"
     )
+    val borderWidth by animateDpAsState(
+        targetValue = if (isFocused) 2.dp else 1.1.dp,
+        animationSpec = tween(durationMillis = 160),
+        label = "StudioFieldBorderWidth"
+    )
+
     return this
-        .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
+        .pointerInput(controller) {
+            if (controller != null) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    val up = waitForUpOrCancellation()
+                    if (up != null) {
+                        controller.notifyTap()
+                    }
+                }
+            }
+        }
+        .onFocusChanged { state ->
+            val active = state.isFocused || state.hasFocus
+            isFocused = active
+            controller?.isFocused = active
+        }
         .clip(shape)
         .background(fillColor, shape)
         .border(
-            width = if (isFocused) 1.5.dp else 0.75.dp,
+            width = borderWidth,
             color = borderColor,
             shape = shape
         )
@@ -190,8 +534,7 @@ enum class SectionBadgeState {
 }
 
 /**
- * Compact Top Studio Entry Header replacing the old bulky glass LiveBookingPassCard.
- * Single solid card with a crisp 3.dp left vertical accent bar in the active palette color,
+ * Compact Top Studio Entry Header with a crisp 3.dp vertical palette accent bar,
  * inline serial input + tonal save/refresh buttons, completion pill, and live total badge.
  */
 @Composable
@@ -217,6 +560,8 @@ fun LiveBookingPassCard(
     placeholderText: String = "Type serial (e.g. LP-1001)",
     modifier: Modifier = Modifier
 ) {
+    val activePalette = LocalAppPalette.current
+    val primaryAccent = activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
     val cardShape = MATTE_CARD_SHAPE
     val safeTotal = totalSections.coerceAtLeast(1)
     val rawProgress = (completedSections.toFloat() / safeTotal.toFloat()).coerceIn(0f, 1f)
@@ -227,15 +572,16 @@ fun LiveBookingPassCard(
     )
     val isAllReady = completedSections >= safeTotal
     val progressColor by animateColorAsState(
-        targetValue = if (isAllReady) EmeraldReady else accentColor,
+        targetValue = if (isAllReady) EmeraldReady else primaryAccent,
         animationSpec = tween(durationMillis = 240),
         label = "StudioHeaderProgressColor"
     )
 
     val primaryText = matteStudioPrimaryText(isDark)
     val secondaryText = matteStudioSecondaryText(isDark)
-    val inputFill = matteStudioInputFillColor(isDark = isDark, isAmoled = isAmoled)
-    val cardBorder = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled)
+    val inputFill = matteStudioInputFillColor(isDark = isDark, isAmoled = isAmoled, accentColor = primaryAccent)
+    val inputBorder = matteStudioInputBorderColor(isDark = isDark, isAmoled = isAmoled, isFocused = false, accentColor = primaryAccent)
+    val cardBorder = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled, accentColor = primaryAccent)
     val inrFormat = remember { NumberFormat.getNumberInstance(Locale("en", "IN")) }
 
     val badgeFg = when {
@@ -244,7 +590,7 @@ fun LiveBookingPassCard(
         else -> primaryText
     }
     val totalFg = if (totalAmount > 0.0) {
-        if (isDark) lerp(accentColor, Color.White, 0.22f) else accentColor
+        if (isDark) lerp(primaryAccent, Color.White, 0.22f) else primaryAccent
     } else {
         secondaryText
     }
@@ -257,7 +603,7 @@ fun LiveBookingPassCard(
                 shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
-                accentColor = accentColor
+                accentColor = primaryAccent
             )
     ) {
         // Crisp 3.dp vertical accent stripe in the active curated palette color
@@ -265,7 +611,7 @@ fun LiveBookingPassCard(
             modifier = Modifier
                 .width(3.dp)
                 .fillMaxHeight()
-                .background(accentColor)
+                .background(primaryAccent)
         )
 
         Column(
@@ -288,8 +634,8 @@ fun LiveBookingPassCard(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(percent = 50))
-                            .background(inputFill)
-                            .border(0.75.dp, cardBorder, RoundedCornerShape(percent = 50))
+                            .background(primaryAccent.copy(alpha = if (isDark) 0.16f else 0.10f))
+                            .border(0.75.dp, primaryAccent.copy(alpha = if (isDark) 0.35f else 0.24f), RoundedCornerShape(percent = 50))
                             .padding(horizontal = 9.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -297,7 +643,7 @@ fun LiveBookingPassCard(
                         Icon(
                             imageVector = serviceIcon,
                             contentDescription = null,
-                            tint = accentColor,
+                            tint = primaryAccent,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
@@ -396,7 +742,7 @@ fun LiveBookingPassCard(
                         .weight(1f)
                         .clip(MATTE_FIELD_SHAPE)
                         .background(inputFill)
-                        .border(0.75.dp, cardBorder, MATTE_FIELD_SHAPE)
+                        .border(1.dp, inputBorder, MATTE_FIELD_SHAPE)
                         .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -409,7 +755,7 @@ fun LiveBookingPassCard(
                                 Icon(
                                     imageVector = Icons.Default.Lock,
                                     contentDescription = "Locked",
-                                    tint = secondaryText,
+                                    tint = primaryAccent,
                                     modifier = Modifier.size(10.dp)
                                 )
                             }
@@ -434,7 +780,7 @@ fun LiveBookingPassCard(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFeatureSettings = "tnum"
                             ),
-                            cursorBrush = SolidColor(accentColor),
+                            cursorBrush = SolidColor(primaryAccent),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -466,13 +812,13 @@ fun LiveBookingPassCard(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(accentColor.copy(alpha = if (isDark) 0.18f else 0.12f)),
+                                    .background(primaryAccent.copy(alpha = if (isDark) 0.22f else 0.14f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Save,
                                     contentDescription = "Save Serial Number",
-                                    tint = accentColor,
+                                    tint = primaryAccent,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -487,16 +833,14 @@ fun LiveBookingPassCard(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    matteStudioCardColor(isDark = isDark, isAmoled = isAmoled)
-                                )
-                                .border(0.75.dp, cardBorder, CircleShape),
+                                .background(primaryAccent.copy(alpha = if (isDark) 0.14f else 0.08f))
+                                .border(0.75.dp, primaryAccent.copy(alpha = 0.28f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = "New Serial",
-                                tint = secondaryText,
+                                tint = primaryAccent,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -508,12 +852,12 @@ fun LiveBookingPassCard(
                     modifier = Modifier
                         .clip(MATTE_FIELD_SHAPE)
                         .background(
-                            if (totalAmount > 0.0) accentColor.copy(alpha = if (isDark) 0.12f else 0.08f)
+                            if (totalAmount > 0.0) primaryAccent.copy(alpha = if (isDark) 0.15f else 0.10f)
                             else inputFill
                         )
                         .border(
-                            width = 0.75.dp,
-                            color = if (totalAmount > 0.0) accentColor.copy(alpha = 0.32f) else cardBorder,
+                            width = 1.dp,
+                            color = if (totalAmount > 0.0) primaryAccent.copy(alpha = 0.36f) else inputBorder,
                             shape = MATTE_FIELD_SHAPE
                         )
                         .padding(horizontal = 11.dp, vertical = 9.dp),
@@ -543,8 +887,8 @@ fun LiveBookingPassCard(
 }
 
 /**
- * Outlined Studio Section Group: minimal external header slightly above a clean solid card.
- * Forces all child inputs into Matte Studio mode (zero glass, zero blur, lightweight vector icons).
+ * Outlined Studio Section Group: minimal external header slightly above a crisp solid card
+ * with a subtle palette-tinted hairline border. Forces all child inputs into Matte Studio mode.
  */
 @Composable
 fun ModernFormSectionCard(
@@ -560,6 +904,8 @@ fun ModernFormSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val activePalette = LocalAppPalette.current
+    val primaryAccent = activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
     val secondaryText = matteStudioSecondaryText(isDark)
 
     val statusText = when (badgeState) {
@@ -570,16 +916,16 @@ fun ModernFormSectionCard(
     val statusColor = when (badgeState) {
         SectionBadgeState.COMPLETE -> if (isDark) Color(0xFF34D399) else Color(0xFF047857)
         SectionBadgeState.REQUIRED -> if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
-        SectionBadgeState.OPTIONAL -> if (isDark) Color(0xFF64748B) else Color(0xFF64748B)
+        SectionBadgeState.OPTIONAL -> Color(0xFF64748B)
     }
 
-    val innerSpec = remember(isDark, isAmoled, accentColor) {
+    val innerSpec = remember(isDark, isAmoled, primaryAccent) {
         FieldGlassSpec(
             backdrop = null,
             hazeState = null,
             isDark = isDark,
             flat = true,
-            accent = accentColor,
+            accent = primaryAccent,
             isAmoled = isAmoled,
             matteStudio = true
         )
@@ -605,7 +951,7 @@ fun ModernFormSectionCard(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(accentColor)
+                        .background(primaryAccent)
                 )
                 Text(
                     text = title.uppercase(),
@@ -631,7 +977,7 @@ fun ModernFormSectionCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Clean solid Matte Studio card housing this section's fields
+        // Crisp elevated solid card housing this section's fields
         CompositionLocalProvider(
             LocalMatteStudioForm provides true,
             LocalFieldGlassSpec provides innerSpec
@@ -643,7 +989,7 @@ fun ModernFormSectionCard(
                         shape = MATTE_CARD_SHAPE,
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        accentColor = accentColor
+                        accentColor = primaryAccent
                     )
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -654,7 +1000,7 @@ fun ModernFormSectionCard(
 }
 
 /**
- * Compact solid read-only calculated readout pod matching the Matte Studio input style.
+ * Compact solid read-only calculated readout pod matching the Studio input style.
  */
 @Composable
 fun ModernReadonlyBalancePod(
@@ -681,15 +1027,15 @@ fun ModernReadonlyBalancePod(
             .clip(MATTE_FIELD_SHAPE)
             .background(
                 lerp(
-                    matteStudioInputFillColor(isDark = isDark, isAmoled = isAmoled),
+                    matteStudioInputFillColor(isDark = isDark, isAmoled = isAmoled, accentColor = podTint),
                     podTint,
-                    if (isDark) 0.12f else 0.07f
+                    if (isDark) 0.12f else 0.08f
                 ),
                 MATTE_FIELD_SHAPE
             )
             .border(
-                width = 0.75.dp,
-                color = podTint.copy(alpha = if (isDark) 0.35f else 0.28f),
+                width = 1.1.dp,
+                color = podTint.copy(alpha = if (isDark) 0.38f else 0.30f),
                 shape = MATTE_FIELD_SHAPE
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),

@@ -244,16 +244,20 @@ fun MyApplicationTheme(
  * or active custom wallpapers (which may be dark/dimmed behind the transparent status bar).
  */
 @Composable
-fun EnsureLegibleStatusBarIcons(isDark: Boolean, isAmoled: Boolean = false) {
+fun EnsureLegibleStatusBarIcons(
+    isDark: Boolean,
+    isAmoled: Boolean = false,
+    forceSolidLightCanvas: Boolean = false
+) {
     val view = LocalView.current
     val context = LocalContext.current
     val darkTheme = isDark || isAmoled
-    val hasCustomWallpaper = CustomBackgroundPreference.enabled && if (darkTheme) {
+    val hasCustomWallpaper = !forceSolidLightCanvas && CustomBackgroundPreference.enabled && if (darkTheme) {
         CustomBackgroundPreference.hasDark(context)
     } else {
         CustomBackgroundPreference.hasLight(context)
     }
-    val useLightIcons = darkTheme || hasCustomWallpaper
+    val useLightIcons = !forceSolidLightCanvas && (darkTheme || hasCustomWallpaper)
 
     DisposableEffect(view, useLightIcons) {
         val window = (view.context as? Activity)?.window
