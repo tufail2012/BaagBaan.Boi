@@ -3,57 +3,39 @@ package com.example.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -64,19 +46,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -145,15 +124,6 @@ fun modernInputInnerFill(isDark: Boolean, isAmoled: Boolean): Color = when {
     isDark -> Color.White.copy(alpha = 0.06f)
     else -> Color(0xFF0F172A).copy(alpha = 0.04f)
 }
-
-/**
- * Data item representing one quick-jump step in [FormSectionJumpRail].
- */
-data class FormSectionStep(
-    val label: String,
-    val isComplete: Boolean,
-    val itemIndex: Int
-)
 
 /**
  * Completion status badge style for [ModernFormSectionCard].
@@ -578,87 +548,6 @@ private fun PassSummaryChip(
 }
 
 /**
- * Horizontal quick-jump stepper rail allowing one-tap scrolling to any New Entry section.
- */
-@Composable
-fun FormSectionJumpRail(
-    steps: List<FormSectionStep>,
-    listState: LazyListState,
-    accentColor: Color,
-    isDark: Boolean,
-    isAmoled: Boolean,
-    backdrop: Backdrop?,
-    modifier: Modifier = Modifier
-) {
-    val coroutineScope = rememberCoroutineScope()
-    val pillShape = RoundedCornerShape(percent = 50)
-    val primaryText = if (isDark) Color.White else Color(0xFF0F172A)
-
-    LazyRow(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("form_section_jump_rail"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(vertical = 2.dp)
-    ) {
-        itemsIndexed(steps, key = { idx, step -> "${idx}_${step.label}" }) { index, step ->
-            val chipTint = if (step.isComplete) EmeraldReady else accentColor
-            Row(
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .modernFormCardSurface(
-                        shape = pillShape,
-                        backdrop = backdrop,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        accentColor = chipTint
-                    )
-                    .clickable {
-                        coroutineScope.launch {
-                            listState.animateScrollToItem(step.itemIndex.coerceAtLeast(0))
-                        }
-                    }
-                    .padding(horizontal = 11.dp, vertical = 8.dp)
-                    .testTag("jump_step_${step.label.lowercase().replace(' ', '_')}"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (step.isComplete) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Complete",
-                        tint = if (isDark) Color(0xFF34D399) else EmeraldReady,
-                        modifier = Modifier.size(16.dp)
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(17.dp)
-                            .clip(CircleShape)
-                            .background(accentColor.copy(alpha = if (isDark) 0.28f else 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "${index + 1}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isDark) Color.White else accentColor
-                        )
-                    }
-                }
-                Text(
-                    text = step.label,
-                    fontSize = 12.sp,
-                    fontWeight = if (step.isComplete) FontWeight.Bold else FontWeight.SemiBold,
-                    color = primaryText,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-/**
  * Modern inset section card replacing ClaySectionCard inside New Entry forms.
  */
 @Composable
@@ -844,164 +733,5 @@ fun ModernReadonlyBalancePod(
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
         )
-    }
-}
-
-/**
- * Floating bottom summary + primary save CTA pill dock, IME-aware so it clears
- * both the floating bottom navigation bar and the soft keyboard.
- */
-@Composable
-fun FloatingSaveSummaryDock(
-    totalAmount: Double,
-    remainingBalance: Double,
-    isEditing: Boolean,
-    isSaving: Boolean = false,
-    accentColor: Color,
-    isDark: Boolean,
-    isAmoled: Boolean,
-    backdrop: Backdrop?,
-    hasBottomNavOverlay: Boolean = true,
-    onSaveClick: () -> Unit,
-    saveTestTag: String = "floating_save_entry_button",
-    modifier: Modifier = Modifier
-) {
-    val dockShape = RoundedCornerShape(24.dp)
-    val inrFormat = remember { NumberFormat.getNumberInstance(Locale("en", "IN")) }
-    val primaryText = if (isDark) Color.White else Color(0xFF0F172A)
-    val secondaryText = if (isDark) Color(0xFFB4BED0) else Color(0xFF64748B)
-
-    val density = LocalDensity.current
-    val imeBottomPx = WindowInsets.ime.getBottom(density)
-    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
-    val isImeVisible = imeBottomPx > navBottomPx
-    val bottomPadding: Dp = when {
-        isImeVisible -> with(density) { imeBottomPx.toDp() } + 8.dp
-        hasBottomNavOverlay -> with(density) { maxOf(navBottomPx, with(density) { 15.dp.roundToPx() }).toDp() } + 78.dp
-        else -> with(density) { navBottomPx.toDp() } + 12.dp
-    }
-
-    val statusText: String
-    val statusColor: Color
-    when {
-        remainingBalance > 0.0 -> {
-            statusText = "Balance ₹${inrFormat.format(remainingBalance.toLong())}"
-            statusColor = if (isDark) Color(0xFFFDBA74) else Color(0xFFC2410C)
-        }
-        totalAmount > 0.0 -> {
-            statusText = "Fully Paid ✓"
-            statusColor = if (isDark) Color(0xFF6EE7B7) else Color(0xFF047857)
-        }
-        else -> {
-            statusText = "Fill required details"
-            statusColor = secondaryText
-        }
-    }
-
-    val ctaStart = accentColor
-    val ctaEnd = lerp(accentColor, Color(0xFF0F172A), if (isDark) 0.10f else 0.18f)
-    val ctaInteraction = remember { MutableInteractionSource() }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = bottomPadding)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(
-                    elevation = if (isDark) 10.dp else 8.dp,
-                    shape = dockShape,
-                    clip = false
-                )
-                .modernFormCardSurface(
-                    shape = dockShape,
-                    backdrop = backdrop,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    accentColor = accentColor
-                )
-                .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Total ₹${inrFormat.format(totalAmount.toLong())}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = primaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
-                )
-                Text(
-                    text = statusText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = statusColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            val ctaShape = RoundedCornerShape(percent = 50)
-            Box(
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .clip(ctaShape)
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            colors = if (isSaving) {
-                                listOf(ctaStart.copy(alpha = 0.65f), ctaEnd.copy(alpha = 0.65f))
-                            } else {
-                                listOf(ctaStart, ctaEnd)
-                            }
-                        ),
-                        shape = ctaShape
-                    )
-                    .pressScale(ctaInteraction)
-                    .clickable(
-                        enabled = !isSaving,
-                        interactionSource = ctaInteraction,
-                        indication = null,
-                        onClick = onSaveClick
-                    )
-                    .padding(horizontal = 18.dp)
-                    .testTag(saveTestTag),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Text(
-                        text = if (isEditing) "Update" else "Save Entry",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
     }
 }

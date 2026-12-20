@@ -1390,71 +1390,131 @@ fun Modifier.fieldLiquidGlass(
     backdrop: Backdrop?,
     hazeState: HazeState?,
     isDark: Boolean,
-    accentColor: Color
+    accentColor: Color,
+    isAmoled: Boolean = isAppInAmoledMode()
 ): Modifier {
     var isFocused by remember { mutableStateOf(false) }
+    val isLiquidGlassMode = isGlassSupported() &&
+        com.example.ui.theme.LiquidGlassPreference.enabled &&
+        !com.example.ui.theme.MaterialLookPreference.enabled
+    val isMaterialBlurMode =
+        com.example.ui.theme.MaterialLookPreference.enabled &&
+            !com.example.ui.theme.LiquidGlassPreference.enabled
+    val isPureFlatMode =
+        !com.example.ui.theme.LiquidGlassPreference.enabled &&
+            !com.example.ui.theme.MaterialLookPreference.enabled
     val fieldTint = if (isDark) Color(0xFF1E2129) else Color(0xFFFFFFFF)
-    val fallbackFillAlpha = if (isDark) 0.40f else 0.60f
-    val supportedFillAlpha = if (isDark) 0.18f else 0.28f
+    val fallbackFillAlpha = if (isDark) 0.56f else 0.72f
+
+    if (isPureFlatMode) {
+        return this.fieldFlat(
+            shape = shape,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            accent = accentColor
+        )
+    }
+
+    val focusBorderBrush = if (isFocused) {
+        Brush.linearGradient(
+            colors = listOf(
+                accentColor.copy(alpha = if (!isDark) 0.85f else 0.78f),
+                accentColor.copy(alpha = if (!isDark) 0.52f else 0.44f)
+            ),
+            start = Offset.Zero,
+            end = Offset.Infinite
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                if (isDark) Color.White.copy(alpha = 0.22f) else Color(0xFF0F172A).copy(alpha = 0.12f),
+                if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+            ),
+            start = Offset.Zero,
+            end = Offset.Infinite
+        )
+    }
 
     return this
-        .onFocusChanged { isFocused = it.isFocused }
+        .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
         .clip(shape)
-        .liquidGlassNav(shape = shape, backdrop = backdrop)
         .then(
-            if (backdrop == null || !isGlassSupported()) {
-                if (hazeState != null) {
-                    Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin(fieldTint))
-                } else {
+            when {
+                isLiquidGlassMode && isFocused -> {
+                    Modifier
+                        .liquidGlassNav(shape = shape, backdrop = backdrop)
+                        .then(
+                            if (backdrop == null) {
+                                if (hazeState != null) {
+                                    Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin(fieldTint))
+                                } else {
+                                    Modifier.background(fieldTint.copy(alpha = fallbackFillAlpha), shape)
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
+                }
+                isLiquidGlassMode && !isFocused -> {
+                    if (backdrop != null) {
+                        Modifier.material3SoftBlurSurface(
+                            backdrop = backdrop,
+                            shape = shape,
+                            blurRadius = 18.dp,
+                            darkAlpha = 0.62f,
+                            lightAlpha = 0.74f
+                        )
+                    } else if (hazeState != null) {
+                        Modifier.hazeEffect(state = hazeState, style = HazeMaterials.ultraThin(fieldTint))
+                    } else {
+                        Modifier.background(fieldTint.copy(alpha = fallbackFillAlpha), shape)
+                    }
+                }
+                isMaterialBlurMode -> {
+                    if (backdrop != null) {
+                        Modifier.material3SoftBlurSurface(
+                            backdrop = backdrop,
+                            shape = shape,
+                            blurRadius = 18.dp,
+                            darkAlpha = 0.62f,
+                            lightAlpha = 0.74f
+                        )
+                    } else {
+                        Modifier.background(modernInputInnerFill(isDark = isDark, isAmoled = isAmoled), shape)
+                    }
+                }
+                else -> {
                     Modifier.background(fieldTint.copy(alpha = fallbackFillAlpha), shape)
                 }
-            } else {
-                Modifier
             }
         )
         .border(
-            width = if (isFocused) 1.2.dp else 0.8.dp,
-            brush = if (isFocused) {
-                Brush.linearGradient(
-                    colors = listOf(
-                        accentColor.copy(alpha = if (!isDark) 0.75f else 0.65f),
-                        accentColor.copy(alpha = if (!isDark) 0.45f else 0.35f)
-                    ),
-                    start = Offset.Zero,
-                    end = Offset.Infinite
-                )
-            } else {
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (!isDark) 0.42f else 0.24f),
-                        Color.White.copy(alpha = if (!isDark) 0.18f else 0.08f)
-                    ),
-                    start = Offset.Zero,
-                    end = Offset.Infinite
-                )
-            },
+            width = if (isFocused) 1.5.dp else 0.8.dp,
+            brush = focusBorderBrush,
             shape = shape
         )
         .drawWithContent {
             drawContent()
-            val w = size.width
-            val h = size.height
-            val cornerRadiusPx = shape.topStart.toPx(size, this)
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (isDark) 0.28f else 0.45f),
-                        Color.White.copy(alpha = if (isDark) 0.04f else 0.12f),
-                        Color.Transparent
+            if (isLiquidGlassMode && isFocused) {
+                val w = size.width
+                val h = size.height
+                val cornerRadiusPx = shape.topStart.toPx(size, this)
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isDark) 0.28f else 0.45f),
+                            Color.White.copy(alpha = if (isDark) 0.04f else 0.12f),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = h * 0.5f
                     ),
-                    startY = 0f,
-                    endY = h * 0.5f
-                ),
-                topLeft = Offset(0.8.dp.toPx(), 0.8.dp.toPx()),
-                size = Size(w - 1.6.dp.toPx(), h - 1.6.dp.toPx()),
-                cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
-                style = Stroke(width = 0.8.dp.toPx())
-            )
+                    topLeft = Offset(0.8.dp.toPx(), 0.8.dp.toPx()),
+                    size = Size(w - 1.6.dp.toPx(), h - 1.6.dp.toPx()),
+                    cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+                    style = Stroke(width = 0.8.dp.toPx())
+                )
+            }
         }
 }
 
@@ -1482,7 +1542,11 @@ fun Modifier.fieldGlass(
         spec.accent != Color.Unspecified -> spec.accent
         else -> MaterialTheme.colorScheme.primary
     }
-    if (spec.flat) {
+    val isPureFlat = spec.flat || (
+        !com.example.ui.theme.LiquidGlassPreference.enabled &&
+            !com.example.ui.theme.MaterialLookPreference.enabled
+        )
+    if (isPureFlat) {
         return this.fieldFlat(
             shape = shape,
             isDark = spec.isDark,
@@ -1490,18 +1554,32 @@ fun Modifier.fieldGlass(
             accent = resolvedAccent
         )
     }
-    if (!FIELD_GLASS_ENABLED || !isGlassSupported()) {
+    val isMaterialBlur =
+        com.example.ui.theme.MaterialLookPreference.enabled &&
+            !com.example.ui.theme.LiquidGlassPreference.enabled
+    if (!FIELD_GLASS_ENABLED || isMaterialBlur || !isGlassSupported()) {
         var isFocused by remember { mutableStateOf(false) }
-        val innerFill = modernInputInnerFill(isDark = spec.isDark, isAmoled = spec.isAmoled)
         val idleBorder = if (spec.isDark) {
             Color.White.copy(alpha = 0.14f)
         } else {
             Color(0xFF0F172A).copy(alpha = 0.10f)
         }
         return this
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .clip(shape)
-            .background(innerFill, shape)
+            .then(
+                if (isMaterialBlur && spec.backdrop != null) {
+                    Modifier.material3SoftBlurSurface(
+                        backdrop = spec.backdrop,
+                        shape = shape,
+                        blurRadius = 18.dp,
+                        darkAlpha = 0.62f,
+                        lightAlpha = 0.74f
+                    )
+                } else {
+                    Modifier.background(modernInputInnerFill(isDark = spec.isDark, isAmoled = spec.isAmoled), shape)
+                }
+            )
             .border(
                 width = if (isFocused) 1.5.dp else 1.dp,
                 color = if (isFocused) resolvedAccent else idleBorder,
@@ -1513,7 +1591,8 @@ fun Modifier.fieldGlass(
         backdrop = spec.backdrop,
         hazeState = spec.hazeState,
         isDark = spec.isDark,
-        accentColor = resolvedAccent
+        accentColor = resolvedAccent,
+        isAmoled = spec.isAmoled
     )
 }
 

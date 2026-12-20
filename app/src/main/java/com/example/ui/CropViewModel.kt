@@ -406,8 +406,8 @@ class CropViewModel(
         val lines = if (!initialLines.isNullOrEmpty()) {
             initialLines
         } else {
-            val currentQty = quantity.value.toIntOrNull() ?: 100
-            val currentPrice = landAreaAcres.value.toDoubleOrNull() ?: 250.0
+            val currentQty = quantity.value.toIntOrNull() ?: 0
+            val currentPrice = landAreaAcres.value.toDoubleOrNull() ?: 0.0
             val isImportedRootstocks = serviceType.value.equals("Rootstocks", ignoreCase = true)
             val currentVar = (if (isImportedRootstocks) scionVariety.value else plantVariety.value).ifBlank { "" }
             val currentRs = rootstock.value
@@ -448,8 +448,8 @@ class CropViewModel(
     val feathers = MutableStateFlow("")
     val importCountry = MutableStateFlow("Italy")
     val rootDiameter = MutableStateFlow("9 to 12 mm")
-    val quantity = MutableStateFlow("100")
-    val landAreaAcres = MutableStateFlow("250")
+    val quantity = MutableStateFlow("")
+    val landAreaAcres = MutableStateFlow("")
     val soilType = MutableStateFlow("Clay Loam")
     val healthStage = MutableStateFlow("1 Year")
     val location = MutableStateFlow("")
@@ -462,7 +462,7 @@ class CropViewModel(
     val graftingCharges = MutableStateFlow("")
     val notes = MutableStateFlow("")
 
-    fun addVarietyLine(line: VarietyLine = VarietyLine("", 100, 250.0, "", "")) {
+    fun addVarietyLine(line: VarietyLine = VarietyLine("", 0, 0.0, "", "")) {
         val key = getCurrentTabKey()
         val updated = varietyLines.value + line
         varietyLines.value = updated
@@ -870,8 +870,8 @@ class CropViewModel(
         feathers.value = ""
         importCountry.value = "Italy"
         rootDiameter.value = "9 to 12 mm"
-        quantity.value = "100"
-        landAreaAcres.value = "250"
+        quantity.value = ""
+        landAreaAcres.value = ""
         soilType.value = "Clay Loam"
         healthStage.value = "1 Year"
         location.value = ""

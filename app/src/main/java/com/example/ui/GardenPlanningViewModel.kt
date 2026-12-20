@@ -153,7 +153,7 @@ class GardenPlanningViewModel(
             val currentDensity = plantsPerKanal.value.toIntOrNull() ?: 0
             val currentQty = totalPlants.value.toIntOrNull()
                 ?: ((totalKanalArea.value.toDoubleOrNull() ?: 0.0) * (plantsPerKanal.value.toDoubleOrNull() ?: 0.0)).toInt().let { if (it > 0) it else 0 }
-            val currentPrice = costPerPlant.value.toDoubleOrNull() ?: 250.0
+            val currentPrice = costPerPlant.value.toDoubleOrNull() ?: 0.0
             val currentVar = plantVariety.value.ifBlank { "" }
             val currentRs = rootStock.value
             val currentF = feathers.value
@@ -195,7 +195,7 @@ class GardenPlanningViewModel(
         disableMultiVariety()
     }
 
-    fun addVarietyLine(line: VarietyLine = VarietyLine("", rootstock = rootStock.value, feathers = "", kanalArea = 0.0, plantsPerKanal = plantsPerKanal.value.toIntOrNull() ?: 0, totalPlants = 0, unitPrice = costPerPlant.value.toDoubleOrNull() ?: 250.0, quantity = 0)) {
+    fun addVarietyLine(line: VarietyLine = VarietyLine("", rootstock = rootStock.value, feathers = "", kanalArea = 0.0, plantsPerKanal = plantsPerKanal.value.toIntOrNull() ?: 0, totalPlants = 0, unitPrice = costPerPlant.value.toDoubleOrNull() ?: 0.0, quantity = 0)) {
         val updated = varietyLines.value + line
         varietyLines.value = updated
         isMultiVarietyEnabled.value = true

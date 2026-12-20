@@ -921,10 +921,10 @@ fun FarmerFormScreen(
             else -> Icons.Outlined.LocalFlorist
         }
         val scaleSummaryText = when {
-            isSiteVisit -> if (qtyNum > 0) "$qtyNum Visits" else "Site Visit"
+            isSiteVisit -> if (qtyNum > 0) "$qtyNum Visits" else "—"
             isPruning -> selectedPruningSubTab.ifBlank { "Pruning" }
             qtyNum > 0 -> "$qtyNum Plants"
-            else -> "0 Plants"
+            else -> "—"
         }
         val farmerComplete = farmerName.isNotBlank() && contactNumber.replace("[^0-9]".toRegex(), "").length >= 10
         val specsComplete = when {
@@ -941,29 +941,6 @@ fun FarmerFormScreen(
 
         val completedRequiredCount = listOf(farmerComplete, specsComplete, pricingComplete, datesComplete).count { it }
         val totalRequiredCount = 4
-
-        val jumpFarmerIdx = 2
-        val jumpOffsetAfterLookup = if (matchingPreviousBookings.isNotEmpty()) 1 else 0
-        val jumpSpecsIdx = 3 + jumpOffsetAfterLookup
-        val jumpGraftingOffset = if (isImportedRootstocks) 1 else 0
-        val jumpPricingIdx = jumpSpecsIdx + 1 + jumpGraftingOffset
-        val jumpPaymentIdx = jumpPricingIdx + 1
-        val jumpDatesIdx = jumpPaymentIdx + 1
-        val jumpNotesIdx = jumpDatesIdx + 2
-
-        val jumpSteps = remember(
-            farmerComplete, specsComplete, pricingComplete, paymentComplete, datesComplete, notesComplete,
-            jumpFarmerIdx, jumpSpecsIdx, jumpPricingIdx, jumpPaymentIdx, jumpDatesIdx, jumpNotesIdx
-        ) {
-            listOf(
-                FormSectionStep("Farmer", farmerComplete, jumpFarmerIdx),
-                FormSectionStep("Specs", specsComplete, jumpSpecsIdx),
-                FormSectionStep("Pricing", pricingComplete, jumpPricingIdx),
-                FormSectionStep("Payment", paymentComplete, jumpPaymentIdx),
-                FormSectionStep("Dates", datesComplete, jumpDatesIdx),
-                FormSectionStep("Notes", notesComplete, jumpNotesIdx)
-            )
-        }
 
         val generateReceipt = {
             val isRootstockForm = selectedService.equals("Rootstocks", ignoreCase = true) || selectedService.contains("Rootstock", ignoreCase = true)
@@ -1023,7 +1000,7 @@ fun FarmerFormScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 6.dp,
-                    bottom = 186.dp
+                    bottom = 110.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -1061,18 +1038,6 @@ fun FarmerFormScreen(
                     backdrop = backdrop,
                     serialInputTestTag = "serial_number_input",
                     placeholderText = "Type serial (e.g. LP-1001)"
-                )
-            }
-
-            // Horizontal Quick-Jump Stepper Rail
-            item(key = "section_jump_rail") {
-                FormSectionJumpRail(
-                    steps = jumpSteps,
-                    listState = lazyListState,
-                    accentColor = formAccent,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    backdrop = backdrop
                 )
             }
 
@@ -3502,24 +3467,6 @@ fun FarmerFormScreen(
             }
         }
     }
-
-    FloatingSaveSummaryDock(
-        totalAmount = totalPayment,
-        remainingBalance = remainingBalance,
-        isEditing = isEditing,
-        isSaving = false,
-        accentColor = formAccent,
-        isDark = isDark,
-        isAmoled = isAmoled,
-        backdrop = backdrop,
-        hasBottomNavOverlay = true,
-        onSaveClick = {
-            viewModel.saveRecord()
-            generateReceipt()
-        },
-        saveTestTag = "floating_save_booking_button",
-        modifier = Modifier.align(Alignment.BottomCenter)
-    )
 }
 
     // Multiple Phone Numbers Selection Dialog

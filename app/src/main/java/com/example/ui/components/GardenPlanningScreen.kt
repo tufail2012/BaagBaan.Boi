@@ -949,18 +949,8 @@ fun GardenPlanningFormTab(
             areaLabel != null && plantsLabel != null -> "$areaLabel · $plantsLabel"
             areaLabel != null -> areaLabel
             plantsLabel != null -> plantsLabel
-            else -> "0 Kanal"
+            else -> "—"
         }
-    }
-
-    val gardenJumpSteps = remember(farmerComplete, specsComplete, orchardComplete, paymentComplete, datesComplete) {
-        listOf(
-            FormSectionStep("Farmer", farmerComplete, 2),
-            FormSectionStep("Specs", specsComplete, 3),
-            FormSectionStep("Orchard", orchardComplete, 4),
-            FormSectionStep("Payment", paymentComplete, 5),
-            FormSectionStep("Dates", datesComplete, 6)
-        )
     }
 
     lazyListState.rememberScrollHapticFeedback()
@@ -987,7 +977,7 @@ fun GardenPlanningFormTab(
                 start = 16.dp,
                 end = 16.dp,
                 top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp) + floatingControlsHeightDp + 6.dp,
-                bottom = 186.dp
+                bottom = 110.dp
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -1014,18 +1004,6 @@ fun GardenPlanningFormTab(
                 backdrop = backdrop,
                 serialInputTestTag = "garden_serial_number_input",
                 placeholderText = "Type serial (e.g. GP-1001)"
-            )
-        }
-
-        // Horizontal Quick-Jump Stepper Rail
-        item(key = "garden_section_jump_rail") {
-            FormSectionJumpRail(
-                steps = gardenJumpSteps,
-                listState = lazyListState,
-                accentColor = gardenAccent,
-                isDark = isDark,
-                isAmoled = isAmoled,
-                backdrop = backdrop
             )
         }
 
@@ -1259,7 +1237,7 @@ fun GardenPlanningFormTab(
 
                     Button(
                         onClick = {
-                            val defaultPrice = varietyLines.lastOrNull()?.unitPrice ?: viewModel.costPerPlant.value.toDoubleOrNull() ?: 250.0
+                            val defaultPrice = varietyLines.lastOrNull()?.unitPrice ?: viewModel.costPerPlant.value.toDoubleOrNull() ?: 0.0
                             val defaultRs = varietyLines.lastOrNull()?.rootstock ?: viewModel.rootStock.value
                             val defaultDensity = varietyLines.lastOrNull()?.plantsPerKanal ?: viewModel.plantsPerKanal.value.toIntOrNull() ?: 0
                             viewModel.addVarietyLine(
@@ -2408,32 +2386,6 @@ fun GardenPlanningFormTab(
             modifier = Modifier.fillMaxWidth()
         )
     }
-
-    FloatingSaveSummaryDock(
-        totalAmount = calculatedCost,
-        remainingBalance = remainingBalance,
-        isEditing = editingEntryId != null,
-        isSaving = isSaving,
-        accentColor = gardenAccent,
-        isDark = isDark,
-        isAmoled = isAmoled,
-        backdrop = backdrop,
-        hasBottomNavOverlay = !showHeader,
-        onSaveClick = {
-            if (!isSaving) {
-                isSaving = true
-                scope.launch {
-                    val success = viewModel.saveEntrySync()
-                    isSaving = false
-                    if (success) {
-                        onSaved()
-                    }
-                }
-            }
-        },
-        saveTestTag = "garden_floating_save_button",
-        modifier = Modifier.align(Alignment.BottomCenter)
-    )
 }
 
     if (showDatePickerDialog) {
