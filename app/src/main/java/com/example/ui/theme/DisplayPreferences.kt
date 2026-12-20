@@ -208,6 +208,17 @@ enum class MotionStyle(
     }
 }
 
+enum class TabTransitionStyle(val id: String, val label: String) {
+    DEPTH_GLIDE("depth_glide", "Depth Glide"),
+    CLEAN_SLIDE("clean_slide", "Clean Slide"),
+    ZOOM_FADE("zoom_fade", "Zoom Fade");
+
+    companion object {
+        fun fromId(id: String?): TabTransitionStyle =
+            entries.firstOrNull { it.id == id } ?: DEPTH_GLIDE
+    }
+}
+
 enum class AppearanceProfileId(val id: String, val label: String) {
     MORNING_DEW("morning_dew", "Morning Dew"),
     FIELD_SUNLIGHT("field_sunlight", "Field Sunlight"),
@@ -283,6 +294,7 @@ object DisplayPreferences {
     private const val KEY_CUSTOM_CORNER_DP = "custom_corner_dp"
     private const val KEY_STANDARD_MATERIAL_SHAPES = "standard_material_shapes"
     private const val KEY_MOTION_STYLE = "motion_style"
+    private const val KEY_TAB_TRANSITION_STYLE = "tab_transition_style"
     private const val KEY_ANIMATION_SPEED = "animation_speed"
     private const val KEY_ANIMATIONS_ENABLED = "animations_enabled"
     private const val KEY_CUSTOM_TEXT_COLOR_ARGB = "custom_text_color_argb"
@@ -373,6 +385,9 @@ object DisplayPreferences {
     var motionStyle by mutableStateOf(MotionStyle.EXPRESSIVE)
         private set
 
+    var tabTransitionStyle by mutableStateOf(TabTransitionStyle.DEPTH_GLIDE)
+        private set
+
     var animationSpeed by mutableFloatStateOf(1.0f)
         private set
 
@@ -434,6 +449,9 @@ object DisplayPreferences {
         }
         standardMaterialShapes = prefs.getBoolean(KEY_STANDARD_MATERIAL_SHAPES, false)
         motionStyle = MotionStyle.fromId(prefs.getString(KEY_MOTION_STYLE, MotionStyle.EXPRESSIVE.id))
+        tabTransitionStyle = TabTransitionStyle.fromId(
+            prefs.getString(KEY_TAB_TRANSITION_STYLE, TabTransitionStyle.DEPTH_GLIDE.id)
+        )
         animationSpeed = prefs.getFloat(KEY_ANIMATION_SPEED, 1.0f).coerceIn(MIN_ANIMATION_SPEED, MAX_ANIMATION_SPEED)
         animationsEnabled = prefs.getBoolean(KEY_ANIMATIONS_ENABLED, true)
         customTextColorArgb = prefs.getInt(KEY_CUSTOM_TEXT_COLOR_ARGB, 0)
@@ -628,6 +646,15 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_MOTION_STYLE, style.id)
+            .apply()
+    }
+
+    fun setTabTransitionStyle(context: Context, style: TabTransitionStyle) {
+        tabTransitionStyle = style
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TAB_TRANSITION_STYLE, style.id)
             .apply()
     }
 

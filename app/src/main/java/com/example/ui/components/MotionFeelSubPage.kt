@@ -81,6 +81,7 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.MotionStyle
+import com.example.ui.theme.TabTransitionStyle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -174,6 +175,7 @@ fun MotionFeelSubPage(
     )
 
     val activeStyle = DisplayPreferences.motionStyle
+    val activeTabTransition = DisplayPreferences.tabTransitionStyle
     val committedSpeed = DisplayPreferences.animationSpeed
     val animationsEnabled = DisplayPreferences.animationsEnabled
 
@@ -470,6 +472,56 @@ fun MotionFeelSubPage(
                                 MotionStyle.EXPRESSIVE -> "Bouncy, fluid spring overshoot inspired by iOS physics"
                                 MotionStyle.SNAPPY -> "Ultra-fast, crisp utility motion for rapid data entry"
                                 MotionStyle.GENTLE -> "Calm, silky critically damped glide across screens"
+                            },
+                            fontSize = 12.sp,
+                            color = secondaryTextColor
+                        )
+                    }
+                }
+
+                // 2B. Tab Switch Animation — Real Nav-Bar Liquid Glass 3-Segment Drag Pill
+                SettingsInsetGroup(
+                    title = "Tab Switch Animation",
+                    isAmoled = isAmoled,
+                    isDark = isDark
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val tabTransitionSegments = remember {
+                            listOf(
+                                Triple(TabTransitionStyle.DEPTH_GLIDE, "Depth Glide", "tab_transition_depth_glide"),
+                                Triple(TabTransitionStyle.CLEAN_SLIDE, "Clean Slide", "tab_transition_clean_slide"),
+                                Triple(TabTransitionStyle.ZOOM_FADE, "Zoom Fade", "tab_transition_zoom_fade")
+                            )
+                        }
+                        val selectedTabTransitionIdx = tabTransitionSegments
+                            .indexOfFirst { it.first == activeTabTransition }
+                            .coerceAtLeast(0)
+
+                        SegmentedLiquidGlassPill(
+                            segments = tabTransitionSegments,
+                            selectedIndex = selectedTabTransitionIdx,
+                            onSelect = { style ->
+                                DisplayPreferences.setTabTransitionStyle(context, style)
+                                if (!animationsEnabled) {
+                                    DisplayPreferences.setAnimationsEnabled(context, true)
+                                }
+                            },
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            pageBackdrop = vendoredControlsBackdrop,
+                            containerTestTag = "tab_transition_glass_pill"
+                        )
+
+                        Text(
+                            text = when (activeTabTransition) {
+                                TabTransitionStyle.DEPTH_GLIDE -> "3D perspective glide with scale & parallax depth"
+                                TabTransitionStyle.CLEAN_SLIDE -> "Crisp horizontal slide with smooth cross-fade"
+                                TabTransitionStyle.ZOOM_FADE -> "Shared-axis depth zoom with smooth fade"
                             },
                             fontSize = 12.sp,
                             color = secondaryTextColor

@@ -79,14 +79,23 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import com.example.ui.animation.IosMotion
+import com.example.ui.theme.DisplayPreferences
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
@@ -491,47 +500,73 @@ fun GardenPlanningScreen(
                 val materialGardenPrimary = MaterialTheme.colorScheme.primary
                 val gardenAccent = materialGardenPrimary
 
+                val gardenReducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
                 // Integrated container without cutout borders
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
-                    when (selectedTabIndex) {
-                        0 -> {
-                            GardenPlanningFormTab(
-                                viewModel = viewModel,
-                                isDark = isDark,
-                                onSaved = { viewModel.selectedTabIndex.value = 1 },
-                                customPaletteColor = gardenAccent,
-                                hazeState = effectiveHazeState,
-                                backdrop = backdrop,
-                                lazyListState = formListState,
-                                showHeader = showHeader,
-                                themeMode = themeMode
-                            )
-                        }
-                        1 -> {
-                            GardenPlanningRecordsTab(
-                                viewModel = viewModel,
-                                entries = filteredEntries,
-                                isDark = isDark,
-                                onEdit = { entry ->
-                                    viewModel.loadEntryForEdit(entry)
-                                    viewModel.selectedTabIndex.value = 0
-                                },
-                                onAddNewEntry = {
-                                    viewModel.clearForm()
-                                    viewModel.selectedTabIndex.value = 0
-                                },
-                                onOpenDetail = onOpenDetail,
-                                customPaletteColor = gardenAccent,
-                                hazeState = effectiveHazeState,
-                                backdrop = backdrop,
-                                contentBackdrop = contentBackdrop,
-                                lazyListState = recordsListState,
-                                showHeader = showHeader
-                            )
+                    AnimatedContent(
+                        targetState = selectedTabIndex,
+                        transitionSpec = {
+                            if (gardenReducedMotion || !DisplayPreferences.animationsEnabled) {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            } else if (targetState > initialState) {
+                                (slideInHorizontally(IosMotion.navSlideSpec()) { it / 6 } +
+                                    fadeIn(IosMotion.navFadeSpec()) +
+                                    scaleIn(animationSpec = IosMotion.navFadeSpec(), initialScale = 0.96f)) togetherWith
+                                    (slideOutHorizontally(IosMotion.navSlideSpec()) { -it / 6 } +
+                                        fadeOut(IosMotion.navFadeSpec()) +
+                                        scaleOut(animationSpec = IosMotion.navFadeSpec(), targetScale = 0.96f))
+                            } else {
+                                (slideInHorizontally(IosMotion.navSlideSpec()) { -it / 6 } +
+                                    fadeIn(IosMotion.navFadeSpec()) +
+                                    scaleIn(animationSpec = IosMotion.navFadeSpec(), initialScale = 0.96f)) togetherWith
+                                    (slideOutHorizontally(IosMotion.navSlideSpec()) { it / 6 } +
+                                        fadeOut(IosMotion.navFadeSpec()) +
+                                        scaleOut(animationSpec = IosMotion.navFadeSpec(), targetScale = 0.96f))
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        label = "GardenFormRecordsSwitch"
+                    ) { activeTab ->
+                        when (activeTab) {
+                            0 -> {
+                                GardenPlanningFormTab(
+                                    viewModel = viewModel,
+                                    isDark = isDark,
+                                    onSaved = { viewModel.selectedTabIndex.value = 1 },
+                                    customPaletteColor = gardenAccent,
+                                    hazeState = effectiveHazeState,
+                                    backdrop = backdrop,
+                                    lazyListState = formListState,
+                                    showHeader = showHeader,
+                                    themeMode = themeMode
+                                )
+                            }
+                            else -> {
+                                GardenPlanningRecordsTab(
+                                    viewModel = viewModel,
+                                    entries = filteredEntries,
+                                    isDark = isDark,
+                                    onEdit = { entry ->
+                                        viewModel.loadEntryForEdit(entry)
+                                        viewModel.selectedTabIndex.value = 0
+                                    },
+                                    onAddNewEntry = {
+                                        viewModel.clearForm()
+                                        viewModel.selectedTabIndex.value = 0
+                                    },
+                                    onOpenDetail = onOpenDetail,
+                                    customPaletteColor = gardenAccent,
+                                    hazeState = effectiveHazeState,
+                                    backdrop = backdrop,
+                                    contentBackdrop = contentBackdrop,
+                                    lazyListState = recordsListState,
+                                    showHeader = showHeader
+                                )
+                            }
                         }
                     }
                 }

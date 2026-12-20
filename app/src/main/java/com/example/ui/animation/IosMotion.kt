@@ -6,6 +6,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -106,6 +107,19 @@ object IosMotion {
             dampingRatio = DisplayPreferences.motionStyle.dampingRatio.coerceAtLeast(0.95f),
             stiffness = scaledStiffness(480f)
         )
+
+    fun navSlideSpec(): SpringSpec<IntOffset> = NavSlide
+
+    fun navFadeSpec(): SpringSpec<Float> = NavFade
+
+    fun tabPagerSpring(): SpringSpec<Float> {
+        val damping = (0.88f + (DisplayPreferences.motionStyle.dampingRatio - 0.78f) * 0.45f)
+            .coerceIn(0.76f, 0.98f)
+        return spring(
+            dampingRatio = damping,
+            stiffness = scaledStiffness(380f)
+        )
+    }
 
     val SheetSpring
         get() = spring<Float>(

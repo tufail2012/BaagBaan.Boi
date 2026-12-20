@@ -47,6 +47,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
+import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.TabTransitionStyle
+import kotlin.math.abs
+import kotlin.math.absoluteValue
 import com.example.ui.components.AgriBottomNav
 import com.example.ui.components.AgriHeader
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -1049,70 +1055,143 @@ fun AgriCropMainScreen(
                                                 }
                                             }
 
+                                            val pagerReducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
                                             CompositionLocalProvider(LocalScrollGlassSource provides (if (SCROLL_GLASS_ENABLED) pageScrollGlass else null)) {
-                                                if (tabCategory.equals("Garden Planning", ignoreCase = true)) {
-                                                    com.example.ui.components.GardenPlanningScreen(
-                                                        viewModel = gardenPlanningViewModel,
-                                                        onBack = null,
-                                                        showHeader = false,
-                                                        formListState = formListState,
-                                                        recordsListState = recordsListState,
-                                                        isDark = isDark,
-                                                        themeMode = themeMode,
-                                                        selectedColorHex = effectiveAccentHex,
-                                                        hazeState = hazeState,
-                                                        backdrop = recordsBackdrop,
-                                                        contentBackdrop = gardenContentBackdrop,
-                                                        onSelectThemeMode = { mode -> viewModel.setThemeMode(context, mode) },
-                                                        onSelectColorHex = { hex -> viewModel.setAccentColorHex(context, hex) },
-                                                        searchQuery = searchQuery,
-                                                        onSearchQueryChange = { newQuery -> viewModel.setSearchQuery(newQuery) },
-                                                        isSearchActive = isGlobalSearchActive,
-                                                        onSearchActiveChange = { active -> if (active) viewModel.openGlobalSearch() else viewModel.closeGlobalSearch() },
-                                                        onToggleSearch = { viewModel.openGlobalSearch() },
-                                                        onNavigateToAttendance = { isAttendanceActive = true },
-                                                        onNavigateToBookings = { viewModel.selectServiceCategory("Bookings") },
-                                                        onNavigateToBackupRestore = { showBackupRestoreDialog = true },
-                                                        onNavigateToContactDirectory = { showContactDirectoryDialog = true },
-                                                        onNavigateToPaymentReminders = { showPaymentRemindersDialog = true },
-                                                        onNavigateToSeasonalReminders = { showSeasonalRemindersDialog = true },
-                                                        onNavigateToInventory = { showInventoryDialog = true },
-                                                        onOpenRecycleBin = { showRecycleBinDialog = true },
-                                                        onNavigateToDashboard = { isDashboardActive = true },
-                                                        onNavigateToLogin = { isLoginActive = true },
-                                                        onNavigateToGardenPlanning = { viewModel.selectServiceCategory("Garden Planning") },
-                                                        unreadNotificationCount = unreadCount,
-                                                        onOpenNotifications = { showNotificationCenter = true },
-                                                        currentUserEmail = currentUser?.email,
-                                                        currentUserPhotoUrl = currentUser?.photoUrl?.toString(),
-                                                        onLogout = performLogout,
-                                                        onManualSync = {
-                                                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                                                com.example.data.FirestoreSyncManager().syncFromCloudToLocal(db.cropRecordDao(), db.attendanceDao(), db.gardenPlanningDao())
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .graphicsLayer {
+                                                            if (pagerReducedMotion || !DisplayPreferences.animationsEnabled) {
+                                                                scaleX = 1f
+                                                                scaleY = 1f
+                                                                alpha = 1f
+                                                                rotationY = 0f
+                                                                translationX = 0f
+                                                            } else {
+                                                                val pageOffset = pagerState.getOffsetDistanceInPages(page)
+                                                                val absOffset = pageOffset.absoluteValue.coerceIn(0f, 1f)
+                                                                when (DisplayPreferences.tabTransitionStyle) {
+                                                                    TabTransitionStyle.DEPTH_GLIDE -> {
+                                                                        val scale = lerp(1f, 0.92f, absOffset)
+                                                                        scaleX = scale
+                                                                        scaleY = scale
+                                                                        alpha = lerp(1f, 0.42f, absOffset)
+                                                                        cameraDistance = 16f * density
+                                                                        rotationY = -pageOffset.coerceIn(-1f, 1f) * 4.5f
+                                                                        translationX = pageOffset * size.width * 0.12f
+                                                                    }
+                                                                    TabTransitionStyle.CLEAN_SLIDE -> {
+                                                                        scaleX = 1f
+                                                                        scaleY = 1f
+                                                                        rotationY = 0f
+                                                                        alpha = lerp(1f, 0.55f, absOffset)
+                                                                        translationX = pageOffset * size.width * 0.08f
+                                                                    }
+                                                                    TabTransitionStyle.ZOOM_FADE -> {
+                                                                        val scale = if (pageOffset < 0f) {
+                                                                            lerp(1f, 0.90f, absOffset)
+                                                                        } else {
+                                                                            lerp(1f, 1.06f, absOffset)
+                                                                        }
+                                                                        scaleX = scale
+                                                                        scaleY = scale
+                                                                        rotationY = 0f
+                                                                        translationX = 0f
+                                                                        alpha = lerp(1f, 0f, (absOffset * 1.35f).coerceIn(0f, 1f))
+                                                                    }
+                                                                }
                                                             }
-                                                        },
-                                                        onNavigateToSettings = { isSettingsActive = true },
-                                                        onOpenDetail = { entry -> viewModel.openGardenEntryDetail(entry) },
-                                                        modifier = Modifier.fillMaxSize()
-                                                    )
-                                                } else {
-                                                    when (viewMode) {
-                                                        0 -> FarmerFormScreen(
-                                                            viewModel = viewModel,
+                                                        }
+                                                ) {
+                                                    if (tabCategory.equals("Garden Planning", ignoreCase = true)) {
+                                                        com.example.ui.components.GardenPlanningScreen(
+                                                            viewModel = gardenPlanningViewModel,
+                                                            onBack = null,
+                                                            showHeader = false,
+                                                            formListState = formListState,
+                                                            recordsListState = recordsListState,
+                                                            isDark = isDark,
+                                                            themeMode = themeMode,
+                                                            selectedColorHex = effectiveAccentHex,
                                                             hazeState = hazeState,
                                                             backdrop = recordsBackdrop,
-                                                            lazyListState = formListState
+                                                            contentBackdrop = gardenContentBackdrop,
+                                                            onSelectThemeMode = { mode -> viewModel.setThemeMode(context, mode) },
+                                                            onSelectColorHex = { hex -> viewModel.setAccentColorHex(context, hex) },
+                                                            searchQuery = searchQuery,
+                                                            onSearchQueryChange = { newQuery -> viewModel.setSearchQuery(newQuery) },
+                                                            isSearchActive = isGlobalSearchActive,
+                                                            onSearchActiveChange = { active -> if (active) viewModel.openGlobalSearch() else viewModel.closeGlobalSearch() },
+                                                            onToggleSearch = { viewModel.openGlobalSearch() },
+                                                            onNavigateToAttendance = { isAttendanceActive = true },
+                                                            onNavigateToBookings = { viewModel.selectServiceCategory("Bookings") },
+                                                            onNavigateToBackupRestore = { showBackupRestoreDialog = true },
+                                                            onNavigateToContactDirectory = { showContactDirectoryDialog = true },
+                                                            onNavigateToPaymentReminders = { showPaymentRemindersDialog = true },
+                                                            onNavigateToSeasonalReminders = { showSeasonalRemindersDialog = true },
+                                                            onNavigateToInventory = { showInventoryDialog = true },
+                                                            onOpenRecycleBin = { showRecycleBinDialog = true },
+                                                            onNavigateToDashboard = { isDashboardActive = true },
+                                                            onNavigateToLogin = { isLoginActive = true },
+                                                            onNavigateToGardenPlanning = { viewModel.selectServiceCategory("Garden Planning") },
+                                                            unreadNotificationCount = unreadCount,
+                                                            onOpenNotifications = { showNotificationCenter = true },
+                                                            currentUserEmail = currentUser?.email,
+                                                            currentUserPhotoUrl = currentUser?.photoUrl?.toString(),
+                                                            onLogout = performLogout,
+                                                            onManualSync = {
+                                                                coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                                                    com.example.data.FirestoreSyncManager().syncFromCloudToLocal(db.cropRecordDao(), db.attendanceDao(), db.gardenPlanningDao())
+                                                                }
+                                                            },
+                                                            onNavigateToSettings = { isSettingsActive = true },
+                                                            onOpenDetail = { entry -> viewModel.openGardenEntryDetail(entry) },
+                                                            modifier = Modifier.fillMaxSize()
                                                         )
-                                                        else -> {
-                                                            android.util.Log.d("RECORDS_DEBUG", "Rendering Records with parent backdrop source boundary")
-                                                            com.example.util.CrashReporter.currentScreenName = "Records (FarmerRecordsScreen)"
-                                                            FarmerRecordsScreen(
-                                                                viewModel = viewModel,
-                                                                hazeState = hazeState,
-                                                                backdrop = recordsBackdrop,
-                                                                contentBackdrop = recordsContentBackdrop,
-                                                                listState = recordsListState
-                                                            )
+                                                    } else {
+                                                        AnimatedContent(
+                                                            targetState = viewMode,
+                                                            transitionSpec = {
+                                                                if (pagerReducedMotion || !DisplayPreferences.animationsEnabled) {
+                                                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                                                } else if (targetState > initialState) {
+                                                                    (slideInHorizontally(IosMotion.navSlideSpec()) { it / 6 } +
+                                                                        fadeIn(IosMotion.navFadeSpec()) +
+                                                                        scaleIn(animationSpec = IosMotion.navFadeSpec(), initialScale = 0.96f)) togetherWith
+                                                                        (slideOutHorizontally(IosMotion.navSlideSpec()) { -it / 6 } +
+                                                                            fadeOut(IosMotion.navFadeSpec()) +
+                                                                            scaleOut(animationSpec = IosMotion.navFadeSpec(), targetScale = 0.96f))
+                                                                } else {
+                                                                    (slideInHorizontally(IosMotion.navSlideSpec()) { -it / 6 } +
+                                                                        fadeIn(IosMotion.navFadeSpec()) +
+                                                                        scaleIn(animationSpec = IosMotion.navFadeSpec(), initialScale = 0.96f)) togetherWith
+                                                                        (slideOutHorizontally(IosMotion.navSlideSpec()) { it / 6 } +
+                                                                            fadeOut(IosMotion.navFadeSpec()) +
+                                                                            scaleOut(animationSpec = IosMotion.navFadeSpec(), targetScale = 0.96f))
+                                                                }
+                                                            },
+                                                            modifier = Modifier.fillMaxSize(),
+                                                            label = "FormRecordsSwitch"
+                                                        ) { activeMode ->
+                                                            when (activeMode) {
+                                                                0 -> FarmerFormScreen(
+                                                                    viewModel = viewModel,
+                                                                    hazeState = hazeState,
+                                                                    backdrop = recordsBackdrop,
+                                                                    lazyListState = formListState
+                                                                )
+                                                                else -> {
+                                                                    android.util.Log.d("RECORDS_DEBUG", "Rendering Records with parent backdrop source boundary")
+                                                                    com.example.util.CrashReporter.currentScreenName = "Records (FarmerRecordsScreen)"
+                                                                    FarmerRecordsScreen(
+                                                                        viewModel = viewModel,
+                                                                        hazeState = hazeState,
+                                                                        backdrop = recordsBackdrop,
+                                                                        contentBackdrop = recordsContentBackdrop,
+                                                                        listState = recordsListState
+                                                                    )
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -1137,7 +1216,19 @@ fun AgriCropMainScreen(
                                         navAnimationJob?.cancel()
                                         navAnimationJob = coroutineScope.launch {
                                             try {
-                                                pagerState.scrollToPage(targetIndex)
+                                                if (IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled) {
+                                                    pagerState.scrollToPage(targetIndex)
+                                                } else {
+                                                    val currentPage = pagerState.currentPage
+                                                    if (abs(targetIndex - currentPage) > 1) {
+                                                        val stepPage = if (targetIndex > currentPage) targetIndex - 1 else targetIndex + 1
+                                                        pagerState.scrollToPage(stepPage)
+                                                    }
+                                                    pagerState.animateScrollToPage(
+                                                        page = targetIndex,
+                                                        animationSpec = IosMotion.tabPagerSpring()
+                                                    )
+                                                }
                                             } finally {
                                                 if (animatingNavTargetPage == targetIndex) {
                                                     animatingNavTargetPage = -1
