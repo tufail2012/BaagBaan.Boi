@@ -16,7 +16,7 @@ object LiquidGlassPreference {
     private const val KEY_ENABLED = "liquid_glass_enabled"
     private var initialized = false
 
-    var enabled by mutableStateOf(true)
+    var enabled by mutableStateOf(false)
         private set
 
     /** Call once, as early as possible (MainActivity.onCreate). */
@@ -24,9 +24,9 @@ object LiquidGlassPreference {
         if (initialized) return
         initialized = true
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        enabled = prefs.getBoolean(KEY_ENABLED, true)
+        enabled = prefs.getBoolean(KEY_ENABLED, false)
         // Reconcile if MaterialLookPreference was already initialized as true
-        if (enabled && MaterialLookPreference.enabled) {
+        if (enabled && MaterialLookPreference.initialized && MaterialLookPreference.enabled) {
             enabled = false
             prefs.edit().putBoolean(KEY_ENABLED, false).apply()
         }

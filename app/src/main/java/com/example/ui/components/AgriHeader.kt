@@ -489,6 +489,10 @@ fun AgriHeader(
                                 contentDescription = "App Logo"
                             )
                         } else {
+                            val headerPalettePrimary = com.example.ui.theme.LocalAppPalette.current.getPrimary(
+                                isDark = isDark,
+                                isAmoled = isAppInAmoledMode()
+                            )
                             Box(
                                 modifier = Modifier.size(44.dp),
                                 contentAlignment = Alignment.Center
@@ -496,7 +500,8 @@ fun AgriHeader(
                                 ThemedIcon(
                                     imageVector = headerBadgeIcon,
                                     contentDescription = "$title Icon",
-                                    tint = glassContentColor(),
+                                    tint = headerPalettePrimary,
+                                    keepTint = true,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }

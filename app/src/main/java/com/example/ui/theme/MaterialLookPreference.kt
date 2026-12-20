@@ -14,16 +14,16 @@ import androidx.compose.runtime.setValue
 object MaterialLookPreference {
     private const val PREFS_NAME = "material_look_prefs"
     private const val KEY_ENABLED = "material_look_enabled"
-    private var initialized = false
+    internal var initialized = false
 
-    var enabled by mutableStateOf(false)
+    var enabled by mutableStateOf(true)
         private set
 
     fun init(context: Context) {
         if (initialized) return
         initialized = true
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        enabled = prefs.getBoolean(KEY_ENABLED, false)
+        enabled = prefs.getBoolean(KEY_ENABLED, true)
         // Reconcile if both preferences were previously persisted as true
         if (enabled && LiquidGlassPreference.enabled) {
             LiquidGlassPreference.setEnabled(context, false)

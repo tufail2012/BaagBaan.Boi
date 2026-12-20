@@ -1053,6 +1053,7 @@ fun GardenPlanningFormTab(
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerNameFieldAccent)
                         .bringIntoViewOnFocus()
                         .testTag("garden_farmer_name_input"),
@@ -1076,12 +1077,12 @@ fun GardenPlanningFormTab(
                     label = { Text("Farmer Address *") },
                     placeholder = { Text("e.g. Village Green Valley, Sector 4") },
                     shape = CLAY_FIELD_SHAPE,
-                    singleLine = false,
-                    maxLines = 2,
+                    singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = farmerAddressFieldAccent)
                         .bringIntoViewOnFocus()
                         .testTag("garden_farmer_address_input"),
@@ -1147,6 +1148,7 @@ fun GardenPlanningFormTab(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = contactFieldAccent)
                         .bringIntoViewOnFocus()
                         .onFocusChanged { focusState ->
@@ -1276,187 +1278,175 @@ fun GardenPlanningFormTab(
                     }
                 }
             } else {
-                // Row 1: Plant Variety (left) | Rootstock (right)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Plant Variety (Full-Width)
+                val plantVarietyIcon = Icons.Outlined.LocalFlorist
+                val plantVarietyFieldAccent = iconTileColor(plantVarietyIcon, formAccent, isDark)
+                StudioIconInputRow(
+                    icon = plantVarietyIcon,
+                    isCompact = false,
+                    isDark = isDark,
+                    isAmoled = isAmoled
                 ) {
-                    // Plant Variety
-                    val plantVarietyIcon = Icons.Outlined.LocalFlorist
-                    val plantVarietyFieldAccent = iconTileColor(plantVarietyIcon, formAccent, isDark)
-                    StudioIconInputRow(
-                        icon = plantVarietyIcon,
-                        isCompact = true,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        TextField(
-                            value = plantVariety,
-                            onValueChange = { viewModel.plantVariety.value = capitalizeWordsNaturally(it) },
-                            label = { Text("Plant Variety", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            placeholder = { Text("e.g. Gala") },
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            keyboardOptions = AppDefaultWordKeyboardOptions,
-                            leadingIcon = null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantVarietyFieldAccent)
-                                .bringIntoViewOnFocus()
-                                .testTag("garden_plant_variety_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                        )
-                    }
-
-                    // Rootstock
-                    val rootStockIcon = Icons.Default.Spa
-                    val rootStockFieldAccent = iconTileColor(rootStockIcon, formAccent, isDark)
-                    StudioIconInputRow(
-                        icon = rootStockIcon,
-                        isCompact = true,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        TextField(
-                            value = rootStock,
-                            onValueChange = { viewModel.rootStock.value = capitalizeWordsNaturally(it) },
-                            label = { Text("Rootstock", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            placeholder = { Text("e.g. M9") },
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            keyboardOptions = AppDefaultWordKeyboardOptions,
-                            leadingIcon = null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootStockFieldAccent)
-                                .bringIntoViewOnFocus()
-                                .testTag("garden_root_stock_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                        )
-                    }
+                    TextField(
+                        value = plantVariety,
+                        onValueChange = { viewModel.plantVariety.value = capitalizeWordsNaturally(it) },
+                        label = { Text("Plant Variety", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("e.g. Gala") },
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        keyboardOptions = AppDefaultWordKeyboardOptions,
+                        leadingIcon = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantVarietyFieldAccent)
+                            .bringIntoViewOnFocus()
+                            .testTag("garden_plant_variety_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                    )
                 }
 
-                // Row 2: Sapling Age (left) | Plant Origin (right)
+                // Rootstock (Full-Width)
+                val rootStockIcon = Icons.Default.Spa
+                val rootStockFieldAccent = iconTileColor(rootStockIcon, formAccent, isDark)
+                StudioIconInputRow(
+                    icon = rootStockIcon,
+                    isCompact = false,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                ) {
+                    TextField(
+                        value = rootStock,
+                        onValueChange = { viewModel.rootStock.value = capitalizeWordsNaturally(it) },
+                        label = { Text("Rootstock", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("e.g. M9") },
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        keyboardOptions = AppDefaultWordKeyboardOptions,
+                        leadingIcon = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = rootStockFieldAccent)
+                            .bringIntoViewOnFocus()
+                            .testTag("garden_root_stock_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                    )
+                }
+
                 var ageDropdownExpanded by remember { mutableStateOf(false) }
                 val saplingAgeOptions = listOf("1 Year", "2 Years", "3 Years", "4 Years", "Grafted / Budded")
 
                 var originDropdownExpanded by remember { mutableStateOf(false) }
                 val plantOriginOptions = listOf("Local Plants", "Imported Plants")
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Sapling Age Dropdown (Full-Width)
+                var ageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                val saplingAgeIcon = Icons.Default.HourglassTop
+                val saplingAgeFieldAccent = iconTileColor(saplingAgeIcon, formAccent, isDark)
+                StudioIconInputRow(
+                    icon = saplingAgeIcon,
+                    isCompact = false,
+                    isDark = isDark,
+                    isAmoled = isAmoled
                 ) {
-                    // Sapling Age Dropdown
-                    var ageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                    val saplingAgeIcon = Icons.Default.HourglassTop
-                    val saplingAgeFieldAccent = iconTileColor(saplingAgeIcon, formAccent, isDark)
-                    StudioIconInputRow(
-                        icon = saplingAgeIcon,
-                        isCompact = true,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { ageAnchorBounds = it.boundsInWindow() }
                     ) {
-                        Box(
+                        TextField(
+                            value = saplingAge,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Sapling Age", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                            placeholder = { Text("Select Age") },
+                            leadingIcon = null,
+                            trailingIcon = {
+                                IconButton(onClick = { ageDropdownExpanded = !ageDropdownExpanded }) {
+                                    ThemedIcon(imageVector = Icons.Default.ArrowDropDown, contentDescription = "Select Sapling Age")
+                                }
+                            },
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .onGloballyPositioned { ageAnchorBounds = it.boundsInWindow() }
+                                .heightIn(min = 56.dp)
+                                .clickable { ageDropdownExpanded = true }
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = saplingAgeFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("garden_sapling_age_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                        )
+                        MorphPopupMenu(
+                            expanded = ageDropdownExpanded,
+                            anchorBounds = ageAnchorBounds,
+                            onDismissRequest = { ageDropdownExpanded = false }
                         ) {
-                            TextField(
-                                value = saplingAge,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Sapling Age", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                placeholder = { Text("Select Age") },
-                                leadingIcon = null,
-                                trailingIcon = {
-                                    IconButton(onClick = { ageDropdownExpanded = !ageDropdownExpanded }) {
-                                        ThemedIcon(imageVector = Icons.Default.ArrowDropDown, contentDescription = "Select Sapling Age")
+                            saplingAgeOptions.forEach { age ->
+                                DropdownMenuItem(
+                                    text = { Text(age) },
+                                    onClick = {
+                                        viewModel.saplingAge.value = age
+                                        ageDropdownExpanded = false
                                     }
-                                },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { ageDropdownExpanded = true }
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = saplingAgeFieldAccent)
-                                    .bringIntoViewOnFocus()
-                                    .testTag("garden_sapling_age_input"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                            )
-                            MorphPopupMenu(
-                                expanded = ageDropdownExpanded,
-                                anchorBounds = ageAnchorBounds,
-                                onDismissRequest = { ageDropdownExpanded = false }
-                            ) {
-                                saplingAgeOptions.forEach { age ->
-                                    DropdownMenuItem(
-                                        text = { Text(age) },
-                                        onClick = {
-                                            viewModel.saplingAge.value = age
-                                            ageDropdownExpanded = false
-                                        }
-                                    )
-                                }
+                                )
                             }
                         }
                     }
+                }
 
-                    // Plant Origin Dropdown
-                    var originAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                    val plantOriginIcon = Icons.Default.Yard
-                    val plantOriginFieldAccent = iconTileColor(plantOriginIcon, formAccent, isDark)
-                    StudioIconInputRow(
-                        icon = plantOriginIcon,
-                        isCompact = true,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.weight(1f)
+                // Plant Origin Dropdown (Full-Width)
+                var originAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                val plantOriginIcon = Icons.Default.Yard
+                val plantOriginFieldAccent = iconTileColor(plantOriginIcon, formAccent, isDark)
+                StudioIconInputRow(
+                    icon = plantOriginIcon,
+                    isCompact = false,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { originAnchorBounds = it.boundsInWindow() }
                     ) {
-                        Box(
+                        TextField(
+                            value = plantOrigin,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Plant Origin", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                            placeholder = { Text("Select Origin") },
+                            leadingIcon = null,
+                            trailingIcon = {
+                                IconButton(onClick = { originDropdownExpanded = !originDropdownExpanded }) {
+                                    ThemedIcon(imageVector = Icons.Default.ArrowDropDown, contentDescription = "Select Plant Origin")
+                                }
+                            },
+                            shape = CLAY_FIELD_SHAPE,
+                            singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .onGloballyPositioned { originAnchorBounds = it.boundsInWindow() }
+                                .heightIn(min = 56.dp)
+                                .clickable { originDropdownExpanded = true }
+                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantOriginFieldAccent)
+                                .bringIntoViewOnFocus()
+                                .testTag("garden_plant_origin_input"),
+                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                        )
+                        MorphPopupMenu(
+                            expanded = originDropdownExpanded,
+                            anchorBounds = originAnchorBounds,
+                            onDismissRequest = { originDropdownExpanded = false }
                         ) {
-                            TextField(
-                                value = plantOrigin,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Plant Origin", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                placeholder = { Text("Select Origin") },
-                                leadingIcon = null,
-                                trailingIcon = {
-                                    IconButton(onClick = { originDropdownExpanded = !originDropdownExpanded }) {
-                                        ThemedIcon(imageVector = Icons.Default.ArrowDropDown, contentDescription = "Select Plant Origin")
+                            plantOriginOptions.forEach { originOption ->
+                                DropdownMenuItem(
+                                    text = { Text(originOption) },
+                                    onClick = {
+                                        viewModel.plantOrigin.value = originOption
+                                        originDropdownExpanded = false
                                     }
-                                },
-                                shape = CLAY_FIELD_SHAPE,
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { originDropdownExpanded = true }
-                                    .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantOriginFieldAccent)
-                                    .bringIntoViewOnFocus()
-                                    .testTag("garden_plant_origin_input"),
-                                colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                            )
-                            MorphPopupMenu(
-                                expanded = originDropdownExpanded,
-                                anchorBounds = originAnchorBounds,
-                                onDismissRequest = { originDropdownExpanded = false }
-                            ) {
-                                plantOriginOptions.forEach { originOption ->
-                                    DropdownMenuItem(
-                                        text = { Text(originOption) },
-                                        onClick = {
-                                            viewModel.plantOrigin.value = originOption
-                                            originDropdownExpanded = false
-                                        }
-                                    )
-                                }
+                                )
                             }
                         }
                     }
@@ -1467,13 +1457,14 @@ fun GardenPlanningFormTab(
                 val feathersFieldAccent = iconTileColor(feathersIcon, formAccent, isDark)
                 StudioIconInputRow(
                     icon = feathersIcon,
+                    isCompact = false,
                     isDark = isDark,
                     isAmoled = isAmoled
                 ) {
                     TextField(
                         value = feathers,
                         onValueChange = { viewModel.feathers.value = it },
-                        label = { Text("Feathers", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         placeholder = { Text("Branches / shoots (e.g. 3, 3F, 5A, 2-3, 3+)") },
                         shape = CLAY_FIELD_SHAPE,
                         singleLine = true,
@@ -1484,6 +1475,7 @@ fun GardenPlanningFormTab(
                         leadingIcon = null,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = feathersFieldAccent)
                             .bringIntoViewOnFocus()
                             .testTag("garden_feathers_input"),
@@ -1592,147 +1584,67 @@ fun GardenPlanningFormTab(
                     }
                 }
             } else {
-                // 2-Column Bento Pair 1: Total Kanal Area + Plants per Kanal
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Field 1: Total Kanal Area (Full-Width)
+                val kanalAreaIcon = Icons.Default.Straighten
+                val kanalAreaFieldAccent = iconTileColor(kanalAreaIcon, formAccent, isDark)
+                StudioIconInputRow(
+                    icon = kanalAreaIcon,
+                    isCompact = false,
+                    isDark = isDark,
+                    isAmoled = isAmoled
                 ) {
-                    // Field 1: Total Kanal Area
-                    val kanalAreaIcon = Icons.Default.Straighten
-                    val kanalAreaFieldAccent = iconTileColor(kanalAreaIcon, formAccent, isDark)
-                    StudioIconInputRow(
-                        icon = kanalAreaIcon,
-                        isCompact = true,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        TextField(
-                            value = totalKanalArea,
-                            onValueChange = { newArea ->
-                                viewModel.totalKanalArea.value = newArea
-                                lastEdited = LastEditedField.AREA
-                                val area = newArea.toDoubleOrNull()
-                                val density = plantsPerKanal.toDoubleOrNull()
-                                if (newArea.isBlank()) {
-                                    viewModel.totalPlants.value = ""
-                                } else if (density == null || density <= 0) {
-                                    viewModel.totalPlants.value = "—"
-                                } else if (area != null) {
-                                    val calcPlants = Math.round(area * density).toInt()
-                                    viewModel.totalPlants.value = if (calcPlants > 0) calcPlants.toString() else "0"
-                                } else {
-                                    viewModel.totalPlants.value = "—"
-                                }
-                                viewModel.recalculatePaymentStatus()
-                            },
-                            label = { Text("Total Kanal Area *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            placeholder = { Text("e.g. 1.2") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            leadingIcon = null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = kanalAreaFieldAccent)
-                                .bringIntoViewOnFocus()
-                                .testTag("garden_kanal_area_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                        )
-                    }
-
-                    // Field 2: Plants per Kanal
-                    val plantsPerKanalIcon = Icons.Default.GridView
-                    val plantsPerKanalFieldAccent = iconTileColor(plantsPerKanalIcon, formAccent, isDark)
-                    StudioIconInputRow(
-                        icon = plantsPerKanalIcon,
-                        isCompact = true,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        TextField(
-                            value = plantsPerKanal,
-                            onValueChange = { newDensityStr ->
-                                viewModel.plantsPerKanal.value = newDensityStr
-                                val density = newDensityStr.toDoubleOrNull()
-                                if (lastEdited == LastEditedField.TOTAL_PLANTS) {
-                                    val plants = totalPlants.toDoubleOrNull()
-                                    if (totalPlants.isBlank()) {
-                                        viewModel.totalKanalArea.value = ""
-                                    } else if (density == null || density <= 0) {
-                                        viewModel.totalKanalArea.value = "—"
-                                    } else if (plants != null) {
-                                        val calcArea = plants / density
-                                        val formattedKanal = if (calcArea % 1.0 == 0.0) {
-                                            calcArea.toInt().toString()
-                                        } else {
-                                            String.format(java.util.Locale.US, "%.2f", calcArea)
-                                        }
-                                        viewModel.totalKanalArea.value = formattedKanal
-                                    } else {
-                                        viewModel.totalKanalArea.value = "—"
-                                    }
-                                } else {
-                                    val area = totalKanalArea.toDoubleOrNull()
-                                    if (totalKanalArea.isBlank()) {
-                                        viewModel.totalPlants.value = ""
-                                    } else if (density == null || density <= 0) {
-                                        viewModel.totalPlants.value = "—"
-                                    } else if (area != null) {
-                                        val calcPlants = Math.round(area * density).toInt()
-                                        viewModel.totalPlants.value = if (calcPlants > 0) calcPlants.toString() else "0"
-                                    } else {
-                                        viewModel.totalPlants.value = "—"
-                                    }
-                                }
-                                viewModel.recalculatePaymentStatus()
-                            },
-                            label = { Text("Plants / Kanal *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            placeholder = { Text("e.g. 100") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            leadingIcon = null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantsPerKanalFieldAccent)
-                                .bringIntoViewOnFocus()
-                                .testTag("garden_plants_per_kanal_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                        )
-                    }
+                    TextField(
+                        value = totalKanalArea,
+                        onValueChange = { newArea ->
+                            viewModel.totalKanalArea.value = newArea
+                            lastEdited = LastEditedField.AREA
+                            val area = newArea.toDoubleOrNull()
+                            val density = plantsPerKanal.toDoubleOrNull()
+                            if (newArea.isBlank()) {
+                                viewModel.totalPlants.value = ""
+                            } else if (density == null || density <= 0) {
+                                viewModel.totalPlants.value = "—"
+                            } else if (area != null) {
+                                val calcPlants = Math.round(area * density).toInt()
+                                viewModel.totalPlants.value = if (calcPlants > 0) calcPlants.toString() else "0"
+                            } else {
+                                viewModel.totalPlants.value = "—"
+                            }
+                            viewModel.recalculatePaymentStatus()
+                        },
+                        label = { Text("Total Kanal Area *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("e.g. 1.2") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        leadingIcon = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = kanalAreaFieldAccent)
+                            .bringIntoViewOnFocus()
+                            .testTag("garden_kanal_area_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                    )
                 }
 
-                // 2-Column Bento Pair 2: Total Plants + Cost / Plant (₹)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Field 2: Plants per Kanal (Full-Width)
+                val plantsPerKanalIcon = Icons.Default.GridView
+                val plantsPerKanalFieldAccent = iconTileColor(plantsPerKanalIcon, formAccent, isDark)
+                StudioIconInputRow(
+                    icon = plantsPerKanalIcon,
+                    isCompact = false,
+                    isDark = isDark,
+                    isAmoled = isAmoled
                 ) {
-                    // Field 3: Total Plants
-                    val totalPlantsIcon = Icons.Default.Park
-                    val totalPlantsFieldAccent = iconTileColor(totalPlantsIcon, formAccent, isDark)
-                    StudioIconInputRow(
-                        icon = totalPlantsIcon,
-                        isCompact = true,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        TextField(
-                            value = totalPlants,
-                            onValueChange = { newPlantsStr ->
-                                viewModel.totalPlants.value = newPlantsStr
-                                lastEdited = LastEditedField.TOTAL_PLANTS
-                                val plants = newPlantsStr.toDoubleOrNull()
-                                val density = plantsPerKanal.toDoubleOrNull()
-                                if (newPlantsStr.isBlank()) {
+                    TextField(
+                        value = plantsPerKanal,
+                        onValueChange = { newDensityStr ->
+                            viewModel.plantsPerKanal.value = newDensityStr
+                            val density = newDensityStr.toDoubleOrNull()
+                            if (lastEdited == LastEditedField.TOTAL_PLANTS) {
+                                val plants = totalPlants.toDoubleOrNull()
+                                if (totalPlants.isBlank()) {
                                     viewModel.totalKanalArea.value = ""
                                 } else if (density == null || density <= 0) {
                                     viewModel.totalKanalArea.value = "—"
@@ -1747,53 +1659,115 @@ fun GardenPlanningFormTab(
                                 } else {
                                     viewModel.totalKanalArea.value = "—"
                                 }
-                                viewModel.recalculatePaymentStatus()
-                            },
-                            label = { Text("Total Plants *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            placeholder = { Text("e.g. 120") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            leadingIcon = null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = totalPlantsFieldAccent)
-                                .bringIntoViewOnFocus()
-                                .testTag("garden_total_plants_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                        )
-                    }
+                            } else {
+                                val area = totalKanalArea.toDoubleOrNull()
+                                if (totalKanalArea.isBlank()) {
+                                    viewModel.totalPlants.value = ""
+                                } else if (density == null || density <= 0) {
+                                    viewModel.totalPlants.value = "—"
+                                } else if (area != null) {
+                                    val calcPlants = Math.round(area * density).toInt()
+                                    viewModel.totalPlants.value = if (calcPlants > 0) calcPlants.toString() else "0"
+                                } else {
+                                    viewModel.totalPlants.value = "—"
+                                }
+                            }
+                            viewModel.recalculatePaymentStatus()
+                        },
+                        label = { Text("Plants / Kanal *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("e.g. 100") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        leadingIcon = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = plantsPerKanalFieldAccent)
+                            .bringIntoViewOnFocus()
+                            .testTag("garden_plants_per_kanal_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                    )
+                }
 
-                    // Field 4: Cost per Plant
-                    val costPerPlantIcon = Icons.Default.CurrencyRupee
-                    val costPerPlantFieldAccent = iconTileColor(costPerPlantIcon, formAccent, isDark)
-                    StudioIconInputRow(
-                        icon = costPerPlantIcon,
-                        isCompact = true,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        TextField(
-                            value = costPerPlant,
-                            onValueChange = {
-                                viewModel.costPerPlant.value = it
-                                viewModel.recalculatePaymentStatus()
-                            },
-                            label = { Text("Cost / Plant (₹) *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            placeholder = { Text("e.g. 150") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = CLAY_FIELD_SHAPE,
-                            singleLine = true,
-                            leadingIcon = null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = costPerPlantFieldAccent)
-                                .bringIntoViewOnFocus()
-                                .testTag("garden_cost_per_plant_input"),
-                            colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                        )
-                    }
+                // Field 3: Total Plants (Full-Width)
+                val totalPlantsIcon = Icons.Default.Park
+                val totalPlantsFieldAccent = iconTileColor(totalPlantsIcon, formAccent, isDark)
+                StudioIconInputRow(
+                    icon = totalPlantsIcon,
+                    isCompact = false,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                ) {
+                    TextField(
+                        value = totalPlants,
+                        onValueChange = { newPlantsStr ->
+                            viewModel.totalPlants.value = newPlantsStr
+                            lastEdited = LastEditedField.TOTAL_PLANTS
+                            val plants = newPlantsStr.toDoubleOrNull()
+                            val density = plantsPerKanal.toDoubleOrNull()
+                            if (newPlantsStr.isBlank()) {
+                                viewModel.totalKanalArea.value = ""
+                            } else if (density == null || density <= 0) {
+                                viewModel.totalKanalArea.value = "—"
+                            } else if (plants != null) {
+                                val calcArea = plants / density
+                                val formattedKanal = if (calcArea % 1.0 == 0.0) {
+                                    calcArea.toInt().toString()
+                                } else {
+                                    String.format(java.util.Locale.US, "%.2f", calcArea)
+                                }
+                                viewModel.totalKanalArea.value = formattedKanal
+                            } else {
+                                viewModel.totalKanalArea.value = "—"
+                            }
+                            viewModel.recalculatePaymentStatus()
+                        },
+                        label = { Text("Total Plants *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("e.g. 120") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        leadingIcon = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = totalPlantsFieldAccent)
+                            .bringIntoViewOnFocus()
+                            .testTag("garden_total_plants_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                    )
+                }
+
+                // Field 4: Cost per Plant (Full-Width)
+                val costPerPlantIcon = Icons.Default.CurrencyRupee
+                val costPerPlantFieldAccent = iconTileColor(costPerPlantIcon, formAccent, isDark)
+                StudioIconInputRow(
+                    icon = costPerPlantIcon,
+                    isCompact = false,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                ) {
+                    TextField(
+                        value = costPerPlant,
+                        onValueChange = {
+                            viewModel.costPerPlant.value = it
+                            viewModel.recalculatePaymentStatus()
+                        },
+                        label = { Text("Cost / Plant (₹) *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text("e.g. 150") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        shape = CLAY_FIELD_SHAPE,
+                        singleLine = true,
+                        leadingIcon = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = costPerPlantFieldAccent)
+                            .bringIntoViewOnFocus()
+                            .testTag("garden_cost_per_plant_input"),
+                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                    )
                 }
 
                 // Computed Total Cost & Summary Box
@@ -1898,52 +1872,42 @@ fun GardenPlanningFormTab(
                 hazeState = effectiveHaze
             )
 
-            // 2-Column Bento Pair: Amount Paid + Remaining Balance
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+            // Full-Width Stacked: Amount Paid + Remaining Balance
+            val amountPaidIcon = Icons.Default.Payments
+            val amountPaidFieldAccent = iconTileColor(amountPaidIcon, formAccent, isDark)
+            StudioIconInputRow(
+                icon = amountPaidIcon,
+                isCompact = false,
+                isDark = isDark,
+                isAmoled = isAmoled
             ) {
-                val amountPaidIcon = Icons.Default.Payments
-                val amountPaidFieldAccent = iconTileColor(amountPaidIcon, formAccent, isDark)
-                StudioIconInputRow(
-                    icon = amountPaidIcon,
-                    isCompact = true,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    TextField(
-                        value = amountPaid,
-                        onValueChange = { viewModel.onAmountPaidChanged(it) },
-                        label = { Text("Amount Paid (₹) *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        placeholder = { Text("0") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        leadingIcon = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("garden_amount_paid_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                    )
-                }
-
-                ModernReadonlyBalancePod(
-                    label = "Remaining Balance",
-                    amount = remainingBalance,
-                    accentColor = gardenAccent,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
+                TextField(
+                    value = amountPaid,
+                    onValueChange = { viewModel.onAmountPaidChanged(it) },
+                    label = { Text("Amount Paid (₹) *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("0") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = CLAY_FIELD_SHAPE,
+                    singleLine = true,
+                    leadingIcon = null,
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = amountPaidFieldAccent)
+                        .bringIntoViewOnFocus()
+                        .testTag("garden_amount_paid_input"),
+                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
                 )
             }
+
+            ModernReadonlyBalancePod(
+                label = "Remaining Balance",
+                amount = remainingBalance,
+                accentColor = gardenAccent,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             // Compact Total Payable Summary Strip
             Row(
@@ -1991,116 +1955,112 @@ fun GardenPlanningFormTab(
             hazeState = effectiveHaze
         ) {
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+            // 1. Booking Date (Full-Width)
+            val bookingDateIcon = Icons.Default.CalendarMonth
+            val bookingDateFieldAccent = iconTileColor(bookingDateIcon, formAccent, isDark)
+            StudioIconInputRow(
+                icon = bookingDateIcon,
+                isCompact = false,
+                isDark = isDark,
+                isAmoled = isAmoled
             ) {
-                val bookingDateIcon = Icons.Default.CalendarMonth
-                val bookingDateFieldAccent = iconTileColor(bookingDateIcon, formAccent, isDark)
-                StudioIconInputRow(
-                    icon = bookingDateIcon,
-                    isCompact = true,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    TextField(
-                        value = bookingDateTFV,
-                        onValueChange = { newVal ->
-                            val formatted = formatAutoSlashDate(bookingDateTFV.text, newVal.text)
-                            val newPos = if (formatted.length > bookingDateTFV.text.length && formatted.endsWith("/")) {
-                                formatted.length
-                            } else if (newVal.selection.end <= formatted.length) {
-                                newVal.selection.end
-                            } else {
-                                formatted.length
-                            }
-                            bookingDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                            viewModel.bookingDate.value = formatted
-                        },
-                        textStyle = LocalTextStyle.current.copy(fontSize = 12.5.sp),
-                        label = { Text("Booking Date", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        placeholder = { Text("DD/MM/YYYY") },
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        leadingIcon = null,
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { openDatePicker(true) },
-                                modifier = Modifier.testTag("garden_booking_date_picker_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = bookingDateIcon,
-                                    contentDescription = "Select Booking Date",
-                                    tint = gardenAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = bookingDateFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("garden_booking_date_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                    )
-                }
+                TextField(
+                    value = bookingDateTFV,
+                    onValueChange = { newVal ->
+                        val formatted = formatAutoSlashDate(bookingDateTFV.text, newVal.text)
+                        val newPos = if (formatted.length > bookingDateTFV.text.length && formatted.endsWith("/")) {
+                            formatted.length
+                        } else if (newVal.selection.end <= formatted.length) {
+                            newVal.selection.end
+                        } else {
+                            formatted.length
+                        }
+                        bookingDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
+                        viewModel.bookingDate.value = formatted
+                    },
+                    textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp),
+                    label = { Text("Booking Date", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("DD/MM/YYYY") },
+                    shape = CLAY_FIELD_SHAPE,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    leadingIcon = null,
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { openDatePicker(true) },
+                            modifier = Modifier.testTag("garden_booking_date_picker_button")
+                        ) {
+                            ThemedIcon(
+                                imageVector = bookingDateIcon,
+                                contentDescription = "Select Booking Date",
+                                tint = gardenAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = bookingDateFieldAccent)
+                        .bringIntoViewOnFocus()
+                        .testTag("garden_booking_date_input"),
+                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                )
+            }
 
-                val expectedDeliveryIcon = Icons.Default.LocalShipping
-                val expectedDeliveryFieldAccent = iconTileColor(expectedDeliveryIcon, formAccent, isDark)
-                StudioIconInputRow(
-                    icon = expectedDeliveryIcon,
-                    isCompact = true,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    TextField(
-                        value = expectedDeliveryTFV,
-                        onValueChange = { newVal ->
-                            val formatted = formatAutoSlashDate(expectedDeliveryTFV.text, newVal.text)
-                            val newPos = if (formatted.length > expectedDeliveryTFV.text.length && formatted.endsWith("/")) {
-                                formatted.length
-                            } else if (newVal.selection.end <= formatted.length) {
-                                newVal.selection.end
-                            } else {
-                                formatted.length
-                            }
-                            expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                            viewModel.expectedDelivery.value = formatted
-                        },
-                        textStyle = LocalTextStyle.current.copy(fontSize = 12.5.sp),
-                        label = { Text("Expected Delivery", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        placeholder = { Text("DD/MM/YYYY") },
-                        shape = CLAY_FIELD_SHAPE,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        leadingIcon = null,
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { openDatePicker(false) },
-                                modifier = Modifier.testTag("garden_expected_delivery_picker_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = expectedDeliveryIcon,
-                                    contentDescription = "Select Expected Delivery Date",
-                                    tint = gardenAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = expectedDeliveryFieldAccent)
-                            .bringIntoViewOnFocus()
-                            .testTag("garden_expected_delivery_input"),
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
-                    )
-                }
+            FormFieldDivider(isDark = isDark)
+
+            // 2. Expected Delivery (Full-Width)
+            val expectedDeliveryIcon = Icons.Default.LocalShipping
+            val expectedDeliveryFieldAccent = iconTileColor(expectedDeliveryIcon, formAccent, isDark)
+            StudioIconInputRow(
+                icon = expectedDeliveryIcon,
+                isCompact = false,
+                isDark = isDark,
+                isAmoled = isAmoled
+            ) {
+                TextField(
+                    value = expectedDeliveryTFV,
+                    onValueChange = { newVal ->
+                        val formatted = formatAutoSlashDate(expectedDeliveryTFV.text, newVal.text)
+                        val newPos = if (formatted.length > expectedDeliveryTFV.text.length && formatted.endsWith("/")) {
+                            formatted.length
+                        } else if (newVal.selection.end <= formatted.length) {
+                            newVal.selection.end
+                        } else {
+                            formatted.length
+                        }
+                        expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
+                        viewModel.expectedDelivery.value = formatted
+                    },
+                    textStyle = LocalTextStyle.current.copy(fontSize = 13.5.sp),
+                    label = { Text("Expected Delivery", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("DD/MM/YYYY") },
+                    shape = CLAY_FIELD_SHAPE,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    leadingIcon = null,
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { openDatePicker(false) },
+                            modifier = Modifier.testTag("garden_expected_delivery_picker_button")
+                        ) {
+                            ThemedIcon(
+                                imageVector = expectedDeliveryIcon,
+                                contentDescription = "Select Expected Delivery Date",
+                                tint = gardenAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .fieldGlass(shape = CLAY_FIELD_SHAPE, accent = expectedDeliveryFieldAccent)
+                        .bringIntoViewOnFocus()
+                        .testTag("garden_expected_delivery_input"),
+                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                )
             }
         }
     }
@@ -5612,6 +5572,7 @@ fun GardenPlanningVarietyLineCard(
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .fieldGlass()
                         .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_name_${index}"),
@@ -5619,73 +5580,69 @@ fun GardenPlanningVarietyLineCard(
                 )
             }
 
-            // Rootstock & Feathers Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Rootstock (Full-Width)
+            StudioIconInputRow(
+                icon = Icons.Default.Spa,
+                isCompact = false,
+                isDark = isDark
             ) {
-                StudioIconInputRow(
-                    icon = Icons.Default.Spa,
-                    isCompact = true,
-                    isDark = isDark,
-                    modifier = Modifier.weight(1.1f)
-                ) {
-                    OutlinedTextField(
-                        value = line.rootstock,
-                        onValueChange = { newRs ->
-                            onUpdate(line.copy(rootstock = capitalizeWordsNaturally(newRs)))
-                        },
-                        label = { Text("Rootstock", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                        placeholder = { Text("e.g. M9, MM106", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                        shape = textFieldShape,
-                        singleLine = true,
-                        keyboardOptions = AppDefaultWordKeyboardOptions,
-                        leadingIcon = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass()
-                            .bringIntoViewOnFocus()
-                            .testTag("garden_variety_line_rootstock_${index}"),
-                        colors = elevatedInputFieldColors(isDark = isDark)
-                    )
-                }
-
-                StudioIconInputRow(
-                    icon = Icons.Default.Nature,
-                    isCompact = true,
-                    isDark = isDark,
-                    modifier = Modifier.weight(0.9f)
-                ) {
-                    OutlinedTextField(
-                        value = line.feathers,
-                        onValueChange = { newF ->
-                            onUpdate(line.copy(feathers = newF))
-                        },
-                        label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                        placeholder = { Text("e.g. 3, 3F, 5A, 2-3", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                        shape = textFieldShape,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Text,
-                            capitalization = KeyboardCapitalization.Characters
-                        ),
-                        leadingIcon = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fieldGlass()
-                            .bringIntoViewOnFocus()
-                            .testTag("garden_variety_line_feathers_${index}"),
-                        colors = elevatedInputFieldColors(isDark = isDark)
-                    )
-                }
+                OutlinedTextField(
+                    value = line.rootstock,
+                    onValueChange = { newRs ->
+                        onUpdate(line.copy(rootstock = capitalizeWordsNaturally(newRs)))
+                    },
+                    label = { Text("Rootstock", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("e.g. M9, MM106", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    shape = textFieldShape,
+                    singleLine = true,
+                    keyboardOptions = AppDefaultWordKeyboardOptions,
+                    leadingIcon = null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .fieldGlass()
+                        .bringIntoViewOnFocus()
+                        .testTag("garden_variety_line_rootstock_${index}"),
+                    colors = elevatedInputFieldColors(isDark = isDark)
+                )
             }
 
-            // 3-Field Row: Kanal Area, Plants/Kanal, Total Plants (Bidirectional Calculation)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Feathers (Full-Width)
+            StudioIconInputRow(
+                icon = Icons.Default.Nature,
+                isCompact = false,
+                isDark = isDark
             ) {
-                // Field 1: Kanal Area
+                OutlinedTextField(
+                    value = line.feathers,
+                    onValueChange = { newF ->
+                        onUpdate(line.copy(feathers = newF))
+                    },
+                    label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("e.g. 3, 3F, 5A, 2-3", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                    shape = textFieldShape,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text,
+                        capitalization = KeyboardCapitalization.Characters
+                    ),
+                    leadingIcon = null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .fieldGlass()
+                        .bringIntoViewOnFocus()
+                        .testTag("garden_variety_line_feathers_${index}"),
+                    colors = elevatedInputFieldColors(isDark = isDark)
+                )
+            }
+
+            // Kanal Area (Full-Width, Bidirectional Calculation)
+            StudioIconInputRow(
+                icon = Icons.Default.Straighten,
+                isCompact = false,
+                isDark = isDark
+            ) {
                 OutlinedTextField(
                     value = line.kanalAreaStr,
                     onValueChange = { newArea ->
@@ -5713,20 +5670,28 @@ fun GardenPlanningVarietyLineCard(
                             )
                         )
                     },
-                    label = { Text("Kanal Area *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text("Kanal Area *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     placeholder = { Text("e.g. 1.2") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = textFieldShape,
                     singleLine = true,
+                    leadingIcon = null,
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .fieldGlass()
-                    .bringIntoViewOnFocus()
+                        .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_kanal_area_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)
                 )
+            }
 
-                // Field 2: Plants/Kanal
+            // Plants/Kanal (Full-Width, Bidirectional Calculation)
+            StudioIconInputRow(
+                icon = Icons.Default.GridView,
+                isCompact = false,
+                isDark = isDark
+            ) {
                 OutlinedTextField(
                     value = line.plantsPerKanalStr,
                     onValueChange = { newDensityStr ->
@@ -5785,20 +5750,28 @@ fun GardenPlanningVarietyLineCard(
                             )
                         }
                     },
-                    label = { Text("Plants/Kanal *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text("Plants / Kanal *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     placeholder = { Text("e.g. 100") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = textFieldShape,
                     singleLine = true,
+                    leadingIcon = null,
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .fieldGlass()
-                    .bringIntoViewOnFocus()
+                        .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_plants_per_kanal_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)
                 )
+            }
 
-                // Field 3: Total Plants
+            // Total Plants (Full-Width, Bidirectional Calculation)
+            StudioIconInputRow(
+                icon = Icons.Default.Park,
+                isCompact = false,
+                isDark = isDark
+            ) {
                 OutlinedTextField(
                     value = line.totalPlantsStr,
                     onValueChange = { newPlantsStr ->
@@ -5831,23 +5804,26 @@ fun GardenPlanningVarietyLineCard(
                             )
                         )
                     },
-                    label = { Text("Total Plants *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text("Total Plants *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     placeholder = { Text("e.g. 120") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = textFieldShape,
                     singleLine = true,
+                    leadingIcon = null,
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .fieldGlass()
-                    .bringIntoViewOnFocus()
+                        .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_total_plants_${index}"),
                     colors = elevatedInputFieldColors(isDark = isDark)
                 )
             }
 
-            // Unit Price per Plant Field
+            // Unit Price per Plant Field (Full-Width)
             StudioIconInputRow(
                 icon = Icons.Default.CurrencyRupee,
+                isCompact = false,
                 isDark = isDark
             ) {
                 OutlinedTextField(
@@ -5856,7 +5832,7 @@ fun GardenPlanningVarietyLineCard(
                         val p = newPStr.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
                         onUpdate(line.copy(unitPrice = p, unitPriceStr = newPStr))
                     },
-                    label = { Text("Unit Price per Plant *") },
+                    label = { Text("Unit Price per Plant *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                     placeholder = { Text("e.g. 150") },
                     shape = textFieldShape,
                     singleLine = true,
@@ -5864,6 +5840,7 @@ fun GardenPlanningVarietyLineCard(
                     leadingIcon = null,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .fieldGlass()
                         .bringIntoViewOnFocus()
                         .testTag("garden_variety_line_price_${index}"),

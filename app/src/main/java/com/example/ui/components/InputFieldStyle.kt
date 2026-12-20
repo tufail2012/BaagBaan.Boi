@@ -1023,11 +1023,15 @@ fun PaymentStatusSelector(
     hazeState: HazeState? = null
 ) {
     val paymentStatusOptions = listOf("Pending", "Advance Paid", "Fully Paid")
-    
-    // Calculate high contrast text color for the selected theme color
-    val isLightAccent = (0.299f * accentColor.red + 0.587f * accentColor.green + 0.114f * accentColor.blue) > 0.62f
-    val selectedTextColor = if (isLightAccent) Color(0xFF0F172A) else Color.White
-    val selectedIconColor = selectedTextColor
+    val isMatteStudio = LocalMatteStudioForm.current
+    val isAmoled = isAppInAmoledMode()
+
+    // Pure Black on bright/lavender accents, pure White on deep dark accents
+    val selectedContentColor = com.example.ui.theme.getAccessibleTextColor(
+        surfaceColor = accentColor,
+        fallbackLight = Color.White,
+        fallbackDark = Color.Black
+    )
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -1035,21 +1039,15 @@ fun PaymentStatusSelector(
     ) {
         paymentStatusOptions.forEach { statusOption ->
             val isSelected = selectedStatus.equals(statusOption, ignoreCase = true)
-            
+
             val buttonShape = RoundedCornerShape(24.dp)
-            
-            // Container surface brush & border
+
             val backgroundBrush = if (isSelected) {
                 Brush.verticalGradient(
                     colors = listOf(
+                        androidx.compose.ui.graphics.lerp(accentColor, Color.White, 0.06f),
                         accentColor,
-                        accentColor.copy(alpha = 0.92f),
-                        Color(
-                            red = (accentColor.red * 0.6f).coerceIn(0f, 1f),
-                            green = (accentColor.green * 0.6f).coerceIn(0f, 1f),
-                            blue = (accentColor.blue * 0.6f).coerceIn(0f, 1f),
-                            alpha = 1f
-                        )
+                        if (isMatteStudio) accentColor else androidx.compose.ui.graphics.lerp(accentColor, Color.Black, 0.14f)
                     )
                 )
             } else {
@@ -1059,12 +1057,26 @@ fun PaymentStatusSelector(
             val borderStroke = if (isSelected) {
                 BorderStroke(
                     width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (isDark) 0.70f else 0.90f),
-                            accentColor,
-                            accentColor.copy(alpha = 0.80f)
+                    brush = if (isMatteStudio) {
+                        androidx.compose.ui.graphics.SolidColor(accentColor)
+                    } else {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (isDark) 0.55f else 0.75f),
+                                accentColor,
+                                accentColor.copy(alpha = 0.85f)
+                            )
                         )
+                    }
+                )
+            } else if (isMatteStudio) {
+                BorderStroke(
+                    width = 1.dp,
+                    color = matteStudioInputBorderColor(
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        isFocused = false,
+                        accentColor = accentColor
                     )
                 )
             } else {
@@ -1075,21 +1087,32 @@ fun PaymentStatusSelector(
             }
 
             val textColor = if (isSelected) {
-                selectedTextColor
+                selectedContentColor
             } else {
-                if (isDark) Color(0xFFF1F5F9) else Color(0xFF1E293B)
+                if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF1E293B)
             }
 
             val glassModifier = if (isSelected) {
                 Modifier
                     .shadow(
-                        elevation = 4.dp,
+                        elevation = if (isMatteStudio) 2.dp else 4.dp,
                         shape = buttonShape,
-                        spotColor = accentColor.copy(alpha = 0.45f),
-                        ambientColor = accentColor.copy(alpha = 0.25f)
+                        spotColor = accentColor.copy(alpha = 0.35f),
+                        ambientColor = accentColor.copy(alpha = 0.18f)
                     )
                     .clip(buttonShape)
                     .background(brush = backgroundBrush!!, shape = buttonShape)
+            } else if (isMatteStudio) {
+                Modifier
+                    .clip(buttonShape)
+                    .background(
+                        color = matteStudioInputFillColor(
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            accentColor = accentColor
+                        ),
+                        shape = buttonShape
+                    )
             } else {
                 val base = Modifier.clip(buttonShape)
                 if (backdrop != null && isGlassSupported()) {
@@ -1120,14 +1143,14 @@ fun PaymentStatusSelector(
                 border = borderStroke,
                 modifier = Modifier
                     .weight(1f)
-                    .height(44.dp)
+                    .height(46.dp)
                     .then(glassModifier)
                     .clickable { onStatusSelected(statusOption) }
                     .testTag("${testTagPrefix}_$statusOption")
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = 6.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1142,17 +1165,20 @@ fun PaymentStatusSelector(
                             ThemedIcon(
                                 imageVector = icon,
                                 contentDescription = "$statusOption selected",
-                                tint = selectedIconColor,
+                                tint = selectedContentColor,
+                                keepTint = true,
                                 modifier = Modifier.size(13.dp)
                             )
                         }
                         Text(
                             text = statusOption,
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                             color = textColor,
                             maxLines = 1,
-                            letterSpacing = 0.2.sp
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            letterSpacing = (-0.1).sp
                         )
                     }
                 }
