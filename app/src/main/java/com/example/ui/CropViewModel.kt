@@ -43,9 +43,13 @@ class CropViewModel(
     private val gardenPlanningRepository: GardenPlanningRepository? = null
 ) : ViewModel() {
 
-    // Theme mode state: SYSTEM, LIGHT, DARK, AMOLED
+    // Theme mode state: SYSTEM, LIGHT, DARK (legacy AMOLED auto-migrates to DARK + pureBlackEnabled)
     private val _themeMode = MutableStateFlow(AppThemeMode.SYSTEM)
     val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
+
+    // Separate Pure black (AMOLED) preference applied when dark mode is active
+    private val _pureBlackEnabled = MutableStateFlow(false)
+    val pureBlackEnabled: StateFlow<Boolean> = _pureBlackEnabled.asStateFlow()
 
     private val _accentColorHex = MutableStateFlow("#E53935")
     val accentColorHex: StateFlow<String> = _accentColorHex.asStateFlow()
@@ -57,12 +61,23 @@ class CropViewModel(
     fun loadThemeSettings(context: android.content.Context) {
         val prefs = context.getSharedPreferences("AgriCropThemePrefs", android.content.Context.MODE_PRIVATE)
         val savedModeName = prefs.getString("agri_theme_mode", AppThemeMode.SYSTEM.name) ?: AppThemeMode.SYSTEM.name
-        val mode = try {
+        val parsedMode = try {
             AppThemeMode.valueOf(savedModeName)
         } catch (e: Exception) {
             AppThemeMode.SYSTEM
         }
-        _themeMode.value = mode
+        val savedPureBlack = prefs.getBoolean("agri_pure_black_enabled", false)
+        if (parsedMode == AppThemeMode.AMOLED) {
+            _themeMode.value = AppThemeMode.DARK
+            _pureBlackEnabled.value = true
+            prefs.edit()
+                .putString("agri_theme_mode", AppThemeMode.DARK.name)
+                .putBoolean("agri_pure_black_enabled", true)
+                .apply()
+        } else {
+            _themeMode.value = parsedMode
+            _pureBlackEnabled.value = savedPureBlack
+        }
 
         val savedPaletteId = prefs.getString("agri_selected_palette_id", null)
         val resolvedPalette = com.example.ui.theme.getPredefinedPaletteById(savedPaletteId)
@@ -73,13 +88,33 @@ class CropViewModel(
     }
 
     fun setThemeMode(mode: AppThemeMode) {
-        _themeMode.value = mode
+        if (mode == AppThemeMode.AMOLED) {
+            _themeMode.value = AppThemeMode.DARK
+            _pureBlackEnabled.value = true
+        } else {
+            _themeMode.value = mode
+        }
     }
 
     fun setThemeMode(context: android.content.Context, mode: AppThemeMode) {
-        _themeMode.value = mode
         val prefs = context.getSharedPreferences("AgriCropThemePrefs", android.content.Context.MODE_PRIVATE)
-        prefs.edit().putString("agri_theme_mode", mode.name).apply()
+        if (mode == AppThemeMode.AMOLED) {
+            _themeMode.value = AppThemeMode.DARK
+            _pureBlackEnabled.value = true
+            prefs.edit()
+                .putString("agri_theme_mode", AppThemeMode.DARK.name)
+                .putBoolean("agri_pure_black_enabled", true)
+                .apply()
+        } else {
+            _themeMode.value = mode
+            prefs.edit().putString("agri_theme_mode", mode.name).apply()
+        }
+    }
+
+    fun setPureBlackEnabled(context: android.content.Context, enabled: Boolean) {
+        _pureBlackEnabled.value = enabled
+        val prefs = context.getSharedPreferences("AgriCropThemePrefs", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("agri_pure_black_enabled", enabled).apply()
     }
 
     fun setAccentColorHex(context: android.content.Context, hex: String) {
@@ -114,8 +149,7 @@ class CropViewModel(
         _themeMode.value = when (_themeMode.value) {
             AppThemeMode.SYSTEM -> AppThemeMode.LIGHT
             AppThemeMode.LIGHT -> AppThemeMode.DARK
-            AppThemeMode.DARK -> AppThemeMode.AMOLED
-            AppThemeMode.AMOLED -> AppThemeMode.SYSTEM
+            AppThemeMode.DARK, AppThemeMode.AMOLED -> AppThemeMode.SYSTEM
         }
     }
 

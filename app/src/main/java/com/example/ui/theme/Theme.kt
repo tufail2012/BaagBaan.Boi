@@ -53,6 +53,7 @@ fun Color.toHexRgb(): String {
 @Composable
 fun MyApplicationTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    pureBlackEnabled: Boolean = false,
     accentColor: Color = AgriRedPrimary,
     palette: AppPalette? = null,
     dynamicColor: Boolean = false,
@@ -65,7 +66,7 @@ fun MyApplicationTheme(
         AppThemeMode.DARK -> true
         AppThemeMode.AMOLED -> true
     }
-    val isAmoled = themeMode == AppThemeMode.AMOLED
+    val isAmoled = (themeMode == AppThemeMode.AMOLED) || (isDark && pureBlackEnabled)
 
     // Derive effective palette: if explicit palette is provided use it, otherwise wrap accentColor
     val accentHex = accentColor.toHexRgb()

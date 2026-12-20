@@ -139,6 +139,7 @@ class MainActivity : FragmentActivity() {
                 )
             } else {
                 val themeMode by cropViewModel.themeMode.collectAsState()
+                val pureBlackEnabled by cropViewModel.pureBlackEnabled.collectAsState()
                 val accentHex by cropViewModel.accentColorHex.collectAsState()
                 val selectedPaletteId by cropViewModel.selectedPaletteId.collectAsState()
 
@@ -148,7 +149,7 @@ class MainActivity : FragmentActivity() {
                     AppThemeMode.LIGHT -> false
                     AppThemeMode.DARK, AppThemeMode.AMOLED -> true
                 }
-                val effectiveIsAmoled = themeMode == AppThemeMode.AMOLED
+                val effectiveIsAmoled = (themeMode == AppThemeMode.AMOLED) || (effectiveIsDark && pureBlackEnabled)
 
                 val manualPalette = androidx.compose.runtime.remember(selectedPaletteId) {
                     com.example.ui.theme.getPredefinedPaletteById(selectedPaletteId)
@@ -169,6 +170,7 @@ class MainActivity : FragmentActivity() {
 
                 MyApplicationTheme(
                     themeMode = themeMode,
+                    pureBlackEnabled = pureBlackEnabled,
                     accentColor = accentColor,
                     palette = effectivePaletteForTheme
                 ) {

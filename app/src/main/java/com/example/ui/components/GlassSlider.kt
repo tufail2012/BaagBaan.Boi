@@ -1,7 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -35,8 +37,9 @@ import com.example.ui.animation.IosMotion
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.Backdrop
+import kotlin.math.abs
 
-private val SLIDER_TOUCH_HEIGHT = 44.dp
+private val SLIDER_TOUCH_HEIGHT = 48.dp
 private val SLIDER_TRACK_HEIGHT = 6.dp
 private val SLIDER_LENS_HEIGHT = 10.dp
 private val SLIDER_LENS_AMOUNT = 14.dp
@@ -76,8 +79,11 @@ fun GlassSlider(
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
     val currentRange by rememberUpdatedState(valueRange)
+    val currentTargetFraction by rememberUpdatedState(targetFraction)
 
     var trackWidthPx by remember { mutableFloatStateOf(0f) }
+    val currentTrackWidthPx by rememberUpdatedState(trackWidthPx)
+
     val thumbState = rememberGlassDragThumbState(
         value = targetFraction,
         reduceMotion = reduceMotion,
@@ -97,37 +103,101 @@ fun GlassSlider(
             .coerceIn(range.start, range.endInclusive)
     }
 
+    fun positionToFraction(x: Float, width: Float): Float {
+        val rawFraction = if (width > 0f && width.isFinite()) x / width else 0f
+        return (if (isRtl) 1f - rawFraction else rawFraction).coerceIn(0f, 1f)
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(SLIDER_TOUCH_HEIGHT)
             .alpha(if (enabled) 1f else 0.4f)
             .onSizeChanged { trackWidthPx = it.width.toFloat() }
-            .pointerInput(enabled, trackWidthPx, isRtl) {
-                if (!enabled || trackWidthPx <= 0f) return@pointerInput
-                detectTapGestures { offset ->
-                    val rawFraction = offset.x / trackWidthPx
-                    val tappedFraction = (if (isRtl) 1f - rawFraction else rawFraction).coerceIn(0f, 1f)
-                    thumbState.startPress()
-                    currentOnValueChange(fractionToValue(tappedFraction))
-                    thumbState.finishRelease(tappedFraction, holdPressForTap = true)
-                    currentOnValueChangeFinished?.invoke()
+            // Single unified gesture handler for both tap and horizontal drag.
+            // Never keyed on value/targetFraction/trackWidthPx so active drags never restart.
+            .pointerInput(enabled, isRtl, reduceMotion) {
+                if (!enabled) return@pointerInput
+                val touchSlop = viewConfiguration.touchSlop
+                val direction = if (isRtl) -1f else 1f
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val pointerId = down.id
+                    var isDragging = false
+                    val velocityTracker = if (!reduceMotion) VelocityTracker() else null
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                        val width = currentTrackWidthPx
+
+                        if (!change.pressed) {
+                            if (!isDragging) {
+                                // Release before exceeding touch slop -> treat as tap on track
+                                if (width > 0f && width.isFinite()) {
+                                    val tappedFraction = positionToFraction(down.position.x, width)
+                                    thumbState.startPress()
+                                    currentOnValueChange(fractionToValue(tappedFraction))
+                                    thumbState.finishRelease(tappedFraction, holdPressForTap = true)
+                                    currentOnValueChangeFinished?.invoke()
+                                }
+                            } else {
+                                thumbState.dragging = false
+                                thumbState.resetVelocity()
+                                val releasedFraction = thumbState.value.value.coerceIn(0f, 1f)
+                                currentOnValueChangeFinished?.invoke()
+                                thumbState.finishRelease(releasedFraction)
+                            }
+                            break
+                        }
+
+                        if (change.isConsumed) {
+                            if (isDragging) {
+                                thumbState.dragging = false
+                                thumbState.resetVelocity()
+                                thumbState.finishRelease(currentTargetFraction)
+                            }
+                            break
+                        }
+
+                        if (!isDragging) {
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - down.position.y
+                            if (abs(dx) > touchSlop && abs(dx) >= abs(dy)) {
+                                isDragging = true
+                                thumbState.dragging = true
+                                thumbState.startPress()
+                                if (width > 0f && width.isFinite()) {
+                                    val startFraction = positionToFraction(change.position.x, width)
+                                    thumbState.snapValue(startFraction)
+                                    currentOnValueChange(fractionToValue(startFraction))
+                                    velocityTracker?.resetTracking()
+                                    velocityTracker?.addPosition(change.uptimeMillis, change.position)
+                                }
+                                change.consume()
+                            } else if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
+                                // Vertical swipe — yield cleanly to parent verticalScroll
+                                break
+                            }
+                        } else {
+                            if (width > 0f && width.isFinite()) {
+                                val nextFraction = positionToFraction(change.position.x, width)
+                                thumbState.snapValue(nextFraction)
+                                currentOnValueChange(fractionToValue(nextFraction))
+                                if (velocityTracker != null) {
+                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                    val pixelVelocity = velocityTracker.calculateVelocity().x
+                                    val fractionVelocity = (pixelVelocity / width) * direction
+                                    if (fractionVelocity.isFinite()) {
+                                        thumbState.snapVelocity(fractionVelocity)
+                                    }
+                                }
+                            }
+                            change.consume()
+                        }
+                    }
                 }
-            }
-            .glassThumbDragGestures(
-                state = thumbState,
-                enabled = enabled,
-                travelPx = trackWidthPx,
-                reduceMotion = reduceMotion,
-                currentValue = targetFraction,
-                onValueChange = { nextFraction ->
-                    currentOnValueChange(fractionToValue(nextFraction))
-                },
-                onRelease = { releasedFraction ->
-                    currentOnValueChangeFinished?.invoke()
-                    releasedFraction
-                },
-            ),
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         val trackModifier = Modifier

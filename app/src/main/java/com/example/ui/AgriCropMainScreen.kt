@@ -181,6 +181,7 @@ fun AgriCropMainScreen(
     val gardenTabIndex by gardenPlanningViewModel.selectedTabIndex.collectAsState()
     val userMessage by viewModel.userMessage.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
+    val pureBlackEnabled by viewModel.pureBlackEnabled.collectAsState()
     val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val isDark = when (themeMode) {
         com.example.ui.AppThemeMode.SYSTEM -> isSystemDark
@@ -631,9 +632,11 @@ fun AgriCropMainScreen(
             "THEME" -> {
                 com.example.ui.components.ThemeColoursDialog(
                     themeMode = themeMode,
+                    pureBlackEnabled = pureBlackEnabled,
                     selectedColorHex = accentColorHex,
                     selectedPaletteId = selectedPaletteId,
                     onSelectThemeMode = { mode -> viewModel.setThemeMode(context, mode) },
+                    onSetPureBlackEnabled = { enabled -> viewModel.setPureBlackEnabled(context, enabled) },
                     onSelectColorHex = { hex -> viewModel.setAccentColorHex(context, hex) },
                     onSelectPaletteId = { id -> viewModel.setSelectedPaletteId(context, id) },
                     onDismissRequest = { showThemePreferencesDialog = false },
@@ -674,7 +677,7 @@ fun AgriCropMainScreen(
 
                 val sectionAccentColor = materialDynamicPrimary
 
-                val isAmoled = themeMode == AppThemeMode.AMOLED
+                val isAmoled = (themeMode == AppThemeMode.AMOLED) || (isDark && pureBlackEnabled)
                 val materialBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
                 val rootBgBrush = remember(isDark, isAmoled, sectionAccentColor, isMaterialLook, materialBg) {
                     if (isMaterialLook) {

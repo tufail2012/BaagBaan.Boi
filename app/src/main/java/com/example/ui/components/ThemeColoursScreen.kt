@@ -151,18 +151,45 @@ import com.example.ui.theme.resolveAppPalette
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import android.os.Build
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.geometry.Size
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
+import com.example.ui.components.backdrop.effects.blur as vendoredBlur
+import com.example.ui.components.backdrop.effects.lens as vendoredLens
+import com.example.ui.components.backdrop.highlight.Highlight as VendoredHighlight
+import com.example.ui.components.backdrop.highlight.HighlightStyle as VendoredHighlightStyle
+import com.example.ui.components.backdrop.shadow.Shadow as VendoredShadow
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.animation.IosMotion
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 @Composable
 fun ThemeColoursDialog(
     themeMode: AppThemeMode,
+    pureBlackEnabled: Boolean = false,
     selectedColorHex: String,
     selectedPaletteId: String? = null,
     onSelectThemeMode: (AppThemeMode) -> Unit,
+    onSetPureBlackEnabled: (Boolean) -> Unit = {},
     onSelectColorHex: (String) -> Unit,
     onSelectPaletteId: (String?) -> Unit = {},
     onDismissRequest: () -> Unit,
@@ -177,7 +204,7 @@ fun ThemeColoursDialog(
         AppThemeMode.DARK, AppThemeMode.AMOLED -> true
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val isAmoled = themeMode == AppThemeMode.AMOLED
+    val isAmoled = (themeMode == AppThemeMode.AMOLED) || (isDark && pureBlackEnabled)
 
     val materialPrimary = MaterialTheme.colorScheme.primary
     val activePalette = remember(selectedPaletteId, selectedColorHex) {
@@ -247,9 +274,11 @@ fun ThemeColoursDialog(
 
             ThemeColoursContent(
                 themeMode = themeMode,
+                pureBlackEnabled = pureBlackEnabled,
                 selectedColorHex = selectedColorHex,
                 selectedPaletteId = selectedPaletteId,
                 onSelectThemeMode = onSelectThemeMode,
+                onSetPureBlackEnabled = onSetPureBlackEnabled,
                 onSelectColorHex = onSelectColorHex,
                 onSelectPaletteId = onSelectPaletteId,
                 onClose = onDismissRequest,
@@ -590,9 +619,11 @@ fun ThemeColoursDialog(
 @Composable
 fun ThemeColoursContent(
     themeMode: AppThemeMode,
+    pureBlackEnabled: Boolean = false,
     selectedColorHex: String,
     selectedPaletteId: String? = null,
     onSelectThemeMode: (AppThemeMode) -> Unit,
+    onSetPureBlackEnabled: (Boolean) -> Unit = {},
     onSelectColorHex: (String) -> Unit,
     onSelectPaletteId: (String?) -> Unit = {},
     onClose: () -> Unit,
@@ -694,6 +725,7 @@ fun ThemeColoursContent(
         // ============================================================
         QuickStylePresetsStrip(
             themeMode = themeMode,
+            pureBlackEnabled = pureBlackEnabled,
             isLiquidGlass = isLiquidGlass,
             isMaterialLook = isMaterialLook,
             isDark = isDark,
@@ -702,7 +734,13 @@ fun ThemeColoursContent(
             border = subtleBorder,
             onApplyPreset = { preset ->
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onSelectThemeMode(preset.mode)
+                if (preset.id == "amoled_glass") {
+                    onSelectThemeMode(AppThemeMode.DARK)
+                    onSetPureBlackEnabled(true)
+                } else {
+                    onSelectThemeMode(preset.mode)
+                    onSetPureBlackEnabled(false)
+                }
                 when (preset.style) {
                     PresetVisualStyle.LIQUID_GLASS -> LiquidGlassPreference.setEnabled(context, true)
                     PresetVisualStyle.MATERIAL_SOFT_BLUR -> {
@@ -792,44 +830,25 @@ fun ThemeColoursContent(
         }
 
         // ============================================================
-        // 3. THEME MODE GROUP
+        // 3. THEME GROUP (Draggable Liquid Glass Pill + Pure black)
         // ============================================================
-        SettingsInsetGroup(
-            title = "Theme Mode",
+        ThemeModeGlassGroup(
+            themeMode = themeMode,
+            pureBlackEnabled = pureBlackEnabled,
+            onSelectThemeMode = { mode ->
+                onSelectThemeMode(mode)
+            },
+            onSetPureBlackEnabled = { enabled ->
+                onSetPureBlackEnabled(enabled)
+            },
+            currentAccentColor = currentAccentColor,
+            containerColor = groupContainerColor,
+            border = subtleBorder,
+            isDark = isDark,
             isAmoled = isAmoled,
-            isDark = isDark
-        ) {
-            val modes = remember {
-                listOf(
-                    ThemeModeOption(AppThemeMode.SYSTEM, "System", Icons.Default.PhoneAndroid),
-                    ThemeModeOption(AppThemeMode.LIGHT, "Light", Icons.Default.LightMode),
-                    ThemeModeOption(AppThemeMode.DARK, "Dark", Icons.Default.NightsStay),
-                    ThemeModeOption(AppThemeMode.AMOLED, "AMOLED", Icons.Default.Contrast)
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                modes.forEach { option ->
-                    LargeThemeCard(
-                        option = option,
-                        isSelected = themeMode == option.mode,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectThemeMode(option.mode)
-                        },
-                        currentAccentColor = currentAccentColor,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
+            backdrop = backdrop,
+            primaryTextColor = primaryTextColor,
+        )
 
         // ============================================================
         // 4. COLOR PALETTES GROUP (8 Curated Multi-Color Palettes)
@@ -1344,8 +1363,22 @@ fun ThemeColoursContent(
             isDark = isDark
         ) {
             val activeFont = DisplayPreferences.selectedFontFamily
-            val activeFontScale = DisplayPreferences.fontScaleMultiplier
+            val committedFontScale = DisplayPreferences.fontScaleMultiplier
             val activeVisibility = DisplayPreferences.fontVisibilityLevel
+
+            // Local draft state so dragging the Font Size slider never mutates root LocalDensity mid-drag.
+            var isDraggingFontScale by remember { mutableStateOf(false) }
+            var draftFontScale by remember { mutableFloatStateOf(committedFontScale) }
+            LaunchedEffect(committedFontScale) {
+                if (!isDraggingFontScale) {
+                    draftFontScale = committedFontScale
+                }
+            }
+            val previewScaleRatio = if (committedFontScale > 0f) {
+                (draftFontScale / committedFontScale).coerceIn(0.65f, 1.5f)
+            } else {
+                1f
+            }
 
             // 1. Live Text Sample Box
             Box(
@@ -1366,16 +1399,24 @@ fun ThemeColoursContent(
                     .testTag("typography_live_sample_box")
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    val sampleTitleStyle = MaterialTheme.typography.titleSmall
+                    val sampleBodyStyle = MaterialTheme.typography.bodySmall
                     Text(
                         text = "BaagBaan Boi · LP-150 · ₹1,81,500",
-                        style = MaterialTheme.typography.titleSmall,
+                        style = sampleTitleStyle.copy(
+                            fontSize = sampleTitleStyle.fontSize * previewScaleRatio,
+                            lineHeight = sampleTitleStyle.lineHeight * previewScaleRatio
+                        ),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "Preview of active font, size & outdoor visibility",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = sampleBodyStyle.copy(
+                            fontSize = sampleBodyStyle.fontSize * previewScaleRatio,
+                            lineHeight = sampleBodyStyle.lineHeight * previewScaleRatio
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -1462,7 +1503,7 @@ fun ThemeColoursContent(
 
             SettingsInsetDivider()
 
-            // 3. Font Size Slider (0.85f..1.25f)
+            // 3. Font Size Slider (0.85f..1.25f) — live draft preview, commits once on release/tap
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1484,13 +1525,15 @@ fun ThemeColoursContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (abs(activeFontScale - 1.0f) > 0.01f) {
+                        if (abs(draftFontScale - 1.0f) > 0.01f) {
                             Box(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clip(RoundedCornerShape(percent = 50))
                                     .background(currentAccentColor.copy(alpha = if (isDark) 0.18f else 0.12f))
                                     .clickable {
+                                        isDraggingFontScale = false
+                                        draftFontScale = 1.0f
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         DisplayPreferences.setFontScaleMultiplier(context, 1.0f)
                                     }
@@ -1507,7 +1550,7 @@ fun ThemeColoursContent(
                             }
                         }
                         Text(
-                            text = "${(activeFontScale * 100f).roundToInt()}%",
+                            text = "${(draftFontScale * 100f).roundToInt()}%",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = currentAccentColor,
@@ -1516,8 +1559,24 @@ fun ThemeColoursContent(
                     }
                 }
                 GlassSlider(
-                    value = activeFontScale,
-                    onValueChange = { DisplayPreferences.setFontScaleMultiplier(context, it) },
+                    value = draftFontScale,
+                    onValueChange = { newVal ->
+                        isDraggingFontScale = true
+                        draftFontScale = newVal.coerceIn(
+                            DisplayPreferences.MIN_FONT_SCALE,
+                            DisplayPreferences.MAX_FONT_SCALE
+                        )
+                    },
+                    onValueChangeFinished = {
+                        isDraggingFontScale = false
+                        val snapped = ((draftFontScale * 20f).roundToInt() / 20f).coerceIn(
+                            DisplayPreferences.MIN_FONT_SCALE,
+                            DisplayPreferences.MAX_FONT_SCALE
+                        )
+                        draftFontScale = snapped
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        DisplayPreferences.setFontScaleMultiplier(context, snapped)
+                    },
                     valueRange = DisplayPreferences.MIN_FONT_SCALE..DisplayPreferences.MAX_FONT_SCALE,
                     activeColor = currentAccentColor,
                     backdrop = backdrop,
@@ -1803,6 +1862,7 @@ private data class QuickStylePreset(
 @Composable
 private fun QuickStylePresetsStrip(
     themeMode: AppThemeMode,
+    pureBlackEnabled: Boolean,
     isLiquidGlass: Boolean,
     isMaterialLook: Boolean,
     isDark: Boolean,
@@ -1813,7 +1873,7 @@ private fun QuickStylePresetsStrip(
 ) {
     val presets = remember {
         listOf(
-            QuickStylePreset("amoled_glass", "AMOLED Glass", AppThemeMode.AMOLED, PresetVisualStyle.LIQUID_GLASS),
+            QuickStylePreset("amoled_glass", "AMOLED Glass", AppThemeMode.DARK, PresetVisualStyle.LIQUID_GLASS),
             QuickStylePreset("soft_blur_dark", "Soft Blur Dark", AppThemeMode.DARK, PresetVisualStyle.MATERIAL_SOFT_BLUR),
             QuickStylePreset("crystal_light", "Crystal Light", AppThemeMode.LIGHT, PresetVisualStyle.LIQUID_GLASS),
             QuickStylePreset("pure_flat", "Pure Flat", AppThemeMode.SYSTEM, PresetVisualStyle.PURE_FLAT)
@@ -1834,7 +1894,11 @@ private fun QuickStylePresetsStrip(
         modifier = Modifier.fillMaxWidth()
     ) {
         items(presets, key = { it.id }) { preset ->
-            val isActive = themeMode == preset.mode && currentStyle == preset.style
+            val isActive = if (preset.id == "amoled_glass") {
+                isDark && pureBlackEnabled && currentStyle == preset.style
+            } else {
+                themeMode == preset.mode && !pureBlackEnabled && currentStyle == preset.style
+            }
             val bg by animateColorAsState(
                 targetValue = if (isActive) {
                     accentColor.copy(alpha = if (isDark) 0.22f else 0.12f)
@@ -2202,104 +2266,431 @@ private fun CircularPalettePreview(
 }
 
 // ============================================================
-// THEME MODE TILE
+// THEME GROUP: DRAGGABLE LIQUID GLASS PILL + PURE BLACK TOGGLE
 // ============================================================
-private data class ThemeModeOption(
-    val mode: AppThemeMode,
-    val title: String,
-    val icon: ImageVector
-)
-
 @Composable
-private fun LargeThemeCard(
-    option: ThemeModeOption,
-    isSelected: Boolean,
-    onClick: () -> Unit,
+private fun ThemeModeGlassGroup(
+    themeMode: AppThemeMode,
+    pureBlackEnabled: Boolean,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
+    onSetPureBlackEnabled: (Boolean) -> Unit,
     currentAccentColor: Color,
+    containerColor: Color,
+    border: BorderStroke,
     isDark: Boolean,
     isAmoled: Boolean,
-    modifier: Modifier = Modifier
+    backdrop: Backdrop?,
+    primaryTextColor: Color,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val activeContainerColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            currentAccentColor.copy(alpha = if (isDark) 0.22f else 0.12f)
-        } else if (isAmoled) {
-            Color(0xFF1C1C21)
-        } else if (isDark) {
-            Color.White.copy(alpha = 0.05f)
-        } else {
-            Color(0xFFF2F2F7)
-        },
-        animationSpec = tween(160),
-        label = "ThemeModeBg"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            currentAccentColor
-        } else if (isDark) {
-            Color.White.copy(alpha = 0.12f)
-        } else {
-            Color.Black.copy(alpha = 0.06f)
-        },
-        animationSpec = tween(160),
-        label = "ThemeModeBorder"
-    )
+    val cardShape = RoundedCornerShape(24.dp)
+    val titleColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
 
-    Box(
-        modifier = modifier
-            .height(74.dp)
-            .clip(shape)
-            .background(activeContainerColor, shape)
-            .border(
-                width = if (isSelected) 1.75.dp else 0.75.dp,
-                color = borderColor,
-                shape = shape
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 8.dp)
-            .testTag("theme_mode_${option.mode.name.lowercase()}")
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        Text(
+            text = "THEME",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            color = titleColor,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+
+        Surface(
+            shape = cardShape,
+            color = containerColor,
+            border = border,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            ThemedIcon(
-                imageVector = option.icon,
-                contentDescription = option.title,
-                tint = if (isSelected) {
-                    currentAccentColor
-                } else {
-                    if (isDark) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = option.title,
-                fontSize = 11.5.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (isSelected) {
-                    if (isDark) Color.White else currentAccentColor
-                } else {
-                    if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Top row: Palette icon + "Theme" title + draggable 3-segment Liquid Glass pill
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(currentAccentColor),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Palette,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Text(
+                            text = "Theme",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = primaryTextColor
+                        )
+                    }
+
+                    ThemeSegmentedGlassPill(
+                        themeMode = themeMode,
+                        onSelectThemeMode = onSelectThemeMode,
+                        accentColor = currentAccentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled
+                    )
+                }
+
+                SettingsInsetDivider()
+
+                // Second row: Pure black (AMOLED) toggle
+                SettingsInsetRow(
+                    icon = Icons.Default.Contrast,
+                    tileColor = if (isDark || isAmoled) Color(0xFF3A3A3C) else Color(0xFF1C1C1E),
+                    title = "Pure black",
+                    subtitle = "Black backgrounds with neutral gray cards in dark theme",
+                    trailingContent = {
+                        GlassRefractToggle(
+                            checked = pureBlackEnabled,
+                            onCheckedChange = { enabled ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSetPureBlackEnabled(enabled)
+                            },
+                            description = "Pure black dark theme",
+                            activeColor = currentAccentColor,
+                            backdrop = backdrop,
+                            modifier = Modifier.testTag("pure_black_toggle")
+                        )
+                    },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSetPureBlackEnabled(!pureBlackEnabled)
+                    },
+                    testTag = "pure_black_row"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSegmentedGlassPill(
+    themeMode: AppThemeMode,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+) {
+    val segments = remember {
+        listOf(
+            Triple(AppThemeMode.SYSTEM, "System", "theme_mode_system"),
+            Triple(AppThemeMode.LIGHT, "Light", "theme_mode_light"),
+            Triple(AppThemeMode.DARK, "Dark", "theme_mode_dark")
+        )
+    }
+    val selectedIndex = when (themeMode) {
+        AppThemeMode.SYSTEM -> 0
+        AppThemeMode.LIGHT -> 1
+        AppThemeMode.DARK, AppThemeMode.AMOLED -> 2
+    }
+
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
+
+    val motion = remember { GlassPillMotion(scope, selectedIndex) }
+    motion.reduceMotion = reduceMotion
+
+    var rowSize by remember { mutableStateOf(IntSize.Zero) }
+    var lastHapticSegment by remember { mutableIntStateOf(selectedIndex) }
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentOnSelect by rememberUpdatedState(onSelectThemeMode)
+    val currentRowWidth by rememberUpdatedState(rowSize.width.toFloat())
+
+    val n = segments.size
+    val padDp = 4.dp
+    val padPx = with(density) { padDp.toPx() }
+    val segWidthPx = if (rowSize.width > 0) rowSize.width.toFloat() / n else 0f
+    motion.stepDp = if (density.density > 0f) segWidthPx / density.density else 0f
+
+    val rowHeightPx = rowSize.height.toFloat()
+    val restSize = Size(segWidthPx, rowHeightPx)
+    val liftedHeightPx = rowHeightPx + padPx * 2f + with(density) { 8.dp.toPx() }
+    val liftedSize = if (rowHeightPx > 0f) {
+        Size(
+            width = (segWidthPx + with(density) { 10.dp.toPx() }).coerceAtLeast(segWidthPx),
+            height = liftedHeightPx
+        )
+    } else {
+        restSize
+    }
+    val pillCenterInTrack: (Float) -> Offset = { pos ->
+        val x = pos * segWidthPx + segWidthPx / 2f
+        val orientedX = if (isRtl) rowSize.width - x else x
+        Offset(orientedX + padPx, rowHeightPx / 2f + padPx)
+    }
+
+    LaunchedEffect(selectedIndex) {
+        if (!motion.isFlat && motion.index == selectedIndex) return@LaunchedEffect
+        motion.animateTo(selectedIndex)
+        lastHapticSegment = selectedIndex
+    }
+
+    val capsuleShape = remember { RoundedCornerShape(percent = 50) }
+    val trackColor = when {
+        isAmoled -> Color(0xFF1A1A1E)
+        isDark -> Color.White.copy(alpha = 0.08f)
+        else -> Color(0xFFE9E9EE)
+    }
+    val trackBorderColor = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.10f)
+    } else {
+        Color.Black.copy(alpha = 0.06f)
+    }
+    val thumbColor = when {
+        isAmoled -> Color(0xFF34343A)
+        isDark -> Color(0xFF38383E)
+        else -> Color.White
+    }
+
+    val glassActive = isGlassSupported() && LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
+    val trackBackdrop = rememberVendoredLayerBackdrop()
+    val rawBlurPx = with(density) { 16.dp.toPx() }
+    val clampedBlurPx = mochyClampedBlurPx(rawBlurPx)
+    val blurScale = mochyBackdropScale(clampedBlurPx)
+    val effectiveBlurPx = clampedBlurPx * blurScale
+
+    // Outer unclipped Box so the lifted pill can spring-stretch slightly beyond the track edges.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .testTag("theme_mode_glass_pill")
+    ) {
+        // Sibling childless capsule track recorded into trackBackdrop (never wraps the pill itself).
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(capsuleShape)
+                .background(trackColor, capsuleShape)
+                .border(0.75.dp, trackBorderColor, capsuleShape)
+                .then(if (glassActive) Modifier.vendoredLayerBackdrop(trackBackdrop) else Modifier)
+        )
+
+        // Sliding thumb pill sampling only the sibling trackBackdrop (zero cycles).
+        if (segWidthPx > 0f) {
+            val pillTint = if (glassActive) {
+                thumbColor.copy(alpha = if (isDark || isAmoled) 0.72f else 0.88f)
+            } else {
+                thumbColor
+            }
+            val pillBorderColor = if (isDark || isAmoled) {
+                Color.White.copy(alpha = 0.16f)
+            } else {
+                Color.Black.copy(alpha = 0.08f)
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .pillPlacement(
+                        center = { pillCenterInTrack(motion.position) },
+                        size = { motion.liveSize(restSize, liftedSize) }
+                    )
+                    .then(
+                        if (glassActive) {
+                            Modifier.drawVendoredBackdrop(
+                                backdrop = trackBackdrop,
+                                shape = { capsuleShape },
+                                effects = {
+                                    if (effectiveBlurPx > 0.5f) {
+                                        vendoredBlur(
+                                            radius = effectiveBlurPx,
+                                            edgeTreatment = TileMode.Clamp
+                                        )
+                                    }
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        val liftP = motion.material.coerceIn(0f, 1f)
+                                        vendoredLens(
+                                            refractionHeight = 10.dp.toPx() * (0.4f + 0.6f * liftP),
+                                            refractionAmount = 14.dp.toPx() * (0.35f + 0.65f * liftP),
+                                            depthEffect = false,
+                                            chromaticAberration = false
+                                        )
+                                    }
+                                },
+                                highlight = {
+                                    VendoredHighlight(
+                                        alpha = if (isDark || isAmoled) 0.55f else 0.85f,
+                                        style = VendoredHighlightStyle.Default(color = Color.White)
+                                    )
+                                },
+                                shadow = {
+                                    VendoredShadow(
+                                        radius = 8.dp,
+                                        color = Color.Black.copy(alpha = if (isDark || isAmoled) 0.32f else 0.14f)
+                                    )
+                                },
+                                onDrawSurface = {
+                                    drawRect(color = pillTint, size = size)
+                                },
+                                backdropScale = blurScale
+                            )
+                        } else {
+                            Modifier
+                                .shadow(
+                                    elevation = if (motion.isFlat) 3.dp else 7.dp,
+                                    shape = capsuleShape,
+                                    spotColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.35f else 0.14f),
+                                    ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.25f else 0.08f)
+                                )
+                                .background(pillTint, capsuleShape)
+                                .border(0.75.dp, pillBorderColor, capsuleShape)
+                        }
+                    )
             )
         }
 
-        if (isSelected) {
-            ThemedIcon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = "Selected",
-                tint = currentAccentColor,
-                modifier = Modifier
-                    .size(14.dp)
-                    .align(Alignment.TopEnd)
-            )
+        // Sharp label & unified tap/drag overlay on top of the thumb pill.
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padDp)
+                .onSizeChanged { rowSize = it }
+                .pointerInput(isRtl) {
+                    val touchSlop = viewConfiguration.touchSlop
+                    val direction = if (isRtl) -1f else 1f
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val pointerId = down.id
+                        var isDragging = false
+                        val startIdx = currentSelectedIndex
+                        var totalDragPx = 0f
+                        var prevX = down.position.x
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            val w = currentRowWidth
+                            val stepPx = if (w > 0f) w / n else 0f
+
+                            if (!change.pressed) {
+                                if (!isDragging) {
+                                    if (stepPx > 0f) {
+                                        val rawX = if (isRtl) w - down.position.x else down.position.x
+                                        val tappedIdx = (rawX / stepPx).toInt().coerceIn(0, n - 1)
+                                        if (tappedIdx != currentSelectedIndex) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            lastHapticSegment = tappedIdx
+                                            currentOnSelect(segments[tappedIdx].first)
+                                        }
+                                        motion.animateTo(tappedIdx)
+                                    }
+                                } else if (stepPx > 0f) {
+                                    val draggedPos = (startIdx + totalDragPx / stepPx).coerceIn(0f, (n - 1).toFloat())
+                                    val targetIdx = draggedPos.roundToInt().coerceIn(0, n - 1)
+                                    motion.release(targetIdx)
+                                    if (targetIdx != currentSelectedIndex) {
+                                        currentOnSelect(segments[targetIdx].first)
+                                    }
+                                } else {
+                                    motion.release(currentSelectedIndex)
+                                }
+                                break
+                            }
+
+                            if (change.isConsumed) {
+                                if (isDragging) motion.release(currentSelectedIndex)
+                                break
+                            }
+
+                            if (!isDragging) {
+                                val dx = change.position.x - down.position.x
+                                val dy = change.position.y - down.position.y
+                                if (abs(dx) > touchSlop && abs(dx) >= abs(dy)) {
+                                    isDragging = true
+                                    totalDragPx = 0f
+                                    prevX = change.position.x
+                                    motion.startDrag()
+                                    if (stepPx > 0f) {
+                                        val delta = (change.position.x - down.position.x) * direction
+                                        totalDragPx += delta
+                                        val pos = (startIdx + totalDragPx / stepPx).coerceIn(0f, (n - 1).toFloat())
+                                        motion.dragTo(pos)
+                                    }
+                                    change.consume()
+                                } else if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
+                                    // Yield cleanly to verticalScroll
+                                    break
+                                }
+                            } else {
+                                val delta = (change.position.x - prevX) * direction
+                                prevX = change.position.x
+                                totalDragPx += delta
+                                if (stepPx > 0f) {
+                                    val rubber = when {
+                                        startIdx + totalDragPx / stepPx < 0f -> (totalDragPx + startIdx * stepPx) * 0.25f - startIdx * stepPx
+                                        startIdx + totalDragPx / stepPx > n - 1 -> {
+                                            val maxDrag = ((n - 1) - startIdx) * stepPx
+                                            maxDrag + (totalDragPx - maxDrag) * 0.25f
+                                        }
+                                        else -> totalDragPx
+                                    }
+                                    val pos = startIdx + rubber / stepPx
+                                    motion.dragTo(pos)
+                                    val approx = pos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
+                                    if (approx != lastHapticSegment) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        lastHapticSegment = approx
+                                    }
+                                }
+                                change.consume()
+                            }
+                        }
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            segments.forEachIndexed { index, (_, label, tag) ->
+                val isSelected = index == selectedIndex
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        if (isDark || isAmoled) Color.White else Color(0xFF111827)
+                    } else {
+                        if (isDark || isAmoled) Color.White.copy(alpha = 0.65f) else Color(0xFF4B5563)
+                    },
+                    animationSpec = tween(150),
+                    label = "ThemeSegText_$tag"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .testTag(tag),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 14.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = textColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
     }
 }
