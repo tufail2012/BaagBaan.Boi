@@ -154,6 +154,16 @@ class MainActivity : FragmentActivity() {
                     accentColor = accentColor,
                     palette = resolvedPalette
                 ) {
+                    val isDarkSystem = isSystemInDarkTheme()
+                    val effectiveIsDark = when (themeMode) {
+                        AppThemeMode.SYSTEM -> isDarkSystem
+                        AppThemeMode.LIGHT -> false
+                        AppThemeMode.DARK, AppThemeMode.AMOLED -> true
+                    }
+                    com.example.ui.theme.EnsureLegibleStatusBarIcons(
+                        isDark = effectiveIsDark,
+                        isAmoled = themeMode == AppThemeMode.AMOLED
+                    )
                     AgriCropMainScreen(
                         viewModel = cropViewModel,
                         attendanceViewModel = attendanceViewModel,

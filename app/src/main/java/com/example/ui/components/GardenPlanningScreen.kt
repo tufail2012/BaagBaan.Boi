@@ -3556,6 +3556,7 @@ private fun DetailRowItem(
     value: String,
     valueColor: Color = Color.Unspecified,
     isBold: Boolean = false,
+    valueFontWeight: FontWeight? = null,
     isDark: Boolean = false
 ) {
     Row(
@@ -3566,15 +3567,15 @@ private fun DetailRowItem(
         Text(
             text = label,
             fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+            fontWeight = if (isDark) FontWeight.Medium else FontWeight.SemiBold,
+            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
         )
         val isDateField = label.contains("Date", ignoreCase = true) || label.contains("Delivery", ignoreCase = true)
         Text(
             text = value.ifBlank { "N/A" },
             fontSize = if (isDateField) 12.5.sp else 14.sp,
-            fontWeight = if (isBold) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (valueColor != Color.Unspecified) valueColor else (if (isDark) Color.White else Color(0xFF0F172A)),
+            fontWeight = valueFontWeight ?: FontWeight.Bold,
+            color = if (valueColor != Color.Unspecified) valueColor else (if (isDark) Color.White else Color(0xFF020617)),
             textAlign = TextAlign.End
         )
     }
@@ -3586,6 +3587,7 @@ private fun SummaryLine(
     value: String,
     valueColor: Color,
     isBold: Boolean = false,
+    valueFontWeight: FontWeight? = null,
     isDark: Boolean = false
 ) {
     Row(
@@ -3596,13 +3598,13 @@ private fun SummaryLine(
         Text(
             text = label,
             fontSize = 14.sp,
-            fontWeight = if (isBold) FontWeight.Bold else FontWeight.Medium,
-            color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+            fontWeight = if (isBold) FontWeight.Bold else if (isDark) FontWeight.Medium else FontWeight.SemiBold,
+            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
         )
         Text(
             text = value,
-            fontSize = 14.sp,
-            fontWeight = if (isBold) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = 15.sp,
+            fontWeight = valueFontWeight ?: FontWeight.Bold,
             color = valueColor
         )
     }
@@ -3621,6 +3623,15 @@ fun GardenBookingRecordDetailDialog(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val isAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isDark || isAmoled
+    com.example.ui.theme.EnsureLegibleStatusBarIcons(isDark = isDark, isAmoled = isAmoled)
+    val sectionTitleColor = if (isDarkOrAmoled) {
+        paletteAccent
+    } else {
+        androidx.compose.ui.graphics.lerp(paletteAccent, Color(0xFF0F172A), 0.22f)
+    }
+    val detailLabelColor = if (isDarkOrAmoled) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+    val detailValueColor = if (isDarkOrAmoled) Color.White else Color(0xFF020617)
     BackHandler(onBack = onDismiss)
     var isSavingInstallment by remember { mutableStateOf(false) }
     var isCancelling by remember { mutableStateOf(false) }
@@ -3805,17 +3816,24 @@ fun GardenBookingRecordDetailDialog(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = "Garden Planning",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = paletteAccent
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = paletteAccent.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.16f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, paletteAccent.copy(alpha = 0.40f))
+                            ) {
+                                Text(
+                                    text = "Garden Planning",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = sectionTitleColor,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
                             Text(
                                 text = currentEntry.farmerName.ifBlank { "Farmer Name" },
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) Color.White else Color(0xFF0F172A)
+                                color = detailValueColor
                             )
                             if (currentEntry.contactNumber.isNotBlank()) {
                                 Row(
@@ -3829,21 +3847,22 @@ fun GardenBookingRecordDetailDialog(
                                     ThemedIcon(
                                         imageVector = Icons.Default.Call,
                                         contentDescription = "Call Phone",
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = sectionTitleColor,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = currentEntry.contactNumber,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isDark) Color.White else Color(0xFF0F172A)
+                                        color = detailValueColor
                                     )
                                 }
                             }
                             Text(
                                 text = "Address: ${currentEntry.farmerAddress.ifBlank { "Not specified" }}",
                                 fontSize = 13.sp,
-                                color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+                                fontWeight = FontWeight.Medium,
+                                color = detailLabelColor
                             )
                         }
                     }
@@ -3896,7 +3915,7 @@ fun GardenBookingRecordDetailDialog(
                                         text = "Booked Varieties Breakdown (${entryVarietyLines.size})",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = sectionTitleColor
                                     )
                                     entryVarietyLines.forEachIndexed { idx, vl ->
                                         Row(
@@ -3908,20 +3927,21 @@ fun GardenBookingRecordDetailDialog(
                                                 Text(
                                                     text = "${idx + 1}. ${vl.variety.ifBlank { "Variety" }}${if (vl.rootstock.isNotBlank()) " (${vl.rootstock})" else ""}${if (vl.feathers.isNotBlank()) " [${vl.feathers}]" else ""}",
                                                     fontSize = 13.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = if (isDark) Color.White else Color(0xFF0F172A)
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = detailValueColor
                                                 )
                                                 Text(
                                                     text = "${vl.quantity} Plants @ ₹${vl.unitPrice.toInt()}",
                                                     fontSize = 12.sp,
-                                                    color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = detailLabelColor
                                                 )
                                             }
                                             Text(
                                                 text = "₹${(vl.quantity * vl.unitPrice).toInt()}",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
+                                                color = sectionTitleColor
                                             )
                                         }
                                         if (idx < entryVarietyLines.size - 1) {
@@ -3945,23 +3965,28 @@ fun GardenBookingRecordDetailDialog(
                         DetailRowItem(
                             label = "Total Amount",
                             value = "₹${totalRecordValue.toInt()}",
-                            valueColor = paletteAccent,
+                            valueColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
                             isBold = true,
-                            isDark = isDark
+                            valueFontWeight = FontWeight.ExtraBold,
+                            isDark = isDarkOrAmoled
                         )
                         DetailRowItem(
                             label = "Amount Paid",
                             value = "₹${totalPaidSoFar.toInt()}",
-                            valueColor = if (remainingBalance <= 0) (if (isDark) paletteAccent.copy(alpha = 0.90f) else paletteAccent) else paletteAccent,
+                            valueColor = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D),
                             isBold = true,
-                            isDark = isDark
+                            isDark = isDarkOrAmoled
                         )
                         DetailRowItem(
                             label = "Remaining Balance",
                             value = "₹${remainingBalance.toInt()}",
-                            valueColor = if (remainingBalance <= 0) (if (isDark) paletteAccent.copy(alpha = 0.90f) else paletteAccent) else paletteAccent,
+                            valueColor = if (remainingBalance <= 0) {
+                                if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
+                            } else {
+                                if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFB91C1C)
+                            },
                             isBold = true,
-                            isDark = isDark
+                            isDark = isDarkOrAmoled
                         )
                         DetailRowItem(label = "Booking Date", value = currentEntry.bookingDate.ifBlank { todayStr }, isDark = isDark)
                         DetailRowItem(label = "Expected Delivery", value = currentEntry.expectedDelivery.ifBlank { "Not set" }, isDark = isDark)
@@ -4004,7 +4029,7 @@ fun GardenBookingRecordDetailDialog(
                                     text = "Installment Payment Tracking",
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = paletteAccent
+                                    color = sectionTitleColor
                                 )
                             }
 
@@ -4048,22 +4073,27 @@ fun GardenBookingRecordDetailDialog(
                                 SummaryLine(
                                     label = "Total Record Value:",
                                     value = "₹${totalRecordValue.toInt()}",
-                                    valueColor = if (isDark) Color.White else Color(0xFF0F172A),
-                                    isDark = isDark
+                                    valueColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
+                                    valueFontWeight = FontWeight.ExtraBold,
+                                    isDark = isDarkOrAmoled
                                 )
                                 SummaryLine(
                                     label = "Total Paid So Far:",
                                     value = "₹${totalPaidSoFar.toInt()}",
-                                    valueColor = if (isDark) paletteAccent.copy(alpha = 0.90f) else paletteAccent,
-                                    isDark = isDark
+                                    valueColor = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D),
+                                    isDark = isDarkOrAmoled
                                 )
-                                HorizontalDivider(color = if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1), thickness = 0.5.dp)
+                                HorizontalDivider(color = if (isDarkOrAmoled) Color(0xFF334155) else Color(0xFFCBD5E1), thickness = 0.5.dp)
                                 SummaryLine(
                                     label = "Remaining Balance Due:",
                                     value = "₹${remainingBalance.toInt()}",
-                                    valueColor = if (remainingBalance <= 0) (if (isDark) paletteAccent.copy(alpha = 0.90f) else paletteAccent) else paletteAccent,
+                                    valueColor = if (remainingBalance <= 0) {
+                                        if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
+                                    } else {
+                                        if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFB91C1C)
+                                    },
                                     isBold = true,
-                                    isDark = isDark
+                                    isDark = isDarkOrAmoled
                                 )
                             }
                         }
@@ -4225,18 +4255,23 @@ fun GardenBookingRecordDetailDialog(
                                     text = "PAYMENT HISTORY LOG (${installments.size})",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+                                    color = detailLabelColor
                                 )
                                 Text(
                                     text = "Total: ₹${totalPaidSoFar.toInt()}",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = paletteAccent
+                                    color = sectionTitleColor
                                 )
                             }
 
                             if (installments.isEmpty()) {
-                                Text("No payment installments recorded yet.", fontSize = 12.sp, color = if (isDark) Color(0xFF94A3B8) else Color.Gray)
+                                Text(
+                                    "No payment installments recorded yet.",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = detailLabelColor
+                                )
                             } else {
                                 installments.forEachIndexed { index, inst ->
                                     Box(
@@ -4263,17 +4298,17 @@ fun GardenBookingRecordDetailDialog(
                                                         text = "Installment #${index + 1}",
                                                         fontSize = 13.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (isDark) Color.White else Color(0xFF0F172A)
+                                                        color = detailValueColor
                                                     )
                                                     Surface(
                                                         shape = RoundedCornerShape(10.dp),
-                                                        color = paletteAccent.copy(alpha = if (isDark) 0.30f else 0.15f)
+                                                        color = if (isDarkOrAmoled) Color(0xFF14532D) else Color(0xFFDCFCE7)
                                                     ) {
                                                         Text(
                                                             text = if (inst.note.isNotBlank()) inst.note else inst.paymentMode,
                                                             fontSize = 10.sp,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = if (isDark) paletteAccent.copy(alpha = 0.95f) else paletteAccent,
+                                                            color = if (isDarkOrAmoled) Color(0xFF86EFAC) else Color(0xFF15803D),
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                         )
                                                     }
@@ -4281,7 +4316,8 @@ fun GardenBookingRecordDetailDialog(
                                                 Text(
                                                     text = "Date: ${inst.date.ifBlank { todayStr }} • ${inst.paymentMode}",
                                                     fontSize = 12.sp,
-                                                    color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B)
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = detailLabelColor
                                                 )
                                             }
 
@@ -4293,7 +4329,7 @@ fun GardenBookingRecordDetailDialog(
                                                     text = "+ ₹${inst.amount.toInt()}",
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (isDark) paletteAccent.copy(alpha = 0.90f) else paletteAccent
+                                                    color = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
                                                 )
                                                 IconButton(
                                                     onClick = {

@@ -259,9 +259,15 @@ fun Modifier.bookingDetailLiquidGlass(
         )
         val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(24.dp)
 
+        val glassVeil = if (isDark || isAmoled) {
+            Color(0xFF0B1120).copy(alpha = 0.28f)
+        } else {
+            Color.White.copy(alpha = 0.36f)
+        }
         return this
             .clip(shape)
             .liquidGlassNav(shape = cornerShape, backdrop = backdrop)
+            .background(glassVeil, shape)
             .border(0.8.dp, rimBrush, shape)
     }
 
@@ -290,6 +296,8 @@ fun BookingRecordDetailDialog(
     var isSavingInstallment by remember { mutableStateOf(false) }
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isDark || isAmoled
+    com.example.ui.theme.EnsureLegibleStatusBarIcons(isDark = isDark, isAmoled = isAmoled)
     BackHandler(onBack = onDismiss)
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
@@ -322,6 +330,13 @@ fun BookingRecordDetailDialog(
     val totalPaidSoFar = installments.sumOf { it.amount }
     val remainingBalance = maxOf(0.0, totalRecordValue - totalPaidSoFar)
     val sectionAccentColor = customPaletteColor ?: MaterialTheme.colorScheme.primary
+    val sectionTitleColor = if (isDarkOrAmoled) {
+        sectionAccentColor
+    } else {
+        androidx.compose.ui.graphics.lerp(sectionAccentColor, Color(0xFF0F172A), 0.22f)
+    }
+    val detailLabelColor = if (isDarkOrAmoled) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+    val detailValueColor = if (isDarkOrAmoled) Color.White else Color(0xFF020617)
 
     val effectiveBackdrop: Backdrop? = null
     val detailHazeState = remember { HazeState() }
@@ -466,7 +481,7 @@ fun BookingRecordDetailDialog(
                                 text = "Farmer Details",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = sectionAccentColor
+                                color = sectionTitleColor
                             )
                         }
 
@@ -497,21 +512,22 @@ fun BookingRecordDetailDialog(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = sectionAccentColor.copy(alpha = if (isDark) 0.25f else 0.12f)
+                                color = sectionAccentColor.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.16f),
+                                border = BorderStroke(1.dp, sectionAccentColor.copy(alpha = 0.40f))
                             ) {
                                 Text(
                                     text = record.serviceType.ifBlank { "Local Plants" },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = sectionAccentColor,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    color = sectionTitleColor,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
                             Text(
                                 text = record.farmerName.ifBlank { "Farmer Name" },
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) Color.White else Color(0xFF0F172A)
+                                color = detailValueColor
                             )
                             if (record.contactNumber.isNotBlank()) {
                                 Row(
@@ -525,21 +541,22 @@ fun BookingRecordDetailDialog(
                                     ThemedIcon(
                                         imageVector = Icons.Default.Call,
                                         contentDescription = "Call Phone",
-                                        tint = sectionAccentColor,
+                                        tint = sectionTitleColor,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = record.contactNumber,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isDark) Color.White else Color(0xFF0F172A)
+                                        color = detailValueColor
                                     )
                                 }
                             }
                             Text(
                                 text = "Address: ${record.farmerAddress.ifBlank { "Not specified" }}",
                                 fontSize = 13.sp,
-                                color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+                                fontWeight = FontWeight.Medium,
+                                color = detailLabelColor
                             )
                             if (MapHelper.isGoogleMapsUrl(record.location)) {
                                 Row(
@@ -608,7 +625,7 @@ fun BookingRecordDetailDialog(
                                 text = "Specifications",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = sectionAccentColor
+                                color = sectionTitleColor
                             )
                         }
 
@@ -630,8 +647,8 @@ fun BookingRecordDetailDialog(
                                     Text(
                                         text = if (isSiteVisit) "Orchard/Site Location" else "Orchard Location",
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = detailLabelColor
                                     )
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -679,7 +696,7 @@ fun BookingRecordDetailDialog(
                                         text = "Itemized Varieties (${parsedVarietyLines.size})",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = sectionAccentColor
+                                        color = sectionTitleColor
                                     )
                                     parsedVarietyLines.forEachIndexed { idx, line ->
                                         Row(
@@ -691,8 +708,8 @@ fun BookingRecordDetailDialog(
                                                 Text(
                                                     text = "${idx + 1}. ${line.variety}",
                                                     fontSize = 13.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = if (isDark) Color.White else Color(0xFF0F172A)
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = detailValueColor
                                                 )
                                                 val subInfo = buildString {
                                                     if (line.rootstock.isNotBlank()) append("RS: ${line.rootstock}")
@@ -704,8 +721,9 @@ fun BookingRecordDetailDialog(
                                                 if (subInfo.isNotBlank()) {
                                                     Text(
                                                         text = subInfo,
-                                                        fontSize = 11.sp,
-                                                        color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = detailLabelColor
                                                     )
                                                 }
                                             }
@@ -713,7 +731,7 @@ fun BookingRecordDetailDialog(
                                                 text = "${line.quantity} × ₹${line.unitPrice.toInt()} = ₹${(line.quantity * line.unitPrice).toInt()}",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = sectionAccentColor
+                                                color = sectionTitleColor
                                             )
                                         }
                                         if (idx < parsedVarietyLines.size - 1) {
@@ -750,23 +768,28 @@ fun BookingRecordDetailDialog(
                         DetailRowItem(
                             label = "Total Amount",
                             value = "₹${totalRecordValue.toInt()}",
-                            valueColor = sectionAccentColor,
+                            valueColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
                             isBold = true,
-                            isDark = isDark
+                            valueFontWeight = FontWeight.ExtraBold,
+                            isDark = isDarkOrAmoled
                         )
                         DetailRowItem(
                             label = "Amount Paid",
                             value = "₹${totalPaidSoFar.toInt()}",
-                            valueColor = if (remainingBalance <= 0) (if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)) else sectionAccentColor,
+                            valueColor = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D),
                             isBold = true,
-                            isDark = isDark
+                            isDark = isDarkOrAmoled
                         )
                         DetailRowItem(
                             label = "Remaining Balance",
                             value = "₹${remainingBalance.toInt()}",
-                            valueColor = if (remainingBalance <= 0) (if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)) else (if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)),
+                            valueColor = if (remainingBalance <= 0) {
+                                if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
+                            } else {
+                                if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFB91C1C)
+                            },
                             isBold = true,
-                            isDark = isDark
+                            isDark = isDarkOrAmoled
                         )
                         DetailRowItem(label = "Booking Date", value = record.bookingDate.ifBlank { todayStr }, isDark = isDark)
                         DetailRowItem(label = "Expected Delivery", value = record.expectedDelivery.ifBlank { "Not set" }, isDark = isDark)
@@ -806,7 +829,7 @@ fun BookingRecordDetailDialog(
                                     text = "Installment Payment Tracking",
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = sectionAccentColor
+                                    color = sectionTitleColor
                                 )
                             }
 
@@ -851,22 +874,27 @@ fun BookingRecordDetailDialog(
                                 SummaryLine(
                                     label = "Total Record Value:",
                                     value = "₹${totalRecordValue.toInt()}",
-                                    valueColor = if (isDark) Color.White else Color(0xFF0F172A),
-                                    isDark = isDark
+                                    valueColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
+                                    valueFontWeight = FontWeight.ExtraBold,
+                                    isDark = isDarkOrAmoled
                                 )
                                 SummaryLine(
                                     label = "Total Paid So Far:",
                                     value = "₹${totalPaidSoFar.toInt()}",
-                                    valueColor = if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A),
-                                    isDark = isDark
+                                    valueColor = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D),
+                                    isDark = isDarkOrAmoled
                                 )
-                                Divider(color = if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1), thickness = 0.5.dp)
+                                Divider(color = if (isDarkOrAmoled) Color(0xFF334155) else Color(0xFFCBD5E1), thickness = 0.5.dp)
                                 SummaryLine(
                                     label = "Remaining Balance Due:",
                                     value = "₹${remainingBalance.toInt()}",
-                                    valueColor = if (remainingBalance <= 0) (if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)) else (if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)),
+                                    valueColor = if (remainingBalance <= 0) {
+                                        if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
+                                    } else {
+                                        if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFB91C1C)
+                                    },
                                     isBold = true,
-                                    isDark = isDark
+                                    isDark = isDarkOrAmoled
                                 )
                             }
                         }
@@ -1029,18 +1057,23 @@ fun BookingRecordDetailDialog(
                                     text = "PAYMENT HISTORY LOG (${installments.size})",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+                                    color = detailLabelColor
                                 )
                                 Text(
                                     text = "Total: ₹${totalPaidSoFar.toInt()}",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = sectionAccentColor
+                                    color = sectionTitleColor
                                 )
                             }
 
                             if (installments.isEmpty()) {
-                                Text("No payment installments recorded yet.", fontSize = 12.sp, color = if (isDark) Color(0xFF94A3B8) else Color.Gray)
+                                Text(
+                                    "No payment installments recorded yet.",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = detailLabelColor
+                                )
                             } else {
                                 installments.forEachIndexed { index, inst ->
                                     Box(
@@ -1067,17 +1100,17 @@ fun BookingRecordDetailDialog(
                                                         text = "Installment #${index + 1}",
                                                         fontSize = 13.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (isDark) Color.White else Color(0xFF0F172A)
+                                                        color = detailValueColor
                                                     )
                                                     Surface(
                                                         shape = RoundedCornerShape(10.dp),
-                                                        color = if (isDark) Color(0xFF14532D) else Color(0xFFDCFCE7)
+                                                        color = if (isDarkOrAmoled) Color(0xFF14532D) else Color(0xFFDCFCE7)
                                                     ) {
                                                         Text(
                                                             text = inst.typeLabel,
                                                             fontSize = 10.sp,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = if (isDark) Color(0xFF86EFAC) else Color(0xFF15803D),
+                                                            color = if (isDarkOrAmoled) Color(0xFF86EFAC) else Color(0xFF15803D),
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                                         )
                                                     }
@@ -1085,7 +1118,8 @@ fun BookingRecordDetailDialog(
                                                 Text(
                                                     text = "Date: ${inst.date.ifBlank { todayStr }} • ${inst.modeNote}",
                                                     fontSize = 12.sp,
-                                                    color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B)
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = detailLabelColor
                                                 )
                                             }
 
@@ -1097,7 +1131,7 @@ fun BookingRecordDetailDialog(
                                                     text = "+ ₹${inst.amount.toInt()}",
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
+                                                    color = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
                                                 )
                                                 IconButton(
                                                     onClick = {
@@ -2076,6 +2110,7 @@ private fun DetailRowItem(
     value: String,
     valueColor: Color = Color.Unspecified,
     isBold: Boolean = false,
+    valueFontWeight: FontWeight? = null,
     isDark: Boolean = false
 ) {
     Row(
@@ -2086,14 +2121,14 @@ private fun DetailRowItem(
         Text(
             text = label,
             fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+            fontWeight = if (isDark) FontWeight.Medium else FontWeight.SemiBold,
+            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
         )
         Text(
             text = value.ifBlank { "N/A" },
             fontSize = 14.sp,
-            fontWeight = if (isBold) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (valueColor != Color.Unspecified) valueColor else (if (isDark) Color.White else Color(0xFF0F172A)),
+            fontWeight = valueFontWeight ?: FontWeight.Bold,
+            color = if (valueColor != Color.Unspecified) valueColor else (if (isDark) Color.White else Color(0xFF020617)),
             textAlign = TextAlign.End
         )
     }
@@ -2105,6 +2140,7 @@ private fun SummaryLine(
     value: String,
     valueColor: Color,
     isBold: Boolean = false,
+    valueFontWeight: FontWeight? = null,
     isDark: Boolean = false
 ) {
     Row(
@@ -2115,14 +2151,14 @@ private fun SummaryLine(
         Text(
             text = label,
             fontSize = 14.sp,
-            fontWeight = if (isBold) FontWeight.Bold else FontWeight.Medium,
-            color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+            fontWeight = if (isBold) FontWeight.Bold else if (isDark) FontWeight.Medium else FontWeight.SemiBold,
+            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
         )
         val isDateField = label.contains("Date", ignoreCase = true) || label.contains("Delivery", ignoreCase = true)
         Text(
             text = value,
             fontSize = if (isDateField) 12.5.sp else 15.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = valueFontWeight ?: FontWeight.Bold,
             color = valueColor
         )
     }

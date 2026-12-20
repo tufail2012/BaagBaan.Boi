@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -139,17 +140,26 @@ fun Modifier.material3SoftBlurSurface(
     backdrop: Backdrop?,
     shape: Shape = RoundedCornerShape(24.dp),
     blurRadius: Dp = 20.dp,
-    darkAlpha: Float = 0.62f,
-    lightAlpha: Float = 0.70f
+    darkAlpha: Float = 0.68f,
+    lightAlpha: Float = 0.78f
 ): Modifier {
-    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
+    val isAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isAppInDarkMode() || isAmoled
     val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(24.dp)
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-        alpha = if (isDarkOrAmoled) 0.38f else 0.48f
-    )
-    val surfaceTint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-        alpha = if (isDarkOrAmoled) darkAlpha else lightAlpha
-    )
+    val borderColor = if (isDarkOrAmoled) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        lerp(MaterialTheme.colorScheme.outlineVariant, Color.White, 0.55f).copy(alpha = 0.85f)
+    }
+    val effectiveLightAlpha = maxOf(lightAlpha, 0.78f)
+    val effectiveDarkAlpha = maxOf(darkAlpha, 0.68f)
+    val surfaceTint = if (isDarkOrAmoled) {
+        val darkBase = if (isAmoled) Color(0xFF0A0A0E) else MaterialTheme.colorScheme.surfaceContainerHigh
+        darkBase.copy(alpha = effectiveDarkAlpha)
+    } else {
+        lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.72f)
+            .copy(alpha = effectiveLightAlpha)
+    }
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     if (backdrop != null && supportsBlur) {
         val density = LocalDensity.current
@@ -166,17 +176,22 @@ fun Modifier.material3SoftBlurSurface(
                     drawRect(color = surfaceTint, size = size)
                 }
             )
-            .border(0.75.dp, borderColor, cornerShape)
+            .border(0.8.dp, borderColor, cornerShape)
+    }
+    val fallbackTint = if (isDarkOrAmoled) {
+        (if (isAmoled) Color(0xFF101014) else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .copy(alpha = 0.84f)
+    } else {
+        lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.78f)
+            .copy(alpha = 0.90f)
     }
     return this
         .clip(cornerShape)
         .background(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                alpha = if (isDarkOrAmoled) 0.78f else 0.85f
-            ),
+            color = fallbackTint,
             shape = cornerShape
         )
-        .border(0.75.dp, borderColor, cornerShape)
+        .border(0.8.dp, borderColor, cornerShape)
 }
 
 /**
@@ -191,8 +206,8 @@ fun Modifier.material3SoftBlurCard(
     backdrop = backdrop,
     shape = shape,
     blurRadius = 22.dp,
-    darkAlpha = 0.64f,
-    lightAlpha = 0.72f
+    darkAlpha = 0.70f,
+    lightAlpha = 0.78f
 )
 
 @Composable

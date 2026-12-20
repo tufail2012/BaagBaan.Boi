@@ -1,5 +1,6 @@
 package com.example.ui.theme
 
+import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,11 +12,14 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.example.ui.AppThemeMode
 
 private val MaterialExpressiveShapes = Shapes(
@@ -211,5 +215,39 @@ fun MyApplicationTheme(
             typography = Typography,
             content = content
         )
+    }
+}
+
+/**
+ * Ensures top status bar and navigation bar icons stay clearly legible over dark themes
+ * or active custom wallpapers (which may be dark/dimmed behind the transparent status bar).
+ */
+@Composable
+fun EnsureLegibleStatusBarIcons(isDark: Boolean, isAmoled: Boolean = false) {
+    val view = LocalView.current
+    val context = LocalContext.current
+    val darkTheme = isDark || isAmoled
+    val hasCustomWallpaper = CustomBackgroundPreference.enabled && if (darkTheme) {
+        CustomBackgroundPreference.hasDark(context)
+    } else {
+        CustomBackgroundPreference.hasLight(context)
+    }
+    val useLightIcons = darkTheme || hasCustomWallpaper
+
+    DisposableEffect(view, useLightIcons) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val prevLightStatus = controller?.isAppearanceLightStatusBars
+        val prevLightNav = controller?.isAppearanceLightNavigationBars
+        if (controller != null) {
+            controller.isAppearanceLightStatusBars = !useLightIcons
+            controller.isAppearanceLightNavigationBars = !useLightIcons
+        }
+        onDispose {
+            if (controller != null) {
+                if (prevLightStatus != null) controller.isAppearanceLightStatusBars = prevLightStatus
+                if (prevLightNav != null) controller.isAppearanceLightNavigationBars = prevLightNav
+            }
+        }
     }
 }
