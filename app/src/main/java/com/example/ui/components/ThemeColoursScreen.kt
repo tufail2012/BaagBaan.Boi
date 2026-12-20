@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
@@ -8,11 +10,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -38,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -92,6 +98,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -114,6 +121,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.example.ui.AppThemeMode
 import com.example.ui.components.security.SettingsInsetDivider
 import com.example.ui.components.security.SettingsInsetGroup
@@ -150,6 +158,8 @@ fun ThemeColoursDialog(
     modifier: Modifier = Modifier
 ) {
     var showLiquidGlassSettings by rememberSaveable { mutableStateOf(false) }
+    var showDefaultTabPicker by remember { mutableStateOf(false) }
+    val modalContext = LocalContext.current
 
     val isDark = when (themeMode) {
         AppThemeMode.LIGHT -> false
@@ -239,6 +249,7 @@ fun ThemeColoursDialog(
                 hazeState = null,
                 scrollState = themeScrollState,
                 onOpenLiquidGlassSettings = { showLiquidGlassSettings = true },
+                onOpenDefaultTabPicker = { showDefaultTabPicker = true },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -364,6 +375,188 @@ fun ThemeColoursDialog(
                 }
             }
         }
+
+        // In-window 3-mode modal overlay for Default Open Tab
+        BackHandler(enabled = showDefaultTabPicker) {
+            showDefaultTabPicker = false
+        }
+
+        AnimatedVisibility(
+            visible = showDefaultTabPicker,
+            enter = fadeIn(animationSpec = tween(180)),
+            exit = fadeOut(animationSpec = tween(140)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            val modalShape = RoundedCornerShape(28.dp)
+            val glassSupported = isGlassSupported()
+            val modalSurfaceModifier = when {
+                LiquidGlassPreference.enabled -> {
+                    Modifier
+                        .clip(modalShape)
+                        .liquidGlassNav(shape = modalShape, backdrop = headerBackdrop, isMenu = true)
+                        .background(
+                            color = if (isDark) {
+                                Color(0xFF0E1016).copy(alpha = if (glassSupported) 0.72f else 0.94f)
+                            } else {
+                                Color.White.copy(alpha = if (glassSupported) 0.78f else 0.95f)
+                            },
+                            shape = modalShape
+                        )
+                        .glassEdge(modalShape)
+                }
+                MaterialLookPreference.enabled -> {
+                    Modifier
+                        .clip(modalShape)
+                        .material3SoftBlurSurface(
+                            backdrop = headerBackdrop,
+                            shape = modalShape,
+                            blurRadius = 24.dp,
+                            darkAlpha = 0.78f,
+                            lightAlpha = 0.86f
+                        )
+                }
+                else -> {
+                    Modifier
+                        .shadow(elevation = 16.dp, shape = modalShape, clip = false)
+                        .clip(modalShape)
+                        .background(
+                            color = if (isAmoled) Color(0xFF16161A) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = modalShape
+                        )
+                        .border(
+                            width = 0.75.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.45f else 0.65f),
+                            shape = modalShape
+                        )
+                }
+            }
+
+            val scrimInteraction = remember { MutableInteractionSource() }
+            val cardInteraction = remember { MutableInteractionSource() }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = if (isDark) 0.56f else 0.36f))
+                    .clickable(
+                        interactionSource = scrimInteraction,
+                        indication = null,
+                        onClick = { showDefaultTabPicker = false }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .widthIn(min = 280.dp, max = 420.dp)
+                        .fillMaxWidth()
+                        .then(modalSurfaceModifier)
+                        .clickable(
+                            interactionSource = cardInteraction,
+                            indication = null,
+                            onClick = {}
+                        )
+                        .testTag("default_open_tab_modal")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 20.dp)
+                    ) {
+                        Text(
+                            text = "Default Open Tab",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Choose which screen opens when the app launches",
+                            fontSize = 13.sp,
+                            color = if (isDark) Color(0xFFB4BED0) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            DisplayPreferences.DEFAULT_OPEN_TABS.forEach { tab ->
+                                val isSelected = tab == DisplayPreferences.defaultOpenTab
+                                val rowShape = RoundedCornerShape(14.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .clip(rowShape)
+                                        .background(
+                                            color = if (isSelected) {
+                                                currentAccentColor.copy(alpha = if (isDark) 0.24f else 0.12f)
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                            shape = rowShape
+                                        )
+                                        .then(
+                                            if (isSelected) {
+                                                Modifier.border(
+                                                    width = 1.dp,
+                                                    color = currentAccentColor.copy(alpha = if (isDark) 0.55f else 0.35f),
+                                                    shape = rowShape
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .clickable {
+                                            DisplayPreferences.setDefaultOpenTab(modalContext, tab)
+                                            showDefaultTabPicker = false
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                        .testTag("default_open_tab_option_${tab.lowercase().replace(' ', '_')}"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = tab,
+                                        fontSize = 15.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) {
+                                            if (isDark) Color.White else currentAccentColor
+                                        } else {
+                                            if (isDark) Color.White.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Selected",
+                                            tint = if (isDark) Color.White else currentAccentColor,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = { showDefaultTabPicker = false },
+                                modifier = Modifier.testTag("default_open_tab_close_button")
+                            ) {
+                                Text(
+                                    text = "Close",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = currentAccentColor
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -384,16 +577,15 @@ fun ThemeColoursContent(
     hazeState: HazeState? = null,
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     onOpenLiquidGlassSettings: () -> Unit = {},
+    onOpenDefaultTabPicker: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
     val haptic = LocalHapticFeedback.current
     val isLiquidGlass = LiquidGlassPreference.enabled
     val isMaterialLook = MaterialLookPreference.enabled
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-    var showDefaultTabPicker by remember { mutableStateOf(false) }
 
     val activePalette = remember(selectedPaletteId, selectedColorHex) {
         resolveAppPalette(selectedPaletteId, selectedColorHex)
@@ -469,70 +661,6 @@ fun ThemeColoursContent(
     )
     val secondaryTextColor = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant
     val primaryTextColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
-
-    // Default Open Tab Picker Dialog
-    if (showDefaultTabPicker) {
-        MorphAlertDialog(
-            onDismissRequest = { showDefaultTabPicker = false },
-            title = {
-                Text(
-                    text = "Default Open Tab",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    DisplayPreferences.DEFAULT_OPEN_TABS.forEach { tab ->
-                        val isSelected = tab == DisplayPreferences.defaultOpenTab
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (isSelected) currentAccentColor.copy(alpha = if (isDark) 0.22f else 0.12f)
-                                    else Color.Transparent
-                                )
-                                .clickable {
-                                    DisplayPreferences.setDefaultOpenTab(context, tab)
-                                    showDefaultTabPicker = false
-                                }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = tab,
-                                fontSize = 15.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) {
-                                    if (isDark) Color.White else currentAccentColor
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            )
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Selected",
-                                    tint = if (isDark) Color.White else currentAccentColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showDefaultTabPicker = false }) {
-                    Text("Close")
-                }
-            },
-            shape = RoundedCornerShape(22.dp),
-            containerColor = groupContainerColor
-        )
-    }
 
     Column(
         modifier = modifier
@@ -1054,17 +1182,27 @@ fun ThemeColoursContent(
                 tileColor = Color(0xFF0A84FF),
                 title = "Default Open Tab",
                 trailingValue = DisplayPreferences.defaultOpenTab,
-                onClick = { showDefaultTabPicker = true },
+                onClick = { onOpenDefaultTabPicker() },
                 testTag = "default_open_tab_row"
             )
 
             SettingsInsetDivider()
 
+            val maxHzLabel = if (DisplayPreferences.maxSupportedRefreshRateHz > 60f) {
+                DisplayPreferences.maxSupportedRefreshRateHz.roundToInt()
+            } else {
+                120
+            }
+            val activeHzLabel = DisplayPreferences.activeRefreshRateHz.roundToInt()
             SettingsInsetRow(
                 icon = Icons.Default.Speed,
                 tileColor = Color(0xFF34C759),
-                title = "High Refresh Rate (120Hz)",
-                subtitle = "Prefer smoothest supported screen rate",
+                title = "High Refresh Rate (${maxHzLabel}Hz)",
+                subtitle = if (DisplayPreferences.highRefreshRateEnabled) {
+                    "Active: ${activeHzLabel}Hz · Forcing smoothest mode"
+                } else {
+                    "Active: ${activeHzLabel}Hz · Standard 60Hz / battery saver"
+                },
                 trailingContent = {
                     Switch(
                         checked = DisplayPreferences.highRefreshRateEnabled,
@@ -2034,4 +2172,10 @@ private fun decodePreviewBitmap(path: String, maxDim: Int): android.graphics.Bit
     } catch (_: Exception) {
         null
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

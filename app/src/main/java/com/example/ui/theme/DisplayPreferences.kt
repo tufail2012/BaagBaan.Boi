@@ -2,11 +2,13 @@ package com.example.ui.theme
 
 import android.app.Activity
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.math.abs
 
 /**
  * Persisted display & startup preferences for the Appearance studio.
@@ -32,6 +34,12 @@ object DisplayPreferences {
         private set
 
     var highRefreshRateEnabled by mutableStateOf(true)
+        private set
+
+    var activeRefreshRateHz by mutableStateOf(60f)
+        private set
+
+    var maxSupportedRefreshRateHz by mutableStateOf(120f)
         private set
 
     fun init(context: Context) {
@@ -64,31 +72,76 @@ object DisplayPreferences {
     }
 
     @Suppress("DEPRECATION")
-    fun applyRefreshRate(activity: Activity) {
-        try {
-            val window = activity.window ?: return
-            val lp = window.attributes
-            if (!highRefreshRateEnabled) {
-                lp.preferredDisplayModeId = 0
-                window.attributes = lp
-                return
-            }
-
-            val display: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    private fun resolveDisplay(activity: Activity): Display? {
+        val fromActivity = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 activity.display
             } else {
                 activity.windowManager?.defaultDisplay
             }
-            val currentMode = display?.mode ?: return
-            val bestMode = display.supportedModes
-                .filter {
-                    it.physicalWidth == currentMode.physicalWidth &&
-                        it.physicalHeight == currentMode.physicalHeight
+        } catch (_: Exception) {
+            null
+        }
+        if (fromActivity != null) return fromActivity
+        return try {
+            val dm = activity.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+            dm?.getDisplay(Display.DEFAULT_DISPLAY)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun applyRefreshRate(activity: Activity) {
+        try {
+            val window = activity.window ?: return
+            val display = resolveDisplay(activity) ?: return
+            val currentMode = display.mode ?: return
+            val sameResModes = display.supportedModes.filter {
+                it.physicalWidth == currentMode.physicalWidth &&
+                    it.physicalHeight == currentMode.physicalHeight
+            }.ifEmpty { listOf(currentMode) }
+
+            val maxRate = sameResModes.maxOfOrNull { it.refreshRate } ?: currentMode.refreshRate
+            maxSupportedRefreshRateHz = maxRate.coerceAtLeast(60f)
+
+            val lp = window.attributes
+            if (highRefreshRateEnabled) {
+                val targetMode = sameResModes.maxByOrNull { it.refreshRate } ?: currentMode
+                lp.preferredDisplayModeId = targetMode.modeId
+                lp.preferredRefreshRate = targetMode.refreshRate
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    window.frameRateBoostOnTouchEnabled = true
                 }
-                .maxByOrNull { it.refreshRate }
-            if (bestMode != null && bestMode.modeId != lp.preferredDisplayModeId) {
-                lp.preferredDisplayModeId = bestMode.modeId
-                window.attributes = lp
+                activeRefreshRateHz = targetMode.refreshRate
+            } else {
+                val mode60 = sameResModes
+                    .filter { it.refreshRate in 58f..62f }
+                    .minByOrNull { abs(it.refreshRate - 60f) }
+                if (mode60 != null) {
+                    lp.preferredDisplayModeId = mode60.modeId
+                    lp.preferredRefreshRate = mode60.refreshRate
+                    activeRefreshRateHz = mode60.refreshRate
+                } else {
+                    lp.preferredDisplayModeId = 0
+                    lp.preferredRefreshRate = 0f
+                    activeRefreshRateHz = currentMode.refreshRate
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    window.frameRateBoostOnTouchEnabled = false
+                }
+            }
+
+            window.attributes = lp
+
+            window.decorView.post {
+                try {
+                    val refreshed = resolveDisplay(activity)?.mode?.refreshRate
+                    if (refreshed != null && refreshed > 0f) {
+                        activeRefreshRateHz = refreshed
+                    }
+                } catch (_: Exception) {
+                    // Safely ignore if window detached before post executes.
+                }
             }
         } catch (_: Exception) {
             // Safely ignore on devices that restrict display mode switching.

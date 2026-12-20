@@ -173,6 +173,10 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+
+        window.decorView.post {
+            com.example.ui.theme.DisplayPreferences.applyRefreshRate(this)
+        }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -220,6 +224,14 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         if (::appLockManager.isInitialized) {
             appLockManager.applySecureWindowFlag(this)
+        }
+        com.example.ui.theme.DisplayPreferences.applyRefreshRate(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            com.example.ui.theme.DisplayPreferences.applyRefreshRate(this)
         }
     }
 }
