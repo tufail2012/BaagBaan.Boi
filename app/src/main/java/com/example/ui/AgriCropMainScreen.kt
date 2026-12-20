@@ -104,6 +104,7 @@ import com.example.ui.components.rememberPopupBackdrop
 import com.example.data.BusinessInfoRepository
 import com.example.data.MessageTemplateRepository
 import com.example.security.AppLockManager
+import com.example.ui.components.security.AccountSettingsScreen
 import com.example.ui.components.security.AppLockScreen
 import com.example.ui.components.security.SettingsScreen
 import com.google.firebase.auth.FirebaseAuth
@@ -133,6 +134,7 @@ fun AgriCropMainScreen(
         mutableStateOf(com.example.ui.theme.DisplayPreferences.defaultOpenTab == "Dashboard")
     }
     var isSettingsActive by remember { mutableStateOf(false) }
+    var isAccountSettingsActive by remember { mutableStateOf(false) }
 
     val effectiveAppLockManager = remember { appLockManager ?: AppLockManager.getInstance(context.applicationContext) }
     val isAppLockEnabled by effectiveAppLockManager.isAppLockEnabled.collectAsState()
@@ -269,6 +271,8 @@ fun AgriCropMainScreen(
                 e.printStackTrace()
             } finally {
                 currentUser = null
+                isAccountSettingsActive = false
+                isSettingsActive = false
                 isLoginActive = true
             }
         }
@@ -357,6 +361,7 @@ fun AgriCropMainScreen(
         showPaymentRemindersDialog || showPaymentRemindersFromVm -> "PAYMENT_REMINDERS"
         showSeasonalRemindersDialog || showSeasonalRemindersFromVm -> "SEASONAL_REMINDERS"
         isMessageTemplatesActive -> "TEMPLATES"
+        isAccountSettingsActive && currentUser != null -> "ACCOUNT_SETTINGS"
         isSettingsActive -> "SETTINGS"
         isDashboardActive -> "DASHBOARD"
         isAttendanceActive -> "ATTENDANCE"
@@ -384,6 +389,7 @@ fun AgriCropMainScreen(
                         "ATTENDANCE" -> 0
                         "SEARCH" -> 1
                         "SETTINGS" -> 2
+                        "ACCOUNT_SETTINGS" -> 3
                         "TEMPLATES" -> 3
                         "SEASONAL_REMINDERS" -> 2
                         "PAYMENT_REMINDERS" -> 2
@@ -436,10 +442,15 @@ fun AgriCropMainScreen(
                     currentUserPhotoUrl = currentUser?.photoUrl?.toString(),
                     onOpenThemeDialog = { showThemePreferencesDialog = true },
                     onNavigateToAccounts = {
-                        isSettingsActive = false
-                        isLoginActive = true
+                        if (currentUser != null) {
+                            isAccountSettingsActive = true
+                        } else {
+                            isSettingsActive = false
+                            isLoginActive = true
+                        }
                     },
                     onLogout = {
+                        isAccountSettingsActive = false
                         isSettingsActive = false
                         performLogout()
                     },
@@ -451,6 +462,52 @@ fun AgriCropMainScreen(
                     customPaletteColor = parsedPaletteColor,
                     modifier = modifier
                 )
+            }
+            "ACCOUNT_SETTINGS" -> {
+                val activeUser = currentUser
+                if (activeUser != null) {
+                    AccountSettingsScreen(
+                        user = activeUser,
+                        themeMode = themeMode,
+                        onBack = { isAccountSettingsActive = false },
+                        onSwitchAccount = {
+                            isAccountSettingsActive = false
+                            isSettingsActive = false
+                            performLogout()
+                            isLoginActive = true
+                        },
+                        onLogout = {
+                            isAccountSettingsActive = false
+                            isSettingsActive = false
+                            performLogout()
+                        },
+                        onAccountDeleted = {
+                            isAccountSettingsActive = false
+                            isSettingsActive = false
+                            performLogout()
+                        },
+                        onSyncNow = {
+                            try {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    com.example.data.FirestoreSyncManager().syncFromCloudToLocal(
+                                        db.cropRecordDao(),
+                                        db.attendanceDao(),
+                                        db.gardenPlanningDao()
+                                    )
+                                }
+                                Result.success(Unit)
+                            } catch (e: Exception) {
+                                Result.failure(e)
+                            }
+                        },
+                        onUserUpdated = {
+                            currentUser = auth?.currentUser
+                            userDashboardViewModel.refreshUser()
+                        },
+                        customPaletteColor = parsedPaletteColor,
+                        modifier = modifier
+                    )
+                }
             }
             "TEMPLATES" -> {
                 MessageTemplateManagerScreen(
@@ -1025,6 +1082,7 @@ fun AgriCropMainScreen(
                             viewModel.dismissCropRecordDetail()
                             viewModel.loadRecordForEditing(rec)
                             isSettingsActive = false
+                            isAccountSettingsActive = false
                             isDashboardActive = false
                             isAttendanceActive = false
                             isMessageTemplatesActive = false
@@ -1067,6 +1125,7 @@ fun AgriCropMainScreen(
                             gardenPlanningViewModel.loadEntryForEdit(edited)
                             viewModel.selectServiceCategory("Garden Planning")
                             isSettingsActive = false
+                            isAccountSettingsActive = false
                             isDashboardActive = false
                             isAttendanceActive = false
                             isMessageTemplatesActive = false
