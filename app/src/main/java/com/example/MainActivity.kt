@@ -141,12 +141,20 @@ class MainActivity : FragmentActivity() {
                 val accentHex by cropViewModel.accentColorHex.collectAsState()
                 val selectedPaletteId by cropViewModel.selectedPaletteId.collectAsState()
 
+                val isDarkSystem = isSystemInDarkTheme()
+                val effectiveIsDark = when (themeMode) {
+                    AppThemeMode.SYSTEM -> isDarkSystem
+                    AppThemeMode.LIGHT -> false
+                    AppThemeMode.DARK, AppThemeMode.AMOLED -> true
+                }
+                val effectiveIsAmoled = themeMode == AppThemeMode.AMOLED
+
                 val resolvedPalette = androidx.compose.runtime.remember(selectedPaletteId, accentHex) {
                     com.example.ui.theme.resolveAppPalette(selectedPaletteId, accentHex)
                 }
 
-                val accentColor = androidx.compose.runtime.remember(accentHex, resolvedPalette) {
-                    resolvedPalette.primary
+                val accentColor = androidx.compose.runtime.remember(resolvedPalette, effectiveIsDark, effectiveIsAmoled) {
+                    resolvedPalette.getPrimary(isDark = effectiveIsDark, isAmoled = effectiveIsAmoled)
                 }
 
                 MyApplicationTheme(
@@ -154,15 +162,9 @@ class MainActivity : FragmentActivity() {
                     accentColor = accentColor,
                     palette = resolvedPalette
                 ) {
-                    val isDarkSystem = isSystemInDarkTheme()
-                    val effectiveIsDark = when (themeMode) {
-                        AppThemeMode.SYSTEM -> isDarkSystem
-                        AppThemeMode.LIGHT -> false
-                        AppThemeMode.DARK, AppThemeMode.AMOLED -> true
-                    }
                     com.example.ui.theme.EnsureLegibleStatusBarIcons(
                         isDark = effectiveIsDark,
-                        isAmoled = themeMode == AppThemeMode.AMOLED
+                        isAmoled = effectiveIsAmoled
                     )
                     AgriCropMainScreen(
                         viewModel = cropViewModel,

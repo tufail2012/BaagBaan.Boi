@@ -188,16 +188,8 @@ fun AgriHeader(
     val isDark = isAppInDarkMode()
     val focusRequester = remember { FocusRequester() }
 
-    val isMaterialLookHeader = com.example.ui.theme.MaterialLookPreference.enabled
     val materialHeaderPrimary = MaterialTheme.colorScheme.primary
-    val parsedPaletteColor = remember(selectedColorHex) {
-        try {
-            Color(android.graphics.Color.parseColor(selectedColorHex))
-        } catch (e: Exception) {
-            null
-        }
-    }
-    val sectionAccent = if (isMaterialLookHeader) materialHeaderPrimary else (accentColor ?: parsedPaletteColor ?: materialHeaderPrimary)
+    val sectionAccent = accentColor ?: materialHeaderPrimary
     val animatedAccentColor by animateColorAsState(
         targetValue = sectionAccent,
         animationSpec = tween(durationMillis = 280),
@@ -363,7 +355,7 @@ fun AgriHeader(
                             themeMode = themeMode,
                             currentUserEmail = currentUserEmail,
                             tagSuffix = "",
-                            parsedPaletteColor = parsedPaletteColor,
+                            parsedPaletteColor = sectionAccent,
                             hazeState = hazeState,
                             onDismiss = { menuExpanded = false },
                             onNavigateToDashboard = onNavigateToDashboard,
@@ -600,7 +592,7 @@ fun AgriHeader(
                                         themeMode = themeMode,
                                         currentUserEmail = currentUserEmail,
                                         tagSuffix = "_2",
-                                        parsedPaletteColor = parsedPaletteColor,
+                                        parsedPaletteColor = sectionAccent,
                                         hazeState = hazeState,
                                         onDismiss = { menuExpanded = false },
                                         onNavigateToDashboard = onNavigateToDashboard,

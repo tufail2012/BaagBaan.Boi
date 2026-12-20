@@ -176,10 +176,7 @@ fun AttendanceHomeScreen(
     val isDark = palette.isDark
     val isAmoled = palette.isAmoled
     val materialAttPrimary = MaterialTheme.colorScheme.primary
-    val accentColor = remember(selectedColorHex, palette.isMaterialLook, materialAttPrimary) {
-        if (palette.isMaterialLook) materialAttPrimary
-        else runCatching { Color(android.graphics.Color.parseColor(selectedColorHex)) }.getOrDefault(materialAttPrimary)
-    }
+    val accentColor = materialAttPrimary
 
     var showAddWorkerDialog by remember { mutableStateOf(false) }
     var workerToEdit by remember { mutableStateOf<Worker?>(null) }

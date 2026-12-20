@@ -833,17 +833,7 @@ fun FarmerFormScreen(
     val themeMode by viewModel.themeMode.collectAsState()
     val isMaterialLookForm = com.example.ui.theme.MaterialLookPreference.enabled
     val materialFormPrimary = MaterialTheme.colorScheme.primary
-    val parsedPaletteColor = remember(accentColorHex, isMaterialLookForm, materialFormPrimary) {
-        if (isMaterialLookForm) {
-            materialFormPrimary
-        } else {
-            try {
-                Color(android.graphics.Color.parseColor(accentColorHex))
-            } catch (e: Exception) {
-                null
-            }
-        }
-    }
+    val parsedPaletteColor = materialFormPrimary
     val formAccent = getSectionAccentColor(selectedService, customPaletteColor = parsedPaletteColor)
     val isAmoled = themeMode == com.example.ui.AppThemeMode.AMOLED
     val materialFormBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background

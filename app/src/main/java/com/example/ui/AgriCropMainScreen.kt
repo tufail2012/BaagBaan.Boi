@@ -190,19 +190,9 @@ fun AgriCropMainScreen(
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val materialDynamicPrimary = MaterialTheme.colorScheme.primary
     val accentColorHex by viewModel.accentColorHex.collectAsState()
-    val effectiveAccentHex = if (isMaterialLook) materialDynamicPrimary.toHexRgb() else accentColorHex
+    val effectiveAccentHex = remember(materialDynamicPrimary) { materialDynamicPrimary.toHexRgb() }
     val selectedPaletteId by viewModel.selectedPaletteId.collectAsState()
-    val parsedPaletteColor = remember(accentColorHex, isMaterialLook, materialDynamicPrimary) {
-        if (isMaterialLook) {
-            materialDynamicPrimary
-        } else {
-            try {
-                Color(android.graphics.Color.parseColor(accentColorHex))
-            } catch (e: Exception) {
-                null
-            }
-        }
-    }
+    val parsedPaletteColor = materialDynamicPrimary
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isGlobalSearchActive by viewModel.isGlobalSearchActive.collectAsState()
 
@@ -672,17 +662,7 @@ fun AgriCropMainScreen(
                     else -> selectedService
                 }
 
-                val sectionAccentColor = if (isMaterialLook) {
-                    materialDynamicPrimary
-                } else {
-                    remember(accentColorHex) {
-                        try {
-                            Color(android.graphics.Color.parseColor(accentColorHex))
-                        } catch (e: Exception) {
-                            AgriRedPrimary
-                        }
-                    }
-                }
+                val sectionAccentColor = materialDynamicPrimary
 
                 val isAmoled = themeMode == AppThemeMode.AMOLED
                 val materialBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background

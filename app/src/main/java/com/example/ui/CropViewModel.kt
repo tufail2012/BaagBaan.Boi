@@ -47,11 +47,11 @@ class CropViewModel(
     private val _themeMode = MutableStateFlow(AppThemeMode.SYSTEM)
     val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
 
-    private val _accentColorHex = MutableStateFlow("#D32F2F")
+    private val _accentColorHex = MutableStateFlow("#E53935")
     val accentColorHex: StateFlow<String> = _accentColorHex.asStateFlow()
 
-    // Predefined 4-color / 2-color palette selection (independent from solid colors)
-    private val _selectedPaletteId = MutableStateFlow<String?>(null)
+    // Predefined 4-color / 2-color palette selection (always defaults to a curated palette)
+    private val _selectedPaletteId = MutableStateFlow<String?>("apple_bloom")
     val selectedPaletteId: StateFlow<String?> = _selectedPaletteId.asStateFlow()
 
     fun loadThemeSettings(context: android.content.Context) {
@@ -64,11 +64,12 @@ class CropViewModel(
         }
         _themeMode.value = mode
 
-        val savedHex = prefs.getString("agri_accent_color_hex", "#D32F2F") ?: "#D32F2F"
-        _accentColorHex.value = savedHex
-
         val savedPaletteId = prefs.getString("agri_selected_palette_id", null)
-        _selectedPaletteId.value = savedPaletteId
+        val resolvedPalette = com.example.ui.theme.getPredefinedPaletteById(savedPaletteId)
+            ?: com.example.ui.theme.getPredefinedPaletteById("apple_bloom")
+            ?: com.example.ui.theme.PredefinedThemePalettes.first()
+        _selectedPaletteId.value = resolvedPalette.id
+        _accentColorHex.value = resolvedPalette.primaryHex
     }
 
     fun setThemeMode(mode: AppThemeMode) {

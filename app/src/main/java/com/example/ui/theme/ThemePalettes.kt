@@ -74,14 +74,25 @@ data class AppPalette(
 
     /**
      * Resolves the Primary color for interactive components across light, dark, and AMOLED modes.
-     * In 2-color palettes (Monochrome, Black & White), switches between White (in Dark/AMOLED)
-     * and Black (in Light) to guarantee perfect contrast and readability.
+     * Differentiates Monochrome (Zinc/Graphite) from Black & White (pure ink-and-paper contrast),
+     * and brightens deep 4-color accents in Dark/AMOLED for crisp legibility.
      */
     fun getPrimary(isDark: Boolean, isAmoled: Boolean = false): Color {
-        return if (isTwoColor) {
-            if (isDark || isAmoled) Color.White else Color(0xFF09090B)
-        } else {
-            primary
+        val darkOrAmoled = isDark || isAmoled
+        return when (id.lowercase()) {
+            "monochrome" -> if (darkOrAmoled) Color(0xFFE4E4E7) else Color(0xFF27272A)
+            "black_and_white" -> if (darkOrAmoled) Color.White else Color.Black
+            "apple_bloom" -> if (darkOrAmoled) Color(0xFFEF4444) else primary
+            "royal_garden" -> if (darkOrAmoled) Color(0xFFA78BFA) else primary
+            "ocean_breeze" -> if (darkOrAmoled) Color(0xFF38BDF8) else primary
+            "tropical_garden" -> if (darkOrAmoled) Color(0xFF14B8A6) else primary
+            "sunset_orchard" -> if (darkOrAmoled) Color(0xFFFB923C) else primary
+            "berry_blossom" -> if (darkOrAmoled) Color(0xFFF472B6) else primary
+            else -> if (isTwoColor) {
+                if (darkOrAmoled) Color.White else Color(0xFF09090B)
+            } else {
+                primary
+            }
         }
     }
 
@@ -89,10 +100,15 @@ data class AppPalette(
      * Resolves the Secondary color for supporting surfaces, chips, and containers.
      */
     fun getSecondary(isDark: Boolean, isAmoled: Boolean = false): Color {
-        return if (isTwoColor) {
-            if (isDark || isAmoled) Color(0xFF18181B) else Color(0xFFF4F4F5)
-        } else {
-            secondary
+        val darkOrAmoled = isDark || isAmoled
+        return when (id.lowercase()) {
+            "monochrome" -> if (darkOrAmoled) Color(0xFF3F3F46) else Color(0xFFE4E4E7)
+            "black_and_white" -> if (darkOrAmoled) Color(0xFF1A1A1A) else Color(0xFFF2F2F2)
+            else -> if (isTwoColor) {
+                if (darkOrAmoled) Color(0xFF18181B) else Color(0xFFF4F4F5)
+            } else {
+                secondary
+            }
         }
     }
 
@@ -100,10 +116,15 @@ data class AppPalette(
      * Resolves the Tertiary color for status badges, notification accents, and highlights.
      */
     fun getTertiary(isDark: Boolean, isAmoled: Boolean = false): Color {
-        return if (isTwoColor) {
-            if (isDark || isAmoled) Color(0xFFA1A1AA) else Color(0xFF52525B)
-        } else {
-            tertiary
+        val darkOrAmoled = isDark || isAmoled
+        return when (id.lowercase()) {
+            "monochrome" -> if (darkOrAmoled) Color(0xFFA1A1AA) else Color(0xFF52525B)
+            "black_and_white" -> if (darkOrAmoled) Color(0xFFD4D4D8) else Color(0xFF262626)
+            else -> if (isTwoColor) {
+                if (darkOrAmoled) Color(0xFFA1A1AA) else Color(0xFF52525B)
+            } else {
+                tertiary
+            }
         }
     }
 
@@ -111,10 +132,15 @@ data class AppPalette(
      * Resolves the Neutral color.
      */
     fun getNeutral(isDark: Boolean, isAmoled: Boolean = false): Color {
-        return if (isTwoColor) {
-            if (isDark || isAmoled) Color.White else Color(0xFF0F172A)
-        } else {
-            neutral
+        val darkOrAmoled = isDark || isAmoled
+        return when (id.lowercase()) {
+            "monochrome" -> if (darkOrAmoled) Color(0xFFE4E4E7) else Color(0xFF18181B)
+            "black_and_white" -> if (darkOrAmoled) Color.White else Color.Black
+            else -> if (isTwoColor) {
+                if (darkOrAmoled) Color.White else Color(0xFF0F172A)
+            } else {
+                neutral
+            }
         }
     }
 
@@ -276,33 +302,33 @@ val PredefinedThemePalettes = listOf(
         tertiaryName = "Rose Pink",
         neutralName = "Pale Blush"
     ),
-    // 7. Monochrome
+    // 7. Monochrome (Refined Zinc / Graphite contrast)
     AppPalette(
         id = "monochrome",
         name = "7. Monochrome",
         isTwoColor = true,
-        primaryHex = "#18181B",
-        secondaryHex = "#F4F4F5",
-        tertiaryHex = "#71717A",
-        neutralHex = "#D4D4D8",
-        primaryName = "Charcoal Black",
-        secondaryName = "Clean Off-White",
-        tertiaryName = "Mid Slate",
-        neutralName = "Zinc"
+        primaryHex = "#27272A",
+        secondaryHex = "#E4E4E7",
+        tertiaryHex = "#52525B",
+        neutralHex = "#A1A1AA",
+        primaryName = "Graphite",
+        secondaryName = "Soft Zinc",
+        tertiaryName = "Steel Gray",
+        neutralName = "Silver Zinc"
     ),
-    // 8. Black & White
+    // 8. Black & White (Pure maximum ink-and-paper contrast)
     AppPalette(
         id = "black_and_white",
         name = "8. Black & White",
         isTwoColor = true,
         primaryHex = "#000000",
         secondaryHex = "#FFFFFF",
-        tertiaryHex = "#FFFFFF",
-        neutralHex = "#FFFFFF",
+        tertiaryHex = "#262626",
+        neutralHex = "#D4D4D8",
         primaryName = "Pure Black",
         secondaryName = "Pure White",
-        tertiaryName = "Pure White",
-        neutralName = "Pure Contrast"
+        tertiaryName = "Deep Ink",
+        neutralName = "Crisp Light"
     )
 )
 

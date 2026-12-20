@@ -131,13 +131,7 @@ fun GlobalSearchResultsScreen(
 
     val isMaterialLookSearch = com.example.ui.theme.MaterialLookPreference.enabled
     val fallbackAccent = MaterialTheme.colorScheme.primary
-    val searchAccentColor = remember(accentColorHex, fallbackAccent, isMaterialLookSearch) {
-        if (isMaterialLookSearch) {
-            fallbackAccent
-        } else {
-            runCatching { Color(android.graphics.Color.parseColor(accentColorHex)) }.getOrDefault(fallbackAccent)
-        }
-    }
+    val searchAccentColor = fallbackAccent
     val materialSearchBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val rootBgBrush = remember(isDark, isAmoled, searchAccentColor, isMaterialLookSearch, materialSearchBg) {
         if (isMaterialLookSearch) {

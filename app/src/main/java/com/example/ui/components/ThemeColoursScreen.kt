@@ -169,14 +169,15 @@ fun ThemeColoursDialog(
         resolveAppPalette(selectedPaletteId, selectedColorHex)
     }
     val currentAccentColor = remember(
-        selectedPaletteId,
-        selectedColorHex,
+        activePalette,
         materialPrimary,
         MaterialLookPreference.enabled,
         isDark,
         isAmoled
     ) {
-        if (MaterialLookPreference.enabled) {
+        if (activePalette.isPredefinedPalette) {
+            activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
+        } else if (MaterialLookPreference.enabled) {
             materialPrimary
         } else {
             activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
@@ -587,11 +588,7 @@ fun ThemeColoursContent(
         resolveAppPalette(selectedPaletteId, selectedColorHex)
     }
     val previewAccent by animateColorAsState(
-        targetValue = if (activePalette.isTwoColor) {
-            activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
-        } else {
-            activePalette.primary
-        },
+        targetValue = activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled),
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "PreviewAccent"
     )
@@ -814,7 +811,7 @@ fun ThemeColoursContent(
         // 4. COLOR PALETTES GROUP (8 Curated Multi-Color Palettes)
         // ============================================================
         SettingsInsetGroup(
-            title = "Color Palettes · ${PredefinedThemePalettes.size} curated",
+            title = "Color Palettes",
             isAmoled = isAmoled,
             isDark = isDark
         ) {
@@ -836,6 +833,7 @@ fun ThemeColoursContent(
                                 isSelected = isSelected,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
+                                backdrop = backdrop,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectPaletteId(palette.id)
@@ -1839,6 +1837,7 @@ private fun PaletteCard(
     isSelected: Boolean,
     isDark: Boolean,
     isAmoled: Boolean,
+    backdrop: Backdrop? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1849,8 +1848,15 @@ private fun PaletteCard(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "PaletteCardScale"
     )
-    val tileShape = RoundedCornerShape(18.dp)
-    val activeAccent = if (palette.isTwoColor) palette.getPrimary(isDark = isDark, isAmoled = isAmoled) else palette.primary
+    val tileShape = RoundedCornerShape(20.dp)
+    val activeAccent = palette.getPrimary(isDark = isDark, isAmoled = isAmoled)
+    val toggleActiveColor = if (palette.isTwoColor && (isDark || isAmoled)) {
+        Color(0xFF52525B)
+    } else if (palette.isTwoColor) {
+        Color(0xFF18181B)
+    } else {
+        palette.primary
+    }
     val borderColor by animateColorAsState(
         targetValue = if (isSelected) {
             activeAccent
@@ -1866,7 +1872,7 @@ private fun PaletteCard(
     )
     val bgColor by animateColorAsState(
         targetValue = if (isSelected) {
-            activeAccent.copy(alpha = if (isDark) 0.18f else 0.09f)
+            activeAccent.copy(alpha = if (isDark) 0.16f else 0.09f)
         } else if (isAmoled) {
             Color(0xFF1C1C21)
         } else if (isDark) {
@@ -1877,20 +1883,6 @@ private fun PaletteCard(
         animationSpec = tween(160),
         label = "PaletteBg"
     )
-
-    val cleanName = remember(palette.name) {
-        palette.name.replaceFirst(Regex("^\\d+\\.\\s*"), "")
-    }
-    val subtitleText = remember(palette) {
-        if (palette.isTwoColor) {
-            "Dual-tone contrast"
-        } else {
-            listOf(palette.primaryName, palette.tertiaryName)
-                .filter { it.isNotBlank() }
-                .joinToString(" • ")
-                .ifBlank { "4-color palette" }
-        }
-    }
 
     Box(
         modifier = modifier
@@ -1910,59 +1902,32 @@ private fun PaletteCard(
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 12.dp, vertical = 11.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("palette_card_${palette.id}")
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             CircularPalettePreview(
                 palette = palette,
                 isSelected = isSelected,
                 isDark = isDark,
-                modifier = Modifier.size(38.dp)
+                ringColor = activeAccent,
+                modifier = Modifier.size(42.dp)
             )
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    text = cleanName,
-                    fontSize = 12.5.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitleText,
-                    fontSize = 10.sp,
-                    color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        if (isSelected) {
-            Box(
-                modifier = Modifier
-                    .size(18.dp)
-                    .clip(CircleShape)
-                    .background(activeAccent)
-                    .align(Alignment.TopEnd),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = "Selected",
-                    tint = if (activeAccent.luminance() > 0.5f) Color.Black else Color.White,
-                    modifier = Modifier.size(11.dp)
-                )
-            }
+            GlassRefractToggle(
+                checked = isSelected,
+                onCheckedChange = { checked ->
+                    if (checked && !isSelected) onClick()
+                },
+                activeColor = toggleActiveColor,
+                backdrop = backdrop,
+                description = palette.name,
+                modifier = Modifier.testTag("palette_toggle_${palette.id}")
+            )
         }
     }
 }
@@ -1972,10 +1937,24 @@ private fun CircularPalettePreview(
     palette: AppPalette,
     isSelected: Boolean,
     isDark: Boolean,
+    ringColor: Color = palette.primary,
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier,
+        modifier = modifier
+            .then(
+                if (isSelected) {
+                    Modifier
+                        .border(
+                            width = 2.dp,
+                            color = ringColor,
+                            shape = CircleShape
+                        )
+                        .padding(3.dp)
+                } else {
+                    Modifier
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         Canvas(
@@ -1983,8 +1962,8 @@ private fun CircularPalettePreview(
                 .fillMaxSize()
                 .clip(CircleShape)
                 .border(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.14f),
+                    width = 1.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.14f),
                     shape = CircleShape
                 )
         ) {

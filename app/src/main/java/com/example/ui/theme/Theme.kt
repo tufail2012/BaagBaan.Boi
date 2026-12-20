@@ -79,7 +79,7 @@ fun MyApplicationTheme(
     val effectiveTertiary = effectivePalette.getTertiary(isDark, isAmoled)
 
     val isMaterialLook = MaterialLookPreference.enabled
-    val useDynamicColor = dynamicColor || isMaterialLook
+    val useDynamicColor = (dynamicColor || isMaterialLook) && !(palette?.isPredefinedPalette == true)
 
     val colorScheme = when {
         useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
@@ -90,10 +90,10 @@ fun MyApplicationTheme(
                     background = Color.Black,
                     surface = Color.Black,
                     surfaceContainerLowest = Color.Black,
-                    surfaceContainerLow = Color(0xFF0A0A0A),
-                    surfaceContainer = Color(0xFF121212),
-                    surfaceContainerHigh = Color(0xFF1B1B1B),
-                    surfaceContainerHighest = Color(0xFF242424)
+                    surfaceContainerLow = Color(0xFF0A0A0C),
+                    surfaceContainer = Color(0xFF111114),
+                    surfaceContainerHigh = Color(0xFF18181C),
+                    surfaceContainerHighest = Color(0xFF222228)
                 )
             } else {
                 base
@@ -116,9 +116,12 @@ fun MyApplicationTheme(
                 onTertiaryContainer = Color.White,
                 background = amoledBg,
                 surface = amoledBg,
-                surfaceVariant = if (effectivePalette.isTwoColor) Color(0xFF121212) else effectiveSecondary.copy(alpha = 0.14f),
-                surfaceContainer = Color(0xFF0A0A0A),
-                surfaceContainerHigh = Color(0xFF141414),
+                surfaceVariant = if (effectivePalette.isTwoColor) Color(0xFF161619) else lerp(Color(0xFF141418), effectiveSecondary, 0.10f),
+                surfaceContainerLowest = Color.Black,
+                surfaceContainerLow = Color(0xFF0A0A0C),
+                surfaceContainer = Color(0xFF111114),
+                surfaceContainerHigh = Color(0xFF18181C),
+                surfaceContainerHighest = Color(0xFF222228),
                 onBackground = effectivePalette.getNeutralTextColor(isDark = true),
                 onSurface = effectivePalette.getNeutralTextColor(isDark = true),
                 onSurfaceVariant = effectivePalette.getNeutralMutedTextColor(isDark = true),
@@ -128,10 +131,14 @@ fun MyApplicationTheme(
         }
         isDark -> {
             val darkBg = getAppDimBackgroundColor(effectivePrimary, isDark = true, isAmoled = false)
-            val darkSurface = Color(0xFF1E1C24)
-            val darkSurfaceVariant = if (effectivePalette.isTwoColor) Color(0xFF282531) else effectiveSecondary.copy(alpha = 0.16f)
-            val darkSurfaceContainer = Color(0xFF22202A)
-            val darkSurfaceContainerHigh = Color(0xFF2D2A37)
+            val isNeutralTwo = effectivePalette.isTwoColor
+            val darkSurface = if (isNeutralTwo) Color(0xFF141416) else lerp(Color(0xFF151519), effectivePrimary, 0.035f)
+            val darkSurfaceVariant = if (isNeutralTwo) Color(0xFF27272A) else lerp(Color(0xFF222227), effectiveSecondary, 0.09f)
+            val darkContainerLowest = if (isNeutralTwo) Color(0xFF0C0C0E) else lerp(Color(0xFF0D0D10), effectivePrimary, 0.02f)
+            val darkContainerLow = if (isNeutralTwo) Color(0xFF141416) else lerp(Color(0xFF151519), effectivePrimary, 0.035f)
+            val darkContainer = if (isNeutralTwo) Color(0xFF1C1C1F) else lerp(Color(0xFF1C1C22), effectivePrimary, 0.05f)
+            val darkContainerHigh = if (isNeutralTwo) Color(0xFF26262A) else lerp(Color(0xFF25252C), effectivePrimary, 0.065f)
+            val darkContainerHighest = if (isNeutralTwo) Color(0xFF323237) else lerp(Color(0xFF303039), effectivePrimary, 0.08f)
             darkColorScheme(
                 primary = effectivePrimary,
                 onPrimary = getContrastingOnColor(effectivePrimary),
@@ -148,8 +155,11 @@ fun MyApplicationTheme(
                 background = darkBg,
                 surface = darkSurface,
                 surfaceVariant = darkSurfaceVariant,
-                surfaceContainer = darkSurfaceContainer,
-                surfaceContainerHigh = darkSurfaceContainerHigh,
+                surfaceContainerLowest = darkContainerLowest,
+                surfaceContainerLow = darkContainerLow,
+                surfaceContainer = darkContainer,
+                surfaceContainerHigh = darkContainerHigh,
+                surfaceContainerHighest = darkContainerHighest,
                 onBackground = effectivePalette.getNeutralTextColor(isDark = true),
                 onSurface = effectivePalette.getNeutralTextColor(isDark = true),
                 onSurfaceVariant = effectivePalette.getNeutralMutedTextColor(isDark = true),
@@ -159,6 +169,13 @@ fun MyApplicationTheme(
         }
         else -> {
             val lightBg = getAppDimBackgroundColor(effectivePrimary, isDark = false, isAmoled = false)
+            val isNeutralTwo = effectivePalette.isTwoColor
+            val lightSurfaceVariant = if (isNeutralTwo) Color(0xFFF4F4F5) else lerp(Color(0xFFF4F5F7), effectiveSecondary, 0.08f)
+            val lightContainerLowest = Color.White
+            val lightContainerLow = if (isNeutralTwo) Color(0xFFFAFAFA) else lerp(Color(0xFFFAFAFC), effectivePrimary, 0.02f)
+            val lightContainer = if (isNeutralTwo) Color(0xFFF4F4F5) else lerp(Color(0xFFF3F4F6), effectivePrimary, 0.035f)
+            val lightContainerHigh = if (isNeutralTwo) Color(0xFFE4E4E7) else lerp(Color(0xFFEAECEF), effectivePrimary, 0.048f)
+            val lightContainerHighest = if (isNeutralTwo) Color(0xFFD4D4D8) else lerp(Color(0xFFDFE3E8), effectivePrimary, 0.06f)
             lightColorScheme(
                 primary = effectivePrimary,
                 onPrimary = getContrastingOnColor(effectivePrimary),
@@ -174,8 +191,12 @@ fun MyApplicationTheme(
                 onTertiaryContainer = Color(0xFF1E293B),
                 background = lightBg,
                 surface = Color.White,
-                surfaceVariant = if (effectivePalette.isTwoColor) Color(0xFFF1F5F9) else effectiveSecondary.copy(alpha = 0.10f),
-                surfaceContainerHigh = Color(0xFFE2E8F0),
+                surfaceVariant = lightSurfaceVariant,
+                surfaceContainerLowest = lightContainerLowest,
+                surfaceContainerLow = lightContainerLow,
+                surfaceContainer = lightContainer,
+                surfaceContainerHigh = lightContainerHigh,
+                surfaceContainerHighest = lightContainerHighest,
                 onBackground = effectivePalette.getNeutralTextColor(isDark = false),
                 onSurface = effectivePalette.getNeutralTextColor(isDark = false),
                 onSurfaceVariant = effectivePalette.getNeutralMutedTextColor(isDark = false),
