@@ -138,9 +138,28 @@ fun clayFieldColors(isDark: Boolean, accentColor: Color): TextFieldColors {
     )
 }
 
-/** Small glossy gradient circle chip for a field's leading icon. */
+/** Small glossy gradient circle chip for a field's leading icon, or a crisp 20.dp vector icon in Matte Studio mode. */
 @Composable
 fun ClayFieldIcon(accentColor: Color, icon: ImageVector? = null, content: @Composable () -> Unit) {
+    if (LocalMatteStudioForm.current) {
+        val iconTint = androidx.compose.material3.LocalContentColor.current
+        if (icon != null) {
+            androidx.compose.material3.Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
+            )
+        } else {
+            Box(
+                modifier = Modifier.size(20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                content()
+            }
+        }
+        return
+    }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val base = if (icon != null) iconTileColor(icon, accentColor, isDark) else accentColor
     Box(

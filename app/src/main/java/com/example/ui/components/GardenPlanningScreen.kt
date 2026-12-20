@@ -944,18 +944,28 @@ fun GardenPlanningFormTab(
 
     lazyListState.rememberScrollHapticFeedback()
 
+    val matteCanvasBg = matteStudioCanvasColor(isDark = isDark, isAmoled = isAmoled)
+    val matteFieldSpec = remember(isDark, isAmoled, gardenAccent) {
+        FieldGlassSpec(
+            backdrop = null,
+            hazeState = null,
+            isDark = isDark,
+            flat = true,
+            accent = gardenAccent,
+            isAmoled = isAmoled,
+            matteStudio = true
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(
-                if (isPureFlatForm) {
-                    Modifier.background(settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled))
-                } else {
-                    Modifier
-                }
-            )
+            .background(matteCanvasBg)
     ) {
-        CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, effectiveHaze, isDark, flat = isPureFlatForm, accent = gardenAccent, isAmoled = isAmoled)) {
+        CompositionLocalProvider(
+            LocalMatteStudioForm provides true,
+            LocalFieldGlassSpec provides matteFieldSpec
+        ) {
         LazyColumn(
             state = lazyListState,
             modifier = Modifier
@@ -968,7 +978,7 @@ fun GardenPlanningFormTab(
                 top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp) + floatingControlsHeightDp + 6.dp,
                 bottom = 110.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
         // Hero Live Booking Pass Card (GP Serial + Progress + Summary Strip)
@@ -2138,7 +2148,7 @@ fun GardenPlanningFormTab(
             hazeState = effectiveHaze
         ) {
 
-            // 1. New Booking Entry / Update Booking Entry
+            // 1. Save Booking / Update Entry
             Button(
                 onClick = {
                     if (!isSaving) {
@@ -2156,25 +2166,25 @@ fun GardenPlanningFormTab(
                 enabled = !isSaving,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = gardenAccent,
-                    contentColor = Color.White
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(54.dp)
                     .testTag("garden_save_button")
             ) {
                 ThemedIcon(
-                    imageVector = Icons.Default.Save,
+                    imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (editingEntryId != null) "Update Booking Entry" else "New Booking Entry",
+                    text = if (editingEntryId != null) "Update Entry" else "Save Booking",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
 
@@ -2332,14 +2342,18 @@ fun GardenPlanningFormTab(
                 onClick = { viewModel.clearForm() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    width = 0.75.dp,
+                    color = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled)
+                )
             ) {
                 Text(
                     text = "Clear Form",
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = matteStudioSecondaryText(isDark)
                 )
             }
         }

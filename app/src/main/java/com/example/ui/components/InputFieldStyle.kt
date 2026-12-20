@@ -549,9 +549,11 @@ fun elevatedInputFieldColors(
     isDark: Boolean = isAppInDarkMode(),
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): TextFieldColors {
-    val textPrimary = if (isDark) Color.White else Color.Black
-    val textSecondary = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
-    val labelUnfocused = if (isDark) Color(0xFFF1F5F9) else Color(0xFF334155)
+    val isMatteStudio = LocalMatteStudioForm.current
+    val textPrimary = if (isMatteStudio) matteStudioPrimaryText(isDark) else if (isDark) Color.White else Color.Black
+    val textSecondary = if (isMatteStudio) matteStudioSecondaryText(isDark) else if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+    val labelUnfocused = if (isMatteStudio) matteStudioSecondaryText(isDark) else if (isDark) Color(0xFFF1F5F9) else Color(0xFF334155)
+    val unfocusedIconColor = if (isMatteStudio) matteStudioSecondaryText(isDark) else accentColor
 
     return OutlinedTextFieldDefaults.colors(
         focusedContainerColor = Color.Transparent,
@@ -573,11 +575,11 @@ fun elevatedInputFieldColors(
         cursorColor = accentColor,
         errorCursorColor = MaterialTheme.colorScheme.error,
         focusedLeadingIconColor = accentColor,
-        unfocusedLeadingIconColor = accentColor,
+        unfocusedLeadingIconColor = unfocusedIconColor,
         disabledLeadingIconColor = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8),
         errorLeadingIconColor = MaterialTheme.colorScheme.error,
         focusedTrailingIconColor = accentColor,
-        unfocusedTrailingIconColor = accentColor,
+        unfocusedTrailingIconColor = if (isMatteStudio) textSecondary else accentColor,
         disabledTrailingIconColor = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8),
         errorTrailingIconColor = MaterialTheme.colorScheme.error,
         focusedPlaceholderColor = textSecondary,
@@ -613,6 +615,25 @@ fun Modifier.glassCardBackground(
     hazeState: HazeState? = null
 ): Modifier {
     val effectiveShape = shape ?: RoundedCornerShape(cornerRadius ?: 16.dp)
+    if (LocalMatteStudioForm.current) {
+        val matteAmoled = when (themeMode) {
+            AppThemeMode.AMOLED -> true
+            AppThemeMode.DARK, AppThemeMode.LIGHT -> false
+            AppThemeMode.SYSTEM, null -> isAppInAmoledMode()
+        }
+        val matteDark = isDark || matteAmoled
+        val matteShape = shape ?: MATTE_FIELD_SHAPE
+        val matteBg = if (isFocused) {
+            matteStudioInputFocusedFillColor(accentColor = accentColor, isDark = matteDark, isAmoled = matteAmoled)
+        } else {
+            matteStudioInputFillColor(isDark = matteDark, isAmoled = matteAmoled)
+        }
+        val matteBorder = if (isFocused) accentColor else matteStudioCardBorderColor(isDark = matteDark, isAmoled = matteAmoled)
+        return this
+            .clip(matteShape)
+            .background(matteBg, matteShape)
+            .border(if (isFocused) 1.5.dp else 0.75.dp, matteBorder, matteShape)
+    }
     if (com.example.ui.theme.MaterialLookPreference.enabled) {
         val m3Shape = if (cornerRadius != null && shape == null) RoundedCornerShape(maxOf(cornerRadius, 24.dp)) else effectiveShape
         val m3BorderColor = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
@@ -1393,6 +1414,14 @@ fun Modifier.fieldLiquidGlass(
     accentColor: Color,
     isAmoled: Boolean = isAppInAmoledMode()
 ): Modifier {
+    if (LocalMatteStudioForm.current) {
+        return this.matteStudioInputSurface(
+            shape = MATTE_FIELD_SHAPE,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            accentColor = accentColor
+        )
+    }
     var isFocused by remember { mutableStateOf(false) }
     val isLiquidGlassMode = isGlassSupported() &&
         com.example.ui.theme.LiquidGlassPreference.enabled &&
@@ -1526,7 +1555,8 @@ data class FieldGlassSpec(
     val isDark: Boolean,
     val flat: Boolean = false,
     val accent: Color = Color.Unspecified,
-    val isAmoled: Boolean = false
+    val isAmoled: Boolean = false,
+    val matteStudio: Boolean = false
 )
 
 val LocalFieldGlassSpec = staticCompositionLocalOf<FieldGlassSpec?> { null }
@@ -1541,6 +1571,14 @@ fun Modifier.fieldGlass(
         accent != Color.Unspecified -> accent
         spec.accent != Color.Unspecified -> spec.accent
         else -> MaterialTheme.colorScheme.primary
+    }
+    if (spec.matteStudio || LocalMatteStudioForm.current) {
+        return this.matteStudioInputSurface(
+            shape = MATTE_FIELD_SHAPE,
+            isDark = spec.isDark,
+            isAmoled = spec.isAmoled,
+            accentColor = resolvedAccent
+        )
     }
     val isPureFlat = spec.flat || (
         !com.example.ui.theme.LiquidGlassPreference.enabled &&

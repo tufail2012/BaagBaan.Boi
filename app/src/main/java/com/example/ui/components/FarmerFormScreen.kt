@@ -968,18 +968,28 @@ fun FarmerFormScreen(
             showReceiptDialog = true
         }
 
+        val matteCanvasBg = matteStudioCanvasColor(isDark = isDark, isAmoled = isAmoled)
+        val matteFieldSpec = remember(isDark, isAmoled, formAccent) {
+            FieldGlassSpec(
+                backdrop = null,
+                hazeState = null,
+                isDark = isDark,
+                flat = true,
+                accent = formAccent,
+                isAmoled = isAmoled,
+                matteStudio = true
+            )
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (isPureFlatForm) {
-                        Modifier.background(settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled))
-                    } else {
-                        Modifier
-                    }
-                )
+                .background(matteCanvasBg)
         ) {
-            CompositionLocalProvider(LocalFieldGlassSpec provides FieldGlassSpec(backdrop, hazeState, isDark, flat = isPureFlatForm, accent = formAccent, isAmoled = isAmoled)) {
+            CompositionLocalProvider(
+                LocalMatteStudioForm provides true,
+                LocalFieldGlassSpec provides matteFieldSpec
+            ) {
             LazyColumn(
                 state = lazyListState,
                 modifier = Modifier
@@ -992,7 +1002,7 @@ fun FarmerFormScreen(
                     top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 6.dp,
                     bottom = 110.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
 
             // Hero Live Booking Pass Card (Serial Number + Progress + Summary Strip)
@@ -2937,8 +2947,8 @@ fun FarmerFormScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .fieldLiquidGlass(shape = CLAY_FIELD_SHAPE, backdrop = backdrop, hazeState = hazeState, isDark = isDark, accentColor = formAccent)
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .matteStudioInputSurface(shape = MATTE_FIELD_SHAPE, isDark = isDark, isAmoled = isAmoled, accentColor = formAccent)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3250,26 +3260,28 @@ fun FarmerFormScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(54.dp)
                     .pressScale(saveButtonInteractionSource)
                     .testTag("save_booking_entry_button"),
                 interactionSource = saveButtonInteractionSource,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    containerColor = formAccent,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
                 ThemedIcon(
-                    imageVector = Icons.Default.Save,
+                    imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (editingId == null) "Save Booking Entry" else "Update Booking Entry",
+                    text = if (editingId == null) "Save Booking" else "Update Entry",
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
 
@@ -3387,14 +3399,18 @@ fun FarmerFormScreen(
                 onClick = { viewModel.resetForm() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp),
-                shape = RoundedCornerShape(12.dp)
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    width = 0.75.dp,
+                    color = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled)
+                )
             ) {
                 Text(
                     text = "Clear Form",
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = matteStudioSecondaryText(isDark)
                 )
             }
         }
