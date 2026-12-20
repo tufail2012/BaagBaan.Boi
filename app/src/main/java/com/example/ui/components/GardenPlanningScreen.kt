@@ -4292,11 +4292,7 @@ fun GardenBookingRecordDetailDialog(
                                 )
                                 Text(
                                     text = if (currentEntry.trellisCompleted) {
-                                        if (currentEntry.trellisCompletedDate.isNotBlank()) {
-                                            "Completed on ${currentEntry.trellisCompletedDate}"
-                                        } else {
-                                            "Site trellis installation done"
-                                        }
+                                        "Trellis completed on site"
                                     } else {
                                         "Mark when trellis is installed on site"
                                     },
@@ -4308,13 +4304,10 @@ fun GardenBookingRecordDetailDialog(
                             GlassRefractToggle(
                                 checked = currentEntry.trellisCompleted,
                                 onCheckedChange = { newValue ->
-                                    val dateStr = if (newValue) {
-                                        SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
-                                    } else ""
                                     viewModel.setTrellisCompleted(currentEntry, newValue)
                                     currentEntry = currentEntry.copy(
                                         trellisCompleted = newValue,
-                                        trellisCompletedDate = dateStr,
+                                        trellisCompletedDate = "",
                                         timestamp = System.currentTimeMillis()
                                     )
                                     trellisHaptics.play(

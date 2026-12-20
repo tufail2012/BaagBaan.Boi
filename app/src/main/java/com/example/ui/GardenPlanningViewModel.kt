@@ -523,10 +523,9 @@ class GardenPlanningViewModel(
     }
 
     fun setTrellisCompleted(entry: GardenPlanningEntry, completed: Boolean) {
-        val dateStr = if (completed) dateFormatter.format(Date()) else ""
         val updated = entry.copy(
             trellisCompleted = completed,
-            trellisCompletedDate = dateStr,
+            trellisCompletedDate = "",
             timestamp = System.currentTimeMillis()
         )
         viewModelScope.launch {
