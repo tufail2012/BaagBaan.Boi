@@ -88,9 +88,7 @@ enum class AppFontFamilyOption(val id: String, val label: String) {
         )
 
         @Volatile
-        private var dotoFontFamily: FontFamily = FontFamily(
-            Font(R.font.doto, FontWeight.Normal)
-        )
+        private var dotoFontFamily: FontFamily = FontFamily.Monospace
 
         private val PLAYFAIR_FONT_FAMILY: FontFamily
             get() = playfairFontFamily
@@ -106,13 +104,20 @@ enum class AppFontFamilyOption(val id: String, val label: String) {
             map[R.font.playfair_display] = hasVariableWeightAxis(context, R.font.playfair_display)
             map[R.font.space_grotesk] = hasVariableWeightAxis(context, R.font.space_grotesk)
             map[R.font.fraunces] = hasVariableWeightAxis(context, R.font.fraunces)
-            map[R.font.doto] = hasVariableWeightAxis(context, R.font.doto)
+            val dotoResId = context.applicationContext.resources.getIdentifier("doto", "font", context.packageName)
+            if (dotoResId != 0) {
+                map[dotoResId] = hasVariableWeightAxis(context, dotoResId)
+            }
             variableFontSupportMap = map
 
             playfairFontFamily = buildWeightedFontFamily(R.font.playfair_display)
             spaceGroteskFontFamily = buildWeightedFontFamily(R.font.space_grotesk)
             frauncesFontFamily = buildWeightedFontFamily(R.font.fraunces)
-            dotoFontFamily = buildWeightedFontFamily(R.font.doto)
+            dotoFontFamily = if (dotoResId != 0) {
+                buildWeightedFontFamily(dotoResId)
+            } else {
+                FontFamily.Monospace
+            }
         }
 
         private fun hasVariableWeightAxis(context: Context, resId: Int): Boolean {
