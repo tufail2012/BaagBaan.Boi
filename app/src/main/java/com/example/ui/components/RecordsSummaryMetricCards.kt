@@ -1,6 +1,7 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,25 +10,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -35,26 +36,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appMediumShape
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import java.text.NumberFormat
-import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * 2x2 Metric Grid Component rendered globally across Records views.
- *
- * Displays 4 summary cards:
- * 1. Total Payment (Wallet, ₹Total)
- * 2. Received Payment (Checkmark circle, Green accent, ₹Received)
- * 3. Pending Payment (Hourglass / Alert, Red/Orange accent, ₹Pending)
- * 4. Total Quantity (Box / Package, Blue accent, X Units / X Plants)
- *
- * Styled with frosted glassmorphism (10dp blur, 16dp rounded corners, 1px specular border, subtle shadow).
+ * 2x2 Interactive KPI Metric Grid + animated Collection Progress Strip rendered across Records views.
+ * Fully compliant with Liquid Glass (RECORDS_AND_CARDS), Material 3 Soft Blur, and Pure Flat / AMOLED.
  */
 @Composable
 fun RecordsSummaryMetricCards(
@@ -68,10 +61,36 @@ fun RecordsSummaryMetricCards(
     paletteAccent: Color = MaterialTheme.colorScheme.primary,
     hazeState: HazeState? = null,
     backdrop: Backdrop? = null,
+    activeFilterKey: String? = null,
+    paidCount: Int? = null,
+    advanceCount: Int? = null,
+    pendingCount: Int? = null,
+    showCollectionProgress: Boolean = true,
+    onTotalPaymentClick: (() -> Unit)? = null,
+    onReceivedPaymentClick: (() -> Unit)? = null,
+    onPendingPaymentClick: (() -> Unit)? = null,
     onTotalQuantityClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val isAmoled = isAppInAmoledMode()
     val isMaterialLook = MaterialLookPreference.enabled
+    val receivedColor = if (isMaterialLook) MaterialTheme.colorScheme.primary else if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
+    val pendingColor = if (isMaterialLook) MaterialTheme.colorScheme.error else if (isDark) Color(0xFFF87171) else Color(0xFFB91C1C)
+    val quantityColor = if (isMaterialLook) MaterialTheme.colorScheme.tertiary else if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val totalColor = if (isMaterialLook) MaterialTheme.colorScheme.primary else paletteAccent
+
+    @Suppress("UNUSED_EXPRESSION")
+    hazeState
+
+    val rawProgress = if (totalPayment > 0.01) {
+        (receivedPayment / totalPayment).toFloat().coerceIn(0f, 1f)
+    } else 0f
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = tween(durationMillis = 480),
+        label = "recordsCollectionProgress"
+    )
+    val percentLabel = "${(rawProgress * 100f).roundToInt()}% collected"
 
     Column(
         modifier = modifier
@@ -84,32 +103,31 @@ fun RecordsSummaryMetricCards(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 1. Total Payment
             SummaryMetricCardItem(
                 title = "Total Payment",
                 value = AppFormatter.formatMoneyWhole(totalPayment),
                 icon = Icons.Default.AccountBalanceWallet,
-                cardAccent = if (isMaterialLook) MaterialTheme.colorScheme.primary else paletteAccent,
+                cardAccent = totalColor,
                 isDark = isDark,
-                paletteAccent = if (isMaterialLook) MaterialTheme.colorScheme.primary else paletteAccent,
-                hazeState = hazeState,
+                isAmoled = isAmoled,
+                isActive = activeFilterKey == "All Records",
                 backdrop = backdrop,
                 testTag = "metric_card_total_payment",
+                onClick = onTotalPaymentClick,
                 modifier = Modifier.weight(1f)
             )
 
-            // 2. Received Payment (Green accent)
-            val receivedColor = if (isMaterialLook) MaterialTheme.colorScheme.primary else if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
             SummaryMetricCardItem(
                 title = "Received Payment",
                 value = AppFormatter.formatMoneyWhole(receivedPayment),
                 icon = Icons.Default.CheckCircle,
                 cardAccent = receivedColor,
                 isDark = isDark,
-                paletteAccent = paletteAccent,
-                hazeState = hazeState,
+                isAmoled = isAmoled,
+                isActive = activeFilterKey == "Fully Paid" || activeFilterKey == "Payments Cleared",
                 backdrop = backdrop,
                 testTag = "metric_card_received_payment",
+                onClick = onReceivedPaymentClick,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -119,38 +137,203 @@ fun RecordsSummaryMetricCards(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 3. Pending Payment (Red/Orange accent)
-            val pendingColor = if (isMaterialLook) MaterialTheme.colorScheme.error else if (isDark) Color(0xFFF87171) else Color(0xFFB91C1C)
             SummaryMetricCardItem(
                 title = "Pending Payment",
                 value = AppFormatter.formatMoneyWhole(pendingPayment),
                 icon = Icons.Default.HourglassTop,
                 cardAccent = pendingColor,
                 isDark = isDark,
-                paletteAccent = paletteAccent,
-                hazeState = hazeState,
+                isAmoled = isAmoled,
+                isActive = activeFilterKey == "Pending" || activeFilterKey == "Payments Pending",
                 backdrop = backdrop,
                 testTag = "metric_card_pending_payment",
+                onClick = onPendingPaymentClick,
                 modifier = Modifier.weight(1f)
             )
 
-            // 4. Total Quantity (Blue accent)
-            val quantityColor = if (isMaterialLook) MaterialTheme.colorScheme.tertiary else if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+            val resolvedQuantitySubtitle = quantitySubtitle
+                ?: if (onTotalQuantityClick != null) "By Variety ›" else null
             SummaryMetricCardItem(
                 title = "Total Quantity",
                 value = "${AppFormatter.formatNumber(totalQuantity)} $quantityLabel",
-                subtitle = quantitySubtitle,
+                subtitle = resolvedQuantitySubtitle,
                 icon = Icons.Default.Inventory2,
                 cardAccent = quantityColor,
                 isDark = isDark,
-                paletteAccent = paletteAccent,
-                hazeState = hazeState,
+                isAmoled = isAmoled,
+                isActive = false,
                 backdrop = backdrop,
                 testTag = "metric_card_total_quantity",
                 onClick = onTotalQuantityClick,
                 modifier = Modifier.weight(1f)
             )
         }
+
+        // Animated Collection Progress Strip
+        if (showCollectionProgress && (totalPayment > 0.01 || (paidCount ?: 0) + (advanceCount ?: 0) + (pendingCount ?: 0) > 0)) {
+            val stripShape = appMediumShape()
+            val emeraldFill = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+            val trackColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .recordsCardSurface(
+                        backdrop = backdrop,
+                        shape = stripShape,
+                        isDark = isDark,
+                        isAmoled = isAmoled
+                    )
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = percentLabel,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = emeraldFill,
+                        maxLines = 1
+                    )
+                    if (paidCount != null && advanceCount != null && pendingCount != null) {
+                        Text(
+                            text = "$paidCount Paid · $advanceCount Adv · $pendingCount Due",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(trackColor)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animatedProgress)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(emeraldFill)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Sleek single-row 3-metric bar shown when the user collapses the 2x2 KPI grid.
+ */
+@Composable
+fun CompactRecordsSummaryBar(
+    totalPayment: Double,
+    pendingPayment: Double,
+    totalQuantity: Int,
+    quantityLabel: String = "Plants",
+    isDark: Boolean,
+    isAmoled: Boolean = isAppInAmoledMode(),
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    backdrop: Backdrop? = null,
+    onExpandClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val barShape = appMediumShape()
+    val pendingColor = if (pendingPayment > 0.01) {
+        if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    } else {
+        if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = barShape,
+                isDark = isDark,
+                isAmoled = isAmoled
+            )
+            .clip(barShape)
+            .clickable(onClick = onExpandClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .testTag("compact_records_summary_bar"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        CompactMetricItem(
+            label = "Total",
+            value = AppFormatter.formatMoneyWhole(totalPayment),
+            valueColor = accentColor,
+            modifier = Modifier.weight(1f)
+        )
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(22.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        )
+        CompactMetricItem(
+            label = "Due",
+            value = if (pendingPayment > 0.01) AppFormatter.formatMoneyWhole(pendingPayment) else "₹0",
+            valueColor = pendingColor,
+            modifier = Modifier.weight(1f)
+        )
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(22.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        )
+        CompactMetricItem(
+            label = quantityLabel,
+            value = AppFormatter.formatNumber(totalQuantity),
+            valueColor = if (isDark || isAmoled) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
+            modifier = Modifier.weight(0.85f)
+        )
+        ThemedIcon(
+            imageVector = Icons.Default.ExpandMore,
+            contentDescription = "Expand summary",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+private fun CompactMetricItem(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        Text(
+            text = value,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -162,8 +345,8 @@ private fun SummaryMetricCardItem(
     icon: ImageVector,
     cardAccent: Color,
     isDark: Boolean,
-    paletteAccent: Color,
-    hazeState: HazeState?,
+    isAmoled: Boolean,
+    isActive: Boolean,
     backdrop: Backdrop? = null,
     testTag: String,
     onClick: (() -> Unit)? = null,
@@ -171,73 +354,22 @@ private fun SummaryMetricCardItem(
 ) {
     val cardShape = appMediumShape()
     val isMaterialLook = MaterialLookPreference.enabled
-
-    // Glassmorphism styling matching the active theme specs:
-    // Background: rgba(255, 255, 255, 0.45) (or tinted with theme color)
-    // Blur: 10dp
-    // Border: 1px solid rgba(255, 255, 255, 0.45)
-    // Shadow: 0 4px 12px rgba(0, 0, 0, 0.03)
-    val cardBgBrush = Brush.verticalGradient(
-        if (isDark) listOf(
-            paletteAccent.copy(alpha = 0.16f),
-            Color(0xFF0F172A).copy(alpha = 0.55f),
-            Color(0xFF0F172A).copy(alpha = 0.42f)
+    val isPureFlat = !isMaterialLook && (
+        !LiquidGlassPreference.enabled ||
+            !LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS)
         )
-        else listOf(
-            Color.White.copy(alpha = 0.55f),
-            paletteAccent.copy(alpha = 0.08f),
-            Color.White.copy(alpha = 0.45f)
-        )
-    )
-
-    val cardBorderBrush = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (isDark) 0.35f else 0.55f),
-            paletteAccent.copy(alpha = 0.20f),
-            Color.White.copy(alpha = 0.25f)
-        )
-    )
 
     Box(
         modifier = modifier
-            .then(
-                if (isMaterialLook) {
-                    Modifier.material3SoftBlurCard(
-                        backdrop = backdrop,
-                        shape = cardShape
-                    )
-                } else if (backdrop != null && isGlassSupported()) {
-                    Modifier.recordsLiquidGlass(
-                        backdrop = backdrop,
-                        shape = cardShape
-                    )
-                } else {
-                    Modifier
-                        .shadow(
-                            elevation = 3.dp,
-                            shape = cardShape,
-                            spotColor = Color.Black.copy(alpha = 0.03f),
-                            ambientColor = Color.Black.copy(alpha = 0.02f)
-                        )
-                        .clip(cardShape)
-                        .then(
-                            if (hazeState != null) {
-                                Modifier.hazeEffect(
-                                    state = hazeState,
-                                    style = HazeStyle(
-                                        blurRadius = 10.dp,
-                                        tints = listOf(
-                                            HazeTint(paletteAccent.copy(alpha = if (isDark) 0.10f else 0.06f))
-                                        ),
-                                        backgroundColor = Color.Transparent
-                                    )
-                                )
-                            } else Modifier
-                        )
-                        .background(cardBgBrush, shape = cardShape)
-                        .border(BorderStroke(1.dp, cardBorderBrush), shape = cardShape)
-                }
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = if (isActive) cardAccent else null,
+                activeBorderWidthDp = 1.6f
             )
+            .clip(cardShape)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(onClick = onClick)
@@ -250,19 +382,18 @@ private fun SummaryMetricCardItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Circular Icon badge
             Box(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(iconTileColor(icon, cardAccent.copy(alpha = if (isDark) 0.22f else 0.14f), isDark))
+                    .background(iconTileColor(icon, cardAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f), isDark))
                     .border(
                         1.dp,
-                        iconTileColor(icon, cardAccent.copy(alpha = if (isDark) 0.45f else 0.28f), isDark),
+                        iconTileColor(icon, cardAccent.copy(alpha = if (isDark || isAmoled) 0.45f else 0.28f), isDark),
                         CircleShape
                     ),
                 contentAlignment = Alignment.Center
@@ -275,7 +406,6 @@ private fun SummaryMetricCardItem(
                 )
             }
 
-            // Labels & Metrics Column
             val hasSubtitle = !subtitle.isNullOrBlank()
             Column(
                 modifier = Modifier.weight(1f),
@@ -286,7 +416,7 @@ private fun SummaryMetricCardItem(
                     fontSize = 10.sp,
                     lineHeight = if (hasSubtitle) 12.sp else 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF475569),
+                    color = if (isMaterialLook || isPureFlat) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF475569),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -301,11 +431,11 @@ private fun SummaryMetricCardItem(
                 )
                 if (hasSubtitle) {
                     Text(
-                        text = subtitle!!,
-                        fontSize = 10.sp,
+                        text = subtitle,
+                        fontSize = 9.5.sp,
                         lineHeight = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                        fontWeight = FontWeight.SemiBold,
+                        color = cardAccent.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

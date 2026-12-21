@@ -4,9 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -19,21 +21,18 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.ui.unit.IntOffset
-import com.example.ui.animation.IosMotion
-import com.example.ui.theme.DisplayPreferences
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import com.example.ui.animation.iosPressable
-import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,47 +47,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import com.example.util.rememberScrollHapticFeedback
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Place
-import com.example.util.MapHelper
-import com.example.ui.theme.appCardShape
-import com.example.ui.theme.appInputShape
-import com.example.ui.theme.appSmallShape
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -97,57 +76,75 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.HazeMaterials
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.data.CropRecord
 import com.example.data.calculateRemainingBalance
-import com.example.data.calculateTotalAmount
 import com.example.data.calculateTotalAmountMultiVariety
 import com.example.data.isPaymentCleared
 import com.example.data.parseVarietyLines
 import com.example.ui.CropViewModel
+import com.example.ui.animation.IosMotion
+import com.example.ui.animation.iosPressable
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.HapticArea
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appSmallShape
+import com.example.util.MapHelper
 import com.example.util.RootstockFilter
 import com.example.util.countedQuantity
+import com.example.util.rememberScrollHapticFeedback
 import com.example.util.varietyQuantityRowsForRecords
-import androidx.compose.runtime.saveable.rememberSaveable
-import java.text.NumberFormat
-import java.util.Locale
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val AUTO_SERIALS_LEDGER = setOf("LP-1001", "IMP-2042", "RS-3088", "SV-4012", "PR-5005")
+
+private fun normalizeServiceCategory(raw: String): String = when (raw.lowercase().trim()) {
+    "local", "local plants", "local plant" -> "local plants"
+    "imported", "imported plants" -> "imported"
+    "rootstock", "rootstocks" -> "rootstocks"
+    "site visit", "site visits", "sitevisit" -> "site visit"
+    "pruning", "pruning service" -> "pruning"
+    else -> raw.lowercase().trim()
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -160,13 +157,16 @@ fun FarmerRecordsScreen(
     contentBackdrop: LayerBackdrop? = null,
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
 ) {
-    android.util.Log.d("RECORDS_DEBUG", "FarmerRecordsScreen started - consuming recordsBackdrop: ${backdrop != null}, contentBackdrop: ${contentBackdrop != null}")
     val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
     val density = LocalDensity.current
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
     val recordsBackdrop = backdrop
     val fabEffectiveBackdrop = contentBackdrop ?: recordsBackdrop
+
+    val allRecords by viewModel.allRecords.collectAsState()
     val records by viewModel.filteredRecords.collectAsState()
     val searchQuery by viewModel.recordsSearchQuery.collectAsState()
     val selectedPaymentFilter by viewModel.selectedPaymentFilter.collectAsState()
@@ -179,15 +179,47 @@ fun FarmerRecordsScreen(
     val selectedPruningSubTab by viewModel.selectedPruningSubTab.collectAsState()
     val selectedRootstockSubTab by viewModel.selectedRootstockSubTab.collectAsState()
     val selectedGenevaOption by viewModel.selectedGenevaOption.collectAsState()
+
     var recordToDelete by remember { mutableStateOf<CropRecord?>(null) }
+    var quickPayRecord by remember { mutableStateOf<CropRecord?>(null) }
+    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+
+    // Orchard Ledger UI Controls (persisted across tab recompositions / rotations)
+    var isSummaryCollapsed by rememberSaveable { mutableStateOf(false) }
+    var isCompactView by rememberSaveable { mutableStateOf(false) }
+    var sortOrderName by rememberSaveable { mutableStateOf(RecordsSortOrder.NEWEST.name) }
+    val sortOrder = remember(sortOrderName) {
+        RecordsSortOrder.entries.firstOrNull { it.name == sortOrderName } ?: RecordsSortOrder.NEWEST
+    }
+    // Exact status chip refinement synced cleanly with ViewModel's payment filter
+    var extraStatusChip by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
+    val inSelectionMode = selectedIds.isNotEmpty()
+    BackHandler(enabled = inSelectionMode) {
+        selectedIds = emptySet()
+    }
 
     listState.rememberScrollHapticFeedback()
 
-    LaunchedEffect(selectedService, selectedPruningSubTab, selectedRootstockSubTab, selectedGenevaOption, selectedPaymentFilter, selectedRootstockFilter) {
+    // Scroll to top on search query or filter/tab switches
+    LaunchedEffect(
+        searchQuery,
+        selectedService,
+        selectedPruningSubTab,
+        selectedRootstockSubTab,
+        selectedGenevaOption,
+        selectedPaymentFilter,
+        extraStatusChip,
+        selectedRootstockFilter
+    ) {
         listState.scrollToItem(0)
     }
 
-    val context = LocalContext.current
+    // Clear stale multi-select IDs when switching book/sub-tab
+    LaunchedEffect(effectiveCategory, selectedPruningSubTab, selectedRootstockSubTab, selectedGenevaOption) {
+        if (selectedIds.isNotEmpty()) selectedIds = emptySet()
+    }
 
     val bookTitleName = when {
         effectiveCategory.equals("Pruning", ignoreCase = true) -> selectedPruningSubTab
@@ -201,34 +233,114 @@ fun FarmerRecordsScreen(
         effectiveCategory.equals("Imported", ignoreCase = true) -> "Imported Plants"
         else -> effectiveCategory
     }
-
     val bookTitle = if (effectiveCategory.equals("Imported", ignoreCase = true)) "Imported Plants" else "$bookTitleName Recording Book"
 
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    val searchShape = appInputShape()
     val isPruning = effectiveCategory.equals("Pruning", ignoreCase = true)
-    val isSiteVisit = effectiveCategory.equals("Site Visit", ignoreCase = true)
+    val isRootstocks = effectiveCategory.equals("Rootstocks", ignoreCase = true)
+    val paletteColor = MaterialTheme.colorScheme.primary
 
-    val accentColorHex by viewModel.accentColorHex.collectAsState()
-    val isMaterialLookRecords = com.example.ui.theme.MaterialLookPreference.enabled
-    val materialRecordsPrimary = MaterialTheme.colorScheme.primary
-    val paletteColor = materialRecordsPrimary
+    val animatedItemIds = remember(bookTitle, selectedPaymentFilter, extraStatusChip, searchQuery, selectedRootstockFilter) { mutableSetOf<Any>() }
 
-    val animatedItemIds = remember(bookTitle, selectedPaymentFilter, searchQuery, selectedRootstockFilter) { mutableSetOf<Any>() }
+    // Unfiltered-by-status book base records for live status chip counts
+    val bookBaseRecords = remember(
+        allRecords,
+        effectiveCategory,
+        selectedPruningSubTab,
+        selectedRootstockSubTab,
+        selectedGenevaOption,
+        searchQuery
+    ) {
+        val normTarget = normalizeServiceCategory(effectiveCategory)
+        val trimmedQuery = searchQuery.trim()
+        allRecords.filter { rec ->
+            if (rec.serialNumber in AUTO_SERIALS_LEDGER) return@filter false
+            if (normalizeServiceCategory(rec.serviceType) != normTarget) return@filter false
+            val matchesSubTab = when {
+                effectiveCategory.equals("Pruning", ignoreCase = true) -> {
+                    rec.rootstock.contains(selectedPruningSubTab, ignoreCase = true) ||
+                        rec.plantVariety.contains(selectedPruningSubTab, ignoreCase = true) ||
+                        rec.notes.contains(selectedPruningSubTab, ignoreCase = true) ||
+                        rec.serviceType.contains(selectedPruningSubTab, ignoreCase = true) ||
+                        (rec.rootstock.isBlank() && rec.plantVariety.isBlank())
+                }
+                effectiveCategory.equals("Rootstocks", ignoreCase = true) -> {
+                    val target = if (selectedRootstockSubTab.startsWith("Geneva")) selectedGenevaOption ?: "Geneva" else selectedRootstockSubTab
+                    rec.rootstock.contains(target, ignoreCase = true) ||
+                        rec.plantVariety.contains(target, ignoreCase = true) ||
+                        rec.notes.contains(target, ignoreCase = true) ||
+                        rec.serviceType.contains(target, ignoreCase = true) ||
+                        (rec.rootstock.isBlank() && rec.plantVariety.isBlank())
+                }
+                else -> true
+            }
+            if (!matchesSubTab) return@filter false
+            if (trimmedQuery.isBlank()) true
+            else {
+                rec.farmerName.contains(trimmedQuery, ignoreCase = true) ||
+                    rec.farmerAddress.contains(trimmedQuery, ignoreCase = true) ||
+                    rec.contactNumber.contains(trimmedQuery, ignoreCase = true) ||
+                    rec.plantVariety.contains(trimmedQuery, ignoreCase = true) ||
+                    rec.serviceType.contains(trimmedQuery, ignoreCase = true) ||
+                    rec.rootstock.contains(trimmedQuery, ignoreCase = true) ||
+                    rec.serialNumber.contains(trimmedQuery, ignoreCase = true) ||
+                    rec.notes.contains(trimmedQuery, ignoreCase = true) ||
+                    rec.quantity.toString() == trimmedQuery
+            }
+        }
+    }
 
-    // Dynamic Computation of 4 Summary Metrics across records (respecting active filters/search)
-    val totalPayment = remember(records) {
-        records.sumOf { it.calculateTotalAmountMultiVariety() }
+    val statusCounts = remember(bookBaseRecords) {
+        computeRecordsStatusCounts(bookBaseRecords)
     }
-    val receivedPayment = remember(records) {
-        records.sumOf { it.amountPaid }
+
+    val activeChipKey = extraStatusChip ?: when (selectedPaymentFilter) {
+        "Payments Cleared" -> "Fully Paid"
+        "Payments Pending" -> "Pending"
+        "Advance Paid" -> "Advance Paid"
+        else -> "All Records"
     }
-    val pendingPayment = remember(records) {
-        records.sumOf { if (it.isCancelled || it.paymentStatus.equals("Cancelled", ignoreCase = true)) 0.0 else it.calculateRemainingBalance() }
+
+    // Apply exact status chip refinement + exact-first in-book ranking + client-side sort
+    val displayedRecords = remember(records, extraStatusChip, searchQuery, sortOrder) {
+        val chipFiltered = if (extraStatusChip != null && extraStatusChip != "All Records") {
+            records.filter { recordStatusKey(it) == extraStatusChip }
+        } else {
+            records
+        }
+        rankAndSortBookRecords(chipFiltered, searchQuery, sortOrder)
     }
-    val totalQuantity = remember(records) {
-        records.sumOf { it.countedQuantity() }
+
+    val selectedRecordsList = remember(displayedRecords, selectedIds) {
+        if (selectedIds.isEmpty()) emptyList()
+        else displayedRecords.filter { it.id in selectedIds }
+    }
+
+    // Prune stale IDs if records were filtered out or deleted
+    LaunchedEffect(displayedRecords, selectedIds) {
+        if (selectedIds.isNotEmpty()) {
+            val validIds = displayedRecords.mapTo(HashSet()) { it.id }
+            val cleaned = selectedIds.filter { it in validIds }.toSet()
+            if (cleaned.size != selectedIds.size) selectedIds = cleaned
+        }
+    }
+
+    // Dynamic Computation of 4 Summary Metrics across currently displayed records
+    val totalPayment = remember(displayedRecords) {
+        displayedRecords.sumOf { it.calculateTotalAmountMultiVariety() }
+    }
+    val receivedPayment = remember(displayedRecords) {
+        displayedRecords.sumOf { it.amountPaid }
+    }
+    val pendingPayment = remember(displayedRecords) {
+        displayedRecords.sumOf {
+            if (it.isCancelled || it.paymentStatus.equals("Cancelled", ignoreCase = true)) 0.0
+            else it.calculateRemainingBalance()
+        }
+    }
+    val totalQuantity = remember(displayedRecords) {
+        displayedRecords.sumOf { it.countedQuantity() }
     }
     val quantityUnitLabel = remember(effectiveCategory) {
         when {
@@ -238,16 +350,49 @@ fun FarmerRecordsScreen(
         }
     }
     var showVarietyQuantity by rememberSaveable { mutableStateOf(false) }
-    val varietyRows = remember(records) { varietyQuantityRowsForRecords(records) }
+    val varietyRows = remember(displayedRecords) { varietyQuantityRowsForRecords(displayedRecords) }
+
+    val selectStatusFilter: (String) -> Unit = { chipKey ->
+        when (chipKey) {
+            "All Records" -> {
+                extraStatusChip = null
+                viewModel.setPaymentFilter("All Records")
+            }
+            "Pending" -> {
+                extraStatusChip = "Pending"
+                viewModel.setPaymentFilter("Payments Pending")
+            }
+            "Advance Paid" -> {
+                extraStatusChip = "Advance Paid"
+                viewModel.setPaymentFilter("Advance Paid")
+            }
+            "Fully Paid" -> {
+                extraStatusChip = "Fully Paid"
+                viewModel.setPaymentFilter("Payments Cleared")
+            }
+            "Received" -> {
+                extraStatusChip = "Received"
+                viewModel.setPaymentFilter("All Records")
+            }
+            "Cancelled" -> {
+                extraStatusChip = "Cancelled"
+                viewModel.setPaymentFilter("All Records")
+            }
+            else -> {
+                extraStatusChip = null
+                viewModel.setPaymentFilter(chipKey)
+            }
+        }
+    }
 
     var isInitialLoading by remember { mutableStateOf(true) }
     var isRefreshing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
-    androidx.compose.runtime.LaunchedEffect(records) {
+    LaunchedEffect(records) {
         if (records.isNotEmpty()) {
             isInitialLoading = false
         } else {
-            kotlinx.coroutines.delay(300)
+            delay(300)
             isInitialLoading = false
         }
     }
@@ -257,14 +402,16 @@ fun FarmerRecordsScreen(
 
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        if (!isBackdropReady) {
-            isBackdropReady = true
-        }
+        if (!isBackdropReady) isBackdropReady = true
     }
 
-    LaunchedEffect(records, isInitialLoading) {
+    LaunchedEffect(displayedRecords, isInitialLoading) {
         withFrameNanos { }
         contentVersion++
+    }
+
+    val toggleSelectRecord: (Long) -> Unit = { id ->
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
 
     BrandedPullToRefreshBox(
@@ -283,7 +430,6 @@ fun FarmerRecordsScreen(
         },
         modifier = modifier.fillMaxSize()
     ) {
-        // Unified container with hazeSource so list items dynamically blur under sticky top bar and bottom nav
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -293,7 +439,6 @@ fun FarmerRecordsScreen(
                     } else Modifier
                 )
         ) {
-            val isRootstocks = effectiveCategory.equals("Rootstocks", ignoreCase = true)
             val subTabTransitionKey = when {
                 isPruning -> "pruning:$selectedPruningSubTab"
                 isRootstocks -> "rootstock:$selectedRootstockSubTab:${selectedGenevaOption.orEmpty()}"
@@ -309,9 +454,6 @@ fun FarmerRecordsScreen(
                 !DisplayPreferences.animationsEnabled ||
                 !DisplayPreferences.pageAnimationsEnabled
 
-            android.util.Log.d("RECORDS_DEBUG", "Creating Records LazyColumn")
-            // Scrollable content (Entire screen in unified scroll flow).
-            // Backdrop capture and scrollGlassSource stay on the outer Box so the pinned pill bars never jitter during sub-tab transitions.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -322,9 +464,7 @@ fun FarmerRecordsScreen(
                     )
                     .scrollGlassSource()
                     .onGloballyPositioned {
-                        if (!isBackdropReady) {
-                            isBackdropReady = true
-                        }
+                        if (!isBackdropReady) isBackdropReady = true
                     }
             ) {
                 AnimatedContent(
@@ -364,164 +504,251 @@ fun FarmerRecordsScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
                         contentPadding = PaddingValues(
                             top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp,
-                            bottom = 110.dp
+                            bottom = if (inSelectionMode) 168.dp else 110.dp
                         )
                     ) {
-                    // Unified Controls Header: Sub-Tabs, Switcher, Header Pill, Search Bar, and 4 Summary Metric Cards
-                    // Sits directly on the single continuous background canvas and scrolls together with records
-                    item(key = "records_header_controls") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // 3. Sub-Header Recording Book Pill
-                        android.util.Log.d("RECORDS_DEBUG", "Rendering Records RecordingBookHeader")
-                        RecordingBookHeader(
-                            title = bookTitle,
-                            count = records.size,
-                            hazeState = effectiveHazeState,
-                            backdrop = recordsBackdrop
-                        )
-                        android.util.Log.d("RECORDS_DEBUG", "Rendering Records SearchBarWithStatusFilter")
-                        SearchBarWithStatusFilter(
-                            searchQuery = searchQuery,
-                            onSearchQueryChange = { viewModel.setRecordsSearchQuery(it) },
-                            selectedFilter = selectedPaymentFilter,
-                            onFilterSelected = { viewModel.setPaymentFilter(it) },
-                            placeholderText = "Search by farmer name, phone, serial no...",
-                            isDark = isDark,
-                            testTagPrefix = "crop_search",
-                            hazeState = effectiveHazeState,
-                            backdrop = recordsBackdrop,
-                            leadingFilterContent = if (showRootstockFilter) {
-                                {
-                                    RootstockFilterDropdown(
-                                        selectedFilter = selectedRootstockFilter,
-                                        options = rootstockFilterOptions,
-                                        onFilterSelected = { viewModel.setRootstockFilter(it) },
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        testTagPrefix = "crop_rootstock_filter",
-                                        hazeState = effectiveHazeState,
-                                        backdrop = recordsBackdrop
-                                    )
-                                }
-                            } else null
-                        )
-                        // 2x2 Metric Grid Component placed directly below Search Bar
-                        android.util.Log.d("RECORDS_DEBUG", "Rendering Records SummaryMetricCards")
-                        RecordsSummaryMetricCards(
-                            totalPayment = totalPayment,
-                            receivedPayment = receivedPayment,
-                            pendingPayment = pendingPayment,
-                            totalQuantity = totalQuantity,
-                            quantityLabel = quantityUnitLabel,
-                            isDark = isDark,
-                            paletteAccent = paletteColor,
-                            hazeState = effectiveHazeState,
-                            backdrop = recordsBackdrop,
-                            onTotalQuantityClick = { showVarietyQuantity = true }
-                        )
-                    }
-                }
-
-                // Records List, Shimmer Skeleton Loading, or Empty State
-                if (records.isEmpty()) {
-                    if (isInitialLoading) {
-                        items(4) {
-                            SkeletonCard(isDark = isDark, lineCount = 4, hasActionRow = true)
-                        }
-                    } else {
-                        item {
-                            StaggeredEntranceWrapper(
-                                itemId = "empty_records_${bookTitle}",
-                                index = 0,
-                                animatedItemIds = animatedItemIds
+                        // Unified Controls Header
+                        item(key = "records_header_controls") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(32.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = if (effectiveCategory.equals("Rootstocks", ignoreCase = true)) Icons.Default.Spa else Icons.Default.Park,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(64.dp),
-                                            tint = Color.Gray
+                                RecordingBookHeader(
+                                    title = bookTitle,
+                                    count = displayedRecords.size,
+                                    hazeState = effectiveHazeState,
+                                    backdrop = recordsBackdrop,
+                                    isSummaryCollapsed = isSummaryCollapsed,
+                                    onToggleSummaryCollapse = { isSummaryCollapsed = !isSummaryCollapsed },
+                                    onShareBookSummary = {
+                                        val shareText = buildRecordsLedgerShareText(
+                                            title = bookTitle,
+                                            records = displayedRecords,
+                                            unitLabel = quantityUnitLabel
                                         )
-                                        Text(
-                                            text = "No Records Found",
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                        shareTextPlain(context, "$bookTitle Summary", shareText)
+                                    }
+                                )
+
+                                SearchBarWithStatusFilter(
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { viewModel.setRecordsSearchQuery(it) },
+                                    selectedFilter = selectedPaymentFilter,
+                                    onFilterSelected = { filter ->
+                                        extraStatusChip = null
+                                        viewModel.setPaymentFilter(filter)
+                                    },
+                                    placeholderText = "Search by farmer name, phone, serial no...",
+                                    isDark = isDark,
+                                    testTagPrefix = "crop_search",
+                                    hazeState = effectiveHazeState,
+                                    backdrop = recordsBackdrop,
+                                    leadingFilterContent = if (showRootstockFilter) {
+                                        {
+                                            RootstockFilterDropdown(
+                                                selectedFilter = selectedRootstockFilter,
+                                                options = rootstockFilterOptions,
+                                                onFilterSelected = { viewModel.setRootstockFilter(it) },
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                testTagPrefix = "crop_rootstock_filter",
+                                                hazeState = effectiveHazeState,
+                                                backdrop = recordsBackdrop
+                                            )
+                                        }
+                                    } else null
+                                )
+
+                                // Feature-rich Orchard Ledger Controls & Status Strip
+                                RecordsLedgerControlsStrip(
+                                    sortOrder = sortOrder,
+                                    onCycleSort = { sortOrderName = sortOrder.next().name },
+                                    isCompactView = isCompactView,
+                                    onToggleViewDensity = { isCompactView = !isCompactView },
+                                    activeStatusChip = activeChipKey,
+                                    statusCounts = statusCounts,
+                                    onSelectStatusChip = selectStatusFilter,
+                                    accentColor = paletteColor,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled
+                                )
+
+                                // Collapsible KPI Grid / Sleek Compact Summary Bar
+                                AnimatedContent(
+                                    targetState = isSummaryCollapsed,
+                                    transitionSpec = {
+                                        (fadeIn(tween(180)) + expandVertically()) togetherWith
+                                            (fadeOut(tween(140)) + shrinkVertically())
+                                    },
+                                    label = "recordsSummaryCollapseTransition"
+                                ) { collapsed ->
+                                    if (collapsed) {
+                                        CompactRecordsSummaryBar(
+                                            totalPayment = totalPayment,
+                                            pendingPayment = pendingPayment,
+                                            totalQuantity = totalQuantity,
+                                            quantityLabel = quantityUnitLabel,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            accentColor = paletteColor,
+                                            backdrop = recordsBackdrop,
+                                            onExpandClick = {
+                                                haptics.play(Haptic.Tick, HapticArea.BUTTONS_AND_ACTIONS)
+                                                isSummaryCollapsed = false
+                                            }
                                         )
-                                        Text(
-                                            text = when {
-                                                showRootstockFilter && selectedRootstockFilter != RootstockFilter.All ->
-                                                    "No records in $bookTitleName match the selected rootstock (${selectedRootstockFilter.displayName(rootstockFilterOptions)})."
-                                                searchQuery.isNotBlank() || selectedPaymentFilter != "All Records" ->
-                                                    "No records in $bookTitleName match your search/filter criteria."
-                                                else ->
-                                                    "No entries saved in the $bookTitleName Recording Book yet. Create a new entry under $bookTitleName to add it here."
+                                    } else {
+                                        RecordsSummaryMetricCards(
+                                            totalPayment = totalPayment,
+                                            receivedPayment = receivedPayment,
+                                            pendingPayment = pendingPayment,
+                                            totalQuantity = totalQuantity,
+                                            quantityLabel = quantityUnitLabel,
+                                            isDark = isDark,
+                                            paletteAccent = paletteColor,
+                                            hazeState = effectiveHazeState,
+                                            backdrop = recordsBackdrop,
+                                            activeFilterKey = activeChipKey,
+                                            paidCount = statusCounts.paid + statusCounts.received,
+                                            advanceCount = statusCounts.advance,
+                                            pendingCount = statusCounts.pending,
+                                            onTotalPaymentClick = {
+                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                selectStatusFilter("All Records")
                                             },
-                                            fontSize = 14.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            onReceivedPaymentClick = {
+                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                selectStatusFilter("Fully Paid")
+                                            },
+                                            onPendingPaymentClick = {
+                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                selectStatusFilter("Pending")
+                                            },
+                                            onTotalQuantityClick = { showVarietyQuantity = true }
                                         )
-                                        OutlinedButton(
-                                            onClick = { viewModel.setViewMode(0) },
-                                            modifier = Modifier.padding(top = 8.dp)
+                                    }
+                                }
+                            }
+                        }
+
+                        // Records List, Shimmer Skeleton Loading, or Empty State
+                        if (displayedRecords.isEmpty()) {
+                            if (isInitialLoading) {
+                                items(4) {
+                                    SkeletonCard(isDark = isDark, lineCount = 4, hasActionRow = true)
+                                }
+                            } else {
+                                item {
+                                    StaggeredEntranceWrapper(
+                                        itemId = "empty_records_$bookTitle",
+                                        index = 0,
+                                        animatedItemIds = animatedItemIds
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(32.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Text("Add New Entry to $bookTitleName")
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = if (isRootstocks) Icons.Default.Spa else Icons.Default.Park,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(64.dp),
+                                                    tint = Color.Gray
+                                                )
+                                                Text(
+                                                    text = "No Records Found",
+                                                    fontSize = 18.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = when {
+                                                        showRootstockFilter && selectedRootstockFilter != RootstockFilter.All ->
+                                                            "No records in $bookTitleName match the selected rootstock (${selectedRootstockFilter.displayName(rootstockFilterOptions)})."
+                                                        searchQuery.isNotBlank() || activeChipKey != "All Records" ->
+                                                            "No records in $bookTitleName match your search/filter criteria."
+                                                        else ->
+                                                            "No entries saved in the $bookTitleName Recording Book yet. Create a new entry under $bookTitleName to add it here."
+                                                    },
+                                                    fontSize = 14.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                if (activeChipKey != "All Records") {
+                                                    TextButton(onClick = { selectStatusFilter("All Records") }) {
+                                                        Text("Reset status filter")
+                                                    }
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { viewModel.setViewMode(0) },
+                                                    modifier = Modifier.padding(top = 4.dp)
+                                                ) {
+                                                    Text("Add New Entry to $bookTitleName")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            itemsIndexed(displayedRecords, key = { _, record -> record.id }) { index, record ->
+                                val isSelected = record.id in selectedIds
+                                StaggeredEntranceWrapper(
+                                    itemId = record.id,
+                                    index = index,
+                                    animatedItemIds = animatedItemIds,
+                                    modifier = Modifier.animateItem()
+                                ) {
+                                    if (isCompactView) {
+                                        CompactFarmerRecordRow(
+                                            record = record,
+                                            searchQuery = searchQuery,
+                                            isSelected = isSelected,
+                                            inSelectionMode = inSelectionMode,
+                                            onToggleSelect = { toggleSelectRecord(record.id) },
+                                            onOpenDetail = { viewModel.openCropRecordDetail(record) },
+                                            backdrop = recordsBackdrop,
+                                            paletteColor = paletteColor
+                                        )
+                                    } else {
+                                        SwipeableRecordItem(
+                                            record = record,
+                                            onDelete = { recordToDelete = record }
+                                        ) {
+                                            FarmerRecordCard(
+                                                record = record,
+                                                searchQuery = searchQuery,
+                                                isSelected = isSelected,
+                                                inSelectionMode = inSelectionMode,
+                                                onToggleSelect = { toggleSelectRecord(record.id) },
+                                                onQuickPay = { quickPayRecord = record },
+                                                onCallFarmer = {
+                                                    if (record.contactNumber.isNotBlank()) {
+                                                        val intent = Intent(Intent.ACTION_DIAL).apply {
+                                                            data = Uri.parse("tel:${record.contactNumber}")
+                                                        }
+                                                        context.startActivity(intent)
+                                                    }
+                                                },
+                                                onEdit = { viewModel.loadRecordForEditing(record) },
+                                                onDelete = { recordToDelete = record },
+                                                onOpenDetail = { viewModel.openCropRecordDetail(record) },
+                                                backdrop = recordsBackdrop,
+                                                paletteColor = paletteColor
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                } else {
-                    itemsIndexed(records, key = { _, record -> record.id }) { index, record ->
-                        StaggeredEntranceWrapper(
-                            itemId = record.id,
-                            index = index,
-                            animatedItemIds = animatedItemIds,
-                            modifier = Modifier.animateItem()
-                        ) {
-                            SwipeableRecordItem(
-                                record = record,
-                                onDelete = { recordToDelete = record }
-                            ) {
-                                android.util.Log.d("RECORDS_DEBUG", "Rendering FarmerRecordCard id=${record.id}, farmer=${record.farmerName}")
-                                FarmerRecordCard(
-                                    record = record,
-                                    searchQuery = searchQuery,
-                                    onCallFarmer = {
-                                        if (record.contactNumber.isNotBlank()) {
-                                            val intent = Intent(Intent.ACTION_DIAL).apply {
-                                                data = Uri.parse("tel:${record.contactNumber}")
-                                            }
-                                            context.startActivity(intent)
-                                        }
-                                    },
-                                    onEdit = { viewModel.loadRecordForEditing(record) },
-                                    onDelete = { recordToDelete = record },
-                                    onOpenDetail = { viewModel.openCropRecordDetail(record) },
-                                    hazeState = effectiveHazeState,
-                                    backdrop = recordsBackdrop,
-                                    paletteColor = paletteColor
-                                )
-                            }
-                        }
-                    }
-                }
-            }
                 }
             }
 
@@ -535,24 +762,20 @@ fun FarmerRecordsScreen(
                     .onSizeChanged { floatingControlsHeightPx = it.height },
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // 1. Liquid Glass Switcher (New Entry / Records)
                 if (effectiveHazeState != null) {
-                    android.util.Log.d("RECORDS_DEBUG", "Rendering Records AgriSegmentedControl")
                     AgriSegmentedControl(
                         selectedMode = viewMode,
                         onModeSelected = { viewModel.setViewMode(it) },
                         hazeState = effectiveHazeState,
                         newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
-                        recordsLabel = "Records (${records.size})",
+                        recordsLabel = "Records (${displayedRecords.size})",
                         accentColor = paletteColor,
                         backdrop = recordsBackdrop,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                // 2. Dedicated Sub-Tabs for Pruning & Rootstocks (baked directly into this page so they glide in lockstep)
-                if (effectiveCategory.equals("Pruning", ignoreCase = true)) {
-                    android.util.Log.d("RECORDS_DEBUG", "Rendering Records SubTabs (Pruning)")
+                if (isPruning) {
                     PruningSubTabs(
                         selectedSubTab = selectedPruningSubTab,
                         onSelectSubTab = { viewModel.selectPruningSubTab(it) },
@@ -561,8 +784,7 @@ fun FarmerRecordsScreen(
                         backdrop = recordsBackdrop,
                         modifier = Modifier.fillMaxWidth()
                     )
-                } else if (effectiveCategory.equals("Rootstocks", ignoreCase = true)) {
-                    android.util.Log.d("RECORDS_DEBUG", "Rendering Records SubTabs (Rootstocks)")
+                } else if (isRootstocks) {
                     RootstockSubTabs(
                         selectedSubTab = selectedRootstockSubTab,
                         selectedGenevaOption = selectedGenevaOption,
@@ -577,106 +799,103 @@ fun FarmerRecordsScreen(
                 }
             }
 
-            // Target Component 4: Floating Action Button (FAB)
-            android.util.Log.d("RECORDS_DEBUG", "Rendering Records FAB")
-            Box(
+            // Floating Multi-Select Action Bar (above bottom nav)
+            AnimatedVisibility(
+                visible = inSelectionMode,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom),
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 96.dp, end = 16.dp)
-                    .zIndex(8f)
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
+                    .zIndex(10f)
             ) {
-                key(isBackdropReady, contentVersion) {
-                    val fabShape = RoundedCornerShape(percent = 50)
-                    val isFabCollapsed by remember {
-                        derivedStateOf {
-                            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+                FloatingMultiSelectBar(
+                    selectedRecords = selectedRecordsList,
+                    totalVisibleCount = displayedRecords.size,
+                    onSelectAllOrClear = {
+                        selectedIds = if (selectedRecordsList.size >= displayedRecords.size && displayedRecords.isNotEmpty()) {
+                            emptySet()
+                        } else {
+                            displayedRecords.mapTo(HashSet()) { it.id }
                         }
-                    }
-                    Surface(
-                        onClick = { viewModel.setViewMode(0) },
-                        shape = fabShape,
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .then(
-                                if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                                    Modifier
-                                        .shadow(6.dp, fabShape, spotColor = Color.Black.copy(alpha = 0.2f))
-                                        .material3SoftBlurCard(
-                                            backdrop = fabEffectiveBackdrop,
-                                            shape = fabShape
-                                        )
-                                } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
-                                    Modifier.recordsLiquidGlass(
-                                        backdrop = fabEffectiveBackdrop,
-                                        shape = fabShape,
-                                        customSurfaceTint = null
-                                    )
-                                } else {
-                                    Modifier
-                                        .shadow(
-                                            elevation = 6.dp,
-                                            shape = fabShape,
-                                            spotColor = paletteColor.copy(alpha = 0.3f)
-                                        )
-                                        .clip(fabShape)
-                                        .then(
-                                            if (effectiveHazeState != null) {
-                                                Modifier.hazeEffect(state = effectiveHazeState, style = HazeMaterials.thin())
-                                            } else Modifier
-                                        )
-                                        .background(
-                                            brush = Brush.verticalGradient(
-                                                listOf(
-                                                    if (isDark) Color(0xFF1E293B).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.75f),
-                                                    if (isDark) Color(0xFF0F172A).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.55f)
-                                                )
-                                            ),
-                                            shape = fabShape
-                                        )
-                                        .border(
-                                            BorderStroke(
-                                                1.dp,
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = if (isDark) 0.40f else 0.70f),
-                                                        Color.White.copy(alpha = if (isDark) 0.10f else 0.25f)
-                                                    )
-                                                )
-                                            ),
-                                            shape = fabShape
-                                        )
-                                }
-                            )
-                            .testTag("fab_add_crop_record")
-                            .animateContentSize()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = if (isFabCollapsed) 13.dp else 16.dp,
-                                vertical = 11.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "New Entry",
-                                tint = paletteColor,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            AnimatedVisibility(
-                                visible = !isFabCollapsed,
-                                enter = fadeIn() + expandHorizontally(),
-                                exit = fadeOut() + shrinkHorizontally()
-                            ) {
-                                Text(
-                                    text = "New Entry",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (com.example.ui.theme.MaterialLookPreference.enabled) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A),
-                                    maxLines = 1,
-                                    softWrap = false
+                    },
+                    onShareSelected = {
+                        val shareText = buildRecordsLedgerShareText(
+                            title = "$bookTitle (${selectedRecordsList.size} Selected)",
+                            records = selectedRecordsList,
+                            unitLabel = quantityUnitLabel
+                        )
+                        shareTextPlain(context, "Selected Bookings", shareText)
+                    },
+                    onDeleteSelected = { showBulkDeleteConfirm = true },
+                    onExitSelection = { selectedIds = emptySet() },
+                    backdrop = fabEffectiveBackdrop,
+                    accentColor = paletteColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                )
+            }
+
+            // Floating Action Button (hidden while multi-selecting to avoid overlap)
+            if (!inSelectionMode) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = 96.dp, end = 16.dp)
+                        .zIndex(8f)
+                ) {
+                    key(isBackdropReady, contentVersion) {
+                        val fabShape = RoundedCornerShape(percent = 50)
+                        val isFabCollapsed by remember {
+                            derivedStateOf {
+                                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+                            }
+                        }
+                        Surface(
+                            onClick = { viewModel.setViewMode(0) },
+                            shape = fabShape,
+                            color = Color.Transparent,
+                            modifier = Modifier
+                                .recordsCardSurface(
+                                    backdrop = fabEffectiveBackdrop,
+                                    shape = fabShape,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    area = LiquidGlassArea.NAV_AND_HEADER
                                 )
+                                .testTag("fab_add_crop_record")
+                                .animateContentSize()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = if (isFabCollapsed) 13.dp else 16.dp,
+                                    vertical = 11.dp
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "New Entry",
+                                    tint = paletteColor,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                                AnimatedVisibility(
+                                    visible = !isFabCollapsed,
+                                    enter = fadeIn() + expandHorizontally(),
+                                    exit = fadeOut() + shrinkHorizontally()
+                                ) {
+                                    Text(
+                                        text = "New Entry",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (MaterialLookPreference.enabled || !LiquidGlassPreference.enabled || !LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else if (isDark) Color.White else Color(0xFF0F172A),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -684,9 +903,8 @@ fun FarmerRecordsScreen(
             }
 
             // Scroll to Top quick action button
-            android.util.Log.d("RECORDS_DEBUG", "Rendering Records Scroll-to-Top button")
             AnimatedVisibility(
-                visible = listState.firstVisibleItemIndex > 2,
+                visible = !inSelectionMode && listState.firstVisibleItemIndex > 2,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
                 modifier = Modifier
@@ -696,51 +914,17 @@ fun FarmerRecordsScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .then(
-                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                                Modifier.material3SoftBlurCard(
-                                    backdrop = fabEffectiveBackdrop,
-                                    shape = CircleShape
-                                )
-                            } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
-                                Modifier.recordsLiquidGlass(
-                                    backdrop = fabEffectiveBackdrop,
-                                    shape = CircleShape
-                                )
-                            } else {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .then(
-                                        if (effectiveHazeState != null) {
-                                            Modifier.hazeEffect(state = effectiveHazeState, style = HazeMaterials.thin())
-                                        } else Modifier
-                                    )
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = if (isDark) 0.22f else 0.50f),
-                                                Color.White.copy(alpha = if (isDark) 0.08f else 0.20f)
-                                            )
-                                        ),
-                                        CircleShape
-                                    )
-                                    .border(
-                                        BorderStroke(
-                                            1.dp,
-                                            Brush.verticalGradient(
-                                                listOf(Color.White.copy(alpha = 0.70f), Color.White.copy(alpha = 0.20f))
-                                            )
-                                        ),
-                                        CircleShape
-                                    )
-                            }
+                        .size(40.dp)
+                        .recordsCardSurface(
+                            backdrop = fabEffectiveBackdrop,
+                            shape = CircleShape,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            area = LiquidGlassArea.NAV_AND_HEADER
                         )
                         .clip(CircleShape)
                         .clickable {
-                            coroutineScope.launch {
-                                listState.animateScrollToItem(0)
-                            }
+                            coroutineScope.launch { listState.animateScrollToItem(0) }
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -755,7 +939,7 @@ fun FarmerRecordsScreen(
 
             if (showVarietyQuantity) {
                 VarietyQuantityScreen(
-                    title = quantityUnitLabel + " by Variety",
+                    title = "$quantityUnitLabel by Variety",
                     rows = varietyRows,
                     totalQuantity = totalQuantity,
                     unitLabel = quantityUnitLabel,
@@ -769,6 +953,7 @@ fun FarmerRecordsScreen(
         }
     }
 
+    // Single Record Delete Dialog
     recordToDelete?.let { rec ->
         DeleteBookingConfirmationDialog(
             title = "Delete this booking?",
@@ -781,655 +966,736 @@ fun FarmerRecordsScreen(
             onDismiss = { recordToDelete = null }
         )
     }
-}
 
-private fun openWhatsApp(context: Context, phoneNumber: String) {
-    if (phoneNumber.isNotBlank()) {
-        com.example.util.WhatsAppHelper.openWhatsAppChat(
-            context = context,
-            rawPhone = phoneNumber,
-            onInvalidNumber = {
-                val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneNumber"))
-                try {
-                    context.startActivity(dialIntent)
-                } catch (_: Exception) {
-                    Toast.makeText(context, "Cannot open dialer or WhatsApp", Toast.LENGTH_SHORT).show()
+    // Quick Receive Payment Dialog (+₹ Pay)
+    quickPayRecord?.let { rec ->
+        QuickPayRecordDialog(
+            record = rec,
+            onDismiss = { quickPayRecord = null },
+            onConfirmPayment = { addedAmount ->
+                val totalAmount = rec.calculateTotalAmountMultiVariety()
+                val newPaid = (rec.amountPaid + addedAmount).coerceAtMost(totalAmount)
+                val newStatus = when {
+                    totalAmount - newPaid <= 0.01 -> "Fully Paid"
+                    newPaid > 0.0 -> "Advance Paid"
+                    else -> "Pending"
+                }
+                viewModel.updateRecord(rec.copy(amountPaid = newPaid, paymentStatus = newStatus))
+                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                Toast.makeText(
+                    context,
+                    "Recorded ${AppFormatter.formatMoneyWhole(addedAmount)} for ${rec.farmerName.ifBlank { "Farmer" }}",
+                    Toast.LENGTH_SHORT
+                ).show()
+                quickPayRecord = null
+            }
+        )
+    }
+
+    // Bulk Delete Confirmation Dialog
+    if (showBulkDeleteConfirm && selectedRecordsList.isNotEmpty()) {
+        MorphAlertDialog(
+            onDismissRequest = { showBulkDeleteConfirm = false },
+            title = {
+                Text(
+                    text = "Delete ${selectedRecordsList.size} booking${if (selectedRecordsList.size == 1) "" else "s"}?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "This will move the selected ${selectedRecordsList.size} booking${if (selectedRecordsList.size == 1) "" else "s"} to the Recycle Bin.",
+                    fontSize = 13.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkDeleteConfirm = false }) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val toDelete = selectedRecordsList.toList()
+                        toDelete.forEach { viewModel.deleteRecord(it) }
+                        selectedIds = emptySet()
+                        showBulkDeleteConfirm = false
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(context, "Deleted ${toDelete.size} bookings", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(percent = 50),
+                    modifier = Modifier.testTag("multi_select_confirm_delete_button")
+                ) {
+                    Text("Delete", fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun FarmerRecordCard(
     record: CropRecord,
     searchQuery: String = "",
+    isSelected: Boolean = false,
+    inSelectionMode: Boolean = false,
+    onToggleSelect: () -> Unit = {},
+    onQuickPay: () -> Unit = {},
     onCallFarmer: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onOpenDetail: () -> Unit,
-    hazeState: HazeState? = null,
     backdrop: Backdrop? = null,
     paletteColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val context = LocalContext.current
-    val haptics = com.example.ui.haptics.rememberHaptics()
+    val haptics = rememberHaptics()
     val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
     var showCardWhatsAppConfirm by remember { mutableStateOf(false) }
 
-    val totalAmount = record.calculateTotalAmount()
-    val remBalance = record.calculateRemainingBalance()
+    val totalAmount = record.calculateTotalAmountMultiVariety()
+    val remBalance = if (record.isCancelled || record.paymentStatus.equals("Cancelled", ignoreCase = true)) {
+        0.0
+    } else {
+        record.calculateRemainingBalance()
+    }
+    val paidRatio = if (totalAmount > 0.01) {
+        (record.amountPaid / totalAmount).toFloat().coerceIn(0f, 1f)
+    } else if (record.isPaymentCleared()) 1f else 0f
+    val animatedPaidRatio by animateFloatAsState(
+        targetValue = paidRatio,
+        animationSpec = tween(durationMillis = 420),
+        label = "recordCardPaymentRatio_${record.id}"
+    )
 
     val initial = record.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
-    val avatarBgColor = MaterialTheme.colorScheme.primary
     val cardShape = appCardShape()
+    val statusLabel = recordStatusKey(record)
+    val statusAccent = recordStatusColor(record, isDark || isAmoled)
+    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val red = if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
 
-    // Liquid Frosted Glass Cards (List Items)
-    // Refraction Fill: 0.25 opacity tinted with active palette
-    val cardFillBrush = Brush.verticalGradient(
-        if (isDark) listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-            Color(0xFF0F172A).copy(alpha = 0.55f),
-            Color(0xFF0F172A).copy(alpha = 0.45f)
-        )
-        else listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-            Color.White.copy(alpha = 0.25f),
-            Color.White.copy(alpha = 0.18f)
-        )
-    )
-
-    // Specular Edge Highlight: 1px solid rgba(255, 255, 255, 0.3) tinted border
-    val cardBorderBrush = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (isDark) 0.35f else 0.45f),
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
-            Color.White.copy(alpha = 0.15f)
-        )
-    )
-
-    val statusLabel = when {
-        record.isCancelled -> "Cancelled"
-        record.isReceived -> "Received"
-        record.isPaymentCleared() -> "Fully Paid"
-        record.amountPaid > 0 -> "Advance Paid"
-        else -> "Pending"
-    }
-
-    // Status badges: Semi-transparent frosted pills with vibrant accent text
-    val (statusBadgeBg, statusBadgeBorder, statusBadgeText) = when {
-        record.isCancelled -> Triple(
-            if (isDark) Color(0xFF64748B).copy(alpha = 0.22f) else Color(0xFF64748B).copy(alpha = 0.16f),
-            if (isDark) Color(0xFF64748B).copy(alpha = 0.45f) else Color(0xFF64748B).copy(alpha = 0.35f),
-            if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
-        )
-        record.isReceived -> Triple(
-            if (isDark) Color(0xFF06B6D4).copy(alpha = 0.22f) else Color(0xFF06B6D4).copy(alpha = 0.16f),
-            if (isDark) Color(0xFF06B6D4).copy(alpha = 0.45f) else Color(0xFF06B6D4).copy(alpha = 0.35f),
-            if (isDark) Color(0xFF22D3EE) else Color(0xFF0891B2)
-        )
-        record.isPaymentCleared() -> Triple(
-            if (isDark) Color(0xFF10B981).copy(alpha = 0.22f) else Color(0xFF10B981).copy(alpha = 0.16f),
-            if (isDark) Color(0xFF10B981).copy(alpha = 0.45f) else Color(0xFF10B981).copy(alpha = 0.35f),
-            if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-        )
-        record.amountPaid > 0 -> Triple(
-            if (isDark) Color(0xFFF59E0B).copy(alpha = 0.22f) else Color(0xFFF59E0B).copy(alpha = 0.16f),
-            if (isDark) Color(0xFFF59E0B).copy(alpha = 0.45f) else Color(0xFFF59E0B).copy(alpha = 0.35f),
-            if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-        )
-        else -> Triple(
-            if (isDark) Color(0xFFEF4444).copy(alpha = 0.22f) else Color(0xFFEF4444).copy(alpha = 0.16f),
-            if (isDark) Color(0xFFEF4444).copy(alpha = 0.45f) else Color(0xFFEF4444).copy(alpha = 0.35f),
-            if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
-        )
-    }
-
-    /* CSS glassmorphism:
-     * background: rgba(255, 255, 255, 0.25);
-     * -webkit-backdrop-filter: blur(12px);
-     * backdrop-filter: blur(12px);
-     * border: 1px solid rgba(255, 255, 255, 0.3);
-     * box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.05);
-     */
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (com.example.ui.theme.MaterialLookPreference.enabled) {
-                    Modifier.material3SoftBlurCard(
-                        backdrop = backdrop,
-                        shape = cardShape
-                    )
-                } else if (backdrop != null && isGlassSupported()) {
-                    Modifier.recordsLiquidGlass(
-                        backdrop = backdrop,
-                        shape = cardShape
-                    )
-                } else {
-                    Modifier
-                        .shadow(
-                            elevation = 4.dp,
-                            shape = cardShape,
-                            spotColor = Color.Black.copy(alpha = 0.05f),
-                            ambientColor = Color.Black.copy(alpha = 0.02f)
-                        )
-                        .clip(cardShape)
-                        .then(
-                            if (hazeState != null) {
-                                Modifier.hazeEffect(
-                                    state = hazeState,
-                                    style = HazeStyle(
-                                        blurRadius = 12.dp,
-                                        tints = listOf(
-                                            HazeTint(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.12f else 0.08f))
-                                        ),
-                                        backgroundColor = Color.Transparent
-                                    )
-                                )
-                            } else Modifier
-                        )
-                        .background(cardFillBrush, shape = cardShape)
-                        .border(BorderStroke(1.dp, cardBorderBrush), shape = cardShape)
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = if (isSelected) paletteColor else null,
+                activeBorderWidthDp = 1.8f
+            )
+            .clip(cardShape)
+            .combinedClickable(
+                onClick = {
+                    if (inSelectionMode) {
+                        haptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
+                        onToggleSelect()
+                    } else {
+                        haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                        onOpenDetail()
+                    }
+                },
+                onLongClick = {
+                    haptics.play(Haptic.Select, HapticArea.CARDS_AND_GESTURES)
+                    onToggleSelect()
                 }
             )
             .testTag("farmer_record_card_${record.id}")
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .height(IntrinsicSize.Min)
         ) {
-            // Row 1: Profile Initial Avatar + Farmer Name + Serial Number & Payment Status
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            // Subtle left status accent bar (3.5.dp)
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 12.dp)
+                    .width(3.5.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                    .background(statusAccent)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.5.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Profile Avatar with Initial
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(avatarBgColor),
-                    contentAlignment = Alignment.Center
+                // Row 1: Tonal Gradient Initial Avatar + Farmer Name + #Serial + Date + Status Badge
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = initial,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                // Farmer Name & Serial No
-                Column(modifier = Modifier.weight(1f)) {
-                    HighlightedText(
-                        text = record.farmerName.ifBlank { "Farmer Name Not Specified" },
-                        query = searchQuery,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDark) Color.White else Color(0xFF0F172A),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        isDark = isDark
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) {
+                                    Brush.linearGradient(listOf(paletteColor, paletteColor.copy(alpha = 0.85f)))
+                                } else {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            paletteColor.copy(alpha = if (isDark || isAmoled) 0.34f else 0.22f),
+                                            statusAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)
+                                        )
+                                    )
+                                }
+                            )
+                            .border(
+                                1.25.dp,
+                                if (isSelected) paletteColor else paletteColor.copy(alpha = if (isDark || isAmoled) 0.55f else 0.35f),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (record.serialNumber.isNotBlank()) {
-                            Surface(
-                                shape = appSmallShape(),
-                                color = paletteColor.copy(alpha = if (isDark) 0.18f else 0.12f),
-                                border = BorderStroke(
-                                    1.dp,
-                                    paletteColor.copy(alpha = if (isDark) 0.35f else 0.25f)
-                                )
-                            ) {
-                                Text(
-                                    text = "#${record.serialNumber}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color.White else paletteColor,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-
-                        if (record.bookingDate.isNotBlank()) {
+                        if (isSelected) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Selected",
+                                tint = Color.White,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        } else {
                             Text(
-                                text = "• ${AppFormatter.formatDisplayDateString(record.bookingDate)}",
-                                fontSize = 10.5.sp,
-                                color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+                                text = initial,
+                                color = if (isDark || isAmoled) Color.White else paletteColor,
+                                fontSize = 17.5.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }
-                }
 
-                // Payment Status Badge: Semi-transparent frosted pill with vibrant accent text
-                val badgeShape = appSmallShape()
-                Box(
-                    modifier = Modifier
-                        .clip(badgeShape)
-                        .background(statusBadgeBg, shape = badgeShape)
-                        .border(BorderStroke(1.dp, statusBadgeBorder), shape = badgeShape)
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = statusLabel,
-                        color = statusBadgeText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 2.dp),
-                color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.45f)
-            )
-
-            // Address & Contact Info
-            val isSiteVisit = record.serviceType.equals("Site Visit", ignoreCase = true) ||
-                record.serviceType.equals("Site Visits", ignoreCase = true) ||
-                record.serviceType.equals("SiteVisit", ignoreCase = true)
-            val isRootstock = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
-                record.serviceType.contains("Rootstock", ignoreCase = true)
-            val showBookedChip = !isSiteVisit
-            val parsedVarietyLines = remember(record.varietyLinesJson) {
-                parseVarietyLines(record.varietyLinesJson)
-            }
-            val bookedCount = if (parsedVarietyLines.isNotEmpty()) {
-                parsedVarietyLines.sumOf { it.effectiveQuantity }
-            } else {
-                record.quantity
-            }
-            val groupingPref = com.example.ui.theme.DisplayPreferences.numberGrouping
-            val formattedBookedCount = remember(bookedCount, groupingPref) {
-                AppFormatter.formatNumber(bookedCount)
-            }
-            val bookedUnit = if (isRootstock) {
-                if (bookedCount == 1) "rootstock" else "rootstocks"
-            } else {
-                "plants"
-            }
-            val isZeroBooked = bookedCount <= 0
-            val bookedChipBg = if (isZeroBooked) {
-                if (isDark) Color(0xFF64748B).copy(alpha = 0.20f) else Color(0xFF64748B).copy(alpha = 0.12f)
-            } else {
-                paletteColor.copy(alpha = if (isDark) 0.20f else 0.12f)
-            }
-            val bookedChipBorder = if (isZeroBooked) {
-                Color(0xFF64748B).copy(alpha = 0.30f)
-            } else {
-                paletteColor.copy(alpha = 0.30f)
-            }
-            val bookedChipTextColor = if (isZeroBooked) {
-                if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-            } else {
-                if (isDark) Color.White else paletteColor
-            }
-
-            if (record.farmerAddress.isNotBlank() || showBookedChip) {
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val fullBookedText = "Booked: $formattedBookedCount $bookedUnit"
-                    val useShortBookedLabel = maxWidth < 240.dp || (fullBookedText.length > 22 && maxWidth < 280.dp)
-                    val bookedChipText = if (useShortBookedLabel) {
-                        "Booked: $formattedBookedCount"
-                    } else {
-                        fullBookedText
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (record.farmerAddress.isNotBlank()) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                HighlightedText(
-                                    text = record.farmerAddress,
-                                    query = searchQuery,
-                                    fontSize = 12.sp,
-                                    color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    isDark = isDark
-                                )
-                            }
-                        } else {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-
-                        if (showBookedChip) {
-                            Surface(
-                                shape = appSmallShape(),
-                                color = bookedChipBg,
-                                border = BorderStroke(1.dp, bookedChipBorder)
-                            ) {
-                                Text(
-                                    text = bookedChipText,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = bookedChipTextColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (record.location.isNotBlank()) {
-                if (MapHelper.isGoogleMapsUrl(record.location)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .clip(appSmallShape())
-                            .clickable {
-                                MapHelper.openGoogleMaps(context, record.location)
-                            }
-                            .padding(vertical = 1.dp)
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Place,
-                            contentDescription = "Open in Google Maps",
-                            tint = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "📍 Open Location in Google Maps",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                } else if (isSiteVisit) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Place,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(15.dp)
-                        )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         HighlightedText(
-                            text = "Location: ${record.location}",
+                            text = record.farmerName.ifBlank { "Farmer Name Not Specified" },
                             query = searchQuery,
-                            fontSize = 12.sp,
-                            color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark || isAmoled) Color.White else Color(0xFF0F172A),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             isDark = isDark
                         )
-                    }
-                }
-            }
-
-            if (record.contactNumber.isNotBlank()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.clickable { onCallFarmer() }
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Call,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    HighlightedText(
-                        text = record.contactNumber,
-                        query = searchQuery,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        isDark = isDark
-                    )
-                }
-            }
-
-            // Specs / Quantity & Price Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val specDetail = buildString {
-                    if (record.plantVariety.isNotBlank()) append(record.plantVariety)
-                    if (record.rootstock.isNotBlank()) {
-                        if (isNotEmpty()) append(" • ")
-                        append(record.rootstock)
-                    }
-                    val unitLabel = if (record.serviceType.equals("Rootstocks", ignoreCase = true) || record.serviceType.contains("Rootstock", ignoreCase = true)) "Roots" else if (record.serviceType.equals("Site Visit", ignoreCase = true)) "Visits" else "Plants"
-                    if (isNotEmpty()) append(" • ")
-                    append("${record.quantity} $unitLabel")
-                }
-                Text(
-                    text = specDetail.ifBlank { "${record.quantity} Units" },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (remBalance > 0 && !record.isCancelled) {
-                        Surface(
-                            shape = appSmallShape(),
-                            color = if (isDark) Color(0xFFEF4444).copy(alpha = 0.20f) else Color(0xFFEF4444).copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.30f))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            if (record.serialNumber.isNotBlank()) {
+                                Surface(
+                                    shape = appSmallShape(),
+                                    color = paletteColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
+                                    border = BorderStroke(
+                                        0.75.dp,
+                                        paletteColor.copy(alpha = if (isDark || isAmoled) 0.36f else 0.26f)
+                                    )
+                                ) {
+                                    HighlightedText(
+                                        text = "#${record.serialNumber}",
+                                        query = searchQuery,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark || isAmoled) Color.White else paletteColor,
+                                        isDark = isDark,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                    )
+                                }
+                            }
+                            if (record.bookingDate.isNotBlank()) {
+                                Text(
+                                    text = "• ${AppFormatter.formatDisplayDateString(record.bookingDate)}",
+                                    fontSize = 10.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    val badgeShape = appSmallShape()
+                    Box(
+                        modifier = Modifier
+                            .clip(badgeShape)
+                            .background(statusAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.13f), shape = badgeShape)
+                            .border(BorderStroke(0.75.dp, statusAccent.copy(alpha = 0.40f)), shape = badgeShape)
+                            .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            color = statusAccent,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Address & Booked chip row
+                val isSiteVisit = record.serviceType.equals("Site Visit", ignoreCase = true) ||
+                    record.serviceType.equals("Site Visits", ignoreCase = true) ||
+                    record.serviceType.equals("SiteVisit", ignoreCase = true)
+                val isRootstock = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
+                    record.serviceType.contains("Rootstock", ignoreCase = true)
+                val showBookedChip = !isSiteVisit
+                val parsedVarietyLines = remember(record.varietyLinesJson) {
+                    parseVarietyLines(record.varietyLinesJson)
+                }
+                val bookedCount = if (parsedVarietyLines.isNotEmpty()) {
+                    parsedVarietyLines.sumOf { it.effectiveQuantity }
+                } else {
+                    record.quantity
+                }
+                val groupingPref = DisplayPreferences.numberGrouping
+                val formattedBookedCount = remember(bookedCount, groupingPref) {
+                    AppFormatter.formatNumber(bookedCount)
+                }
+                val bookedUnit = if (isRootstock) {
+                    if (bookedCount == 1) "rootstock" else "rootstocks"
+                } else {
+                    "plants"
+                }
+
+                if (record.farmerAddress.isNotBlank() || showBookedChip) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val fullBookedText = "Booked: $formattedBookedCount $bookedUnit"
+                        val bookedChipText = if (maxWidth < 240.dp || (fullBookedText.length > 22 && maxWidth < 280.dp)) {
+                            "Booked: $formattedBookedCount"
+                        } else {
+                            fullBookedText
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (record.farmerAddress.isNotBlank()) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    HighlightedText(
+                                        text = record.farmerAddress,
+                                        query = searchQuery,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        isDark = isDark
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+
+                            if (showBookedChip) {
+                                val isZeroBooked = bookedCount <= 0
+                                val chipAccent = if (isZeroBooked) Color(0xFF64748B) else paletteColor
+                                Surface(
+                                    shape = appSmallShape(),
+                                    color = chipAccent.copy(alpha = if (isDark || isAmoled) 0.18f else 0.10f),
+                                    border = BorderStroke(0.75.dp, chipAccent.copy(alpha = 0.28f))
+                                ) {
+                                    Text(
+                                        text = bookedChipText,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark || isAmoled) (if (isZeroBooked) Color(0xFF94A3B8) else Color.White) else chipAccent,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Location link / Site visit location
+                if (record.location.isNotBlank()) {
+                    if (MapHelper.isGoogleMapsUrl(record.location)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .clip(appSmallShape())
+                                .clickable { MapHelper.openGoogleMaps(context, record.location) }
+                                .padding(vertical = 1.dp)
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Place,
+                                contentDescription = "Open in Google Maps",
+                                tint = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
+                                modifier = Modifier.size(14.dp)
+                            )
                             Text(
-                                text = "Due: ${AppFormatter.formatMoneyWhole(remBalance)}",
-                                fontSize = 11.sp,
+                                text = "Open Location in Google Maps",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    } else if (isSiteVisit) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Place,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            HighlightedText(
+                                text = "Location: ${record.location}",
+                                query = searchQuery,
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                isDark = isDark
+                            )
+                        }
+                    }
+                }
+
+                if (record.contactNumber.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.clickable { onCallFarmer() }
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Call,
+                            contentDescription = "Call farmer",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        HighlightedText(
+                            text = record.contactNumber,
+                            query = searchQuery,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            isDark = isDark
+                        )
+                    }
+                }
+
+                // Multi-variety Pill Row (FlowRow up to 3 pills + "+N more"), else clean single-line fallback
+                if (parsedVarietyLines.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val shown = parsedVarietyLines.take(3)
+                        shown.forEach { line ->
+                            val label = line.variety.trim().ifBlank { line.rootstock.trim() }.ifBlank { "Item" }
+                            val qty = line.effectiveQuantity
+                            Surface(
+                                shape = appSmallShape(),
+                                color = paletteColor.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
+                                border = BorderStroke(0.5.dp, paletteColor.copy(alpha = 0.24f))
+                            ) {
+                                Text(
+                                    text = if (qty > 0) "$label · $qty" else label,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDark || isAmoled) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                )
+                            }
+                        }
+                        if (parsedVarietyLines.size > 3) {
+                            Surface(
+                                shape = appSmallShape(),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                            ) {
+                                Text(
+                                    text = "+${parsedVarietyLines.size - 3} more",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    val specDetail = buildString {
+                        if (record.plantVariety.isNotBlank()) append(record.plantVariety)
+                        if (record.rootstock.isNotBlank()) {
+                            if (isNotEmpty()) append(" • ")
+                            append(record.rootstock)
+                        }
+                        val unitLabel = when {
+                            isRootstock -> "Roots"
+                            isSiteVisit -> "Visits"
+                            else -> "Plants"
+                        }
+                        if (isNotEmpty()) append(" • ")
+                        append("${record.quantity} $unitLabel")
+                    }
+                    Text(
+                        text = specDetail.ifBlank { "${record.quantity} Units" },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // 3-Column Financial Strip + Mini Animated Payment Progress Bar
+                val finShape = appSmallShape()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(finShape)
+                        .background(
+                            if (isAmoled) Color.White.copy(alpha = 0.05f)
+                            else if (isDark) Color.White.copy(alpha = 0.06f)
+                            else Color.Black.copy(alpha = 0.035f)
+                        )
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), finShape)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(horizontalAlignment = Alignment.Start, modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Total",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = AppFormatter.formatMoneyWhole(totalAmount),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isDark || isAmoled) Color.White else Color(0xFF0F172A),
+                                maxLines = 1
+                            )
+                        }
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Paid",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = AppFormatter.formatMoneyWhole(record.amountPaid),
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                color = emerald,
+                                maxLines = 1
+                            )
+                        }
+
+                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Due",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = when {
+                                    record.isCancelled -> "Cancelled"
+                                    remBalance > 0.01 -> AppFormatter.formatMoneyWhole(remBalance)
+                                    else -> "Settled"
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = when {
+                                    record.isCancelled -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    remBalance > 0.01 -> red
+                                    else -> emerald
+                                },
+                                maxLines = 1
                             )
                         }
                     }
 
-                    Text(
-                        text = AppFormatter.formatMoneyWhole(totalAmount),
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            HorizontalDivider(
-                color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.45f),
-                thickness = 1.dp
-            )
-
-            // Target Component 4: Uniform Bottom Action Row with Frosted Liquid Glass Buttons
-            // 1. WhatsApp, 2. "View Details", 3. Edit, 4. Delete
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 1. WhatsApp Action
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                if (isDark) listOf(Color(0xFF14532D).copy(alpha = 0.45f), Color(0xFF14532D).copy(alpha = 0.25f))
-                                else listOf(Color(0xFF16A34A).copy(alpha = 0.25f), Color(0xFF16A34A).copy(alpha = 0.15f))
-                            ),
-                            CircleShape
-                        )
-                        .border(
-                            BorderStroke(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF86EFAC).copy(alpha = 0.6f), Color(0xFF16A34A).copy(alpha = 0.25f))
+                    if (!record.isCancelled) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(
+                                    if (isDark || isAmoled) Color.White.copy(alpha = 0.12f)
+                                    else Color.Black.copy(alpha = 0.08f)
                                 )
-                            ),
-                            CircleShape
-                        )
-                        .iosPressable {
-                            if (record.contactNumber.isNotBlank()) {
-                                showCardWhatsAppConfirm = true
-                            } else {
-                                Toast.makeText(context, "No contact number available", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Chat,
-                        contentDescription = "WhatsApp",
-                        tint = if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A),
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-
-                // 2. "View Details" Frosted Pill with Right Arrow
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(
-                            Brush.verticalGradient(
-                                if (isDark) listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), Color(0xFF0F172A).copy(alpha = 0.50f))
-                                else listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), Color.White.copy(alpha = 0.25f))
-                            ),
-                            RoundedCornerShape(percent = 50)
-                        )
-                        .border(
-                            BorderStroke(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = if (isDark) 0.35f else 0.45f),
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
-                                        Color.White.copy(alpha = 0.15f)
-                                    )
-                                )
-                            ),
-                            RoundedCornerShape(percent = 50)
-                        )
-                        .iosPressable {
-                            haptics.play(com.example.ui.haptics.Haptic.Expand, com.example.ui.theme.HapticArea.CARDS_AND_GESTURES)
-                            onOpenDetail()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(animatedPaidRatio)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(emerald)
+                            )
                         }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "View Details",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Default.KeyboardArrowRight,
-                        contentDescription = "View Details",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    }
                 }
 
-                // 3. Edit Action
-                Box(
+                // Bottom Action Dock: WhatsApp, +₹ Pay (when due > 0), View Details, Edit, Delete
+                Row(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                if (isDark) listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.08f))
-                                else listOf(Color.White.copy(alpha = 0.25f), Color.White.copy(alpha = 0.15f))
-                            ),
-                            CircleShape
-                        )
-                        .border(
-                            BorderStroke(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.15f))
-                                )
-                            ),
-                            CircleShape
-                        )
-                        .iosPressable {
-                            haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
-                            onEdit()
-                        },
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit Record",
-                        tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
+                    // 1. WhatsApp
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF16A34A).copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
+                            .border(0.75.dp, Color(0xFF16A34A).copy(alpha = 0.36f), CircleShape)
+                            .iosPressable {
+                                if (record.contactNumber.isNotBlank()) {
+                                    showCardWhatsAppConfirm = true
+                                } else {
+                                    Toast.makeText(context, "No contact number available", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Chat,
+                            contentDescription = "WhatsApp",
+                            tint = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF16A34A),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
 
-                // 4. Delete Action
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                if (isDark) listOf(Color(0xFF451A1A).copy(alpha = 0.45f), Color(0xFF451A1A).copy(alpha = 0.25f))
-                                else listOf(Color(0xFFDC2626).copy(alpha = 0.25f), Color(0xFFDC2626).copy(alpha = 0.15f))
-                            ),
-                            CircleShape
+                    // 2. 1-Tap Quick Receive Payment (+₹ Pay)
+                    if (!record.isCancelled && remBalance > 0.01) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
+                                .border(0.75.dp, emerald.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
+                                .iosPressable {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    onQuickPay()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("record_quick_pay_${record.id}")
+                        ) {
+                            Text(
+                                text = "+₹ Pay",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = emerald,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    // 3. View Details pill
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(paletteColor.copy(alpha = if (isDark || isAmoled) 0.20f else 0.10f))
+                            .border(0.75.dp, paletteColor.copy(alpha = 0.34f), RoundedCornerShape(percent = 50))
+                            .iosPressable {
+                                haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                onOpenDetail()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "Details",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = paletteColor,
+                            maxLines = 1
                         )
-                        .border(
-                            BorderStroke(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFFFECDD3).copy(alpha = 0.6f), Color(0xFFDC2626).copy(alpha = 0.25f))
-                                )
-                            ),
-                            CircleShape
+                        ThemedIcon(
+                            imageVector = Icons.AutoMirrored.Default.KeyboardArrowRight,
+                            contentDescription = "View Details",
+                            tint = paletteColor,
+                            modifier = Modifier.size(15.dp)
                         )
-                        .iosPressable {
-                            haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
-                            onDelete()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Delete Record",
-                        tint = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
-                        modifier = Modifier.size(17.dp)
-                    )
+                    }
+
+                    // 4. Edit
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f))
+                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
+                            .iosPressable {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                onEdit()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit Record",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    // 5. Delete
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFDC2626).copy(alpha = if (isDark || isAmoled) 0.22f else 0.10f))
+                            .border(0.75.dp, Color(0xFFDC2626).copy(alpha = 0.32f), CircleShape)
+                            .iosPressable {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                onDelete()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = "Delete Record",
+                            tint = red,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1462,33 +1728,6 @@ private fun FarmerRecordCard(
     }
 }
 
-@Composable
-private fun DetailChip(label: String, value: String) {
-    val isDark = isAppInDarkMode()
-    Surface(
-        shape = appSmallShape(),
-        color = if (isDark) Color(0xFF1E293B) else Color(0xFFF0F4F8)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "$label: ",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (isDark) Color(0xFF94A3B8) else Color.Gray
-            )
-            Text(
-                text = value,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isDark) Color.White else Color(0xFF1E293B)
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeableRecordItem(
@@ -1504,7 +1743,6 @@ fun SwipeableRecordItem(
         confirmValueChange = { dismissValue ->
             when (dismissValue) {
                 SwipeToDismissBoxValue.StartToEnd -> {
-                    // Swipe right -> Send via WhatsApp
                     if (record.contactNumber.isNotBlank()) {
                         showWhatsAppDialog = true
                     } else {
@@ -1517,7 +1755,6 @@ fun SwipeableRecordItem(
                     false
                 }
                 SwipeToDismissBoxValue.EndToStart -> {
-                    // Swipe left -> Delete
                     onDelete()
                     false
                 }
@@ -1541,13 +1778,6 @@ fun SwipeableRecordItem(
                 val trayShape = appCardShape()
                 val isDark = isAppInDarkMode()
 
-                /* CSS glassmorphism:
-                 * background: rgba(..., 0.25);
-                 * -webkit-backdrop-filter: blur(12px);
-                 * backdrop-filter: blur(12px);
-                 * border: 1px solid rgba(255, 255, 255, 0.3);
-                 * box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.05);
-                 */
                 val trayBrush = if (isStartToEnd) {
                     Brush.horizontalGradient(
                         listOf(
@@ -1631,19 +1861,13 @@ fun SwipeableRecordItem(
                 }
             }
         },
-        content = {
-            content()
-        }
+        content = { content() }
     )
 
     if (showWhatsAppDialog) {
-        val totalAmount = record.calculateTotalAmount()
+        val totalAmount = record.calculateTotalAmountMultiVariety()
         val remBalance = record.calculateRemainingBalance()
-        val statusLabel = when {
-            record.isPaymentCleared() -> "Fully Paid"
-            record.amountPaid > 0 -> "Advance Paid"
-            else -> "Pending"
-        }
+        val statusLabel = recordStatusKey(record)
         val extScion = Regex("Scion:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
         val extDiameter = Regex("Root Diameter:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
         val extRootstock = if (record.rootstock.isNotBlank()) record.rootstock else (Regex("Rootstock:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: "")
