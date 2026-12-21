@@ -1,37 +1,32 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,21 +37,40 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.animation.IosMotion
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.HapticArea
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.MaterialLookPreference
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import kotlin.math.roundToInt
 
 data class SegmentedTabEntry(
     val title: String,
@@ -65,10 +79,8 @@ data class SegmentedTabEntry(
 
 /**
  * Floating Pill Segmented Control (New Entry / Records toggle).
- * Features:
- * - Pill Container (Track): 24dp rounded pill with subtle translucent tint matching active palette and 1px solid rgba(255,255,255,0.4) border.
- * - Active Pill ("Water Glass" Look): Clean, liquid aesthetic with 135deg translucent sheen, 12dp blur, inset highlight reflection, and drop shadow.
- * - Pill Typography & Theming: Active tab dynamically adapts to active screen's primary color palette with fontWeight 700, and inactive tab uses subdued high-contrast neutral with fontWeight 500.
+ * Powered by the exact AgriBottomNav real refractive Liquid Glass sliding pill engine
+ * supporting BOTH tap AND pager-safe horizontal drag with stretch/squash physics.
  */
 @Composable
 fun AgriSegmentedControl(
@@ -107,172 +119,336 @@ fun LiquidGlassSegmentedSwitcher(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     backdrop: Backdrop? = null
 ) {
-    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
-    val indicatorAccent = com.example.ui.theme.paletteSecondaryAccent()
-    val haptic = LocalHapticFeedback.current
+    val isMaterialLook = MaterialLookPreference.enabled
+    val isPureFlat = !isMaterialLook && (
+        !LiquidGlassPreference.enabled ||
+            !LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
+        )
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    val scrollGlass = LocalScrollGlassSource.current
-    val glassBackdrop: Backdrop? = scrollGlass?.combined ?: backdrop
-    val useRealGlass = !isMaterialLook && glassBackdrop != null && isGlassSupported()
-    val realGlassIndicatorColor = glassIndicatorColor().copy(alpha = 0.5f)
 
-    // Fully rounded pill (Border Radius: 9999px / 30px)
-    val containerShape = RoundedCornerShape(percent = 50)
-    val itemShape = RoundedCornerShape(percent = 50)
+    val activeTextColor = when {
+        isMaterialLook || isPureFlat -> MaterialTheme.colorScheme.onSecondaryContainer
+        isDark || isAmoled -> Color.White
+        else -> accentColor
+    }
+    val inactiveTextColor = when {
+        isMaterialLook || isPureFlat -> MaterialTheme.colorScheme.onSurfaceVariant
+        isDark || isAmoled -> Color.White.copy(alpha = 0.65f)
+        else -> Color.Black.copy(alpha = 0.58f)
+    }
 
-    // Pill Container (Track):
-    // rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 9999px;
-    val trackBgBrush = if (isDark || isAmoled) {
-        SolidColor(Color.White.copy(alpha = 0.08f))
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.50f),
-                accentColor.copy(alpha = 0.06f),
-                Color.White.copy(alpha = 0.45f)
+    RealGlassPillBar(
+        itemCount = items.size,
+        selectedIndex = selectedIndex,
+        onSelect = onItemSelected,
+        onSelectFromDrag = onItemSelected,
+        testTags = items.map { it.testTag },
+        backdrop = backdrop,
+        hazeState = hazeState,
+        accentColor = accentColor,
+        modifier = modifier.padding(vertical = 4.dp),
+        barHeight = 48.dp,
+        tabContent = { index, isSelected, _ ->
+            val targetColor = if (isSelected) activeTextColor else inactiveTextColor
+            val textColor by animateColorAsState(
+                targetValue = targetColor,
+                animationSpec = tween(150),
+                label = "SegTextColor_$index"
             )
-        )
+            Text(
+                text = items[index].title,
+                fontSize = 13.5.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    )
+}
+
+/**
+ * Shared real refractive Liquid Glass sliding pill bar (exact AgriBottomNav.kt architecture).
+ *
+ * - Outer unclipped Box lets the lifted GlassSelectionPill stretch/bounce slightly past track edges.
+ * - Inner clipped capsule track obeys all 3 modes:
+ *   1. Liquid Glass (NAV_AND_HEADER enabled) exporting bar glass via LocalNavGlassExport into [barGlass].
+ *   2. Material 3 Soft Blur via material3SoftBlurSurface.
+ *   3. Pure Flat solid opaque (#141416 AMOLED / surfaceContainerHigh) + hairline border.
+ * - Sibling [tabRow] backdrop records the label row so GlassSelectionPill optically refracts
+ *   and magnifies text while travelling, while FlatSelectionPill stays razor-sharp at rest.
+ * - Horizontal drag consumes every delta (change.consume()) so parent HorizontalPager never steals it.
+ */
+@Composable
+internal fun RealGlassPillBar(
+    itemCount: Int,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onSelectFromDrag: (Int) -> Unit = onSelect,
+    testTags: List<String>,
+    backdrop: Backdrop?,
+    hazeState: HazeState?,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    barHeight: Dp = 48.dp,
+    allowRetapIndex: Int? = null,
+    tabContent: @Composable (index: Int, isSelected: Boolean, scale: Float) -> Unit
+) {
+    if (itemCount <= 0) return
+
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
     }
 
-    // Border: 1px solid rgba(255, 255, 255, 0.12)
-    val trackBorderBrush = if (isDark || isAmoled) {
-        SolidColor(Color.White.copy(alpha = 0.12f))
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val isMaterialLook = MaterialLookPreference.enabled
+    val navGlassEnabled = LiquidGlassPreference.enabled &&
+        !isMaterialLook &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
+    val isPureFlat = !isMaterialLook && !navGlassEnabled
+
+    val scrollGlass = LocalScrollGlassSource.current
+    // Prefer the explicitly passed sibling page backdrop to guarantee zero cycles.
+    val pageBackdrop: Backdrop? = backdrop ?: scrollGlass?.combined
+    val vendoredPageBackdrop = remember(pageBackdrop) { pageBackdrop?.asVendoredBackdrop() }
+    val useGlass = navGlassEnabled && isGlassSupported() && vendoredPageBackdrop != null
+
+    val config = LocalLiquidGlassConfig.current
+    val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val padDp = 4.dp
+    val padPx = with(density) { padDp.toPx() }
+
+    val motion = remember { GlassPillMotion(scope, selectedIndex.coerceIn(0, itemCount - 1)) }
+    motion.reduceMotion = reduceMotion
+    val barGlass = rememberVendoredLayerBackdrop()
+    val tabRow = rememberVendoredLayerBackdrop()
+
+    var rowSize by remember { mutableStateOf(IntSize.Zero) }
+    var lastHapticSegment by remember { mutableIntStateOf(selectedIndex.coerceIn(0, itemCount - 1)) }
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex.coerceIn(0, itemCount - 1))
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentOnSelectFromDrag by rememberUpdatedState(onSelectFromDrag)
+
+    val segWidthPx = if (rowSize.width > 0) rowSize.width.toFloat() / itemCount else 0f
+    motion.stepDp = if (density.density > 0f) segWidthPx / density.density else 0f
+
+    val rowHeightPx = rowSize.height.toFloat()
+    val restSize = Size(segWidthPx, rowHeightPx)
+    val liftedHeightPx = rowHeightPx + padPx * 2f + with(density) { PILL_GROW_HEIGHT.toPx() }
+    val liftedSize = if (rowHeightPx > 0f) {
+        Size(liftedHeightPx * segWidthPx / rowHeightPx, liftedHeightPx)
     } else {
-        SolidColor(Color(0xFF000000).copy(alpha = 0.08f))
+        restSize
+    }
+    val pillCenterInRow: (Float) -> Offset = { pos ->
+        val x = pos * segWidthPx + segWidthPx / 2f
+        Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
+    }
+    val showPill = segWidthPx > 0f
+
+    LaunchedEffect(selectedIndex) {
+        val clamped = selectedIndex.coerceIn(0, itemCount - 1)
+        if (!motion.isFlat && motion.index == clamped) return@LaunchedEffect
+        motion.animateTo(clamped)
+        lastHapticSegment = clamped
     }
 
-    val isPureFlat = !isMaterialLook && (!com.example.ui.theme.LiquidGlassPreference.enabled ||
-        !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
-            com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
-        ))
-    val activeTextColor = if (isMaterialLook || isPureFlat) MaterialTheme.colorScheme.onSecondaryContainer else accentColor
-    val inactiveTextColor = if (isMaterialLook || isPureFlat) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.60f)
+    val flatTrackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val flatTrackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val flatThumbColor = when {
+        isMaterialLook -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark || isAmoled) 0.88f else 0.94f)
+        isPureFlat -> MaterialTheme.colorScheme.secondaryContainer
+        else -> config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
+    }
+    val indicatorColor = if (useGlass) {
+        config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
     } else {
-        Color.Black.copy(alpha = 0.55f)
+        flatThumbColor
     }
 
+    // Outer unclipped Box allows lifted GlassSelectionPill to stretch past track edges.
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .height(48.dp)
-            .clip(containerShape)
-            .then(
-                if (isMaterialLook) {
-                    Modifier.material3SoftBlurSurface(
-                        backdrop = glassBackdrop,
-                        shape = containerShape,
-                        blurRadius = 20.dp,
-                        darkAlpha = 0.60f,
-                        lightAlpha = 0.68f
-                    )
-                } else if (isPureFlat) {
-                    val flatTrackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
-                    Modifier
-                        .background(flatTrackBg, containerShape)
-                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), containerShape)
-                } else {
-                    Modifier
-                        .liquidGlassNav(shape = containerShape, backdrop = glassBackdrop)
-                        .then(
-                            if (!isGlassSupported() || glassBackdrop == null) {
-                                Modifier
-                                    .shadow(
-                                        elevation = 3.dp,
-                                        shape = containerShape,
-                                        spotColor = Color.Black.copy(alpha = if (isDark) 0.12f else 0.04f),
-                                        ambientColor = Color.Black.copy(alpha = if (isDark) 0.06f else 0.02f)
-                                    )
-                                    .clip(containerShape)
-                                    .then(
-                                        Modifier.hazeEffect(
-                                            state = hazeState,
-                                            style = HazeStyle(
-                                                blurRadius = 12.dp,
-                                                tints = listOf(
-                                                    HazeTint(color = accentColor.copy(alpha = if (isDark) 0.08f else 0.05f))
-                                                ),
-                                                backgroundColor = Color.Transparent
-                                            )
-                                        )
-                                    )
-                                    .background(trackBgBrush, shape = containerShape)
-                                    .border(BorderStroke(1.dp, trackBorderBrush), shape = containerShape)
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .glassEdge(containerShape)
-                }
-            )
-            .padding(4.dp)
+            .height(barHeight)
     ) {
-        AgriMotionTabs(
-            titles = items.map { it.title },
-            selectedIndex = selectedIndex,
-            onSelect = onItemSelected,
-            selectedTextColor = activeTextColor,
-            unselectedTextColor = inactiveTextColor,
-            testTags = items.map { it.testTag },
-            pillInset = 4.dp,
-            pill = { pillModifier ->
-                Box(
-                    modifier = pillModifier.then(
-                        if (isMaterialLook) {
-                            Modifier
-                                .clip(itemShape)
-                                .background(
-                                    MaterialTheme.colorScheme.secondaryContainer.copy(
-                                        alpha = if (isDark || isAmoled) 0.84f else 0.90f
-                                    ),
-                                    itemShape
+        CompositionLocalProvider(LocalNavGlassExport provides barGlass) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(pillShape)
+                    .then(
+                        when {
+                            useGlass && vendoredPageBackdrop != null -> Modifier
+                                .navLiquidGlass(
+                                    shape = pillShape,
+                                    backdrop = vendoredPageBackdrop,
+                                    area = LiquidGlassArea.NAV_AND_HEADER
                                 )
-                                .border(
-                                    0.5.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                                    itemShape
-                                )
-                        } else if (isPureFlat) {
-                            Modifier
-                                .clip(itemShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer, itemShape)
-                        } else if (useRealGlass) {
-                            Modifier
-                                .clip(itemShape)
-                                .background(realGlassIndicatorColor, itemShape)
-                        } else {
-                            Modifier.bubblyGlassCapsuleIndicator(
-                                hazeState = hazeState,
-                                shape = itemShape,
-                                accentColor = indicatorAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled
+                                .glassEdge(pillShape, LiquidGlassArea.NAV_AND_HEADER)
+                            isMaterialLook -> Modifier.material3SoftBlurSurface(
+                                backdrop = pageBackdrop,
+                                shape = pillShape,
+                                blurRadius = 20.dp,
+                                darkAlpha = 0.62f,
+                                lightAlpha = 0.70f
                             )
+                            else -> Modifier
+                                .background(flatTrackBg, pillShape)
+                                .border(0.75.dp, flatTrackBorder, pillShape)
                         }
                     )
-                )
+                    .padding(padDp)
+            ) {
+                if (showPill && (!useGlass || motion.isFlat)) {
+                    if (useGlass) {
+                        FlatSelectionPill(
+                            color = indicatorColor,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .pillPlacement(
+                                    center = { pillCenterInRow(motion.position) },
+                                    size = { motion.liveSize(restSize, liftedSize) },
+                                ),
+                        )
+                    } else {
+                        val thumbBorder = if (isDark || isAmoled) {
+                            Color.White.copy(alpha = 0.12f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .pillPlacement(
+                                    center = { pillCenterInRow(motion.position) },
+                                    size = { motion.liveSize(restSize, liftedSize) },
+                                )
+                                .then(
+                                    if (!isPureFlat) {
+                                        Modifier.shadow(
+                                            elevation = if (motion.isFlat) 2.dp else 5.dp,
+                                            shape = pillShape,
+                                            spotColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.28f else 0.10f),
+                                            ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.18f else 0.05f)
+                                        )
+                                    } else Modifier
+                                )
+                                .background(flatThumbColor, pillShape)
+                                .border(0.5.dp, thumbBorder, pillShape)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { rowSize = it }
+                        .then(if (useGlass) Modifier.vendoredLayerBackdrop(tabRow) else Modifier)
+                        .pointerInput(itemCount, segWidthPx, currentSelectedIndex, isRtl) {
+                            if (segWidthPx <= 0f) return@pointerInput
+                            val direction = if (isRtl) -1f else 1f
+                            var totalDrag = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    totalDrag = 0f
+                                    motion.startDrag()
+                                },
+                                onDragCancel = { motion.release(currentSelectedIndex) },
+                                onDragEnd = {
+                                    val ratio = totalDrag / segWidthPx
+                                    val shift = when {
+                                        ratio > 0.35f -> maxOf(1, ratio.roundToInt())
+                                        ratio < -0.35f -> minOf(-1, ratio.roundToInt())
+                                        else -> 0
+                                    }
+                                    val newIndex = (currentSelectedIndex + shift).coerceIn(0, itemCount - 1)
+                                    motion.release(newIndex)
+                                    if (newIndex != currentSelectedIndex) {
+                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                        currentOnSelectFromDrag(newIndex)
+                                    }
+                                },
+                                onHorizontalDrag = { change, delta ->
+                                    // Consume every drag delta so parent HorizontalPager never steals the pill drag.
+                                    change.consume()
+                                    totalDrag += delta * direction
+                                    val dragOffset = when {
+                                        totalDrag > 0 && currentSelectedIndex == itemCount - 1 -> totalDrag * 0.25f
+                                        totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
+                                        else -> totalDrag
+                                    }
+                                    val pos = currentSelectedIndex + dragOffset / segWidthPx
+                                    motion.dragTo(pos)
+                                    val approx = pos.coerceIn(0f, (itemCount - 1).toFloat()).roundToInt()
+                                    if (approx != lastHapticSegment) {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        lastHapticSegment = approx
+                                    }
+                                }
+                            )
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    for (index in 0 until itemCount) {
+                        val isSelected = index == selectedIndex
+                        val tag = testTags.getOrElse(index) { "pill_tab_$index" }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    if (index != currentSelectedIndex) {
+                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                        motion.animateTo(index)
+                                        lastHapticSegment = index
+                                        currentOnSelect(index)
+                                    } else if (allowRetapIndex == index) {
+                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                        currentOnSelect(index)
+                                    }
+                                }
+                                .testTag(tag),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            tabContent(index, isSelected, if (isSelected) 1f else 0.97f)
+                        }
+                    }
+                }
             }
-        )
+        }
+
+        if (useGlass && vendoredPageBackdrop != null && showPill && !motion.isFlat) {
+            GlassSelectionPill(
+                motion = motion,
+                fillColor = indicatorColor,
+                page = vendoredPageBackdrop,
+                barGlass = barGlass,
+                tabRow = tabRow,
+                modifier = Modifier
+                    .matchParentSize()
+                    .pillPlacement(
+                        center = { pillCenterInRow(motion.position) + Offset(padPx, padPx) },
+                        size = { motion.liveSize(restSize, liftedSize) },
+                    ),
+            )
+        }
     }
 }
 
 /**
  * 3D Dimensional "Bubbly Glass" Capsule (Liquid Capsule) Modifier.
- * Specifications:
- * - Border Radius: Full pill shape (border-radius: 9999px / 30px / RoundedCornerShape(percent = 50)).
- * - Multi-Layered Lighting & Gradients:
- *   - Surface Gradient:
- *     linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.4) 60%, rgba(var(--theme-primary-rgb), 0.15) 100%)
- *   - Top Specular Highlight & Depth (Inner Glow):
- *     inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.95), /* Top light reflection */
- *     inset 0 -2px 3px 0 rgba(0, 0, 0, 0.04),         /* Bottom curvature shading */
- *     0 4px 12px 0 rgba(var(--theme-primary-rgb), 0.12) /* Ambient colored drop shadow */
- *   - Border: 1px solid rgba(255, 255, 255, 0.7)
- *   - Blur: backdrop-filter: blur(14px)
+ * Kept for compatibility with any existing callers.
  */
 @Composable
 fun Modifier.bubblyGlassCapsuleIndicator(
@@ -282,9 +458,9 @@ fun Modifier.bubblyGlassCapsuleIndicator(
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode()
 ): Modifier {
-    if (com.example.ui.theme.MaterialLookPreference.enabled || !com.example.ui.theme.LiquidGlassPreference.enabled) {
+    if (MaterialLookPreference.enabled || !LiquidGlassPreference.enabled) {
         val isDarkOrAmoled = isDark || isAmoled
-        val bg = if (com.example.ui.theme.MaterialLookPreference.enabled) {
+        val bg = if (MaterialLookPreference.enabled) {
             MaterialTheme.colorScheme.secondaryContainer.copy(
                 alpha = if (isDarkOrAmoled) 0.84f else 0.90f
             )
@@ -309,7 +485,6 @@ fun Modifier.bubblyGlassCapsuleIndicator(
             )
         )
     } else {
-        // Light Mode
         Brush.verticalGradient(
             colorStops = arrayOf(
                 0.0f to Color.White.copy(alpha = 0.50f),
@@ -319,7 +494,6 @@ fun Modifier.bubblyGlassCapsuleIndicator(
         )
     }
 
-    // Border: 1px solid rgba(255, 255, 255, 0.3)
     val bubblyBorderBrush = if (isDark || isAmoled) {
         SolidColor(Color.White.copy(alpha = 0.30f))
     } else {
@@ -327,7 +501,6 @@ fun Modifier.bubblyGlassCapsuleIndicator(
     }
 
     return this
-        // Drop shadow: 0 4px 14px rgba(var(--theme-primary-rgb), 0.2)
         .shadow(
             elevation = 4.dp,
             shape = shape,
@@ -335,7 +508,6 @@ fun Modifier.bubblyGlassCapsuleIndicator(
             ambientColor = accentColor.copy(alpha = if (isDark || isAmoled) 0.12f else 0.08f)
         )
         .clip(shape)
-        // Blur: backdrop-filter: blur(14px)
         .then(
             if (hazeState != null) {
                 Modifier.hazeEffect(
@@ -350,21 +522,13 @@ fun Modifier.bubblyGlassCapsuleIndicator(
                 )
             } else Modifier
         )
-        // Surface Gradient
-        .background(
-            brush = surfaceGradient,
-            shape = shape
-        )
-        // Top Specular Highlight & Depth (Inner Glow):
-        // inset 0 1.5px 2px rgba(255, 255, 255, 0.4),
-        // inset 0 -2px 3px rgba(0, 0, 0, 0.25)
+        .background(brush = surfaceGradient, shape = shape)
         .drawWithContent {
             drawContent()
             val w = size.width
             val h = size.height
             val cornerRadius = CornerRadius(h / 2f, h / 2f)
 
-            // Top specular light reflection: inset 0 1.5px 2px rgba(255, 255, 255, 0.4)
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
@@ -381,7 +545,6 @@ fun Modifier.bubblyGlassCapsuleIndicator(
                 style = Stroke(width = 1.5.dp.toPx())
             )
 
-            // Bottom curvature shading: inset 0 -2px 3px rgba(0, 0, 0, 0.25)
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
@@ -397,12 +560,7 @@ fun Modifier.bubblyGlassCapsuleIndicator(
                 style = Stroke(width = 2.dp.toPx())
             )
         }
-        // Border: 1px solid rgba(255, 255, 255, 0.3)
-        .border(
-            width = 1.dp,
-            brush = bubblyBorderBrush,
-            shape = shape
-        )
+        .border(width = 1.dp, brush = bubblyBorderBrush, shape = shape)
 }
 
 /**

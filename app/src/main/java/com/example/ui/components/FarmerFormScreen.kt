@@ -128,11 +128,21 @@ import com.example.ui.theme.appDialogShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
+import com.example.ui.animation.IosMotion
+import com.example.ui.theme.DisplayPreferences
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
@@ -1055,20 +1065,73 @@ fun FarmerFormScreen(
                 LocalNewEntryGlassBackdrop provides (if (newEntryGlassEnabled) newEntryAmbientBackdrop else null),
                 LocalFieldGlassSpec provides matteFieldSpec
             ) {
-            LazyColumn(
-                state = lazyListState,
+            val isPruningForm = effectiveCategory.equals("Pruning", ignoreCase = true)
+            val isRootstocksForm = effectiveCategory.equals("Rootstocks", ignoreCase = true)
+            val subTabTransitionKey = when {
+                isPruningForm -> "pruning:$selectedPruningSubTab"
+                isRootstocksForm -> "rootstock:$selectedRootstockSubTab:${selectedGenevaOption.orEmpty()}"
+                else -> effectiveCategory
+            }
+            fun subTabRank(key: String): Int = when {
+                key.startsWith("pruning:") -> if (key.contains("Winter", ignoreCase = true)) 1 else 0
+                key.startsWith("rootstock:MM111", ignoreCase = true) -> 1
+                key.startsWith("rootstock:Geneva", ignoreCase = true) -> 2
+                else -> 0
+            }
+            val isSubTabReducedMotion = IosMotion.isReducedMotion(context) ||
+                !DisplayPreferences.animationsEnabled ||
+                !DisplayPreferences.pageAnimationsEnabled
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .scrollGlassSource()
-                    .imePadding(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 6.dp,
-                    bottom = 110.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                AnimatedContent(
+                    targetState = subTabTransitionKey,
+                    transitionSpec = {
+                        if (isSubTabReducedMotion) {
+                            fadeIn(tween(120)) togetherWith fadeOut(tween(120))
+                        } else {
+                            val forward = subTabRank(targetState) >= subTabRank(initialState)
+                            val slideSpring = spring<IntOffset>(
+                                dampingRatio = IosMotion.MorphSpring.dampingRatio,
+                                stiffness = IosMotion.MorphSpring.stiffness
+                            )
+                            val fadeSpring = IosMotion.MorphSpring
+                            (slideInHorizontally(animationSpec = slideSpring) { width ->
+                                if (forward) width / 8 else -width / 8
+                            } + fadeIn(animationSpec = fadeSpring) + scaleIn(
+                                initialScale = 0.97f,
+                                animationSpec = fadeSpring
+                            )) togetherWith (slideOutHorizontally(animationSpec = slideSpring) { width ->
+                                if (forward) -width / 8 else width / 8
+                            } + fadeOut(animationSpec = fadeSpring))
+                        }
+                    },
+                    label = "formSubTabContent"
+                ) { targetKey ->
+                    val exitingListState = remember(targetKey) {
+                        androidx.compose.foundation.lazy.LazyListState(
+                            firstVisibleItemIndex = lazyListState.firstVisibleItemIndex,
+                            firstVisibleItemScrollOffset = lazyListState.firstVisibleItemScrollOffset
+                        )
+                    }
+                    val effectiveListState = if (targetKey == subTabTransitionKey) lazyListState else exitingListState
+
+                    LazyColumn(
+                        state = effectiveListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .imePadding(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 6.dp,
+                            bottom = 110.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
 
             // Hero Live Booking Pass Card (Serial Number + Progress + Summary Strip)
             item(key = "serial_number_field") {
@@ -3670,6 +3733,8 @@ fun FarmerFormScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+                }
+            }
             }
             }
 

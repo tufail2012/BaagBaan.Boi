@@ -4,14 +4,24 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
+import com.example.ui.animation.IosMotion
+import com.example.ui.theme.DisplayPreferences
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -283,10 +293,26 @@ fun FarmerRecordsScreen(
                     } else Modifier
                 )
         ) {
+            val isRootstocks = effectiveCategory.equals("Rootstocks", ignoreCase = true)
+            val subTabTransitionKey = when {
+                isPruning -> "pruning:$selectedPruningSubTab"
+                isRootstocks -> "rootstock:$selectedRootstockSubTab:${selectedGenevaOption.orEmpty()}"
+                else -> effectiveCategory
+            }
+            fun subTabRank(key: String): Int = when {
+                key.startsWith("pruning:") -> if (key.contains("Winter", ignoreCase = true)) 1 else 0
+                key.startsWith("rootstock:MM111", ignoreCase = true) -> 1
+                key.startsWith("rootstock:Geneva", ignoreCase = true) -> 2
+                else -> 0
+            }
+            val isSubTabReducedMotion = IosMotion.isReducedMotion(context) ||
+                !DisplayPreferences.animationsEnabled ||
+                !DisplayPreferences.pageAnimationsEnabled
+
             android.util.Log.d("RECORDS_DEBUG", "Creating Records LazyColumn")
-            // Scrollable content (Entire screen in unified scroll flow)
-            LazyColumn(
-                state = listState,
+            // Scrollable content (Entire screen in unified scroll flow).
+            // Backdrop capture and scrollGlassSource stay on the outer Box so the pinned pill bars never jitter during sub-tab transitions.
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(
@@ -300,13 +326,50 @@ fun FarmerRecordsScreen(
                             isBackdropReady = true
                         }
                     }
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(
-                    top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp,
-                    bottom = 110.dp
-                )
             ) {
+                AnimatedContent(
+                    targetState = subTabTransitionKey,
+                    transitionSpec = {
+                        if (isSubTabReducedMotion) {
+                            fadeIn(tween(120)) togetherWith fadeOut(tween(120))
+                        } else {
+                            val forward = subTabRank(targetState) >= subTabRank(initialState)
+                            val slideSpring = spring<IntOffset>(
+                                dampingRatio = IosMotion.MorphSpring.dampingRatio,
+                                stiffness = IosMotion.MorphSpring.stiffness
+                            )
+                            val fadeSpring = IosMotion.MorphSpring
+                            (slideInHorizontally(animationSpec = slideSpring) { width ->
+                                if (forward) width / 8 else -width / 8
+                            } + fadeIn(animationSpec = fadeSpring) + scaleIn(
+                                initialScale = 0.97f,
+                                animationSpec = fadeSpring
+                            )) togetherWith (slideOutHorizontally(animationSpec = slideSpring) { width ->
+                                if (forward) -width / 8 else width / 8
+                            } + fadeOut(animationSpec = fadeSpring))
+                        }
+                    },
+                    label = "recordsSubTabContent"
+                ) { targetKey ->
+                    val exitingListState = remember(targetKey) {
+                        androidx.compose.foundation.lazy.LazyListState(
+                            firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                            firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset
+                        )
+                    }
+                    val effectiveListState = if (targetKey == subTabTransitionKey) listState else exitingListState
+
+                    LazyColumn(
+                        state = effectiveListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(
+                            top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp,
+                            bottom = 110.dp
+                        )
+                    ) {
                     // Unified Controls Header: Sub-Tabs, Switcher, Header Pill, Search Bar, and 4 Summary Metric Cards
                     // Sits directly on the single continuous background canvas and scrolls together with records
                     item(key = "records_header_controls") {
@@ -457,6 +520,8 @@ fun FarmerRecordsScreen(
                             }
                         }
                     }
+                }
+            }
                 }
             }
 
