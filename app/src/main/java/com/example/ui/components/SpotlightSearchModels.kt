@@ -220,47 +220,163 @@ internal fun isTimestampToday(timestamp: Long): Boolean {
     return timestamp >= startOfToday
 }
 
+private const val EXACT_MATCH_THRESHOLD = 900
+
 private fun normalizePhoneDigits(raw: String): String {
     val digits = raw.filter { it.isDigit() }
     return if (digits.length > 10 && digits.startsWith("91")) digits.removePrefix("91") else digits
 }
 
-internal fun matchesSpotlightQuery(item: GlobalSearchResult, rawQuery: String): Boolean {
-    val q = rawQuery.trim()
-    if (q.isEmpty()) return true
-    val lower = q.lowercase(Locale.ROOT)
-    val qNoHash = lower.removePrefix("#").replace(" ", "")
-    val qPhone = normalizePhoneDigits(q)
+internal fun normalizeSearchText(raw: String): String =
+    raw.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 
-    if (item.farmerName.contains(q, ignoreCase = true)) return true
-    if (item.farmerAddress.contains(q, ignoreCase = true)) return true
-    if (item.serviceType.contains(q, ignoreCase = true)) return true
+internal fun normalizeSerialKey(raw: String): String =
+    raw.trim().lowercase(Locale.ROOT).removePrefix("#").replace(Regex("[\\s\\-]+"), "")
 
-    val serialClean = item.serialNumber.lowercase(Locale.ROOT).removePrefix("#").replace(" ", "")
-    if (qNoHash.isNotEmpty() && serialClean.contains(qNoHash)) return true
+internal fun extractSerialTrailingDigits(raw: String): String {
+    val trimmed = raw.trim()
+    var idx = trimmed.length - 1
+    while (idx >= 0 && trimmed[idx].isDigit()) {
+        idx--
+    }
+    return trimmed.substring(idx + 1)
+}
 
-    val phoneClean = item.contactNumber.filter { it.isDigit() }
-    val phoneNoCountry = normalizePhoneDigits(item.contactNumber)
-    if (qPhone.length >= 2 && (phoneClean.contains(qPhone) || phoneNoCountry.contains(qPhone))) return true
-    if (item.contactNumber.contains(q, ignoreCase = true)) return true
-
-    return when (item) {
-        is GlobalSearchResult.Crop -> {
-            val rec = item.record
-            rec.plantVariety.contains(q, ignoreCase = true) ||
-                rec.rootstock.contains(q, ignoreCase = true) ||
-                rec.notes.contains(q, ignoreCase = true) ||
-                (rec.varietyLinesJson.isNotBlank() && rec.varietyLinesJson.lowercase(Locale.ROOT).contains(lower))
-        }
-        is GlobalSearchResult.Garden -> {
-            val entry = item.entry
-            entry.plantVariety.contains(q, ignoreCase = true) ||
-                entry.rootStock.contains(q, ignoreCase = true) ||
-                entry.notes.contains(q, ignoreCase = true) ||
-                (entry.varietyLinesJson.isNotBlank() && entry.varietyLinesJson.lowercase(Locale.ROOT).contains(lower))
-        }
+internal fun parsedVarietySearchText(item: GlobalSearchResult): String = when (item) {
+    is GlobalSearchResult.Crop -> {
+        val rec = item.record
+        val lines = if (rec.varietyLinesJson.isNotBlank()) parseVarietyLines(rec.varietyLinesJson) else emptyList()
+        buildList {
+            if (rec.plantVariety.isNotBlank()) add(rec.plantVariety)
+            if (rec.rootstock.isNotBlank()) add(rec.rootstock)
+            for (line in lines) {
+                if (line.variety.isNotBlank()) add(line.variety)
+                if (line.rootstock.isNotBlank()) add(line.rootstock)
+            }
+        }.distinct().joinToString(" ")
+    }
+    is GlobalSearchResult.Garden -> {
+        val entry = item.entry
+        val lines = if (entry.varietyLinesJson.isNotBlank()) parseVarietyLines(entry.varietyLinesJson) else emptyList()
+        buildList {
+            if (entry.plantVariety.isNotBlank()) add(entry.plantVariety)
+            if (entry.rootStock.isNotBlank()) add(entry.rootStock)
+            for (line in lines) {
+                if (line.variety.isNotBlank()) add(line.variety)
+                if (line.rootstock.isNotBlank()) add(line.rootstock)
+            }
+        }.distinct().joinToString(" ")
     }
 }
+
+internal fun computeSpotlightMatchScore(item: GlobalSearchResult, rawQuery: String): Int {
+    if (rawQuery.isBlank()) return 1
+
+    val q = normalizeSearchText(rawQuery)
+    if (q.isEmpty()) return 1
+    val qTokens = q.split(" ").filter { it.isNotBlank() }
+    val qSerial = normalizeSerialKey(rawQuery)
+    val qIsPureDigits = qSerial.isNotEmpty() && qSerial.all { it.isDigit() }
+    val qPhone = normalizePhoneDigits(rawQuery)
+    val rawTrimmed = rawQuery.trim()
+    val qIsPhoneLike = qPhone.length >= 4 && rawTrimmed.all { it.isDigit() || it in setOf('+', '-', ' ', '(', ')') }
+
+    val nameNorm = normalizeSearchText(item.farmerName)
+    val addrNorm = normalizeSearchText(item.farmerAddress)
+    val serialNorm = normalizeSerialKey(item.serialNumber)
+    val serialDigits = extractSerialTrailingDigits(item.serialNumber)
+    val phoneDigits = item.contactNumber.filter { it.isDigit() }
+    val phoneNoCountry = normalizePhoneDigits(item.contactNumber)
+    val varietyNorm = normalizeSearchText(parsedVarietySearchText(item))
+    val serviceNorm = normalizeSearchText(item.serviceType)
+    val notesNorm = normalizeSearchText(
+        when (item) {
+            is GlobalSearchResult.Crop -> item.record.notes
+            is GlobalSearchResult.Garden -> item.entry.notes
+        }
+    )
+
+    return when {
+        // Tier 1 — Exact Serial Match
+        serialNorm.isNotEmpty() && (serialNorm == qSerial || (qIsPureDigits && serialDigits == qSerial)) -> 1000
+        // Tier 2 — Exact Full Name Match
+        nameNorm.isNotEmpty() && nameNorm == q -> 950
+        // Tier 3 — Exact Full Address Match
+        addrNorm.isNotEmpty() && addrNorm == q -> 920
+        // Tier 4 — Exact Phone Match
+        qPhone.length >= 10 && (phoneNoCountry == qPhone || phoneDigits == qPhone) -> 900
+        // Tier 5 — Serial Starts With
+        serialNorm.isNotEmpty() && qSerial.isNotEmpty() && serialNorm.startsWith(qSerial) -> 850
+        // Tier 6 — Full Name Starts With
+        nameNorm.startsWith(q) -> 800
+        // Tier 7 — Address Starts With
+        addrNorm.startsWith(q) -> 750
+        // Tier 8 — Full Name Contains Full Phrase
+        nameNorm.contains(q) -> 700
+        // Tier 9 — Address Contains Full Phrase
+        addrNorm.contains(q) -> 650
+        // Tier 10 — All Typed Words Match Inside Name
+        qTokens.size > 1 && qTokens.all { nameNorm.contains(it) } -> 600
+        // Tier 11 — All Typed Words Match Inside Address
+        qTokens.size > 1 && qTokens.all { addrNorm.contains(it) } -> 550
+        // Tier 12 — Phone Substring Match (phone-like queries only so short serials never collide with phone numbers)
+        qIsPhoneLike && (phoneNoCountry.contains(qPhone) || phoneDigits.contains(qPhone)) -> 500
+        // Tier 13 — Serial Contains
+        serialNorm.isNotEmpty() && qSerial.length >= 2 && serialNorm.contains(qSerial) -> 480
+        // Tier 14 — Parsed Variety / Rootstock Match
+        varietyNorm.contains(q) || (qTokens.size > 1 && qTokens.all { varietyNorm.contains(it) }) -> 450
+        // Tier 15 — Combined Cross-Field Multi-Word AND Match
+        qTokens.size > 1 && run {
+            val combinedText = "$nameNorm $addrNorm $serialNorm $varietyNorm $serviceNorm"
+            qTokens.all { combinedText.contains(it) }
+        } -> 400
+        // Tier 16 — Service Type or Notes Match
+        serviceNorm.contains(q) || notesNorm.contains(q) -> 300
+        else -> 0
+    }
+}
+
+internal fun filterAndRankSpotlightResults(
+    items: List<GlobalSearchResult>,
+    rawQuery: String,
+    order: SpotlightSortOrder
+): List<GlobalSearchResult> {
+    if (rawQuery.isBlank()) return sortSpotlightResults(items, order)
+
+    val scored = buildList {
+        for (item in items) {
+            val score = computeSpotlightMatchScore(item, rawQuery)
+            if (score > 0) add(item to score)
+        }
+    }
+    if (scored.isEmpty()) return emptyList()
+
+    val hasExactMatch = scored.any { it.second >= EXACT_MATCH_THRESHOLD }
+    val kept = if (hasExactMatch) {
+        scored.filter { it.second >= EXACT_MATCH_THRESHOLD }
+    } else {
+        scored
+    }
+
+    val comparator = when (order) {
+        SpotlightSortOrder.NEWEST ->
+            compareByDescending<Pair<GlobalSearchResult, Int>> { it.second }
+                .thenByDescending { it.first.timestamp }
+        SpotlightSortOrder.HIGHEST_TOTAL ->
+            compareByDescending<Pair<GlobalSearchResult, Int>> { it.second }
+                .thenByDescending { it.first.totalAmount }
+        SpotlightSortOrder.HIGHEST_DUE ->
+            compareByDescending<Pair<GlobalSearchResult, Int>> { it.second }
+                .thenByDescending { spotlightResultRemaining(it.first) }
+        SpotlightSortOrder.NAME_AZ ->
+            compareByDescending<Pair<GlobalSearchResult, Int>> { it.second }
+                .thenBy { it.first.farmerName.lowercase(Locale.ROOT) }
+    }
+    return kept.sortedWith(comparator).map { it.first }
+}
+
+internal fun matchesSpotlightQuery(item: GlobalSearchResult, rawQuery: String): Boolean =
+    computeSpotlightMatchScore(item, rawQuery) > 0
 
 internal fun sortSpotlightResults(
     items: List<GlobalSearchResult>,
@@ -334,25 +450,66 @@ internal fun highlightSearchMatch(
     val trimmed = query.trim().removePrefix("#")
     if (trimmed.isEmpty() || text.isEmpty()) return AnnotatedString(text)
     val lowerText = text.lowercase(Locale.ROOT)
-    val lowerQuery = trimmed.lowercase(Locale.ROOT)
-    val startIdx = lowerText.indexOf(lowerQuery)
-    if (startIdx < 0) return AnnotatedString(text)
+    val lowerQuery = normalizeSearchText(trimmed)
+    if (lowerQuery.isEmpty()) return AnnotatedString(text)
+
+    val rawRanges = mutableListOf<IntRange>()
+
+    // First try exact normalized phrase match
+    var idx = lowerText.indexOf(lowerQuery)
+    while (idx >= 0) {
+        val endExclusive = (idx + lowerQuery.length).coerceAtMost(text.length)
+        if (endExclusive > idx) {
+            rawRanges.add(idx until endExclusive)
+        }
+        idx = lowerText.indexOf(lowerQuery, startIndex = endExclusive)
+    }
+
+    // Fallback: highlight each matching whitespace token (length >= 2, leading '#' stripped)
+    if (rawRanges.isEmpty()) {
+        val tokens = query.trim()
+            .split(Regex("\\s+"))
+            .map { it.removePrefix("#").lowercase(Locale.ROOT) }
+            .filter { it.length >= 2 }
+            .distinct()
+        for (token in tokens) {
+            var tokenIdx = lowerText.indexOf(token)
+            while (tokenIdx >= 0) {
+                val endExclusive = (tokenIdx + token.length).coerceAtMost(text.length)
+                if (endExclusive > tokenIdx) {
+                    rawRanges.add(tokenIdx until endExclusive)
+                }
+                tokenIdx = lowerText.indexOf(token, startIndex = endExclusive)
+            }
+        }
+    }
+
+    if (rawRanges.isEmpty()) return AnnotatedString(text)
+
+    // Merge overlapping or adjacent highlight spans
+    val sortedRanges = rawRanges.sortedWith(compareBy({ it.first }, { it.last }))
+    val mergedRanges = mutableListOf<IntRange>()
+    for (range in sortedRanges) {
+        val last = mergedRanges.lastOrNull()
+        if (last != null && range.first <= last.last + 1) {
+            mergedRanges[mergedRanges.lastIndex] = last.first..maxOf(last.last, range.last)
+        } else {
+            mergedRanges.add(range)
+        }
+    }
 
     return buildAnnotatedString {
         append(text)
-        var idx = startIdx
-        while (idx >= 0) {
-            val end = (idx + lowerQuery.length).coerceAtMost(text.length)
+        for (range in mergedRanges) {
             addStyle(
                 style = SpanStyle(
                     background = highlightBg,
                     color = highlightFg,
                     fontWeight = FontWeight.Bold
                 ),
-                start = idx,
-                end = end
+                start = range.first,
+                end = range.last + 1
             )
-            idx = lowerText.indexOf(lowerQuery, startIndex = end)
         }
     }
 }

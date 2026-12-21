@@ -46,6 +46,7 @@ class MainActivity : FragmentActivity() {
 
         com.example.util.CrashReporter.install(applicationContext)
         com.example.util.SafeFirebase.init(this)
+        com.example.util.CrashReporter.reinstallAfterSdkInit(applicationContext)
 
         appLockManager = AppLockManager.getInstance(applicationContext)
         com.example.ui.theme.LiquidGlassPreference.init(applicationContext)

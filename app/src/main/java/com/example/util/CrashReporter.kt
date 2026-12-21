@@ -36,7 +36,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,11 +49,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import java.io.FileOutputStream
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 object CrashReporter {
     const val CRASH_LOG_FILE_NAME = "crash_log.txt"
@@ -86,8 +87,10 @@ object CrashReporter {
 
     /**
      * Installs the uncaught exception handler as early as possible.
-     * Idempotent: safe to call again after third-party SDK initialization.
+     * Thread-safe and idempotent: avoids double-wrapping if already top of chain,
+     * and re-wraps if a third-party SDK replaced Thread.getDefaultUncaughtExceptionHandler().
      */
+    @Synchronized
     fun install(context: Context) {
         val appCtx = context.applicationContext ?: context
         val currentHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -99,26 +102,46 @@ object CrashReporter {
     }
 
     /**
-     * Synchronously writes crash report to:
-     * 1. context.getExternalFilesDir(null)/"crash_log.txt"
-     * 2. context.filesDir/"crash_log.txt"
+     * Re-installs CrashReporterHandler if a third-party SDK (such as Firebase) overwrote
+     * Thread.getDefaultUncaughtExceptionHandler() during initialization.
+     */
+    fun reinstallAfterSdkInit(context: Context) {
+        install(context)
+    }
+
+    private fun writeTextDurably(file: File, content: String) {
+        file.parentFile?.let { parent ->
+            if (!parent.exists()) parent.mkdirs()
+        }
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        FileOutputStream(file, false).use { fos ->
+            fos.write(bytes)
+            fos.flush()
+            fos.fd.sync()
+        }
+    }
+
+    /**
+     * Synchronously writes and fsyncs crash report to:
+     * 1. context.filesDir/"crash_log.txt"
+     * 2. context.getExternalFilesDir(null)/"crash_log.txt"
      */
     fun writeCrashLog(context: Context, content: String) {
-        // 1. Internal storage
+        // 1. Internal storage (fsynced so OS process kill cannot lose buffered writes)
         try {
             val internalFile = File(context.filesDir, CRASH_LOG_FILE_NAME)
-            internalFile.writeText(content)
+            writeTextDurably(internalFile, content)
             Log.d("CRASH_DIAGNOSTIC", "Wrote crash log to internal: ${internalFile.absolutePath}")
         } catch (t: Throwable) {
             Log.e("CRASH_DIAGNOSTIC", "Error writing internal crash_log.txt", t)
         }
 
-        // 2. External app files storage
+        // 2. External app files storage (fsynced as well)
         try {
             val externalDir = context.getExternalFilesDir(null)
             if (externalDir != null) {
                 val externalFile = File(externalDir, CRASH_LOG_FILE_NAME)
-                externalFile.writeText(content)
+                writeTextDurably(externalFile, content)
                 Log.d("CRASH_DIAGNOSTIC", "Wrote crash log to external: ${externalFile.absolutePath}")
             }
         } catch (t: Throwable) {
@@ -231,7 +254,9 @@ object CrashReporter {
                 appendLine("BAAGBAAN EXPLICIT CAUGHT CRASH")
                 appendLine("========================================")
                 appendLine("Context Tag: $contextTag")
+                appendLine("Current Screen: ${currentScreenName ?: "Unknown"}")
                 appendLine("Timestamp: $timeStr")
+                @Suppress("DEPRECATION")
                 appendLine("Thread: ${Thread.currentThread().name} (id: ${Thread.currentThread().id})")
                 appendLine("Exception: ${throwable.javaClass.name}")
                 appendLine("Message: ${throwable.message ?: "(null message)"}")
@@ -306,6 +331,12 @@ object CrashReporter {
                                 null
                             }
 
+                            val logcatTail: String? = if (lastExit.reason == ApplicationExitInfo.REASON_CRASH && !hasCrashLog(context)) {
+                                captureFatalLogcatTail()
+                            } else {
+                                null
+                            }
+
                             val exitReport = buildString {
                                 appendLine("========================================")
                                 appendLine("BAAGBAAN PROCESS EXIT DIAGNOSTIC")
@@ -325,6 +356,11 @@ object CrashReporter {
                                     appendLine("Native Trace / Tombstone:")
                                     appendLine(traceFilePath)
                                 }
+                                if (!logcatTail.isNullOrBlank()) {
+                                    appendLine()
+                                    appendLine("Captured Logcat Tail:")
+                                    appendLine(logcatTail)
+                                }
                                 appendLine()
                                 appendLine("Android Version: ${Build.VERSION.RELEASE}")
                                 appendLine("SDK Version: ${Build.VERSION.SDK_INT}")
@@ -339,6 +375,56 @@ object CrashReporter {
                     Log.e("LIFECYCLE_DEBUG", "Failed to inspect historical exit reasons", t)
                 }
             }, "HistoricalExitChecker").start()
+        }
+    }
+
+    /**
+     * Reads up to the last 100 lines of app-local logcat with an 800ms timeout and extracts
+     * any FATAL EXCEPTION / AndroidRuntime lines as a fallback when no crash_log.txt exists.
+     */
+    private fun captureFatalLogcatTail(): String? {
+        var process: Process? = null
+        return try {
+            val pid = android.os.Process.myPid()
+            process = ProcessBuilder("logcat", "-d", "-t", "100", "--pid=$pid")
+                .redirectErrorStream(true)
+                .start()
+
+            val outputLines = ArrayList<String>()
+            val readerThread = Thread({
+                try {
+                    process.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                        lines.forEach { line ->
+                            if (line.contains("FATAL EXCEPTION", ignoreCase = false) ||
+                                line.contains("AndroidRuntime", ignoreCase = false)
+                            ) {
+                                synchronized(outputLines) {
+                                    outputLines.add(line)
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {
+                }
+            }, "CrashLogcatReader").apply {
+                isDaemon = true
+                start()
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                process.waitFor(800L, TimeUnit.MILLISECONDS)
+            }
+            readerThread.join(800L)
+
+            val captured = synchronized(outputLines) { outputLines.joinToString("\n") }
+            captured.takeIf { it.isNotBlank() }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            try {
+                process?.destroy()
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -376,6 +462,7 @@ object CrashReporter {
             appendLine("========================================")
             appendLine("Timestamp: $timeStr")
             appendLine("Current Screen: ${currentScreenName ?: "Unknown"}")
+            @Suppress("DEPRECATION")
             appendLine("Current Thread: ${thread.name} (id: ${thread.id})")
             appendLine("Exception Class: $exceptionClass")
             appendLine("Exception Message: $message")

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,8 +40,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -181,17 +183,23 @@ fun GlobalSearchResultsScreen(
         computeSpotlightDiscovery(allItems)
     }
 
-    // Items matching query + status + smart shortcut flags (used for live category counts)
-    val queryAndStatusMatched = remember(allItems, searchQuery, selectedStatus, todayOnly, highValueOnly) {
-        allItems.filter { item ->
-            matchesSpotlightQuery(item, searchQuery) &&
-                matchesSpotlightStatus(item, selectedStatus) &&
+    val isActiveTextSearch = searchQuery.isNotBlank()
+    val hasExtraFilter = selectedCategory != SpotlightCategoryFilter.ALL ||
+        selectedStatus != SpotlightStatusFilter.ALL ||
+        todayOnly ||
+        highValueOnly
+
+    // Items matching status + smart shortcut flags, then exact-first ranked by searchQuery
+    val queryAndStatusMatched = remember(allItems, searchQuery, selectedStatus, todayOnly, highValueOnly, sortOrder) {
+        val statusFiltered = allItems.filter { item ->
+            matchesSpotlightStatus(item, selectedStatus) &&
                 (!todayOnly || isTimestampToday(item.timestamp)) &&
                 (!highValueOnly || item.totalAmount >= 50_000.0)
         }
+        filterAndRankSpotlightResults(statusFiltered, searchQuery, sortOrder)
     }
 
-    // Live match count per category pill
+    // Live match count per category pill (reflects exact-match exclusivity)
     val categoryCounts = remember(queryAndStatusMatched) {
         val counts = HashMap<SpotlightCategoryFilter, Int>()
         counts[SpotlightCategoryFilter.ALL] = queryAndStatusMatched.size
@@ -202,21 +210,25 @@ fun GlobalSearchResultsScreen(
         counts
     }
 
-    // Final filtered & sorted list
-    val finalResults = remember(queryAndStatusMatched, selectedCategory, sortOrder) {
-        val catFiltered = if (selectedCategory == SpotlightCategoryFilter.ALL) {
+    // Final filtered & relevance-ranked list (preserves exact-first ordering)
+    val finalResults = remember(queryAndStatusMatched, selectedCategory) {
+        if (selectedCategory == SpotlightCategoryFilter.ALL) {
             queryAndStatusMatched
         } else {
             queryAndStatusMatched.filter { matchesSpotlightCategory(it, selectedCategory) }
         }
-        sortSpotlightResults(catFiltered, sortOrder)
     }
 
-    val isDefaultDiscoveryState = searchQuery.isBlank() &&
-        selectedCategory == SpotlightCategoryFilter.ALL &&
-        selectedStatus == SpotlightStatusFilter.ALL &&
-        !todayOnly &&
-        !highValueOnly
+    // Cross-category / cross-status match count when extra filters narrow an active text search
+    val unfilteredQueryMatchCount = remember(allItems, searchQuery, sortOrder, isActiveTextSearch, hasExtraFilter) {
+        if (isActiveTextSearch && hasExtraFilter) {
+            filterAndRankSpotlightResults(allItems, searchQuery, sortOrder).size
+        } else {
+            0
+        }
+    }
+
+    val isDefaultDiscoveryState = !isActiveTextSearch && !hasExtraFilter
 
     val summary = remember(finalResults) {
         computeSpotlightSummary(finalResults)
@@ -235,6 +247,9 @@ fun GlobalSearchResultsScreen(
     val cardsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val listState = rememberLazyListState()
+    LaunchedEffect(searchQuery, selectedCategory, selectedStatus, todayOnly, highValueOnly) {
+        listState.scrollToItem(0)
+    }
     val scrollOffset by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex * 220f + listState.firstVisibleItemScrollOffset
@@ -243,6 +258,13 @@ fun GlobalSearchResultsScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val headerShape = RoundedCornerShape(percent = 50)
 
+    val resetExtraFiltersKeepQuery: () -> Unit = {
+        selectedCategory = SpotlightCategoryFilter.ALL
+        selectedStatus = SpotlightStatusFilter.ALL
+        todayOnly = false
+        highValueOnly = false
+    }
+
     val resetAllFilters: () -> Unit = {
         viewModel.setSearchQuery("")
         selectedCategory = SpotlightCategoryFilter.ALL
@@ -250,6 +272,15 @@ fun GlobalSearchResultsScreen(
         sortOrder = SpotlightSortOrder.NEWEST
         todayOnly = false
         highValueOnly = false
+    }
+
+    val activeFilterLabels = remember(selectedCategory, selectedStatus, todayOnly, highValueOnly) {
+        buildList {
+            if (selectedCategory != SpotlightCategoryFilter.ALL) add(selectedCategory.shortLabel)
+            if (selectedStatus != SpotlightStatusFilter.ALL) add(selectedStatus.label)
+            if (todayOnly) add("Today")
+            if (highValueOnly) add("₹50k+")
+        }
     }
 
     Box(
@@ -287,200 +318,136 @@ fun GlobalSearchResultsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. Category Filter Strip with live counts
-                item(key = "category_filter_strip") {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp)
-                    ) {
-                        items(SpotlightCategoryFilter.entries, key = { it.name }) { cat ->
-                            val isSelected = selectedCategory == cat
-                            val count = categoryCounts[cat] ?: 0
-                            val pillColor = if (cat == SpotlightCategoryFilter.ALL) accentColor else spotlightCategoryColor(cat)
-                            FilterPillChip(
-                                label = "${cat.shortLabel} ($count)",
-                                selected = isSelected,
-                                accentColor = pillColor,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onClick = {
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    selectedCategory = cat
-                                },
-                                testTag = "spotlight_cat_${cat.name.lowercase()}"
-                            )
+                val emitCategoryFilterStrip: LazyListScope.() -> Unit = {
+                    item(key = "category_filter_strip") {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(horizontal = 2.dp)
+                        ) {
+                            items(SpotlightCategoryFilter.entries, key = { it.name }) { cat ->
+                                val isSelected = selectedCategory == cat
+                                val count = categoryCounts[cat] ?: 0
+                                val pillColor = if (cat == SpotlightCategoryFilter.ALL) accentColor else spotlightCategoryColor(cat)
+                                FilterPillChip(
+                                    label = "${cat.shortLabel} ($count)",
+                                    selected = isSelected,
+                                    accentColor = pillColor,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onClick = {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        selectedCategory = cat
+                                    },
+                                    testTag = "spotlight_cat_${cat.name.lowercase()}"
+                                )
+                            }
                         }
                     }
                 }
 
-                // 2. Quick Status Chips + Sort Cycle Pill
-                item(key = "status_and_sort_strip") {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        contentPadding = PaddingValues(horizontal = 2.dp)
-                    ) {
-                        // Sort Pill first for fast access
-                        item(key = "sort_cycle_pill") {
-                            Surface(
-                                shape = RoundedCornerShape(percent = 50),
-                                color = accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
-                                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.40f)),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .clickable {
-                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                        sortOrder = sortOrder.next()
-                                    }
-                                    .testTag("spotlight_sort_pill")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                val emitStatusAndSortStrip: LazyListScope.() -> Unit = {
+                    item(key = "status_and_sort_strip") {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            contentPadding = PaddingValues(horizontal = 2.dp)
+                        ) {
+                            item(key = "sort_cycle_pill") {
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
+                                    border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.40f)),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable {
+                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                            sortOrder = sortOrder.next()
+                                        }
+                                        .testTag("spotlight_sort_pill")
                                 ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Rounded.SwapVert,
-                                        contentDescription = "Sort order",
-                                        tint = accentColor,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = sortOrder.label,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accentColor,
-                                        maxLines = 1
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.SwapVert,
+                                            contentDescription = "Sort order",
+                                            tint = accentColor,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = sortOrder.label,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = accentColor,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
+                            items(SpotlightStatusFilter.entries, key = { it.name }) { status ->
+                                val isSelected = selectedStatus == status
+                                val chipAccent = when (status) {
+                                    SpotlightStatusFilter.PENDING -> Color(0xFFDC2626)
+                                    SpotlightStatusFilter.ADVANCE -> Color(0xFFD97706)
+                                    SpotlightStatusFilter.PAID,
+                                    SpotlightStatusFilter.TRELLIS_DONE -> Color(0xFF059669)
+                                    SpotlightStatusFilter.ALL -> accentColor
+                                }
+                                FilterPillChip(
+                                    label = status.label,
+                                    selected = isSelected,
+                                    accentColor = chipAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onClick = {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        selectedStatus = status
+                                    },
+                                    testTag = "spotlight_status_${status.name.lowercase()}"
+                                )
+                            }
+
+                            if (todayOnly) {
+                                item(key = "active_today_chip") {
+                                    FilterPillChip(
+                                        label = "Today ✕",
+                                        selected = true,
+                                        accentColor = Color(0xFF2563EB),
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onClick = {
+                                            haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                            todayOnly = false
+                                        },
+                                        testTag = "spotlight_clear_today_chip"
                                     )
                                 }
                             }
-                        }
 
-                        items(SpotlightStatusFilter.entries, key = { it.name }) { status ->
-                            val isSelected = selectedStatus == status
-                            val chipAccent = when (status) {
-                                SpotlightStatusFilter.PENDING -> Color(0xFFDC2626)
-                                SpotlightStatusFilter.ADVANCE -> Color(0xFFD97706)
-                                SpotlightStatusFilter.PAID,
-                                SpotlightStatusFilter.TRELLIS_DONE -> Color(0xFF059669)
-                                SpotlightStatusFilter.ALL -> accentColor
-                            }
-                            FilterPillChip(
-                                label = status.label,
-                                selected = isSelected,
-                                accentColor = chipAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onClick = {
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    selectedStatus = status
-                                },
-                                testTag = "spotlight_status_${status.name.lowercase()}"
-                            )
-                        }
-
-                        if (todayOnly) {
-                            item(key = "active_today_chip") {
-                                FilterPillChip(
-                                    label = "Today ✕",
-                                    selected = true,
-                                    accentColor = Color(0xFF2563EB),
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    onClick = {
-                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
-                                        todayOnly = false
-                                    },
-                                    testTag = "spotlight_clear_today_chip"
-                                )
-                            }
-                        }
-
-                        if (highValueOnly) {
-                            item(key = "active_high_value_chip") {
-                                FilterPillChip(
-                                    label = "₹50k+ ✕",
-                                    selected = true,
-                                    accentColor = Color(0xFFD97706),
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    onClick = {
-                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
-                                        highValueOnly = false
-                                    },
-                                    testTag = "spotlight_clear_high_value_chip"
-                                )
+                            if (highValueOnly) {
+                                item(key = "active_high_value_chip") {
+                                    FilterPillChip(
+                                        label = "₹50k+ ✕",
+                                        selected = true,
+                                        accentColor = Color(0xFFD97706),
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onClick = {
+                                            haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                            highValueOnly = false
+                                        },
+                                        testTag = "spotlight_clear_high_value_chip"
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // 3. Discovery State vs Live Aggregated Summary + Result Cards
-                if (isDefaultDiscoveryState) {
-                    item(key = "discovery_section") {
-                        SpotlightDiscoverySection(
-                            recentQueries = recentQueries,
-                            discoveryData = discoveryData,
-                            accentColor = accentColor,
-                            backdrop = cardsBackdrop,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onSelectQuery = { q ->
-                                viewModel.setSearchQuery(q)
-                                recentQueries = SearchHistoryStore.add(context, q)
-                            },
-                            onClearHistory = {
-                                recentQueries = SearchHistoryStore.clear(context)
-                            },
-                            onSelectShortcut = { shortcut ->
-                                when (shortcut) {
-                                    SpotlightShortcut.PENDING_DUES -> {
-                                        selectedStatus = SpotlightStatusFilter.PENDING
-                                    }
-                                    SpotlightShortcut.TRELLIS_COMPLETED -> {
-                                        selectedCategory = SpotlightCategoryFilter.GARDEN
-                                        selectedStatus = SpotlightStatusFilter.TRELLIS_DONE
-                                    }
-                                    SpotlightShortcut.TODAY_BOOKINGS -> {
-                                        todayOnly = true
-                                    }
-                                    SpotlightShortcut.HIGH_VALUE -> {
-                                        highValueOnly = true
-                                    }
-                                }
-                            }
-                        )
-                    }
-                } else if (finalResults.isEmpty()) {
-                    item(key = "empty_no_match") {
-                        val parts = buildList {
-                            if (searchQuery.isNotBlank()) add("\"$searchQuery\"")
-                            if (selectedCategory != SpotlightCategoryFilter.ALL) add(selectedCategory.label)
-                            if (selectedStatus != SpotlightStatusFilter.ALL) add(selectedStatus.label)
-                            if (todayOnly) add("Today")
-                            if (highValueOnly) add("₹50k+")
-                        }
-                        SpotlightEmptyState(
-                            activeSummary = if (parts.isEmpty()) {
-                                "Try a different keyword or adjust filters."
-                            } else {
-                                "No matches for ${parts.joinToString(" · ")}."
-                            },
-                            accentColor = accentColor,
-                            onReset = resetAllFilters
-                        )
-                    }
-                } else {
-                    item(key = "summary_bar") {
-                        SpotlightSummaryBar(
-                            summary = summary,
-                            accentColor = accentColor,
-                            backdrop = cardsBackdrop,
-                            isDark = isDark,
-                            isAmoled = isAmoled
-                        )
-                    }
-
+                val emitResultCards: LazyListScope.() -> Unit = {
                     items(
                         items = finalResults,
                         key = { "${it::class.simpleName}_${it.id}_${it.serialNumber}" }
@@ -521,6 +488,155 @@ fun GlobalSearchResultsScreen(
                             },
                             onDelete = { itemToDelete = item }
                         )
+                    }
+                }
+
+                val emitEmptyState: LazyListScope.() -> Unit = {
+                    item(key = "empty_no_match") {
+                        val parts = buildList {
+                            if (searchQuery.isNotBlank()) add("\"$searchQuery\"")
+                            if (selectedCategory != SpotlightCategoryFilter.ALL) add(selectedCategory.label)
+                            if (selectedStatus != SpotlightStatusFilter.ALL) add(selectedStatus.label)
+                            if (todayOnly) add("Today")
+                            if (highValueOnly) add("₹50k+")
+                        }
+                        SpotlightEmptyState(
+                            activeSummary = if (parts.isEmpty()) {
+                                "Try a different keyword or adjust filters."
+                            } else {
+                                "No matches for ${parts.joinToString(" · ")}."
+                            },
+                            accentColor = accentColor,
+                            onReset = resetAllFilters
+                        )
+                    }
+                    if (isActiveTextSearch && unfilteredQueryMatchCount > 0) {
+                        item(key = "show_all_categories_match_button") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Button(
+                                    onClick = {
+                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                        resetExtraFiltersKeepQuery()
+                                    },
+                                    shape = RoundedCornerShape(percent = 50),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accentColor,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier.testTag("spotlight_show_all_categories_button")
+                                ) {
+                                    Text(
+                                        text = "Show $unfilteredQueryMatchCount match${if (unfilteredQueryMatchCount == 1) "" else "es"} in All Categories",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (isActiveTextSearch) {
+                    // Active text search: show matching bookings IMMEDIATELY at the very top with zero clutter above them
+                    if (hasExtraFilter) {
+                        item(key = "active_filter_inline_row") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Start,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FilterPillChip(
+                                    label = "Active filter: ${activeFilterLabels.joinToString(", ")} · Clear",
+                                    selected = true,
+                                    accentColor = accentColor,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onClick = {
+                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                        resetExtraFiltersKeepQuery()
+                                    },
+                                    testTag = "spotlight_clear_active_filter_chip"
+                                )
+                            }
+                        }
+                    }
+
+                    if (finalResults.isEmpty()) {
+                        emitEmptyState()
+                    } else {
+                        emitResultCards()
+                        if (finalResults.size > 1) {
+                            item(key = "summary_bar") {
+                                SpotlightSummaryBar(
+                                    summary = summary,
+                                    accentColor = accentColor,
+                                    backdrop = cardsBackdrop,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled
+                                )
+                            }
+                            emitCategoryFilterStrip()
+                            emitStatusAndSortStrip()
+                        }
+                    }
+                } else {
+                    // Discovery / browsing mode (blank query): keep original layout intact
+                    emitCategoryFilterStrip()
+                    emitStatusAndSortStrip()
+
+                    if (isDefaultDiscoveryState) {
+                        item(key = "discovery_section") {
+                            SpotlightDiscoverySection(
+                                recentQueries = recentQueries,
+                                discoveryData = discoveryData,
+                                accentColor = accentColor,
+                                backdrop = cardsBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onSelectQuery = { q ->
+                                    viewModel.setSearchQuery(q)
+                                    recentQueries = SearchHistoryStore.add(context, q)
+                                },
+                                onClearHistory = {
+                                    recentQueries = SearchHistoryStore.clear(context)
+                                },
+                                onSelectShortcut = { shortcut ->
+                                    when (shortcut) {
+                                        SpotlightShortcut.PENDING_DUES -> {
+                                            selectedStatus = SpotlightStatusFilter.PENDING
+                                        }
+                                        SpotlightShortcut.TRELLIS_COMPLETED -> {
+                                            selectedCategory = SpotlightCategoryFilter.GARDEN
+                                            selectedStatus = SpotlightStatusFilter.TRELLIS_DONE
+                                        }
+                                        SpotlightShortcut.TODAY_BOOKINGS -> {
+                                            todayOnly = true
+                                        }
+                                        SpotlightShortcut.HIGH_VALUE -> {
+                                            highValueOnly = true
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    } else if (finalResults.isEmpty()) {
+                        emitEmptyState()
+                    } else {
+                        item(key = "summary_bar") {
+                            SpotlightSummaryBar(
+                                summary = summary,
+                                accentColor = accentColor,
+                                backdrop = cardsBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled
+                            )
+                        }
+                        emitResultCards()
                     }
                 }
 

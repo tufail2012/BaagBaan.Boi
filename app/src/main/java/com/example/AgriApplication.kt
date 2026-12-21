@@ -16,12 +16,14 @@ class AgriApplication : Application() {
         com.example.util.CrashReporter.install(this)
         super.onCreate()
         instance = this
-        com.example.util.CrashReporter.checkHistoricalExitReasons(this)
         Log.d("AgriApplication", "Starting SafeFirebase.init(this)...")
         SafeFirebase.init(this)
+        com.example.util.CrashReporter.reinstallAfterSdkInit(applicationContext)
         val firebaseApp = SafeFirebase.ensureFirebaseApp(this)
+        com.example.util.CrashReporter.reinstallAfterSdkInit(applicationContext)
         Log.d("AgriApplication", "SafeFirebase.init(this) completed. FirebaseApp instance: $firebaseApp")
 
+        com.example.util.CrashReporter.checkHistoricalExitReasons(this)
         com.example.notifications.NotificationHelper.createNotificationChannels(this)
     }
 }

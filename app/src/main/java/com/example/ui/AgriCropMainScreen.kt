@@ -443,6 +443,33 @@ fun AgriCropMainScreen(
         else -> "MAIN"
     }
 
+    val crashScreenLabel = when (currentRootScreen) {
+        "LOGIN" -> "Login"
+        "THEME" -> "Appearance & Theme"
+        "SCAN_QR" -> "QR Scanner"
+        "CONTACTS" -> "Contacts Directory"
+        "INVENTORY" -> "Inventory"
+        "PAYMENT_REMINDERS" -> "Payment Reminders"
+        "SEASONAL_REMINDERS" -> "Seasonal Reminders"
+        "TEMPLATES" -> "Message Templates"
+        "BUSINESS_INFO" -> "Business Info"
+        "ACCOUNT_SETTINGS" -> "Account Settings"
+        "SETTINGS" -> "Settings"
+        "DASHBOARD" -> "Dashboard"
+        "ATTENDANCE" -> "Attendance"
+        "SEARCH" -> "Global Search"
+        else -> when {
+            selectedService.equals("Bookings", ignoreCase = true) -> "Bookings"
+            selectedService.equals("Attendance", ignoreCase = true) -> "Attendance"
+            selectedService.equals("Garden Planning", ignoreCase = true) ->
+                "Garden Planning - ${if (gardenTabIndex == 0) "New Entry" else "Records"}"
+            else -> "$selectedService - ${if (viewMode == 0) "New Entry" else "Records"}"
+        }
+    }
+    androidx.compose.runtime.SideEffect {
+        com.example.util.CrashReporter.currentScreenName = crashScreenLabel
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = currentRootScreen,
