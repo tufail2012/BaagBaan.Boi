@@ -80,9 +80,10 @@ fun AddEditInventoryItemModal(
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
     MorphDialog(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = { if (!isSaving) onDismissRequest() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val requestClose = LocalMorphDialogRequestClose.current
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -118,7 +119,8 @@ fun AddEditInventoryItemModal(
                     }
 
                     IconButton(
-                        onClick = onDismissRequest,
+                        onClick = { if (!isSaving) requestClose { onDismissRequest() } },
+                        enabled = !isSaving,
                         modifier = Modifier.testTag("close_add_inventory_modal")
                     ) {
                         ThemedIcon(
@@ -205,21 +207,18 @@ fun AddEditInventoryItemModal(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .onGloballyPositioned { varietyAnchor = it.boundsInWindow() }
-                                .clickable { varietyExpanded = true }
                         ) {
                             OutlinedTextField(
                                 value = variety,
-                                onValueChange = {},
-                                readOnly = true,
+                                onValueChange = { variety = it },
                                 label = { Text("Variety / Rootstock Type *") },
                                 trailingIcon = {
-                                    IconButton(onClick = { varietyExpanded = true }) {
+                                    IconButton(onClick = { varietyExpanded = !varietyExpanded }) {
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = varietyExpanded)
                                     }
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { varietyExpanded = true }
                                     .testTag("inventory_variety_dropdown"),
                                 shape = RoundedCornerShape(12.dp)
                             )
@@ -374,7 +373,8 @@ fun AddEditInventoryItemModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
-                        onClick = onDismissRequest,
+                        onClick = { if (!isSaving) requestClose { onDismissRequest() } },
+                        enabled = !isSaving,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.testTag("cancel_save_inventory_button")
                     ) {
@@ -422,7 +422,7 @@ fun AddEditInventoryItemModal(
                                     withContext(Dispatchers.Main) {
                                         isSaving = false
                                         Toast.makeText(context, if (itemToEdit == null) "Item added to inventory" else "Inventory updated", Toast.LENGTH_SHORT).show()
-                                        onSaveSuccess()
+                                        requestClose { onSaveSuccess() }
                                     }
                                 } catch (e: Exception) {
                                     withContext(Dispatchers.Main) {

@@ -51,6 +51,7 @@ fun RecycleBinDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val requestClose = LocalMorphDialogRequestClose.current
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
@@ -100,7 +101,7 @@ fun RecycleBinDialog(
                         }
                     }
 
-                    TextButton(onClick = onDismissRequest) {
+                    TextButton(onClick = { requestClose { onDismissRequest() } }) {
                         Text("Close", fontWeight = FontWeight.Bold)
                     }
                 }

@@ -90,6 +90,7 @@ fun BusinessInfoDialog(
             decorFitsSystemWindows = false
         )
     ) {
+        val requestClose = LocalMorphDialogRequestClose.current
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -119,7 +120,7 @@ fun BusinessInfoDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             IconButton(
-                                onClick = onDismiss,
+                                onClick = { if (!isSaving) requestClose { onDismiss() } },
                                 enabled = !isSaving,
                                 modifier = Modifier
                                     .size(36.dp)

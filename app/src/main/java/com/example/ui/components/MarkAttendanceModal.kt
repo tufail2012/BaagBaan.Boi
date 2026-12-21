@@ -121,6 +121,7 @@ fun MarkAttendanceModal(
     var workerNameError by remember { mutableStateOf<String?>(null) }
 
     MorphDialog(onDismissRequest = { if (!isSaving) onDismiss() }) {
+        val requestClose = LocalMorphDialogRequestClose.current
         Surface(
             modifier = modifier
                 .fillMaxWidth()
@@ -168,7 +169,7 @@ fun MarkAttendanceModal(
                     }
 
                     IconButton(
-                        onClick = onDismiss,
+                        onClick = { if (!isSaving) requestClose { onDismiss() } },
                         enabled = !isSaving,
                         modifier = Modifier
                             .size(32.dp)
@@ -328,7 +329,7 @@ fun MarkAttendanceModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(
-                        onClick = onDismiss,
+                        onClick = { if (!isSaving) requestClose { onDismiss() } },
                         enabled = !isSaving,
                         modifier = Modifier.testTag("cancel_attendance_button")
                     ) {

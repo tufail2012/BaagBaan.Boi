@@ -141,6 +141,7 @@ fun NewBookingModal(
     val isDark = isAppInDarkMode()
 
     MorphDialog(onDismissRequest = { if (!isSaving) onDismiss() }) {
+        val requestClose = LocalMorphDialogRequestClose.current
         Surface(
             modifier = modifier
                 .fillMaxWidth()
@@ -188,7 +189,7 @@ fun NewBookingModal(
                     }
 
                     IconButton(
-                        onClick = onDismiss,
+                        onClick = { if (!isSaving) requestClose { onDismiss() } },
                         enabled = !isSaving,
                         modifier = Modifier
                             .size(32.dp)
@@ -501,7 +502,7 @@ fun NewBookingModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(
-                        onClick = onDismiss,
+                        onClick = { if (!isSaving) requestClose { onDismiss() } },
                         enabled = !isSaving,
                         modifier = Modifier.testTag("cancel_booking_button")
                     ) {

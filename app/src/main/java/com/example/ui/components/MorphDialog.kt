@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,10 @@ import kotlinx.coroutines.launch
 
 private const val MORPH_DIALOG_START_SCALE = 0.12f
 
+val LocalMorphDialogRequestClose = compositionLocalOf<((() -> Unit)?) -> Unit> {
+    { after -> after?.invoke() }
+}
+
 @Composable
 fun MorphDialog(
     onDismissRequest: () -> Unit,
@@ -67,6 +72,18 @@ fun MorphDialog(
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
 
     var closeRequested by remember { mutableStateOf(false) }
+    var pendingAfterClose by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val requestClose: ((() -> Unit)?) -> Unit = { after ->
+        if (!closeRequested) {
+            pendingAfterClose = after
+            closeRequested = true
+        }
+    }
+    val finishClose: () -> Unit = {
+        val after = pendingAfterClose
+        pendingAfterClose = null
+        if (after != null) after() else currentOnDismissRequest()
+    }
 
     val scaleX = remember { Animatable(if (reduceMotion) 1f else MORPH_DIALOG_START_SCALE) }
     val scaleY = remember { Animatable(if (reduceMotion) 1f else MORPH_DIALOG_START_SCALE) }
@@ -106,7 +123,7 @@ fun MorphDialog(
         } else {
             if (reduceMotion) {
                 closeRequested = false
-                currentOnDismissRequest()
+                finishClose()
             } else {
                 coroutineScope {
                     launch {
@@ -129,53 +146,51 @@ fun MorphDialog(
                     }
                 }
                 closeRequested = false
-                currentOnDismissRequest()
+                finishClose()
             }
         }
     }
 
     Dialog(
         onDismissRequest = {
-            if (!closeRequested) {
-                closeRequested = true
-            }
+            requestClose(null)
         },
         properties = properties,
     ) {
-        BackHandler(enabled = properties.dismissOnBackPress && !closeRequested) {
-            closeRequested = true
-        }
-
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (properties.dismissOnClickOutside) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                if (!closeRequested) {
-                                    closeRequested = true
-                                }
-                            },
-                        ),
-                )
+        CompositionLocalProvider(LocalMorphDialogRequestClose provides requestClose) {
+            BackHandler(enabled = properties.dismissOnBackPress && !closeRequested) {
+                requestClose(null)
             }
 
             Box(
-                modifier = modifier
-                    .graphicsLayer {
-                        this.scaleX = if (reduceMotion) 1f else scaleX.value
-                        this.scaleY = if (reduceMotion) 1f else scaleY.value
-                        this.alpha = if (reduceMotion) 1f else alpha.value
-                        this.transformOrigin = TransformOrigin.Center
-                    },
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
             ) {
-                content()
+                if (properties.dismissOnClickOutside) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    requestClose(null)
+                                },
+                            ),
+                    )
+                }
+
+                Box(
+                    modifier = modifier
+                        .graphicsLayer {
+                            this.scaleX = if (reduceMotion) 1f else scaleX.value
+                            this.scaleY = if (reduceMotion) 1f else scaleY.value
+                            this.alpha = if (reduceMotion) 1f else alpha.value
+                            this.transformOrigin = TransformOrigin.Center
+                        },
+                ) {
+                    content()
+                }
             }
         }
     }
