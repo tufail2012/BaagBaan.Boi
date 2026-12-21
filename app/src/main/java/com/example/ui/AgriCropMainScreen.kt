@@ -1256,8 +1256,6 @@ fun AgriCropMainScreen(
                                     viewModel.selectServiceCategory(category)
                                     if (targetIndex >= 0 && targetIndex != pagerState.currentPage) {
                                         animatingNavTargetPage = targetIndex
-                                        navRiseTarget = targetIndex
-                                        navRiseTick++
                                         navAnimationJob?.cancel()
                                         navAnimationJob = coroutineScope.launch {
                                             try {
@@ -1274,6 +1272,8 @@ fun AgriCropMainScreen(
                                                     // No slide across the pages in between.
                                                     try {
                                                         pagerAlpha.animateTo(0f, tween(durationMillis = 120))
+                                                        navRiseTarget = targetIndex
+                                                        navRiseTick++
                                                         pagerState.scrollToPage(targetIndex)
                                                     } finally {
                                                         withContext(NonCancellable) {
