@@ -19,13 +19,16 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +45,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -70,40 +74,51 @@ private const val MORPH_BLOB_SCALE = 0.12f
  */
 val LocalMorphMenuBackdrop = compositionLocalOf<Backdrop?> { null }
 
-@Composable
-fun MorphPopupMenu(
-    expanded: Boolean,
-    anchorBounds: Rect = Rect.Zero,
-    onDismissRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-    panelModifier: Modifier = Modifier,
-    width: Dp = 220.dp,
-    panelShape: CornerBasedShape = RoundedCornerShape(20.dp),
-    backdrop: Backdrop? = null,
-    hazeState: HazeState? = LocalAppGlassHazeState.current,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val density = LocalDensity.current
-    val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+/**
+ * In-window overlay controller allowing [MorphPopupMenu] to render inside the
+ * Activity window above all screens and outside every `layerBackdrop` / `hazeSource`
+ * so Liquid Glass refraction stays real without cross-window RenderNode crashes.
+ */
+class MorphMenuOverlayController {
+    internal val overlays = mutableStateMapOf<Any, @Composable () -> Unit>()
 
-    var isPresent by remember { mutableStateOf(expanded) }
-    var closeRequested by remember { mutableStateOf(false) }
-    var previousExpanded by remember { mutableStateOf(expanded) }
-
-    if (expanded && !previousExpanded) {
-        isPresent = true
-        closeRequested = false
+    fun put(key: Any, content: @Composable () -> Unit) {
+        overlays[key] = content
     }
-    previousExpanded = expanded
 
-    val shouldBeOpen = expanded && !closeRequested
+    fun remove(key: Any) {
+        overlays.remove(key)
+    }
+}
 
-    if (!isPresent) return
+val LocalMorphMenuOverlayController = staticCompositionLocalOf<MorphMenuOverlayController?> { null }
 
-    var hostWindowOffset by remember { mutableStateOf(Offset.Zero) }
-    var hostSize by remember { mutableStateOf(IntSize.Zero) }
-    var panelSize by remember { mutableStateOf(IntSize.Zero) }
+@Composable
+fun MorphMenuOverlayHost(
+    controller: MorphMenuOverlayController,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        controller.overlays.values.forEach { overlayContent ->
+            overlayContent()
+        }
+    }
+}
 
+private data class MorphMenuPlacement(
+    val leftPx: Float,
+    val topPx: Float,
+    val transformOrigin: TransformOrigin,
+)
+
+private fun computeMorphMenuPlacement(
+    density: Density,
+    width: Dp,
+    anchorBounds: Rect,
+    hostWindowOffset: Offset,
+    hostSize: IntSize,
+    panelSize: IntSize,
+): MorphMenuPlacement {
     val panelWidthPx = if (panelSize.width > 0) {
         panelSize.width
     } else {
@@ -165,7 +180,149 @@ fun MorphPopupMenu(
     } else {
         0f
     }
-    val menuTransformOrigin = TransformOrigin(originX, originY)
+    return MorphMenuPlacement(
+        leftPx = panelLeftPx,
+        topPx = panelTopPx,
+        transformOrigin = TransformOrigin(originX, originY),
+    )
+}
+
+@Composable
+fun MorphPopupMenu(
+    expanded: Boolean,
+    anchorBounds: Rect = Rect.Zero,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    panelModifier: Modifier = Modifier,
+    width: Dp = 220.dp,
+    panelShape: CornerBasedShape = RoundedCornerShape(20.dp),
+    backdrop: Backdrop? = null,
+    hazeState: HazeState? = LocalAppGlassHazeState.current,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val overlayController = LocalMorphMenuOverlayController.current
+    val dropdownBackdrop = LocalDropdownGlassBackdrop.current
+    val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
+    val callerBackdrop = backdrop ?: LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
+    val callerHazeState = hazeState ?: LocalAppGlassHazeState.current
+
+    val density = LocalDensity.current
+    val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    val currentExpanded by rememberUpdatedState(expanded)
+    val currentAnchorBounds by rememberUpdatedState(anchorBounds)
+    val currentModifier by rememberUpdatedState(modifier)
+    val currentPanelModifier by rememberUpdatedState(panelModifier)
+    val currentWidth by rememberUpdatedState(width)
+    val currentPanelShape by rememberUpdatedState(panelShape)
+    val currentCallerBackdrop by rememberUpdatedState(callerBackdrop)
+    val currentCallerHazeState by rememberUpdatedState(callerHazeState)
+    val currentContent by rememberUpdatedState(content)
+    val menuKey = remember { Any() }
+
+    var isPresent by remember { mutableStateOf(expanded) }
+    var closeRequested by remember { mutableStateOf(false) }
+    var previousExpanded by remember { mutableStateOf(expanded) }
+
+    if (expanded && !previousExpanded) {
+        isPresent = true
+        closeRequested = false
+    }
+    previousExpanded = expanded
+
+    val shouldBeOpen = expanded && !closeRequested
+
+    if (overlayController != null) {
+        val overlayContent: @Composable () -> Unit = remember(menuKey, density) {
+            {
+                val overlayShouldBeOpen = currentExpanded && !closeRequested
+                var hostWindowOffset by remember { mutableStateOf(Offset.Zero) }
+                var hostSize by remember { mutableStateOf(IntSize.Zero) }
+                var panelSize by remember { mutableStateOf(IntSize.Zero) }
+
+                val placement = computeMorphMenuPlacement(
+                    density = density,
+                    width = currentWidth,
+                    anchorBounds = currentAnchorBounds,
+                    hostWindowOffset = hostWindowOffset,
+                    hostSize = hostSize,
+                    panelSize = panelSize,
+                )
+
+                BackHandler(enabled = isPresent && overlayShouldBeOpen) {
+                    closeRequested = true
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { coords ->
+                            hostWindowOffset = coords.positionInWindow()
+                            hostSize = coords.size
+                        },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { closeRequested = true },
+                            ),
+                    )
+
+                    MorphPanel(
+                        expanded = overlayShouldBeOpen,
+                        transformOrigin = placement.transformOrigin,
+                        onCloseFinished = {
+                            isPresent = false
+                            closeRequested = false
+                            currentOnDismissRequest()
+                        },
+                        modifier = currentModifier
+                            .offset { IntOffset(placement.leftPx.roundToInt(), placement.topPx.roundToInt()) },
+                        panelModifier = currentPanelModifier,
+                        width = currentWidth,
+                        useGlassBackdrop = true,
+                        requireChatGlass = false,
+                        explicitBackdrop = currentCallerBackdrop,
+                        popupHazeState = currentCallerHazeState,
+                        isInSeparatePopupWindow = false,
+                        panelShape = currentPanelShape,
+                        respectPopupPref = true,
+                        onSizeMeasured = { panelSize = it },
+                        content = currentContent,
+                    )
+                }
+            }
+        }
+
+        DisposableEffect(overlayController, menuKey, isPresent) {
+            if (isPresent) {
+                overlayController.put(menuKey, overlayContent)
+            } else {
+                overlayController.remove(menuKey)
+            }
+            onDispose {
+                overlayController.remove(menuKey)
+            }
+        }
+        return
+    }
+
+    if (!isPresent) return
+
+    var hostWindowOffset by remember { mutableStateOf(Offset.Zero) }
+    var hostSize by remember { mutableStateOf(IntSize.Zero) }
+    var panelSize by remember { mutableStateOf(IntSize.Zero) }
+
+    val placement = computeMorphMenuPlacement(
+        density = density,
+        width = width,
+        anchorBounds = anchorBounds,
+        hostWindowOffset = hostWindowOffset,
+        hostSize = hostSize,
+        panelSize = panelSize,
+    )
 
     Popup(
         alignment = Alignment.TopStart,
@@ -198,14 +355,14 @@ fun MorphPopupMenu(
 
             MorphPanel(
                 expanded = shouldBeOpen,
-                transformOrigin = menuTransformOrigin,
+                transformOrigin = placement.transformOrigin,
                 onCloseFinished = {
                     isPresent = false
                     closeRequested = false
                     currentOnDismissRequest()
                 },
                 modifier = modifier
-                    .offset { IntOffset(panelLeftPx.roundToInt(), panelTopPx.roundToInt()) },
+                    .offset { IntOffset(placement.leftPx.roundToInt(), placement.topPx.roundToInt()) },
                 panelModifier = panelModifier,
                 width = width,
                 useGlassBackdrop = false,

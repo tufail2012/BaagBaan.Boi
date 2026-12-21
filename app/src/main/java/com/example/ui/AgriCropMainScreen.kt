@@ -73,6 +73,9 @@ import androidx.compose.foundation.layout.asPaddingValues
 import com.example.ui.components.AgriSegmentedControl
 import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.LocalMorphMenuBackdrop
+import com.example.ui.components.LocalMorphMenuOverlayController
+import com.example.ui.components.MorphMenuOverlayController
+import com.example.ui.components.MorphMenuOverlayHost
 import com.example.ui.components.asKyantBackdrop
 import com.example.ui.components.FarmerFormScreen
 import com.example.ui.components.FarmerRecordsScreen
@@ -256,6 +259,7 @@ fun AgriCropMainScreen(
     )
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val morphMenuOverlayController = remember { MorphMenuOverlayController() }
 
     val userDashboardViewModel = remember { UserDashboardViewModel() }
     val dashboardUserMsg by userDashboardViewModel.userMessage.collectAsState()
@@ -379,7 +383,8 @@ fun AgriCropMainScreen(
     }
 
     CompositionLocalProvider(
-        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState)
+        com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState),
+        LocalMorphMenuOverlayController provides morphMenuOverlayController
     ) {
     if (showNotificationCenter && notificationViewModel != null) {
         NotificationCenterSheet(
@@ -1391,6 +1396,14 @@ fun AgriCropMainScreen(
                 modifier = Modifier.fillMaxSize()
             )
         }
+
+        // In-window host for MorphPopupMenu overlays so Liquid Glass refraction works safely above all screens.
+        MorphMenuOverlayHost(
+            controller = morphMenuOverlayController,
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(999f)
+        )
     }
     }
 }

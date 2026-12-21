@@ -59,13 +59,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -81,8 +82,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -108,6 +113,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.example.util.rememberScrollHapticFeedback
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -135,9 +141,14 @@ import androidx.compose.material.icons.filled.Note
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.ViewHeadline
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
@@ -167,7 +178,6 @@ import com.example.ui.theme.appDialogShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.material.icons.filled.Inventory2
@@ -223,7 +233,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.example.util.countedQuantity
+import com.example.util.matchesRootstockFilter
 import com.example.util.varietyQuantityRowsForGarden
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -2616,10 +2630,12 @@ fun GardenPlanningRecordsTab(
     val fabEffectiveBackdrop = contentBackdrop ?: backdrop
     val paletteAccent = customPaletteColor ?: com.example.ui.theme.getSectionAccentColor("Garden Planning", customPaletteColor = customPaletteColor)
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedPaymentFilter by viewModel.selectedPaymentFilter.collectAsState()
     val selectedRootstockFilter by viewModel.selectedRootstockFilter.collectAsState()
     val rootstockFilterOptions by viewModel.rootstockFilterOptions.collectAsState()
+    val allEntriesList by viewModel.allEntries.collectAsState(initial = emptyList())
     val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
 
     val fallbackHazeState = remember { HazeState() }
@@ -2627,24 +2643,103 @@ fun GardenPlanningRecordsTab(
     val density = LocalDensity.current
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
+    val isAmoled = isAppInAmoledMode()
 
-    // Dynamic Computation of 4 Summary Metrics across garden planning records
-    val totalPayment = remember(entries) { entries.sumOf { it.totalCost } }
-    val receivedPayment = remember(entries) { entries.sumOf { it.amountPaid } }
-    val pendingPayment = remember(entries) {
-        entries.sumOf { if (it.paymentStatus.equals("Cancelled", ignoreCase = true)) 0.0 else maxOf(0.0, it.totalCost - it.amountPaid) }
+    // Ledger UI state
+    var isSummaryCollapsed by rememberSaveable { mutableStateOf(false) }
+    var sortOrderName by rememberSaveable { mutableStateOf(RecordsSortOrder.NEWEST.name) }
+    val sortOrder = remember(sortOrderName) {
+        RecordsSortOrder.entries.firstOrNull { it.name == sortOrderName } ?: RecordsSortOrder.NEWEST
     }
-    val totalQuantity = remember(entries) {
-        calculateGardenTotalPlants(entries)
+    var isCompactView by rememberSaveable { mutableStateOf(false) }
+    var extraStatusChip by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Selection & Quick Pay state
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var quickPayEntry by remember { mutableStateOf<GardenPlanningEntry?>(null) }
+    var showBulkDeleteDialog by remember { mutableStateOf(false) }
+
+    val activeStatusChip = extraStatusChip ?: when (selectedPaymentFilter) {
+        "Pending", "Advance Paid", "Fully Paid" -> selectedPaymentFilter
+        "Payments Cleared" -> "Fully Paid"
+        "Payments Pending" -> "Pending"
+        else -> "All Records"
     }
-    val totalKanal = remember(entries) {
-        calculateGardenTotalKanal(entries)
+
+    // Live book-wide base entries (filtered by search + rootstock, unfiltered by status chip)
+    val gardenBaseEntries = remember(allEntriesList, searchQuery, selectedRootstockFilter) {
+        val q = searchQuery.trim().lowercase(Locale.getDefault())
+        allEntriesList.filter { entry ->
+            val matchesQuery = if (q.isEmpty()) true else {
+                entry.farmerName.lowercase(Locale.getDefault()).contains(q) ||
+                    entry.serialNumber.lowercase(Locale.getDefault()).contains(q) ||
+                    entry.contactNumber.lowercase(Locale.getDefault()).contains(q) ||
+                    entry.farmerAddress.lowercase(Locale.getDefault()).contains(q)
+            }
+            matchesQuery && matchesRootstockFilter(entry, selectedRootstockFilter)
+        }
+    }
+    val statusCounts = remember(gardenBaseEntries) {
+        computeGardenStatusCounts(gardenBaseEntries)
+    }
+
+    // Apply client-side extra status chip + exact-first ranking + sort order
+    val displayedEntries = remember(entries, extraStatusChip, searchQuery, sortOrder) {
+        val statusFiltered = when (extraStatusChip) {
+            "Received" -> entries.filter { gardenStatusKey(it) == "Received" }
+            "Cancelled" -> entries.filter { gardenStatusKey(it) == "Cancelled" }
+            "Trellis Comp." -> entries.filter { it.trellisCompleted }
+            else -> entries
+        }
+        rankAndSortGardenEntries(
+            entries = statusFiltered,
+            searchQuery = searchQuery,
+            sortOrder = sortOrder
+        )
+    }
+
+    // Prune stale selections when displayed entries change
+    LaunchedEffect(displayedEntries) {
+        if (selectedIds.isNotEmpty()) {
+            val validIds = displayedEntries.map { it.id }.toSet()
+            val pruned = selectedIds.intersect(validIds)
+            if (pruned.size != selectedIds.size) {
+                selectedIds = pruned
+            }
+        }
+    }
+
+    BackHandler(enabled = selectedIds.isNotEmpty()) {
+        selectedIds = emptySet()
+    }
+
+    // Scroll to top when search/filter/sort changes
+    LaunchedEffect(searchQuery, selectedPaymentFilter, selectedRootstockFilter, extraStatusChip, sortOrder) {
+        if (lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0) {
+            lazyListState.scrollToItem(0)
+        }
+    }
+
+    // Dynamic Computation of 4 Summary Metrics across displayed garden planning records
+    val totalPayment = remember(displayedEntries) { displayedEntries.sumOf { it.totalCost } }
+    val receivedPayment = remember(displayedEntries) { displayedEntries.sumOf { it.amountPaid } }
+    val pendingPayment = remember(displayedEntries) {
+        displayedEntries.sumOf {
+            if (it.paymentStatus.equals("Cancelled", ignoreCase = true)) 0.0
+            else maxOf(0.0, it.totalCost - it.amountPaid)
+        }
+    }
+    val totalQuantity = remember(displayedEntries) {
+        calculateGardenTotalPlants(displayedEntries)
+    }
+    val totalKanal = remember(displayedEntries) {
+        calculateGardenTotalKanal(displayedEntries)
     }
     val totalKanalSubtitle = remember(totalKanal) {
         formatGardenTotalKanal(totalKanal)
     }
     var showVarietyQuantity by rememberSaveable { mutableStateOf(false) }
-    val varietyRows = remember(entries) { varietyQuantityRowsForGarden(entries) }
+    val varietyRows = remember(displayedEntries) { varietyQuantityRowsForGarden(displayedEntries) }
 
     lazyListState.rememberScrollHapticFeedback()
 
@@ -2652,11 +2747,11 @@ fun GardenPlanningRecordsTab(
     var isRefreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var isInitialLoading by remember { mutableStateOf(true) }
-    androidx.compose.runtime.LaunchedEffect(entries) {
+    LaunchedEffect(entries) {
         if (entries.isNotEmpty()) {
             isInitialLoading = false
         } else {
-            kotlinx.coroutines.delay(300)
+            delay(300)
             isInitialLoading = false
         }
     }
@@ -2671,7 +2766,7 @@ fun GardenPlanningRecordsTab(
         }
     }
 
-    LaunchedEffect(entries, isInitialLoading) {
+    LaunchedEffect(displayedEntries, isInitialLoading) {
         withFrameNanos { }
         contentVersion++
     }
@@ -2683,14 +2778,116 @@ fun GardenPlanningRecordsTab(
             identifier = entry.serialNumber,
             onConfirm = {
                 viewModel.deleteEntry(entry)
+                selectedIds = selectedIds - entry.id
                 entryToDelete = null
             },
             onDismiss = { entryToDelete = null }
         )
     }
 
-    val animatedItemIds = remember(selectedPaymentFilter, searchQuery, selectedRootstockFilter) { mutableSetOf<Any>() }
-    val isAmoled = isAppInAmoledMode()
+    quickPayEntry?.let { entry ->
+        QuickPayGardenDialog(
+            entry = entry,
+            onDismiss = { quickPayEntry = null },
+            onConfirmPayment = { addedAmount ->
+                val totalAmount = entry.totalCost
+                val newPaid = (entry.amountPaid + addedAmount).coerceAtMost(totalAmount)
+                val newRemaining = (totalAmount - newPaid).coerceAtLeast(0.0)
+                val newStatus = when {
+                    newRemaining <= 0.01 -> "Fully Paid"
+                    newPaid > 0.0 -> "Advance Paid"
+                    else -> "Pending"
+                }
+                val updated = entry.copy(
+                    amountPaid = newPaid,
+                    remainingBalance = newRemaining,
+                    paymentStatus = newStatus
+                )
+                viewModel.updateEntrySync(updated)
+                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                Toast.makeText(
+                    context,
+                    "Recorded ${AppFormatter.formatMoneyWhole(addedAmount)} · $newStatus",
+                    Toast.LENGTH_SHORT
+                ).show()
+                quickPayEntry = null
+            }
+        )
+    }
+
+    if (showBulkDeleteDialog && selectedIds.isNotEmpty()) {
+        val countToDelete = selectedIds.size
+        MorphAlertDialog(
+            onDismissRequest = { showBulkDeleteDialog = false },
+            title = {
+                Text(
+                    text = "Delete $countToDelete booking${if (countToDelete == 1) "" else "s"}?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Selected garden planning entries will be permanently removed from this ledger.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkDeleteDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val toDelete = displayedEntries.filter { it.id in selectedIds }
+                        toDelete.forEach { viewModel.deleteEntry(it) }
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(
+                            context,
+                            "Deleted ${toDelete.size} booking${if (toDelete.size == 1) "" else "s"}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        selectedIds = emptySet()
+                        showBulkDeleteDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(percent = 50)
+                ) {
+                    Text("Delete", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    val animatedItemIds = remember(selectedPaymentFilter, searchQuery, selectedRootstockFilter, extraStatusChip) { mutableSetOf<Any>() }
+    val selectedEntries = remember(displayedEntries, selectedIds) {
+        if (selectedIds.isEmpty()) emptyList() else displayedEntries.filter { it.id in selectedIds }
+    }
+    val inSelectionMode = selectedIds.isNotEmpty()
+
+    val toggleSelectEntry: (Long) -> Unit = { id ->
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
+
+    val applyStatusChip: (String) -> Unit = { chipKey ->
+        when (chipKey) {
+            "All Records" -> {
+                extraStatusChip = null
+                viewModel.setPaymentFilter("All Records")
+            }
+            "Pending", "Advance Paid", "Fully Paid" -> {
+                extraStatusChip = null
+                viewModel.setPaymentFilter(chipKey)
+            }
+            else -> {
+                extraStatusChip = chipKey
+                viewModel.setPaymentFilter("All Records")
+            }
+        }
+    }
 
     BrandedPullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -2715,11 +2912,7 @@ fun GardenPlanningRecordsTab(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (effectiveHazeState != null) {
-                            Modifier.hazeSource(state = effectiveHazeState)
-                        } else Modifier
-                    )
+                    .hazeSource(state = effectiveHazeState)
             ) {
                 LazyColumn(
                     state = lazyListState,
@@ -2737,177 +2930,281 @@ fun GardenPlanningRecordsTab(
                             }
                         }
                         .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
                     contentPadding = PaddingValues(
                         top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 10.dp) + floatingControlsHeightDp,
-                        bottom = 110.dp
+                        bottom = if (inSelectionMode) 176.dp else 110.dp
                     )
                 ) {
-                    // Unified Controls Header: Switcher, Header Pill, Search Bar, and 4 Summary Metric Cards
-                    // Sits directly on the single continuous background canvas and scrolls together with records
+                    // Unified Controls Header: Header Pill, Search Bar, Controls Strip, and KPI Summary
                     item(key = "garden_records_header_controls") {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateContentSize(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // 2. Sub-Header Recording Book Pill
-                        RecordingBookHeader(
-                            title = "Garden Planning Recording Book",
-                            count = entries.size,
-                            hazeState = effectiveHazeState,
-                            backdrop = backdrop
-                        )
-                        SearchBarWithStatusFilter(
-                            searchQuery = searchQuery,
-                            onSearchQueryChange = { viewModel.setSearchQuery(it) },
-                            selectedFilter = selectedPaymentFilter,
-                            onFilterSelected = { viewModel.setPaymentFilter(it) },
-                            placeholderText = "Search by farmer name, phone, serial or address...",
-                            isDark = isDark,
-                            testTagPrefix = "garden_search",
-                            hazeState = effectiveHazeState,
-                            backdrop = backdrop,
-                            leadingFilterContent = {
-                                RootstockFilterDropdown(
-                                    selectedFilter = selectedRootstockFilter,
-                                    options = rootstockFilterOptions,
-                                    onFilterSelected = { viewModel.setRootstockFilter(it) },
+                            RecordingBookHeader(
+                                title = "Garden Planning Recording Book",
+                                count = displayedEntries.size,
+                                hazeState = effectiveHazeState,
+                                backdrop = backdrop,
+                                isSummaryCollapsed = isSummaryCollapsed,
+                                onToggleSummaryCollapse = { isSummaryCollapsed = !isSummaryCollapsed },
+                                onShareBookSummary = {
+                                    val shareText = buildGardenLedgerShareText(
+                                        title = "Garden Planning Recording Book",
+                                        entries = displayedEntries
+                                    )
+                                    shareTextPlain(context, "Garden Planning Summary", shareText)
+                                }
+                            )
+
+                            SearchBarWithStatusFilter(
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { viewModel.setSearchQuery(it) },
+                                selectedFilter = selectedPaymentFilter,
+                                onFilterSelected = {
+                                    extraStatusChip = null
+                                    viewModel.setPaymentFilter(it)
+                                },
+                                placeholderText = "Search by farmer name, phone, serial or address...",
+                                isDark = isDark,
+                                testTagPrefix = "garden_search",
+                                hazeState = effectiveHazeState,
+                                backdrop = backdrop,
+                                leadingFilterContent = {
+                                    RootstockFilterDropdown(
+                                        selectedFilter = selectedRootstockFilter,
+                                        options = rootstockFilterOptions,
+                                        onFilterSelected = { viewModel.setRootstockFilter(it) },
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        testTagPrefix = "garden_rootstock_filter",
+                                        hazeState = effectiveHazeState,
+                                        backdrop = backdrop
+                                    )
+                                }
+                            )
+
+                            GardenLedgerControlsStrip(
+                                sortOrder = sortOrder,
+                                onCycleSort = { sortOrderName = sortOrder.next().name },
+                                isCompactView = isCompactView,
+                                onToggleViewDensity = { isCompactView = !isCompactView },
+                                activeStatusChip = activeStatusChip,
+                                statusCounts = statusCounts,
+                                onSelectStatusChip = applyStatusChip,
+                                accentColor = paletteAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled
+                            )
+
+                            if (isSummaryCollapsed) {
+                                CompactRecordsSummaryBar(
+                                    totalPayment = totalPayment,
+                                    pendingPayment = pendingPayment,
+                                    totalQuantity = totalQuantity,
+                                    quantityLabel = "Plants",
                                     isDark = isDark,
                                     isAmoled = isAmoled,
-                                    testTagPrefix = "garden_rootstock_filter",
+                                    accentColor = paletteAccent,
+                                    backdrop = backdrop,
+                                    onExpandClick = { isSummaryCollapsed = false }
+                                )
+                            } else {
+                                RecordsSummaryMetricCards(
+                                    totalPayment = totalPayment,
+                                    receivedPayment = receivedPayment,
+                                    pendingPayment = pendingPayment,
+                                    totalQuantity = totalQuantity,
+                                    quantityLabel = "Plants",
+                                    quantitySubtitle = totalKanalSubtitle,
+                                    isDark = isDark,
+                                    paletteAccent = paletteAccent,
                                     hazeState = effectiveHazeState,
-                                    backdrop = backdrop
+                                    backdrop = backdrop,
+                                    activeFilterKey = activeStatusChip,
+                                    paidCount = statusCounts.paid,
+                                    advanceCount = statusCounts.advance,
+                                    pendingCount = statusCounts.pending,
+                                    onTotalPaymentClick = { applyStatusChip("All Records") },
+                                    onReceivedPaymentClick = { applyStatusChip("Fully Paid") },
+                                    onPendingPaymentClick = { applyStatusChip("Pending") },
+                                    onTotalQuantityClick = { showVarietyQuantity = true }
                                 )
                             }
-                        )
-                        // 2x2 Metric Grid Component placed directly below Search Bar
-                        RecordsSummaryMetricCards(
-                            totalPayment = totalPayment,
-                            receivedPayment = receivedPayment,
-                            pendingPayment = pendingPayment,
-                            totalQuantity = totalQuantity,
-                            quantityLabel = "Plants",
-                            quantitySubtitle = totalKanalSubtitle,
-                            isDark = isDark,
-                            paletteAccent = paletteAccent,
-                            hazeState = effectiveHazeState,
-                            backdrop = backdrop,
-                            onTotalQuantityClick = { showVarietyQuantity = true }
-                        )
+                        }
                     }
-                }
 
-                if (entries.isEmpty()) {
-                    if (isInitialLoading) {
-                        items(4) {
-                            SkeletonCard(isDark = isDark, lineCount = 4, hasActionRow = true)
+                    if (displayedEntries.isEmpty()) {
+                        if (isInitialLoading) {
+                            items(4) {
+                                SkeletonCard(isDark = isDark, lineCount = 4, hasActionRow = true)
+                            }
+                        } else {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 32.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.Park,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(64.dp),
+                                            tint = Color.Gray
+                                        )
+                                        Text(
+                                            text = "No Records Found",
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = when {
+                                                selectedRootstockFilter != com.example.util.RootstockFilter.All ->
+                                                    "No garden planning records match the selected rootstock (${selectedRootstockFilter.displayName(rootstockFilterOptions)})."
+                                                searchQuery.isNotBlank() || activeStatusChip != "All Records" ->
+                                                    "No garden planning records match your search or filter criteria."
+                                                else ->
+                                                    "No entries saved in the Garden Planning Recording Book yet. Create a new entry under Garden Planning to add it here."
+                                            },
+                                            fontSize = 14.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        OutlinedButton(
+                                            onClick = { onAddNewEntry() },
+                                            modifier = Modifier.padding(top = 8.dp)
+                                        ) {
+                                            Text("Add New Entry to Garden Planning")
+                                        }
+                                    }
+                                }
+                            }
                         }
                     } else {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 32.dp),
-                                contentAlignment = Alignment.Center
+                        itemsIndexed(displayedEntries, key = { _, entry -> entry.id }) { index, entry ->
+                            val isSelected = entry.id in selectedIds
+                            StaggeredEntranceWrapper(
+                                itemId = entry.id,
+                                index = index,
+                                animatedItemIds = animatedItemIds,
+                                modifier = Modifier.animateItem()
                             ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Park,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(64.dp),
-                                        tint = Color.Gray
+                                if (isCompactView) {
+                                    CompactGardenRecordRow(
+                                        entry = entry,
+                                        searchQuery = searchQuery,
+                                        isSelected = isSelected,
+                                        inSelectionMode = inSelectionMode,
+                                        onToggleSelect = { toggleSelectEntry(entry.id) },
+                                        onOpenDetail = { onOpenDetail(entry) },
+                                        backdrop = backdrop,
+                                        paletteAccent = paletteAccent
                                     )
-                                    Text(
-                                        text = "No Records Found",
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = when {
-                                            selectedRootstockFilter != com.example.util.RootstockFilter.All ->
-                                                "No garden planning records match the selected rootstock (${selectedRootstockFilter.displayName(rootstockFilterOptions)})."
-                                            searchQuery.isNotBlank() || selectedPaymentFilter != "All Records" ->
-                                                "No garden planning records match your search or filter criteria."
-                                            else ->
-                                                "No entries saved in the Garden Planning Recording Book yet. Create a new entry under Garden Planning to add it here."
-                                        },
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    OutlinedButton(
-                                        onClick = { onAddNewEntry() },
-                                        modifier = Modifier.padding(top = 8.dp)
+                                } else {
+                                    SwipeableGardenPlanningItem(
+                                        entry = entry,
+                                        onDelete = { entryToDelete = entry },
+                                        context = context
                                     ) {
-                                        Text("Add New Entry to Garden Planning")
+                                        GardenPlanningRecordCard(
+                                            entry = entry,
+                                            currencyFormat = currencyFormat,
+                                            onViewDetails = { onOpenDetail(entry) },
+                                            onEdit = { onEdit(entry) },
+                                            onDelete = { entryToDelete = entry },
+                                            onQuickPay = { quickPayEntry = entry },
+                                            onToggleSelect = { toggleSelectEntry(entry.id) },
+                                            isSelected = isSelected,
+                                            inSelectionMode = inSelectionMode,
+                                            searchQuery = searchQuery,
+                                            context = context,
+                                            isDark = isDark,
+                                            paletteAccent = paletteAccent,
+                                            hazeState = effectiveHazeState,
+                                            backdrop = backdrop
+                                        )
                                     }
                                 }
                             }
                         }
                     }
-                } else {
-                    itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
-                        StaggeredEntranceWrapper(
-                            itemId = entry.id,
-                            index = index,
-                            animatedItemIds = animatedItemIds,
-                            modifier = Modifier.animateItem()
-                        ) {
-                            SwipeableGardenPlanningItem(
-                                entry = entry,
-                                onDelete = { entryToDelete = entry },
-                                context = context
-                            ) {
-                                GardenPlanningRecordCard(
-                                    entry = entry,
-                                    currencyFormat = currencyFormat,
-                                    onViewDetails = { onOpenDetail(entry) },
-                                    onEdit = { onEdit(entry) },
-                                    onDelete = { entryToDelete = entry },
-                                    context = context,
-                                    isDark = isDark,
-                                    paletteAccent = paletteAccent,
-                                    hazeState = effectiveHazeState,
-                                    backdrop = backdrop
-                                )
-                            }
-                        }
-                    }
+                }
+
+                val isEditing = viewModel.editingEntryId.collectAsState().value != null
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = if (!showHeader) rememberScrollUnderHeaderTopPadding() else 10.dp
+                        )
+                        .onSizeChanged { floatingControlsHeightPx = it.height }
+                ) {
+                    AgriSegmentedControl(
+                        selectedMode = 1,
+                        onModeSelected = { viewModel.selectedTabIndex.value = it },
+                        hazeState = effectiveHazeState,
+                        newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
+                        recordsLabel = "Records (${displayedEntries.size})",
+                        accentColor = paletteAccent,
+                        backdrop = backdrop,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
-            val isEditing = viewModel.editingEntryId.collectAsState().value != null
-            val allEntriesList by viewModel.allEntries.collectAsState(initial = emptyList())
-            Column(
+            // Floating Multi-Select Bulk Action Bar (above bottom nav)
+            AnimatedVisibility(
+                visible = inSelectionMode,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = if (!showHeader) rememberScrollUnderHeaderTopPadding() else 10.dp
-                    )
-                    .onSizeChanged { floatingControlsHeightPx = it.height }
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 14.dp, end = 14.dp, bottom = 92.dp)
+                    .zIndex(12f)
             ) {
-                AgriSegmentedControl(
-                    selectedMode = 1,
-                    onModeSelected = { viewModel.selectedTabIndex.value = it },
-                    hazeState = effectiveHazeState,
-                    newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
-                    recordsLabel = "Records (${entries.size})",
+                FloatingGardenMultiSelectBar(
+                    selectedEntries = selectedEntries,
+                    totalVisibleCount = displayedEntries.size,
+                    onSelectAllOrClear = {
+                        selectedIds = if (selectedIds.size >= displayedEntries.size) {
+                            emptySet()
+                        } else {
+                            displayedEntries.map { it.id }.toSet()
+                        }
+                    },
+                    onShareSelected = {
+                        val shareText = buildGardenLedgerShareText(
+                            title = "Selected Garden Bookings (${selectedEntries.size})",
+                            entries = selectedEntries
+                        )
+                        shareTextPlain(context, "Garden Planning Selection", shareText)
+                    },
+                    onDeleteSelected = { showBulkDeleteDialog = true },
+                    onExitSelection = { selectedIds = emptySet() },
+                    backdrop = fabEffectiveBackdrop,
                     accentColor = paletteAccent,
-                    backdrop = backdrop,
-                    modifier = Modifier.fillMaxWidth()
+                    isDark = isDark,
+                    isAmoled = isAmoled
                 )
             }
-        }
 
-            // Floating Action Button (New Entry)
-            Box(
+            // Floating Action Button (New Entry) — hidden while multi-selecting
+            AnimatedVisibility(
+                visible = !inSelectionMode,
+                enter = fadeIn() + scaleIn(),
+                exit = fadeOut() + scaleOut(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(bottom = 96.dp, end = 16.dp)
@@ -2926,7 +3223,7 @@ fun GardenPlanningRecordsTab(
                         color = Color.Transparent,
                         modifier = Modifier
                             .then(
-                                if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                if (MaterialLookPreference.enabled) {
                                     Modifier
                                         .shadow(6.dp, fabShape, spotColor = Color.Black.copy(alpha = 0.2f))
                                         .material3SoftBlurCard(
@@ -2947,11 +3244,7 @@ fun GardenPlanningRecordsTab(
                                             spotColor = paletteAccent.copy(alpha = 0.3f)
                                         )
                                         .clip(fabShape)
-                                        .then(
-                                            if (effectiveHazeState != null) {
-                                                Modifier.hazeEffect(state = effectiveHazeState, style = HazeMaterials.thin())
-                                            } else Modifier
-                                        )
+                                        .hazeEffect(state = effectiveHazeState, style = HazeMaterials.thin())
                                         .background(
                                             brush = Brush.verticalGradient(
                                                 listOf(
@@ -3001,7 +3294,7 @@ fun GardenPlanningRecordsTab(
                                     text = "New Entry",
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (com.example.ui.theme.MaterialLookPreference.enabled) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A),
+                                    color = if (MaterialLookPreference.enabled) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -3013,7 +3306,7 @@ fun GardenPlanningRecordsTab(
 
             // Scroll to Top quick action button
             AnimatedVisibility(
-                visible = lazyListState.firstVisibleItemIndex > 2,
+                visible = !inSelectionMode && lazyListState.firstVisibleItemIndex > 2,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
                 modifier = Modifier
@@ -3025,7 +3318,7 @@ fun GardenPlanningRecordsTab(
                     modifier = Modifier
                         .size(38.dp)
                         .then(
-                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                            if (MaterialLookPreference.enabled) {
                                 Modifier.material3SoftBlurCard(
                                     backdrop = fabEffectiveBackdrop,
                                     shape = CircleShape
@@ -3038,11 +3331,7 @@ fun GardenPlanningRecordsTab(
                             } else {
                                 Modifier
                                     .clip(CircleShape)
-                                    .then(
-                                        if (effectiveHazeState != null) {
-                                            Modifier.hazeEffect(state = effectiveHazeState, style = HazeMaterials.thin())
-                                        } else Modifier
-                                    )
+                                    .hazeEffect(state = effectiveHazeState, style = HazeMaterials.thin())
                                     .background(
                                         Brush.verticalGradient(
                                             listOf(
@@ -3262,6 +3551,862 @@ private fun SwipeableGardenPlanningItem(
     }
 }
 
+private data class GardenStatusCounts(
+    val all: Int = 0,
+    val pending: Int = 0,
+    val advance: Int = 0,
+    val paid: Int = 0,
+    val received: Int = 0,
+    val trellisCompleted: Int = 0,
+    val cancelled: Int = 0
+)
+
+private fun gardenStatusKey(entry: GardenPlanningEntry): String = when {
+    entry.paymentStatus.equals("Cancelled", ignoreCase = true) -> "Cancelled"
+    entry.paymentStatus.equals("Received", ignoreCase = true) -> "Received"
+    entry.paymentStatus.equals("Fully Paid", ignoreCase = true) ||
+        (entry.totalCost > 0.0 && maxOf(0.0, entry.totalCost - entry.amountPaid) <= 0.01) -> "Fully Paid"
+    entry.paymentStatus.equals("Advance Paid", ignoreCase = true) || entry.amountPaid > 0.0 -> "Advance Paid"
+    else -> "Pending"
+}
+
+private fun gardenStatusColor(entry: GardenPlanningEntry, isDark: Boolean): Color = when (gardenStatusKey(entry)) {
+    "Cancelled" -> if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    "Received" -> if (isDark) Color(0xFF22D3EE) else Color(0xFF0891B2)
+    "Fully Paid" -> if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+    "Advance Paid" -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+    else -> if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+}
+
+private fun computeGardenStatusCounts(entries: List<GardenPlanningEntry>): GardenStatusCounts {
+    var pending = 0
+    var advance = 0
+    var paid = 0
+    var received = 0
+    var trellisCompleted = 0
+    var cancelled = 0
+    for (entry in entries) {
+        if (entry.trellisCompleted) trellisCompleted++
+        when (gardenStatusKey(entry)) {
+            "Cancelled" -> cancelled++
+            "Received" -> received++
+            "Fully Paid" -> paid++
+            "Advance Paid" -> advance++
+            else -> pending++
+        }
+    }
+    return GardenStatusCounts(
+        all = entries.size,
+        pending = pending,
+        advance = advance,
+        paid = paid,
+        received = received,
+        trellisCompleted = trellisCompleted,
+        cancelled = cancelled
+    )
+}
+
+private fun normalizeGardenPhone(raw: String): String {
+    val digits = raw.filter { it.isDigit() }
+    return if (digits.length > 10 && digits.startsWith("91")) digits.removePrefix("91") else digits
+}
+
+private fun gardenEntryMatchScore(entry: GardenPlanningEntry, rawQuery: String): Int {
+    if (rawQuery.isBlank()) return 1
+    val q = normalizeSearchText(rawQuery)
+    val qSerial = normalizeSerialKey(rawQuery)
+    val qIsPureDigits = qSerial.isNotEmpty() && qSerial.all { it.isDigit() }
+    val qPhone = normalizeGardenPhone(rawQuery)
+
+    val serialNorm = normalizeSerialKey(entry.serialNumber)
+    val serialDigits = extractSerialTrailingDigits(entry.serialNumber)
+    val nameNorm = normalizeSearchText(entry.farmerName)
+    val addrNorm = normalizeSearchText(entry.farmerAddress)
+    val phoneDigits = entry.contactNumber.filter { it.isDigit() }
+    val phoneNoCountry = normalizeGardenPhone(entry.contactNumber)
+
+    return when {
+        serialNorm.isNotEmpty() && (serialNorm == qSerial || (qIsPureDigits && serialDigits == qSerial)) -> 1000
+        nameNorm.isNotEmpty() && nameNorm == q -> 950
+        addrNorm.isNotEmpty() && addrNorm == q -> 920
+        qPhone.length >= 10 && (phoneNoCountry == qPhone || phoneDigits == qPhone) -> 900
+        serialNorm.isNotEmpty() && qSerial.isNotEmpty() && serialNorm.startsWith(qSerial) -> 850
+        nameNorm.startsWith(q) -> 800
+        addrNorm.startsWith(q) -> 750
+        nameNorm.contains(q) -> 700
+        addrNorm.contains(q) -> 650
+        qPhone.length >= 4 && (phoneNoCountry.contains(qPhone) || phoneDigits.contains(qPhone)) -> 500
+        serialNorm.isNotEmpty() && qSerial.length >= 2 && serialNorm.contains(qSerial) -> 480
+        else -> 300
+    }
+}
+
+private fun gardenSerialSortKey(serial: String): Pair<Int, String> {
+    val trailing = extractSerialTrailingDigits(serial).toIntOrNull() ?: Int.MIN_VALUE
+    return trailing to serial.lowercase(Locale.ROOT)
+}
+
+private fun rankAndSortGardenEntries(
+    entries: List<GardenPlanningEntry>,
+    searchQuery: String,
+    sortOrder: RecordsSortOrder
+): List<GardenPlanningEntry> {
+    if (entries.isEmpty()) return entries
+    val hasQuery = searchQuery.isNotBlank()
+    val scored = if (hasQuery) {
+        entries.map { it to gardenEntryMatchScore(it, searchQuery) }
+    } else {
+        entries.map { it to 0 }
+    }
+
+    val comparator: Comparator<Pair<GardenPlanningEntry, Int>> = when (sortOrder) {
+        RecordsSortOrder.NEWEST ->
+            compareByDescending<Pair<GardenPlanningEntry, Int>> { it.second }
+                .thenByDescending { it.first.timestamp }
+                .thenByDescending { gardenSerialSortKey(it.first.serialNumber).first }
+        RecordsSortOrder.HIGHEST_TOTAL ->
+            compareByDescending<Pair<GardenPlanningEntry, Int>> { it.second }
+                .thenByDescending { it.first.totalCost }
+        RecordsSortOrder.HIGHEST_DUE ->
+            compareByDescending<Pair<GardenPlanningEntry, Int>> { it.second }
+                .thenByDescending {
+                    if (it.first.paymentStatus.equals("Cancelled", ignoreCase = true)) 0.0
+                    else maxOf(0.0, it.first.totalCost - it.first.amountPaid)
+                }
+        RecordsSortOrder.SERIAL_DESC ->
+            compareByDescending<Pair<GardenPlanningEntry, Int>> { it.second }
+                .thenByDescending { gardenSerialSortKey(it.first.serialNumber).first }
+                .thenByDescending { gardenSerialSortKey(it.first.serialNumber).second }
+        RecordsSortOrder.NAME_AZ ->
+            compareByDescending<Pair<GardenPlanningEntry, Int>> { it.second }
+                .thenBy { it.first.farmerName.lowercase(Locale.ROOT) }
+    }
+
+    return scored.sortedWith(comparator).map { it.first }
+}
+
+private fun buildGardenLedgerShareText(
+    title: String,
+    entries: List<GardenPlanningEntry>
+): String {
+    val totalAmount = entries.sumOf { it.totalCost }
+    val receivedAmount = entries.sumOf { it.amountPaid }
+    val pendingAmount = entries.sumOf {
+        if (it.paymentStatus.equals("Cancelled", ignoreCase = true)) 0.0
+        else maxOf(0.0, it.totalCost - it.amountPaid)
+    }
+    val totalPlants = calculateGardenTotalPlants(entries)
+    val totalKanal = calculateGardenTotalKanal(entries)
+
+    return buildString {
+        appendLine("📒 $title")
+        appendLine("━━━━━━━━━━━━━━━━━━━━")
+        appendLine("Bookings: ${entries.size}")
+        appendLine("Total Plants: ${AppFormatter.formatNumber(totalPlants)}")
+        if (totalKanal > 0.0) {
+            appendLine("Total Area: ${formatGardenTotalKanal(totalKanal)}")
+        }
+        appendLine("Total Amount: ${AppFormatter.formatMoneyWhole(totalAmount)}")
+        appendLine("Received: ${AppFormatter.formatMoneyWhole(receivedAmount)}")
+        appendLine("Pending Due: ${AppFormatter.formatMoneyWhole(pendingAmount)}")
+        if (entries.size <= 25 && entries.isNotEmpty()) {
+            appendLine()
+            appendLine("Entries:")
+            entries.forEachIndexed { idx, entry ->
+                val serial = if (entry.serialNumber.isNotBlank()) "#${entry.serialNumber}" else "—"
+                val name = entry.farmerName.ifBlank { "Farmer" }
+                val amt = AppFormatter.formatMoneyWhole(entry.totalCost)
+                val status = if (entry.paymentStatus.equals("Cancelled", ignoreCase = true)) "Cancelled" else {
+                    val rem = maxOf(0.0, entry.totalCost - entry.amountPaid)
+                    if (rem <= 0.01) "Paid" else "Due ${AppFormatter.formatMoneyWhole(rem)}"
+                }
+                val trellis = if (entry.trellisCompleted) " · Trellis ✓" else ""
+                appendLine("${idx + 1}. $name ($serial) · $amt · $status$trellis")
+            }
+        }
+    }.trim()
+}
+
+@Composable
+private fun GardenLedgerControlsStrip(
+    sortOrder: RecordsSortOrder,
+    onCycleSort: () -> Unit,
+    isCompactView: Boolean,
+    onToggleViewDensity: () -> Unit,
+    activeStatusChip: String,
+    statusCounts: GardenStatusCounts,
+    onSelectStatusChip: (String) -> Unit,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberHaptics()
+    val emerald = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+    val chips = remember(statusCounts, isDark, accentColor) {
+        buildList {
+            add(Triple("All Records", "All (${statusCounts.all})", accentColor))
+            add(Triple("Pending", "Pending (${statusCounts.pending})", if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)))
+            add(Triple("Advance Paid", "Advance (${statusCounts.advance})", if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)))
+            add(Triple("Fully Paid", "Paid (${statusCounts.paid})", emerald))
+            add(Triple("Received", "Received (${statusCounts.received})", if (isDark) Color(0xFF22D3EE) else Color(0xFF0891B2)))
+            add(Triple("Trellis Comp.", "Trellis Comp. (${statusCounts.trellisCompleted})", emerald))
+            if (statusCounts.cancelled > 0) {
+                add(Triple("Cancelled", "Cancelled (${statusCounts.cancelled})", if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)))
+            }
+        }
+    }
+
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        contentPadding = PaddingValues(horizontal = 2.dp)
+    ) {
+        // 1. Sort Cycle Pill
+        item(key = "garden_sort_cycle_pill") {
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
+                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .clickable {
+                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                        onCycleSort()
+                    }
+                    .testTag("garden_records_sort_pill")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.SwapVert,
+                        contentDescription = "Sort records",
+                        tint = accentColor,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = sortOrder.label,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        // 2. View Density Toggle Pill
+        item(key = "garden_density_toggle_pill") {
+            val pillBg = when {
+                isCompactView -> accentColor
+                isAmoled -> Color(0xFF1A1A1E)
+                isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                else -> Color.White
+            }
+            val pillFg = if (isCompactView) Color.White else MaterialTheme.colorScheme.onSurface
+            val pillBorder = if (isCompactView) {
+                accentColor
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.35f else 0.55f)
+            }
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = pillBg,
+                border = BorderStroke(0.75.dp, pillBorder),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .clickable {
+                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                        onToggleViewDensity()
+                    }
+                    .testTag("garden_records_density_toggle_pill")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ThemedIcon(
+                        imageVector = if (isCompactView) Icons.Rounded.ViewHeadline else Icons.Rounded.ViewAgenda,
+                        contentDescription = if (isCompactView) "Compact Row View" else "Detailed Card View",
+                        tint = pillFg,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = if (isCompactView) "Compact" else "Cards",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = pillFg,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        // 3. Status & Trellis Filter Chips with Live Counts
+        items(chips, key = { it.first }) { (key, label, chipColor) ->
+            val isSelected = activeStatusChip == key
+            val bgColor by animateColorAsState(
+                targetValue = when {
+                    isSelected -> chipColor
+                    isAmoled -> Color(0xFF1A1A1E)
+                    isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    else -> Color.White
+                },
+                animationSpec = tween(140),
+                label = "garden_status_bg_$key"
+            )
+            val fgColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+            val borderColor = if (isSelected) {
+                chipColor
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.35f else 0.55f)
+            }
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = bgColor,
+                border = BorderStroke(0.75.dp, borderColor),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .clickable {
+                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                        onSelectStatusChip(key)
+                    }
+                    .testTag("garden_status_chip_${key.lowercase().replace(" ", "_").replace(".", "")}")
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 11.5.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = fgColor,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CompactGardenRecordRow(
+    entry: GardenPlanningEntry,
+    searchQuery: String,
+    isSelected: Boolean,
+    inSelectionMode: Boolean,
+    onToggleSelect: () -> Unit,
+    onOpenDetail: () -> Unit,
+    backdrop: Backdrop? = null,
+    paletteAccent: Color = MaterialTheme.colorScheme.primary
+) {
+    val haptics = rememberHaptics()
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val rowShape = appSmallShape()
+    val statusColor = gardenStatusColor(entry, isDark)
+    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF047857)
+    val isCancelled = entry.paymentStatus.equals("Cancelled", ignoreCase = true)
+    val totalAmount = entry.totalCost
+    val remBalance = if (isCancelled) 0.0 else maxOf(0.0, totalAmount - entry.amountPaid)
+    val initial = entry.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+    val village = entry.farmerAddress.trim().split(",").firstOrNull()?.trim().orEmpty()
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = rowShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = if (isSelected) paletteAccent else null,
+                activeBorderWidthDp = 1.75f
+            )
+            .clip(rowShape)
+            .combinedClickable(
+                onClick = {
+                    if (inSelectionMode) {
+                        haptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
+                        onToggleSelect()
+                    } else {
+                        haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                        onOpenDetail()
+                    }
+                },
+                onLongClick = {
+                    haptics.play(Haptic.Select, HapticArea.CARDS_AND_GESTURES)
+                    onToggleSelect()
+                }
+            )
+            .testTag("garden_record_card_${entry.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 11.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isSelected) {
+                            Brush.linearGradient(listOf(paletteAccent, paletteAccent.copy(alpha = 0.85f)))
+                        } else {
+                            Brush.linearGradient(
+                                listOf(
+                                    paletteAccent.copy(alpha = if (isDark) 0.30f else 0.18f),
+                                    statusColor.copy(alpha = if (isDark) 0.18f else 0.11f)
+                                )
+                            )
+                        }
+                    )
+                    .border(
+                        1.dp,
+                        paletteAccent.copy(alpha = if (isSelected) 0.9f else 0.32f),
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Selected",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                } else {
+                    Text(
+                        text = initial,
+                        color = if (isDark) Color.White else paletteAccent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    HighlightedText(
+                        text = entry.farmerName.ifBlank { "Farmer" },
+                        query = searchQuery,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        isDark = isDark,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (entry.serialNumber.isNotBlank()) {
+                        Text(
+                            text = "#${entry.serialNumber}",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = paletteAccent,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.5.dp)
+                            .clip(CircleShape)
+                            .background(statusColor)
+                    )
+                    Text(
+                        text = village.ifBlank { gardenStatusKey(entry) },
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (entry.trellisCompleted) {
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = Color(0xFF10B981).copy(alpha = if (isDark || isAmoled) 0.18f else 0.13f),
+                            border = BorderStroke(0.5.dp, Color(0xFF10B981).copy(alpha = 0.50f))
+                        ) {
+                            Text(
+                                text = "✓ Trellis",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = emerald,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = AppFormatter.formatMoneyWhole(totalAmount),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                if (remBalance > 0.01) {
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = Color(0xFFEF4444).copy(alpha = if (isDark) 0.22f else 0.12f)
+                    ) {
+                        Text(
+                            text = "Due ${AppFormatter.formatMoneyWhole(remBalance)}",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                        )
+                    }
+                } else {
+                    Text(
+                        text = if (isCancelled) "Cancelled" else "Settled",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusColor,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickPayGardenDialog(
+    entry: GardenPlanningEntry,
+    onDismiss: () -> Unit,
+    onConfirmPayment: (Double) -> Unit
+) {
+    val totalAmount = entry.totalCost
+    val alreadyPaid = entry.amountPaid
+    val remainingDue = maxOf(0.0, totalAmount - alreadyPaid)
+    val isDark = isAppInDarkMode()
+    val emerald = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+
+    var amountInput by remember(entry.id) {
+        mutableStateOf(
+            if (remainingDue > 0.0) {
+                if (remainingDue % 1.0 == 0.0) remainingDue.toLong().toString()
+                else String.format(Locale.US, "%.2f", remainingDue)
+            } else ""
+        )
+    }
+
+    val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
+    val isValid = parsedAmount > 0.0
+    val halfDue = kotlin.math.round(remainingDue / 2.0)
+
+    val quickChips = remember(remainingDue) {
+        buildList {
+            if (remainingDue > 0.0) {
+                add("Full Due (${AppFormatter.formatMoneyWhole(remainingDue)})" to remainingDue)
+            }
+            if (halfDue > 0.0 && halfDue < remainingDue) {
+                add("50%" to halfDue)
+            }
+            if (remainingDue >= 5_000.0) add("₹5,000" to 5_000.0)
+            if (remainingDue >= 10_000.0) add("₹10,000" to 10_000.0)
+        }
+    }
+
+    MorphAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Record Payment",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${entry.farmerName.ifBlank { "Farmer" }}${if (entry.serialNumber.isNotBlank()) " · #${entry.serialNumber}" else ""}",
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = appSmallShape(),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.5f else 0.7f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(horizontalAlignment = Alignment.Start) {
+                            Text("Total", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                AppFormatter.formatMoneyWhole(totalAmount),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Already Paid", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                AppFormatter.formatMoneyWhole(alreadyPaid),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = emerald
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("Remaining Due", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                AppFormatter.formatMoneyWhole(remainingDue),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = amountInput,
+                    onValueChange = { raw ->
+                        val cleaned = raw.filter { it.isDigit() || it == '.' }
+                        if (cleaned.count { it == '.' } <= 1) amountInput = cleaned
+                    },
+                    label = { Text("Amount Received (₹)") },
+                    singleLine = true,
+                    shape = appInputShape(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("garden_quick_pay_amount_input")
+                )
+
+                if (quickChips.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        quickChips.forEach { (label, chipAmount) ->
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = emerald.copy(alpha = if (isDark) 0.18f else 0.11f),
+                                border = BorderStroke(0.75.dp, emerald.copy(alpha = 0.42f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable {
+                                        amountInput = if (chipAmount % 1.0 == 0.0) {
+                                            chipAmount.toLong().toString()
+                                        } else {
+                                            String.format(Locale.US, "%.2f", chipAmount)
+                                        }
+                                    }
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = emerald,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isValid) {
+                    val newPaid = (alreadyPaid + parsedAmount).coerceAtMost(totalAmount)
+                    val newDue = (totalAmount - newPaid).coerceAtLeast(0.0)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    Text(
+                        text = if (newDue <= 0.01) {
+                            "This payment will mark the booking Fully Paid."
+                        } else {
+                            "Remaining due after payment: ${AppFormatter.formatMoneyWhole(newDue)}"
+                        },
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (newDue <= 0.01) emerald else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirmPayment(parsedAmount) },
+                enabled = isValid,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF059669),
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(percent = 50),
+                modifier = Modifier.testTag("garden_quick_pay_save_button")
+            ) {
+                Text("Save Payment", fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+}
+
+@Composable
+private fun FloatingGardenMultiSelectBar(
+    selectedEntries: List<GardenPlanningEntry>,
+    totalVisibleCount: Int,
+    onSelectAllOrClear: () -> Unit,
+    onShareSelected: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    onExitSelection: () -> Unit,
+    backdrop: Backdrop?,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val allSelected = selectedEntries.size >= totalVisibleCount && totalVisibleCount > 0
+    val selectedTotal = remember(selectedEntries) { selectedEntries.sumOf { it.totalCost } }
+    val selectedDue = remember(selectedEntries) {
+        selectedEntries.sumOf {
+            if (it.paymentStatus.equals("Cancelled", ignoreCase = true)) 0.0
+            else maxOf(0.0, it.totalCost - it.amountPaid)
+        }
+    }
+    val selectedPlants = remember(selectedEntries) { calculateGardenTotalPlants(selectedEntries) }
+    val barShape = RoundedCornerShape(22.dp)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = barShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = accentColor.copy(alpha = 0.45f),
+                activeBorderWidthDp = 1f,
+                area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+            )
+            .testTag("garden_multi_select_bar")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            IconButton(
+                onClick = onExitSelection,
+                modifier = Modifier.testTag("garden_multi_select_close_button")
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Exit selection",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${selectedEntries.size} selected · ${AppFormatter.formatMoneyWhole(selectedTotal)}",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Due ${AppFormatter.formatMoneyWhole(selectedDue)} · ${AppFormatter.formatNumber(selectedPlants)} plants",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selectedDue > 0.01) {
+                        if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
+                    } else {
+                        if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            IconButton(
+                onClick = onSelectAllOrClear,
+                modifier = Modifier.testTag("garden_multi_select_all_button")
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.Default.DoneAll,
+                    contentDescription = if (allSelected) "Clear selection" else "Select all",
+                    tint = if (allSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            IconButton(
+                onClick = onShareSelected,
+                modifier = Modifier.testTag("garden_multi_select_share_button")
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = "Share selected",
+                    tint = accentColor,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+
+            IconButton(
+                onClick = onDeleteSelected,
+                modifier = Modifier.testTag("garden_multi_select_delete_button")
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = "Delete selected",
+                    tint = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun GardenPlanningRecordCard(
     entry: GardenPlanningEntry,
@@ -3269,88 +4414,68 @@ private fun GardenPlanningRecordCard(
     onViewDetails: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onQuickPay: () -> Unit = {},
+    onToggleSelect: () -> Unit = {},
+    isSelected: Boolean = false,
+    inSelectionMode: Boolean = false,
+    searchQuery: String = "",
     context: Context,
     isDark: Boolean = isAppInDarkMode(),
     paletteAccent: Color = MaterialTheme.colorScheme.primary,
     hazeState: HazeState? = null,
     backdrop: Backdrop? = null
 ) {
-    val initialLetter = entry.farmerName.trim().take(1).uppercase().ifBlank { "F" }
-    val avatarBgColor = paletteAccent
+    @Suppress("UNUSED_EXPRESSION")
+    currencyFormat
+    @Suppress("UNUSED_EXPRESSION")
+    hazeState
 
-    val (statusBadgeBg, statusBadgeText) = when (entry.paymentStatus) {
-        "Cancelled" -> Pair(if (isDark) Color(0xFF450A0A) else Color(0xFFFEE2E2), if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626))
-        "Fully Paid" -> Pair(
-            paletteAccent.copy(alpha = if (isDark) 0.30f else 0.15f),
-            if (isDark) paletteAccent.copy(alpha = 0.95f) else paletteAccent
-        )
-        "Advance Paid" -> Pair(if (isDark) Color(0xFF7C2D12) else Color(0xFFFFEDD5), if (isDark) Color(0xFFFDBA74) else Color(0xFFC2410C))
-        else -> Pair(paletteAccent.copy(alpha = if (isDark) 0.25f else 0.12f), paletteAccent)
-    }
-
+    val haptics = rememberHaptics()
+    val isAmoled = isAppInAmoledMode()
     val cardShape = appCardShape()
-
-    val cardFillBrush = Brush.verticalGradient(
-        if (isDark) listOf(
-            paletteAccent.copy(alpha = 0.16f),
-            Color(0xFF0F172A).copy(alpha = 0.55f),
-            Color(0xFF0F172A).copy(alpha = 0.45f)
-        )
-        else listOf(
-            paletteAccent.copy(alpha = 0.12f),
-            Color.White.copy(alpha = 0.25f),
-            Color.White.copy(alpha = 0.18f)
-        )
+    val statusLabel = gardenStatusKey(entry)
+    val statusAccent = gardenStatusColor(entry, isDark)
+    val isCancelled = statusLabel == "Cancelled"
+    val totalAmount = entry.totalCost
+    val remBalance = if (isCancelled) 0.0 else maxOf(0.0, totalAmount - entry.amountPaid)
+    val rawPaidRatio = if (totalAmount > 0.01) {
+        (entry.amountPaid / totalAmount).toFloat().coerceIn(0f, 1f)
+    } else 0f
+    val animatedPaidRatio by animateFloatAsState(
+        targetValue = rawPaidRatio,
+        animationSpec = tween(durationMillis = 420),
+        label = "gardenCardPaidRatio_${entry.id}"
     )
 
-    val cardBorderBrush = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (isDark) 0.35f else 0.45f),
-            paletteAccent.copy(alpha = 0.20f),
-            Color.White.copy(alpha = 0.15f)
-        )
-    )
+    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val red = if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    val initialLetter = entry.farmerName.trim().take(1).uppercase().ifBlank { "F" }
 
-    val isMaterialLookCard = com.example.ui.theme.MaterialLookPreference.enabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (isMaterialLookCard) {
-                    Modifier.material3SoftBlurCard(
-                        backdrop = backdrop,
-                        shape = cardShape
-                    )
-                } else if (backdrop != null && isGlassSupported()) {
-                    Modifier.recordsLiquidGlass(
-                        backdrop = backdrop,
-                        shape = cardShape
-                    )
-                } else {
-                    Modifier
-                        .shadow(
-                            elevation = 4.dp,
-                            shape = cardShape,
-                            spotColor = Color.Black.copy(alpha = 0.05f),
-                            ambientColor = Color.Black.copy(alpha = 0.02f)
-                        )
-                        .clip(cardShape)
-                        .then(
-                            if (hazeState != null) {
-                                Modifier.hazeEffect(
-                                    state = hazeState,
-                                    style = HazeStyle(
-                                        blurRadius = 12.dp,
-                                        tints = listOf(
-                                            HazeTint(paletteAccent.copy(alpha = if (isDark) 0.12f else 0.08f))
-                                        ),
-                                        backgroundColor = Color.Transparent
-                                    )
-                                )
-                            } else Modifier
-                        )
-                        .background(cardFillBrush, shape = cardShape)
-                        .border(BorderStroke(1.dp, cardBorderBrush), shape = cardShape)
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = if (isSelected) paletteAccent else null,
+                activeBorderWidthDp = 1.8f
+            )
+            .clip(cardShape)
+            .combinedClickable(
+                onClick = {
+                    if (inSelectionMode) {
+                        haptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
+                        onToggleSelect()
+                    } else {
+                        haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                        onViewDetails()
+                    }
+                },
+                onLongClick = {
+                    haptics.play(Haptic.Select, HapticArea.CARDS_AND_GESTURES)
+                    onToggleSelect()
                 }
             )
             .testTag("garden_record_card_${entry.id}")
@@ -3358,124 +4483,150 @@ private fun GardenPlanningRecordCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .drawBehind {
+                    val barWidthPx = 3.5.dp.toPx()
+                    val insetPx = 12.dp.toPx()
+                    val barHeight = (size.height - insetPx * 2f).coerceAtLeast(0f)
+                    if (barHeight > 0f) {
+                        drawRoundRect(
+                            color = statusAccent,
+                            topLeft = Offset(0f, insetPx),
+                            size = Size(barWidthPx, barHeight),
+                            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                        )
+                    }
+                }
+                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Row 1: Profile Initial Avatar + Farmer Name + Serial Number & Payment Status
+            // Row 1: Tonal Gradient Initial Avatar + Farmer Name + #Serial + Date + Status Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Profile Avatar with Initial
                 Box(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(avatarBgColor),
+                        .background(
+                            if (isSelected) {
+                                Brush.linearGradient(listOf(paletteAccent, paletteAccent.copy(alpha = 0.85f)))
+                            } else {
+                                Brush.linearGradient(
+                                    listOf(
+                                        paletteAccent.copy(alpha = if (isDark || isAmoled) 0.34f else 0.22f),
+                                        statusAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)
+                                    )
+                                )
+                            }
+                        )
+                        .border(
+                            1.25.dp,
+                            if (isSelected) paletteAccent else paletteAccent.copy(alpha = if (isDark || isAmoled) 0.55f else 0.35f),
+                            CircleShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = initialLetter,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (isSelected) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Selected",
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    } else {
+                        Text(
+                            text = initialLetter,
+                            color = if (isDark || isAmoled) Color.White else paletteAccent,
+                            fontSize = 17.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
 
-                // Farmer Name & Serial No
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    HighlightedText(
                         text = entry.farmerName.ifBlank { "Farmer Name Not Specified" },
-                        fontSize = 16.sp,
+                        query = searchQuery,
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A),
+                        color = if (isDark || isAmoled) Color.White else Color(0xFF0F172A),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        isDark = isDark
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Surface(
-                            shape = appSmallShape(),
-                            color = if (isMaterialLookCard) MaterialTheme.colorScheme.surfaceContainerHighest else if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isMaterialLookCard) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f) else if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)
-                            )
-                        ) {
-                            Text(
-                                text = "#${entry.serialNumber}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurface else if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                        if (entry.serialNumber.isNotBlank()) {
+                            Surface(
+                                shape = appSmallShape(),
+                                color = paletteAccent.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
+                                border = BorderStroke(
+                                    0.75.dp,
+                                    paletteAccent.copy(alpha = if (isDark || isAmoled) 0.36f else 0.26f)
+                                )
+                            ) {
+                                HighlightedText(
+                                    text = "#${entry.serialNumber}",
+                                    query = searchQuery,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark || isAmoled) Color.White else paletteAccent,
+                                    isDark = isDark,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                )
+                            }
                         }
 
                         if (entry.bookingDate.isNotBlank()) {
                             Text(
                                 text = "• ${AppFormatter.formatDisplayDateString(entry.bookingDate)}",
                                 fontSize = 10.5.sp,
-                                color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
                     }
                 }
 
-                // Payment Status Badge
-                Surface(
-                    color = statusBadgeBg,
-                    shape = appSmallShape()
+                val badgeShape = appSmallShape()
+                Box(
+                    modifier = Modifier
+                        .clip(badgeShape)
+                        .background(statusAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.13f), shape = badgeShape)
+                        .border(BorderStroke(0.75.dp, statusAccent.copy(alpha = 0.40f)), shape = badgeShape)
+                        .padding(horizontal = 8.dp, vertical = 3.5.dp)
                 ) {
                     Text(
-                        text = entry.paymentStatus.ifBlank { "Pending" },
-                        color = statusBadgeText,
-                        fontSize = 11.sp,
+                        text = entry.paymentStatus.ifBlank { statusLabel },
+                        color = statusAccent,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        maxLines = 1
                     )
                 }
             }
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 2.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            )
-
-            val parsedLines = if (entry.varietyLinesJson.isNotBlank()) com.example.data.parseVarietyLines(entry.varietyLinesJson) else emptyList()
+            val parsedLines = remember(entry.varietyLinesJson) {
+                if (entry.varietyLinesJson.isNotBlank()) com.example.data.parseVarietyLines(entry.varietyLinesJson) else emptyList()
+            }
             val isMultiVariety = parsedLines.isNotEmpty()
             val aggregateKanalArea = if (isMultiVariety) parsedLines.sumOf { it.kanalArea } else entry.totalKanalArea
             val aggregateTotalPlants = if (isMultiVariety) parsedLines.sumOf { it.effectiveQuantity } else (entry.totalKanalArea * entry.plantsPerKanal).toInt()
-            val groupingPref = com.example.ui.theme.DisplayPreferences.numberGrouping
+            val groupingPref = DisplayPreferences.numberGrouping
             val formattedBookedPlants = remember(aggregateTotalPlants, groupingPref) {
                 AppFormatter.formatNumber(aggregateTotalPlants)
             }
             val isZeroBooked = aggregateTotalPlants <= 0
-            val bookedChipBg = if (isZeroBooked) {
-                if (isDark) Color(0xFF64748B).copy(alpha = 0.20f) else Color(0xFF64748B).copy(alpha = 0.12f)
-            } else {
-                paletteAccent.copy(alpha = if (isDark) 0.20f else 0.12f)
-            }
-            val bookedChipBorder = if (isZeroBooked) {
-                Color(0xFF64748B).copy(alpha = 0.30f)
-            } else {
-                paletteAccent.copy(alpha = 0.30f)
-            }
-            val bookedChipTextColor = if (isMaterialLookCard) {
-                if (isZeroBooked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-            } else if (isZeroBooked) {
-                if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-            } else {
-                if (isDark) Color.White else paletteAccent
-            }
+            val chipAccent = if (isZeroBooked) Color(0xFF64748B) else paletteAccent
 
-            // Address & Contact Info
+            // Address & Booked chip row (BoxWithConstraints safely inside Column, no IntrinsicSize)
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val fullBookedText = "Booked: $formattedBookedPlants plants"
-                val useShortBookedLabel = maxWidth < 240.dp || (fullBookedText.length > 22 && maxWidth < 280.dp)
-                val bookedChipText = if (useShortBookedLabel) {
+                val bookedChipText = if (maxWidth < 240.dp || (fullBookedText.length > 22 && maxWidth < 280.dp)) {
                     "Booked: $formattedBookedPlants"
                 } else {
                     fullBookedText
@@ -3489,20 +4640,22 @@ private fun GardenPlanningRecordCard(
                         Row(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Default.LocationOn,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(14.dp)
                             )
-                            Text(
+                            HighlightedText(
                                 text = entry.farmerAddress,
+                                query = searchQuery,
                                 fontSize = 12.sp,
-                                color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                isDark = isDark
                             )
                         }
                     } else {
@@ -3511,14 +4664,14 @@ private fun GardenPlanningRecordCard(
 
                     Surface(
                         shape = appSmallShape(),
-                        color = bookedChipBg,
-                        border = BorderStroke(1.dp, bookedChipBorder)
+                        color = chipAccent.copy(alpha = if (isDark || isAmoled) 0.18f else 0.10f),
+                        border = BorderStroke(0.75.dp, chipAccent.copy(alpha = 0.28f))
                     ) {
                         Text(
                             text = bookedChipText,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = bookedChipTextColor,
+                            color = if (isDark || isAmoled) (if (isZeroBooked) Color(0xFF94A3B8) else Color.White) else chipAccent,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -3527,9 +4680,9 @@ private fun GardenPlanningRecordCard(
                 }
             }
 
+            // Contact & emerald Trellis Comp. badge (NO completion date shown)
             if (entry.contactNumber.isNotBlank() || entry.trellisCompleted) {
-                val isAmoledCard = isAppInAmoledMode()
-                val trellisEmerald = if (isDark || isAmoledCard) Color(0xFF34D399) else Color(0xFF047857)
+                val trellisEmerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF047857)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -3538,27 +4691,29 @@ private fun GardenPlanningRecordCard(
                     if (entry.contactNumber.isNotBlank()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier
                                 .weight(1f, fill = false)
                                 .clickable {
                                     val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entry.contactNumber}"))
-                                    try { context.startActivity(dialIntent) } catch (e: Exception) {}
+                                    try { context.startActivity(dialIntent) } catch (_: Exception) {}
                                 }
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Default.Call,
-                                contentDescription = null,
+                                contentDescription = "Call farmer",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(14.dp)
                             )
-                            Text(
+                            HighlightedText(
                                 text = entry.contactNumber,
+                                query = searchQuery,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                isDark = isDark
                             )
                         }
                     } else {
@@ -3569,7 +4724,7 @@ private fun GardenPlanningRecordCard(
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = Color(0xFF10B981).copy(alpha = if (isDark || isAmoledCard) 0.18f else 0.14f),
+                            color = Color(0xFF10B981).copy(alpha = if (isDark || isAmoled) 0.18f else 0.14f),
                             border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.55f)),
                             modifier = Modifier.testTag("trellis_completed_badge_${entry.id}")
                         ) {
@@ -3586,7 +4741,7 @@ private fun GardenPlanningRecordCard(
                                 )
                                 Text(
                                     text = "Trellis Comp.",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = trellisEmerald,
                                     maxLines = 1,
@@ -3598,45 +4753,184 @@ private fun GardenPlanningRecordCard(
                 }
             }
 
-            // Area & Price Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val displayPlantsPerKanal = if (isMultiVariety && aggregateKanalArea > 0) {
-                    Math.round(aggregateTotalPlants / aggregateKanalArea).toInt()
-                } else {
-                    entry.plantsPerKanal
+            // Multi-Variety Pill Row (FlowRow up to 3 pills + "+N more")
+            if (parsedLines.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    parsedLines.take(3).forEach { line ->
+                        val label = line.variety.trim().ifBlank { line.rootstock.trim() }.ifBlank { "Item" }
+                        val qty = line.effectiveQuantity
+                        Surface(
+                            shape = appSmallShape(),
+                            color = paletteAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
+                            border = BorderStroke(0.5.dp, paletteAccent.copy(alpha = 0.24f))
+                        ) {
+                            Text(
+                                text = if (qty > 0) "$label · $qty" else label,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark || isAmoled) Color(0xFFE2E8F0) else Color(0xFF1E293B),
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                            )
+                        }
+                    }
+                    if (parsedLines.size > 3) {
+                        Surface(
+                            shape = appSmallShape(),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                        ) {
+                            Text(
+                                text = "+${parsedLines.size - 3} more",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                            )
+                        }
+                    }
                 }
-
-                val areaAndPlantsText = if (isMultiVariety && aggregateKanalArea <= 0) {
-                    "$aggregateTotalPlants Plants"
-                } else {
-                    "$aggregateKanalArea Kanals • $displayPlantsPerKanal Plants/Kanal"
+            } else if (entry.plantVariety.isNotBlank() || entry.rootStock.isNotBlank()) {
+                val specDetail = buildString {
+                    if (entry.plantVariety.isNotBlank()) append(entry.plantVariety)
+                    if (entry.rootStock.isNotBlank()) {
+                        if (isNotEmpty()) append(" • ")
+                        append(entry.rootStock)
+                    }
                 }
-
                 Text(
-                    text = areaAndPlantsText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurface else if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-                )
-
-                Text(
-                    text = AppFormatter.formatMoney(entry.totalCost),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    text = specDetail,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                thickness = 1.dp
+            // Kanal & Orchard Area info line
+            val displayPlantsPerKanal = if (isMultiVariety && aggregateKanalArea > 0) {
+                Math.round(aggregateTotalPlants / aggregateKanalArea).toInt()
+            } else {
+                entry.plantsPerKanal
+            }
+            val areaAndPlantsText = if (isMultiVariety && aggregateKanalArea <= 0) {
+                "$formattedBookedPlants Plants"
+            } else {
+                "$aggregateKanalArea Kanals • $displayPlantsPerKanal Plants/Kanal"
+            }
+            Text(
+                text = areaAndPlantsText,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
 
-            // Uniform Bottom Action Row: 1. WhatsApp, 2. "View Details", 3. Edit, 4. Delete
+            // 3-Column Financial Strip (Total | Paid | Due) + Animated Mini Progress Bar
+            val finShape = appSmallShape()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(finShape)
+                    .background(
+                        if (isAmoled) Color.White.copy(alpha = 0.05f)
+                        else if (isDark) Color.White.copy(alpha = 0.06f)
+                        else Color.Black.copy(alpha = 0.035f)
+                    )
+                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), finShape)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.Start, modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Total",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = AppFormatter.formatMoneyWhole(totalAmount),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isDark || isAmoled) Color.White else Color(0xFF0F172A),
+                            maxLines = 1
+                        )
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Paid",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = AppFormatter.formatMoneyWhole(entry.amountPaid),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = emerald,
+                            maxLines = 1
+                        )
+                    }
+
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Due",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = when {
+                                isCancelled -> "Cancelled"
+                                remBalance > 0.01 -> AppFormatter.formatMoneyWhole(remBalance)
+                                else -> "Settled"
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = when {
+                                isCancelled -> MaterialTheme.colorScheme.onSurfaceVariant
+                                remBalance > 0.01 -> red
+                                else -> emerald
+                            },
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                if (!isCancelled) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(
+                                if (isDark || isAmoled) Color.White.copy(alpha = 0.12f)
+                                else Color.Black.copy(alpha = 0.08f)
+                            )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(animatedPaidRatio)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(emerald)
+                        )
+                    }
+                }
+            }
+
+            // Bottom Action Dock: WhatsApp, +₹ Pay (when due > 0), Details, Edit, Delete
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -3644,27 +4938,13 @@ private fun GardenPlanningRecordCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 1. WhatsApp Icon (Frosted Glass button)
+                // 1. WhatsApp
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                if (isDark) listOf(Color(0xFF14532D).copy(alpha = 0.45f), Color(0xFF14532D).copy(alpha = 0.25f))
-                                else listOf(Color(0xFF16A34A).copy(alpha = 0.25f), Color(0xFF16A34A).copy(alpha = 0.15f))
-                            ),
-                            CircleShape
-                        )
-                        .border(
-                            BorderStroke(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF86EFAC).copy(alpha = 0.6f), Color(0xFF16A34A).copy(alpha = 0.25f))
-                                )
-                            ),
-                            CircleShape
-                        )
+                        .background(Color(0xFF16A34A).copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
+                        .border(0.75.dp, Color(0xFF16A34A).copy(alpha = 0.36f), CircleShape)
                         .clickable {
                             val cleanPhone = entry.contactNumber.replace("[^0-9]".toRegex(), "")
                             val msg = com.example.data.MessageTemplateRepository.renderTemplate(
@@ -3681,7 +4961,7 @@ private fun GardenPlanningRecordCard(
                             }
                             try {
                                 context.startActivity(intent)
-                            } catch (e: Exception) {
+                            } catch (_: Exception) {
                                 Toast.makeText(context, "WhatsApp not installed", Toast.LENGTH_SHORT).show()
                             }
                         },
@@ -3690,115 +4970,105 @@ private fun GardenPlanningRecordCard(
                     ThemedIcon(
                         imageVector = Icons.Default.Chat,
                         contentDescription = "WhatsApp",
-                        tint = if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A),
-                        modifier = Modifier.size(17.dp)
+                        tint = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF16A34A),
+                        modifier = Modifier.size(16.dp)
                     )
                 }
 
-                // 2. 'View Details' pill button
+                // 2. 1-Tap Quick Receive Payment (+₹ Pay)
+                if (!isCancelled && remBalance > 0.01) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
+                            .border(0.75.dp, emerald.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
+                            .clickable {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                onQuickPay()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .testTag("garden_quick_pay_${entry.id}")
+                    ) {
+                        Text(
+                            text = "+₹ Pay",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = emerald,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // 3. View Details pill
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(
-                            Brush.verticalGradient(
-                                if (isDark) listOf(paletteAccent.copy(alpha = 0.25f), Color(0xFF0F172A).copy(alpha = 0.50f))
-                                else listOf(paletteAccent.copy(alpha = 0.15f), Color.White.copy(alpha = 0.25f))
-                            ),
-                            RoundedCornerShape(percent = 50)
-                        )
-                        .border(
-                            BorderStroke(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = if (isDark) 0.35f else 0.45f),
-                                        paletteAccent.copy(alpha = 0.20f),
-                                        Color.White.copy(alpha = 0.15f)
-                                    )
-                                )
-                            ),
-                            RoundedCornerShape(percent = 50)
-                        )
-                        .clickable { onViewDetails() }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .background(paletteAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.10f))
+                        .border(0.75.dp, paletteAccent.copy(alpha = 0.34f), RoundedCornerShape(percent = 50))
+                        .clickable {
+                            haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                            onViewDetails()
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        text = "View Details",
-                        fontSize = 12.sp,
+                        text = "Details",
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = paletteAccent
+                        color = paletteAccent,
+                        maxLines = 1
                     )
                     ThemedIcon(
                         imageVector = Icons.AutoMirrored.Default.KeyboardArrowRight,
                         contentDescription = "View Details",
                         tint = paletteAccent,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
 
-                // 3. Edit Icon (Frosted Glass button)
+                // 4. Edit
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                if (isDark) listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.08f))
-                                else listOf(Color.White.copy(alpha = 0.25f), Color.White.copy(alpha = 0.15f))
-                            ),
-                            CircleShape
-                        )
-                        .border(
-                            BorderStroke(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.15f))
-                                )
-                            ),
-                            CircleShape
-                        )
-                        .clickable { onEdit() },
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f))
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
+                        .clickable {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            onEdit()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = "Edit Record",
-                        tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
-                        modifier = Modifier.size(17.dp)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
 
-                // 4. Delete Icon (Frosted Glass button)
+                // 5. Delete
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                if (isDark) listOf(Color(0xFF451A1A).copy(alpha = 0.45f), Color(0xFF451A1A).copy(alpha = 0.25f))
-                                else listOf(Color(0xFFDC2626).copy(alpha = 0.25f), Color(0xFFDC2626).copy(alpha = 0.15f))
-                            ),
-                            CircleShape
-                        )
-                        .border(
-                            BorderStroke(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFFFECDD3).copy(alpha = 0.6f), Color(0xFFDC2626).copy(alpha = 0.25f))
-                                )
-                            ),
-                            CircleShape
-                        )
-                        .clickable { onDelete() },
+                        .background(Color(0xFFDC2626).copy(alpha = if (isDark || isAmoled) 0.22f else 0.10f))
+                        .border(0.75.dp, Color(0xFFDC2626).copy(alpha = 0.32f), CircleShape)
+                        .clickable {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            onDelete()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "Delete Record",
-                        tint = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
-                        modifier = Modifier.size(17.dp)
+                        tint = red,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
