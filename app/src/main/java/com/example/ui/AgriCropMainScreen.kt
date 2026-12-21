@@ -410,12 +410,6 @@ fun AgriCropMainScreen(
         )
     }
 
-    if (showBusinessInfoDialog) {
-        BusinessInfoDialog(
-            onDismiss = { showBusinessInfoDialog = false }
-        )
-    }
-
     val selectedDetailCropRecord by viewModel.selectedDetailCropRecord.collectAsState()
     val selectedDetailGardenEntry by viewModel.selectedDetailGardenEntry.collectAsState()
     var lastDetailCropRecord by remember { mutableStateOf<com.example.data.CropRecord?>(null) }
@@ -440,6 +434,7 @@ fun AgriCropMainScreen(
         showPaymentRemindersDialog || showPaymentRemindersFromVm -> "PAYMENT_REMINDERS"
         showSeasonalRemindersDialog || showSeasonalRemindersFromVm -> "SEASONAL_REMINDERS"
         isMessageTemplatesActive -> "TEMPLATES"
+        showBusinessInfoDialog -> "BUSINESS_INFO"
         isAccountSettingsActive && currentUser != null -> "ACCOUNT_SETTINGS"
         isSettingsActive -> "SETTINGS"
         isDashboardActive -> "DASHBOARD"
@@ -480,6 +475,7 @@ fun AgriCropMainScreen(
                         "SETTINGS" -> 2
                         "ACCOUNT_SETTINGS" -> 3
                         "TEMPLATES" -> 3
+                        "BUSINESS_INFO" -> 2
                         "SEASONAL_REMINDERS" -> 2
                         "PAYMENT_REMINDERS" -> 2
                         "INVENTORY" -> 2
@@ -607,6 +603,12 @@ fun AgriCropMainScreen(
             "TEMPLATES" -> {
                 MessageTemplateManagerScreen(
                     onNavigateBack = { isMessageTemplatesActive = false },
+                    modifier = modifier
+                )
+            }
+            "BUSINESS_INFO" -> {
+                BusinessInfoDialog(
+                    onDismiss = { showBusinessInfoDialog = false },
                     modifier = modifier
                 )
             }
