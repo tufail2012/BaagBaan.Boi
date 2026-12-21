@@ -142,6 +142,7 @@ fun RootstockSubTabs(
     backdrop: Backdrop? = null
 ) {
     var genevaMenuExpanded by remember { mutableStateOf(false) }
+    var genevaAnchorBounds by remember { mutableStateOf(Rect.Zero) }
     val genevaOptions = remember { listOf("G41", "G214", "G11", "G35", "G969", "G890") }
     val haptics = rememberHaptics()
     val isDark = isAppInDarkMode()
@@ -191,6 +192,9 @@ fun RootstockSubTabs(
                     onSelectSubTab("MM111", null)
                 }
                 2 -> {
+                    if (!isGenevaSelected) {
+                        onSelectSubTab("Geneva", selectedGenevaOption ?: "G41")
+                    }
                     genevaMenuExpanded = true
                 }
             }
@@ -206,7 +210,7 @@ fun RootstockSubTabs(
                     onSelectSubTab("MM111", null)
                 }
                 2 -> {
-                    onSelectSubTab("Geneva", selectedGenevaOption)
+                    onSelectSubTab("Geneva", selectedGenevaOption ?: "G41")
                     genevaMenuExpanded = true
                 }
             }
@@ -225,7 +229,6 @@ fun RootstockSubTabs(
                 label = "RootstockSubTabColor_$index"
             )
             if (index == 2) {
-                var genevaAnchorBounds by remember { mutableStateOf(Rect.Zero) }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
@@ -252,53 +255,6 @@ fun RootstockSubTabs(
                         modifier = Modifier.size(16.dp)
                     )
                 }
-
-                MorphPopupMenu(
-                    expanded = genevaMenuExpanded,
-                    anchorBounds = genevaAnchorBounds,
-                    onDismissRequest = { genevaMenuExpanded = false },
-                    width = 200.dp
-                ) {
-                    Text(
-                        text = "Geneva Rootstocks",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-
-                    genevaOptions.forEach { option ->
-                        val isOptionSelected = selectedGenevaOption == option && isGenevaSelected
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = option,
-                                        fontWeight = if (isOptionSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (isOptionSelected) accentColor else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (isOptionSelected) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = "Selected",
-                                            tint = accentColor,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            },
-                            onClick = {
-                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                genevaMenuExpanded = false
-                                onSelectSubTab("Geneva", option)
-                            }
-                        )
-                    }
-                }
             } else {
                 Text(
                     text = rootstockTitles[index],
@@ -315,4 +271,52 @@ fun RootstockSubTabs(
             }
         }
     )
+
+    // Hoisted outside RealGlassPillBar so Popup is never composed inside vendoredLayerBackdrop(tabRow).
+    MorphPopupMenu(
+        expanded = genevaMenuExpanded,
+        anchorBounds = genevaAnchorBounds,
+        onDismissRequest = { genevaMenuExpanded = false },
+        width = 200.dp
+    ) {
+        Text(
+            text = "Geneva Rootstocks",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = accentColor,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+
+        genevaOptions.forEach { option ->
+            val isOptionSelected = selectedGenevaOption == option && isGenevaSelected
+            DropdownMenuItem(
+                text = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = option,
+                            fontWeight = if (isOptionSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isOptionSelected) accentColor else MaterialTheme.colorScheme.onSurface
+                        )
+                        if (isOptionSelected) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Selected",
+                                tint = accentColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                },
+                onClick = {
+                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                    genevaMenuExpanded = false
+                    onSelectSubTab("Geneva", option)
+                }
+            )
+        }
+    }
 }

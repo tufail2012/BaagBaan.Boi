@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -207,10 +208,11 @@ fun MorphPopupMenu(
                     .offset { IntOffset(panelLeftPx.roundToInt(), panelTopPx.roundToInt()) },
                 panelModifier = panelModifier,
                 width = width,
-                useGlassBackdrop = true,
+                useGlassBackdrop = false,
                 requireChatGlass = false,
-                explicitBackdrop = backdrop,
-                popupHazeState = hazeState,
+                explicitBackdrop = null,
+                popupHazeState = null,
+                isInSeparatePopupWindow = true,
                 panelShape = panelShape,
                 respectPopupPref = true,
                 onSizeMeasured = { panelSize = it },
@@ -350,6 +352,7 @@ fun MorphMenu(
                 .offset { IntOffset(panelLeftPx.roundToInt(), panelTopPx.roundToInt()) },
             panelModifier = panelModifier,
             width = width,
+            isInSeparatePopupWindow = false,
             onSizeMeasured = { panelSize = it },
             content = content,
         )
@@ -368,6 +371,7 @@ private fun MorphPanel(
     requireChatGlass: Boolean = true,
     explicitBackdrop: Backdrop? = null,
     popupHazeState: HazeState? = null,
+    isInSeparatePopupWindow: Boolean = false,
     panelShape: CornerBasedShape = RoundedCornerShape(20.dp),
     respectPopupPref: Boolean = false,
     onSizeMeasured: (IntSize) -> Unit = {},
@@ -470,18 +474,59 @@ private fun MorphPanel(
             Color.White.copy(alpha = 0.05f),
         ),
     )
-    val dropdownBackdrop = LocalDropdownGlassBackdrop.current
-    val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
-    val backdrop = explicitBackdrop ?: LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
-    val effectiveHazeState = popupHazeState ?: LocalAppGlassHazeState.current
+    val isAmoled = isAppInAmoledMode()
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
         com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
     )
+    // Never resolve or sample parent-window LayerBackdrop or HazeState inside a separate Popup window.
+    val backdrop = if (isInSeparatePopupWindow) {
+        null
+    } else {
+        val dropdownBackdrop = LocalDropdownGlassBackdrop.current
+        val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
+        explicitBackdrop ?: LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
+    }
+    val effectiveHazeState = if (isInSeparatePopupWindow) {
+        null
+    } else {
+        popupHazeState ?: LocalAppGlassHazeState.current
+    }
     val glassAllowed = (if (requireChatGlass) glassConfig.chatGlassEnabled else true) && menusGlassEnabled
-    val glassOn = useGlassBackdrop && isGlassSupported() && glassAllowed && backdrop != null
+    val glassOn = !isInSeparatePopupWindow && useGlassBackdrop && isGlassSupported() && glassAllowed && backdrop != null
     val surfaceModifier = when {
         panelModifier != Modifier -> panelModifier
-        com.example.ui.theme.MaterialLookPreference.enabled -> Modifier.material3SoftBlurSurface(
+        isInSeparatePopupWindow -> {
+            val useTranslucentPopup = !isAmoled && (
+                isMaterialLook || (LiquidGlassPreference.enabled && menusGlassEnabled)
+                )
+            if (useTranslucentPopup) {
+                val frostedBg = if (isDark) Color(0xEB1A1F26) else Color(0xF2FFFFFF)
+                Modifier
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = panelShape,
+                        spotColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.16f),
+                        ambientColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.10f),
+                    )
+                    .clip(panelShape)
+                    .background(frostedBg, panelShape)
+                    .border(0.75.dp, edgeBrush, panelShape)
+            } else {
+                val solidMenuBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+                Modifier
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = panelShape,
+                        spotColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.45f else 0.14f),
+                        ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.30f else 0.08f),
+                    )
+                    .clip(panelShape)
+                    .background(solidMenuBg, panelShape)
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), panelShape)
+            }
+        }
+        isMaterialLook -> Modifier.material3SoftBlurSurface(
             backdrop = backdrop?.asKyantBackdrop(),
             shape = panelShape,
             blurRadius = 22.dp,
@@ -494,7 +539,7 @@ private fun MorphPanel(
             isMenu = true,
         )
         !LiquidGlassPreference.enabled || !isGlassSupported() || !menusGlassEnabled -> {
-            val solidMenuBg = if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+            val solidMenuBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
             Modifier
                 .clip(panelShape)
                 .background(solidMenuBg, panelShape)
