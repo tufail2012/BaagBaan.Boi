@@ -249,7 +249,7 @@ object AppearanceExport {
         return ParseResult.Success(parsed)
     }
 
-    fun applyLook(
+    fun applyImportedLook(
         context: Context,
         look: ParsedLook,
         onSelectThemeMode: (AppThemeMode) -> Unit,

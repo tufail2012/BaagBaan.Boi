@@ -992,7 +992,7 @@ fun LayoutStyleSubPage(
                 TextButton(
                     onClick = {
                         requestClose {
-                            AppearanceExport.applyLook(
+                            AppearanceExport.applyImportedLook(
                                 context = context,
                                 look = lookToApply,
                                 onSelectThemeMode = onSelectThemeMode,

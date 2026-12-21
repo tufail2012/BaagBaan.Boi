@@ -58,17 +58,16 @@ fun buildAppTypography(
     val family = fontOption.toFontFamily()
     val isDotMatrix = fontOption == AppFontFamilyOption.DOT_MATRIX
     val bodyFamily = if (isDotMatrix) FontFamily.SansSerif else family
-    val secondaryDisplayFamily = if (isDotMatrix) FontFamily.SansSerif else family
     return Typography(
         displayLarge = base.displayLarge.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
         displayMedium = base.displayMedium.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
-        displaySmall = base.displaySmall.applyFontAndVisibility(secondaryDisplayFamily, fontOption, visibility, isDisplayOrTitle = true),
-        headlineLarge = base.headlineLarge.applyFontAndVisibility(secondaryDisplayFamily, fontOption, visibility, isDisplayOrTitle = true),
-        headlineMedium = base.headlineMedium.applyFontAndVisibility(secondaryDisplayFamily, fontOption, visibility, isDisplayOrTitle = true),
+        displaySmall = base.displaySmall.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        headlineLarge = base.headlineLarge.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        headlineMedium = base.headlineMedium.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
         headlineSmall = base.headlineSmall.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
         titleLarge = base.titleLarge.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
         titleMedium = base.titleMedium.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
-        titleSmall = base.titleSmall.applyFontAndVisibility(secondaryDisplayFamily, fontOption, visibility, isDisplayOrTitle = true),
+        titleSmall = base.titleSmall.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
         bodyLarge = base.bodyLarge.copy(
             fontSize = 16.sp,
             lineHeight = 24.sp,

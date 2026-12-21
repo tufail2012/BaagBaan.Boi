@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -256,6 +257,12 @@ fun ColorPalettesSubPage(
 
     val currentSelectedId by rememberUpdatedState(selectedPaletteId)
     val currentOnSelect by rememberUpdatedState(onSelectPaletteId)
+    val turnOffActiveLook = {
+        if (DisplayPreferences.activeLookId != null) {
+            DisplayPreferences.setActiveLookId(context, null)
+            Toast.makeText(context, "Look turned off", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // Commit the centered palette once scrolling settles so live theme updates feel smooth and intentional.
     LaunchedEffect(listState) {
@@ -265,6 +272,7 @@ fun ColorPalettesSubPage(
             .collect {
                 val settled = wheelOptions.getOrNull(centeredIndex) ?: return@collect
                 if (settled.id != currentSelectedId) {
+                    turnOffActiveLook()
                     currentOnSelect(settled.id)
                 }
             }
@@ -299,7 +307,6 @@ fun ColorPalettesSubPage(
 
     var showCustomAccentPicker by remember { mutableStateOf(false) }
     val customAccentArgb = DisplayPreferences.customAccentArgb
-    val isLookActive = DisplayPreferences.activeLookId != null
     val isMaterialDynamicActive = MaterialLookPreference.enabled && selectedPaletteId == null
 
     val headerHazeState = remember { HazeState() }
@@ -386,7 +393,6 @@ fun ColorPalettesSubPage(
                             )
                             Text(
                                 text = when {
-                                    isLookActive -> "Turn off the active look to use a custom accent"
                                     isMaterialDynamicActive -> "Ignored while Material 3 Phone Dynamic is on"
                                     customAccentArgb != 0 -> String.format("#%06X", 0xFFFFFF and customAccentArgb)
                                     else -> "Tap to pick a custom primary colour"
@@ -499,6 +505,7 @@ fun ColorPalettesSubPage(
                                             )
                                             .clickable {
                                                 customHaptics.play(Haptic.Select)
+                                                turnOffActiveLook()
                                                 onSelectPaletteId(null)
                                                 coroutineScope.launch {
                                                     listState.animateScrollToItem(0)
@@ -624,6 +631,7 @@ fun ColorPalettesSubPage(
                                         .clip(appMediumShape())
                                         .clickable {
                                             customHaptics.play(Haptic.Select)
+                                            turnOffActiveLook()
                                             coroutineScope.launch {
                                                 listState.animateScrollToItem(index)
                                             }
@@ -824,7 +832,11 @@ fun ColorPalettesSubPage(
                     if (isResetToDefault) {
                         DisplayPreferences.setCustomAccentArgb(context, 0)
                     } else {
-                        DisplayPreferences.setCustomAccentArgb(context, selectedColor.toArgb())
+                        val argb = selectedColor.toArgb()
+                        DisplayPreferences.setCustomAccentArgb(context, argb)
+                        if (argb != 0) {
+                            turnOffActiveLook()
+                        }
                     }
                 }
             )
