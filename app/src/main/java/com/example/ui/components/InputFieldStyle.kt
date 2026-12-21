@@ -133,6 +133,9 @@ import com.kyant.backdrop.Backdrop
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
 
 /**
  * Forwarding function to single source of truth in Color.kt
@@ -393,7 +396,7 @@ fun Modifier.kineticKeystrokePulse(
     textLength: Int,
     isFocused: Boolean = LocalStudioFieldController.current?.isFocused ?: false,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    shape: Shape = MATTE_FIELD_SHAPE
+    shape: Shape = appInputShape()
 ): Modifier {
     val context = LocalContext.current
     val reducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
@@ -459,7 +462,7 @@ fun AppOutlinedTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = appInputShape(),
     accentColor: Color = MaterialTheme.colorScheme.primary,
     colors: TextFieldColors = elevatedInputFieldColors(accentColor = accentColor),
     autoCapitalizeWords: Boolean = true
@@ -560,7 +563,7 @@ fun AppOutlinedTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = appInputShape(),
     accentColor: Color = MaterialTheme.colorScheme.primary,
     colors: TextFieldColors = elevatedInputFieldColors(accentColor = accentColor),
     autoCapitalizeWords: Boolean = true
@@ -668,7 +671,7 @@ fun isAppInAmoledMode(): Boolean {
  */
 @Composable
 fun Modifier.centerWaterRipple(
-    shape: Shape = RoundedCornerShape(14.dp),
+    shape: Shape = appInputShape(),
     accentColor: Color = MaterialTheme.colorScheme.primary,
     interactionSource: MutableInteractionSource? = null,
     enabled: Boolean = true
@@ -681,7 +684,7 @@ fun Modifier.centerWaterRipple(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.boundedFormFieldRipple(
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = appInputShape(),
     accentColor: Color = MaterialTheme.colorScheme.primary,
     rippleColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -804,7 +807,7 @@ fun Modifier.glassCardBackground(
     isFocused: Boolean = false,
     hazeState: HazeState? = null
 ): Modifier {
-    val effectiveShape = shape ?: RoundedCornerShape(cornerRadius ?: 16.dp)
+    val effectiveShape = shape ?: if (cornerRadius != null) RoundedCornerShape(cornerRadius) else appInputShape()
     if (LocalMatteStudioForm.current) {
         val matteAmoled = when (themeMode) {
             AppThemeMode.AMOLED -> true
@@ -812,7 +815,7 @@ fun Modifier.glassCardBackground(
             AppThemeMode.SYSTEM, null -> isAppInAmoledMode()
         }
         val matteDark = isDark || matteAmoled
-        val matteShape = shape ?: MATTE_FIELD_SHAPE
+        val matteShape = shape ?: appInputShape()
         val matteBg = if (isFocused) {
             matteStudioInputFocusedFillColor(accentColor = accentColor, isDark = matteDark, isAmoled = matteAmoled)
         } else {
@@ -830,7 +833,7 @@ fun Modifier.glassCardBackground(
             .border(if (isFocused) 2.dp else 1.1.dp, matteBorder, matteShape)
     }
     if (com.example.ui.theme.MaterialLookPreference.enabled) {
-        val m3Shape = if (cornerRadius != null && shape == null) RoundedCornerShape(maxOf(cornerRadius, 24.dp)) else effectiveShape
+        val m3Shape = if (cornerRadius != null && shape == null) RoundedCornerShape(cornerRadius) else effectiveShape
         val m3BorderColor = if (isFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
         return this
             .clip(m3Shape)
@@ -1164,7 +1167,7 @@ fun Modifier.staticGlassCard(
     cornerRadius: Dp? = null,
     elevation: Dp = 2.dp
 ): Modifier {
-    val effectiveShape = shape ?: RoundedCornerShape(cornerRadius ?: 18.dp)
+    val effectiveShape = shape ?: if (cornerRadius != null) RoundedCornerShape(cornerRadius) else appCardShape()
 
     val cardBgBrush = if (isDark) {
         Brush.verticalGradient(
@@ -1537,7 +1540,7 @@ fun Modifier.bubbleDropletPillIndicator(
 fun Modifier.frostedLiquidGlassDetailCard(
     isDark: Boolean = isAppInDarkMode(),
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    shape: Shape = RoundedCornerShape(20.dp),
+    shape: Shape = appMediumShape(),
     hazeState: HazeState? = null,
     cornerRadius: Dp = 20.dp
 ): Modifier {
@@ -1628,7 +1631,7 @@ fun FrostedCircleActionButton(
 
 @Composable
 fun Modifier.fieldLiquidGlass(
-    shape: CornerBasedShape = RoundedCornerShape(18.dp),
+    shape: CornerBasedShape = appInputShape(),
     backdrop: Backdrop?,
     hazeState: HazeState?,
     isDark: Boolean,
@@ -1637,7 +1640,7 @@ fun Modifier.fieldLiquidGlass(
 ): Modifier {
     if (LocalMatteStudioForm.current) {
         return this.matteStudioInputSurface(
-            shape = MATTE_FIELD_SHAPE,
+            shape = appInputShape(),
             isDark = isDark,
             isAmoled = isAmoled,
             accentColor = accentColor
@@ -1784,7 +1787,7 @@ val LocalFieldGlassSpec = staticCompositionLocalOf<FieldGlassSpec?> { null }
 
 @Composable
 fun Modifier.fieldGlass(
-    shape: CornerBasedShape = RoundedCornerShape(18.dp),
+    shape: CornerBasedShape = appInputShape(),
     accent: Color = Color.Unspecified
 ): Modifier {
     val spec = LocalFieldGlassSpec.current ?: return this
@@ -1795,7 +1798,7 @@ fun Modifier.fieldGlass(
     }
     if (spec.matteStudio || LocalMatteStudioForm.current) {
         return this.matteStudioInputSurface(
-            shape = MATTE_FIELD_SHAPE,
+            shape = appInputShape(),
             isDark = spec.isDark,
             isAmoled = spec.isAmoled,
             accentColor = resolvedAccent
@@ -1874,7 +1877,7 @@ fun flatFieldFill(accent: Color, isDark: Boolean, isAmoled: Boolean): Color {
 
 @Composable
 fun Modifier.fieldFlat(
-    shape: CornerBasedShape = RoundedCornerShape(18.dp),
+    shape: CornerBasedShape = appInputShape(),
     isDark: Boolean = LocalFieldGlassSpec.current?.isDark ?: isAppInDarkMode(),
     isAmoled: Boolean = LocalFieldGlassSpec.current?.isAmoled ?: false,
     accent: Color = Color.Unspecified,

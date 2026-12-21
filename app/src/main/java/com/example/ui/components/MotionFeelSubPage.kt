@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.ui.theme.appCardShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -257,7 +258,7 @@ fun MotionFeelSubPage(
             ) {
                 // 1. Live Animated Spring Curve Preview Card
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = appCardShape(),
                     color = cardFill,
                     border = subtleBorder,
                     tonalElevation = 0.dp,

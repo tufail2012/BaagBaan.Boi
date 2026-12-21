@@ -75,6 +75,9 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appDialogShape
+import com.example.ui.theme.appInputShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -229,7 +232,7 @@ fun SettingsScreen(
                     Text("Cancel")
                 }
             },
-            shape = RoundedCornerShape(20.dp),
+            shape = appDialogShape(),
             containerColor = MaterialTheme.colorScheme.surface
         )
     }
@@ -241,7 +244,7 @@ fun SettingsScreen(
             onDismissRequest = { showLockAfterSheet = false },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            shape = RoundedCornerShape(topStart = com.example.ui.theme.LocalAppCardCornerDp.current, topEnd = com.example.ui.theme.LocalAppCardCornerDp.current)
         ) {
             Column(
                 modifier = Modifier
@@ -284,7 +287,7 @@ fun SettingsScreen(
                             appLockManager.updateLockAfterDuration(option)
                             showLockAfterSheet = false
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = appInputShape(),
                         color = if (isSelected) {
                             if (isDarkDialog) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
                             else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
@@ -1188,7 +1191,7 @@ private fun SettingsProfileCard(
         displayTitle.firstOrNull()?.uppercase() ?: "B"
     }
     val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = appCardShape()
 
     Surface(
         onClick = onClick,

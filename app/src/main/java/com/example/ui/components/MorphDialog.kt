@@ -48,6 +48,7 @@ import com.example.ui.animation.IosMotion
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.appDialogShape
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -189,7 +190,7 @@ fun MorphAlertDialog(
     icon: @Composable (() -> Unit)? = null,
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
-    shape: Shape = AlertDialogDefaults.shape,
+    shape: Shape = appDialogShape(),
     containerColor: Color = AlertDialogDefaults.containerColor,
     tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
@@ -200,7 +201,7 @@ fun MorphAlertDialog(
     val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
     val backdrop = LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
     val effectiveHazeState: HazeState? = LocalAppGlassHazeState.current
-    val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: RoundedCornerShape(28.dp)
+    val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: appDialogShape()
     val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
         com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
     )

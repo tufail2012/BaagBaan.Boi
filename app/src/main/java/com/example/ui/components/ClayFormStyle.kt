@@ -31,13 +31,17 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appInputShape
 import com.example.ui.theme.getAppDimBackgroundColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val CLAY_CARD_SHAPE = RoundedCornerShape(28.dp)
-val CLAY_FIELD_SHAPE = RoundedCornerShape(26.dp)
+val CLAY_CARD_SHAPE: RoundedCornerShape
+    @Composable get() = appCardShape()
+val CLAY_FIELD_SHAPE: RoundedCornerShape
+    @Composable get() = appInputShape()
 val CLAY_ICON_CHIP_SIZE = 40.dp
 
 @Composable

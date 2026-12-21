@@ -123,6 +123,11 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.ui.text.input.ImeAction
 import com.example.util.MapHelper
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appDialogShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -712,7 +717,7 @@ fun FarmerFormScreen(
     val soilOptions = listOf("Clay Loam", "Sandy Loam", "Rich Alluvial", "Peaty", "Chalky / Rocky")
     val saplingAgeOptions = listOf("1 Year", "2 Years", "3 Years", "4 Years", "5 Years")
 
-    val textFieldShape = RoundedCornerShape(18.dp)
+    val textFieldShape = appInputShape()
     val isDark = isAppInDarkMode()
 
     val isImportedPlants = serviceType.equals("Imported", ignoreCase = true)
@@ -3184,7 +3189,7 @@ fun FarmerFormScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .matteStudioInputSurface(shape = MATTE_FIELD_SHAPE, isDark = isDark, isAmoled = isAmoled, accentColor = formAccent)
+                            .matteStudioInputSurface(shape = appInputShape(), isDark = isDark, isAmoled = isAmoled, accentColor = formAccent)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -3298,7 +3303,7 @@ fun FarmerFormScreen(
                     }
 
                     // Collapsible Message Preview Section (Collapsed by default)
-                    val messageCardShape = RoundedCornerShape(16.dp)
+                    val messageCardShape = appMediumShape()
 
                     Surface(
                         shape = messageCardShape,
@@ -3421,12 +3426,13 @@ fun FarmerFormScreen(
                                     }
 
                                     // Preview Box Display
+                                    val previewBoxShape = appMediumShape()
                                     Surface(
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = previewBoxShape,
                                         color = Color.Transparent,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .flatSurface(RoundedCornerShape(14.dp), isDark)
+                                            .flatSurface(previewBoxShape, isDark)
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(14.dp),
@@ -3508,7 +3514,7 @@ fun FarmerFormScreen(
                     .pressScale(saveButtonInteractionSource)
                     .testTag("save_booking_entry_button"),
                 interactionSource = saveButtonInteractionSource,
-                shape = RoundedCornerShape(16.dp),
+                shape = appInputShape(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = formAccent,
                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -3551,7 +3557,7 @@ fun FarmerFormScreen(
                         .pressScale(waButtonInteractionSource)
                         .testTag("send_text_via_whatsapp_button"),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = appInputShape(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF25D366),
                         contentColor = Color.White
@@ -3589,7 +3595,7 @@ fun FarmerFormScreen(
                         .pressScale(smsButtonInteractionSource)
                         .testTag("send_text_via_sms_button"),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = appInputShape(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF0288D1),
                         contentColor = Color.White
@@ -3620,7 +3626,7 @@ fun FarmerFormScreen(
                     .fillMaxWidth()
                     .height(48.dp)
                     .testTag("send_digital_receipt_button"),
-                shape = RoundedCornerShape(14.dp),
+                shape = appInputShape(),
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
             ) {
                 ThemedIcon(
@@ -3644,7 +3650,7 @@ fun FarmerFormScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = appInputShape(),
                 border = androidx.compose.foundation.BorderStroke(
                     width = 0.75.dp,
                     color = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled)
@@ -3741,20 +3747,21 @@ fun FarmerFormScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     multiplePhoneNumbers!!.forEach { (number, typeLabel) ->
-                        Surface(
-                            onClick = {
-                                val formatted = formatPhoneNumber(number)
-                                viewModel.contactNumber.value = formatted
-                                multiplePhoneNumbers = null
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color.Transparent,
-                            border = BorderStroke(1.dp, if (isDark) Color(0xFF373A45).copy(alpha = 0.6f) else Color(0xFFE0E0E0).copy(alpha = 0.8f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDark) Color(0xFF22242B).copy(alpha = 0.50f) else Color(0xFFF5F5F5).copy(alpha = 0.75f))
-                        ) {
+                            val phoneOptionShape = appInputShape()
+                            Surface(
+                                onClick = {
+                                    val formatted = formatPhoneNumber(number)
+                                    viewModel.contactNumber.value = formatted
+                                    multiplePhoneNumbers = null
+                                },
+                                shape = phoneOptionShape,
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, if (isDark) Color(0xFF373A45).copy(alpha = 0.6f) else Color(0xFFE0E0E0).copy(alpha = 0.8f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(phoneOptionShape)
+                                    .background(if (isDark) Color(0xFF22242B).copy(alpha = 0.50f) else Color(0xFFF5F5F5).copy(alpha = 0.75f))
+                            ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -3792,7 +3799,7 @@ fun FarmerFormScreen(
                     Text("Cancel", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             },
-            shape = RoundedCornerShape(20.dp)
+            shape = appDialogShape()
         )
     }
 
@@ -3820,15 +3827,16 @@ fun FarmerFormScreen(
 
     if (showReceiptDialog && generatedReceiptBitmap != null) {
         MorphDialog(onDismissRequest = { showReceiptDialog = false }) {
+            val receiptDialogShape = appDialogShape()
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = receiptDialogShape,
                 color = Color.Transparent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(8.dp)
                     .onGloballyPositioned { formReceiptBackdropCoords.value = it }
                     .navGlassLayerBackdrop(formReceiptGlassBackdrop)
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(receiptDialogShape)
                     .background(formReceiptSurfaceBg)
             ) {
                 Column(
@@ -3861,14 +3869,15 @@ fun FarmerFormScreen(
                         }
                     }
 
+                    val receiptPreviewShape = appMediumShape()
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = receiptPreviewShape,
                         color = Color.Transparent,
                         border = BorderStroke(1.dp, if (isDark) Color(0xFF334155).copy(alpha = 0.6f) else Color(0xFFE0E0E0).copy(alpha = 0.8f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(420.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(receiptPreviewShape)
                             .background(if (isDark) Color(0xFF0F172A).copy(alpha = 0.40f) else Color.White.copy(alpha = 0.60f))
                     ) {
                         Image(
@@ -4994,7 +5003,7 @@ private fun DrawScope.drawTree(
 
 @Composable
 private fun Modifier.formLiquidGlassContainer(
-    shape: CornerBasedShape = RoundedCornerShape(26.dp),
+    shape: CornerBasedShape = appCardShape(),
     backdrop: LayerBackdrop?,
     hazeState: HazeState?,
     isDark: Boolean
@@ -5033,7 +5042,7 @@ private fun Modifier.formLiquidGlassContainer(
             drawContent()
             val w = size.width
             val h = size.height
-            val cornerRadiusPx = 26.dp.toPx()
+            val cornerRadiusPx = shape.topStart.toPx(size, this)
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
@@ -5057,7 +5066,7 @@ private fun FormSectionGlassCard (
     backdrop: LayerBackdrop?,
     isDark: Boolean,
     modifier: Modifier = Modifier,
-    shape: CornerBasedShape = RoundedCornerShape(26.dp),
+    shape: CornerBasedShape = appCardShape(),
     hazeState: HazeState? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {

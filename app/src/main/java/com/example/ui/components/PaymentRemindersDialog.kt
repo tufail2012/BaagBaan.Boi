@@ -78,6 +78,9 @@ import com.example.data.CropRecord
 import com.example.data.GardenPlanningEntry
 import com.example.data.calculateRemainingBalance
 import com.example.data.calculateTotalAmount
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.PdfReceiptManager
 import com.example.util.SerialNumberUtils
@@ -429,11 +432,11 @@ fun PaymentRemindersDialog(
                             .fillMaxWidth()
                             .padding(bottom = 12.dp)
                             .glassCardBackground(
-                                cornerRadius = 16.dp,
+                                shape = appCardShape(),
                                 accentColor = Color(0xFFEF5350),
                                 isDark = isDark,
                             ),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = appCardShape(),
                         colors = CardDefaults.cardColors(
                             containerColor = Color.Transparent
                         ),
@@ -482,7 +485,7 @@ fun PaymentRemindersDialog(
                     }
 
                     // Search input - Liquid Glass Input Field
-                    val searchShape = RoundedCornerShape(16.dp)
+                    val searchShape = appInputShape()
                     AppOutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -613,7 +616,7 @@ fun PaymentRemindersDialog(
 
                             var serviceTypeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = appInputShape(),
                                 color = dropdownContainerBg,
                                 border = BorderStroke(1.dp, dropdownBorderColor),
                                 modifier = Modifier
@@ -715,7 +718,7 @@ fun PaymentRemindersDialog(
 
                             var paidBandAnchorBounds by remember { mutableStateOf(Rect.Zero) }
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = appInputShape(),
                                 color = dropdownContainerBg,
                                 border = BorderStroke(1.dp, dropdownBorderColor),
                                 modifier = Modifier
@@ -908,12 +911,12 @@ fun PendingPaymentRow(
         modifier = Modifier
             .fillMaxWidth()
             .glassCardBackground(
-                cornerRadius = 16.dp,
+                shape = appCardShape(),
                 accentColor = accentColor,
                 isDark = isDark,
             )
             .testTag("pending_payment_row_${item.serialNumber}"),
-        shape = RoundedCornerShape(16.dp),
+        shape = appCardShape(),
         colors = CardDefaults.cardColors(
             containerColor = Color.Transparent
         ),
@@ -963,7 +966,7 @@ fun PendingPaymentRow(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = appSmallShape(),
                     color = chipBg
                 ) {
                     Text(
@@ -1002,7 +1005,7 @@ fun PendingPaymentRow(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(appSmallShape())
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.15f else 0.08f))
                             .clickable { onCall() }
                             .padding(horizontal = 8.dp, vertical = 5.dp)
@@ -1035,7 +1038,7 @@ fun PendingPaymentRow(
                 // Receipt PDF / Print Action Button
                 OutlinedButton(
                     onClick = onOpenReceipt,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = appInputShape(),
                     border = BorderStroke(
                         1.dp,
                         if (isDark) MaterialTheme.colorScheme.outline
@@ -1066,7 +1069,7 @@ fun PendingPaymentRow(
 
                 if (item.contactNumber.isBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = appSmallShape(),
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
@@ -1082,7 +1085,7 @@ fun PendingPaymentRow(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF25D366)
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = appInputShape(),
                         modifier = Modifier
                             .weight(1.3f)
                             .height(38.dp)

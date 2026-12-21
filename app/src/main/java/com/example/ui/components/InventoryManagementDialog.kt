@@ -38,6 +38,10 @@ import com.example.data.InventoryStockManager
 import com.example.ui.CropViewModel
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.ui.theme.getSectionAccentColor
 import kotlinx.coroutines.delay
@@ -60,7 +64,12 @@ import androidx.compose.ui.unit.Dp
 private val LocalInventoryBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 @Composable
-private fun Modifier.inventoryGlass(cornerRadius: Dp, accentColor: Color, isDark: Boolean): Modifier {
+private fun Modifier.inventoryGlass(
+    cornerRadius: Dp = 16.dp,
+    accentColor: Color,
+    isDark: Boolean,
+    shape: RoundedCornerShape = appCardShape()
+): Modifier {
     val backdrop = LocalInventoryBackdrop.current
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || isAmoled
@@ -69,7 +78,6 @@ private fun Modifier.inventoryGlass(cornerRadius: Dp, accentColor: Color, isDark
         com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
             com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
         )
-    val shape = RoundedCornerShape(cornerRadius)
     return when {
         isMaterialLook -> this.material3SoftBlurCard(backdrop = backdrop, shape = shape)
         isLiquidGlass && backdrop != null && isGlassSupported() -> this
@@ -81,7 +89,7 @@ private fun Modifier.inventoryGlass(cornerRadius: Dp, accentColor: Color, isDark
             )
             .glassEdge(shape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
         isLiquidGlass -> this.glassCardBackground(
-            cornerRadius = cornerRadius,
+            shape = shape,
             accentColor = accentColor,
             isDark = isDarkOrAmoled
         )
@@ -309,11 +317,11 @@ fun InventoryManagementDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .inventoryGlass(
-                                            cornerRadius = 16.dp,
                                             accentColor = Color(0xFF3B82F6),
-                                            isDark = isDark
+                                            isDark = isDark,
+                                            shape = appMediumShape()
                                         ),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = appMediumShape(),
                                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                     border = null
                                 ) {
@@ -351,11 +359,11 @@ fun InventoryManagementDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .inventoryGlass(
-                                            cornerRadius = 16.dp,
                                             accentColor = if (isDataReady && lowStockCount > 0) Color(0xFFF59E0B) else inventoryAccent,
-                                            isDark = isDark
+                                            isDark = isDark,
+                                            shape = appMediumShape()
                                         ),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = appMediumShape(),
                                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                     border = null
                                 ) {
@@ -393,11 +401,11 @@ fun InventoryManagementDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .inventoryGlass(
-                                            cornerRadius = 16.dp,
                                             accentColor = Color(0xFF10B981),
-                                            isDark = isDark
+                                            isDark = isDark,
+                                            shape = appMediumShape()
                                         ),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = appMediumShape(),
                                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                     border = null
                                 ) {
@@ -434,7 +442,7 @@ fun InventoryManagementDialog(
 
                         // 2. Compact Search Bar with Dual-Mode Soft Blur / Liquid Glass effect
                         item(key = "search_bar") {
-                            val searchShape = RoundedCornerShape(14.dp)
+                            val searchShape = appInputShape()
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
@@ -501,7 +509,7 @@ fun InventoryManagementDialog(
                                                 .recordsLiquidGlass(backdrop = inventoryBackdrop, shape = searchShape)
                                                 .glassEdge(searchShape)
                                             isLiquidGlassInv -> Modifier.glassCardBackground(
-                                                cornerRadius = 14.dp,
+                                                shape = searchShape,
                                                 accentColor = inventoryAccent,
                                                 isDark = isDarkOrAmoled
                                             )
@@ -526,14 +534,14 @@ fun InventoryManagementDialog(
                                     onClick = {
                                         showRecalculateConfirmDialog = true
                                     },
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = appInputShape(),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(44.dp)
                                         .inventoryGlass(
-                                            cornerRadius = 14.dp,
                                             accentColor = inventoryAccent,
-                                            isDark = isDark
+                                            isDark = isDark,
+                                            shape = appInputShape()
                                         )
                                         .testTag("recalculate_stock_button"),
                                     colors = ButtonDefaults.outlinedButtonColors(
@@ -563,7 +571,7 @@ fun InventoryManagementDialog(
                                         itemToEdit = null
                                         showAddEditModal = true
                                     },
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = appInputShape(),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(44.dp)
@@ -599,7 +607,7 @@ fun InventoryManagementDialog(
                             ) {
                                 items(filterChips) { filterName ->
                                     val isSelected = selectedCategoryFilter == filterName
-                                    val chipShape = RoundedCornerShape(16.dp)
+                                    val chipShape = appSmallShape()
                                     FilterChip(
                                         selected = isSelected,
                                         onClick = { selectedCategoryFilter = filterName },
@@ -1031,11 +1039,11 @@ fun InventoryItemCard(
         modifier = Modifier
             .fillMaxWidth()
             .inventoryGlass(
-                cornerRadius = 16.dp,
                 accentColor = if (isOut) Color(0xFFEF4444) else if (isLow) Color(0xFFF59E0B) else (parsedPaletteColor ?: MaterialTheme.colorScheme.primary),
-                isDark = isDark
+                isDark = isDark,
+                shape = appCardShape()
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = appCardShape(),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         border = null
     ) {
@@ -1051,7 +1059,7 @@ fun InventoryItemCard(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = appSmallShape(),
                         color = inventoryAccent.copy(alpha = 0.12f)
                     ) {
                         Text(
@@ -1065,7 +1073,7 @@ fun InventoryItemCard(
 
                     if (item.variety.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = appSmallShape(),
                             color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color(0xFFE2E8F0)
                         ) {
                             Text(
@@ -1080,7 +1088,7 @@ fun InventoryItemCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = appSmallShape(),
                     color = badgeBg
                 ) {
                     Text(
@@ -1123,7 +1131,7 @@ fun InventoryItemCard(
                     .fillMaxWidth()
                     .background(
                         if (isDarkOrAmoled) Color.White.copy(alpha = 0.06f) else Color(0xFFF1F5F9),
-                        RoundedCornerShape(12.dp)
+                        appMediumShape()
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,

@@ -98,6 +98,11 @@ import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rem
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.settingsGroupSurfaceColor
 import com.example.ui.components.security.settingsPageBackgroundColor
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appDialogShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.AppFontFamilyOption
@@ -312,7 +317,7 @@ fun TypographySubPage(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = appCardShape(),
                     color = cardFill,
                     border = subtleBorder,
                     tonalElevation = 0.dp,
@@ -408,7 +413,7 @@ fun TypographySubPage(
                 val itemHeightPx = with(density) { FONT_WHEEL_ITEM_HEIGHT.toPx() }
 
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = appCardShape(),
                     color = cardFill,
                     border = subtleBorder,
                     tonalElevation = 0.dp,
@@ -479,7 +484,7 @@ fun TypographySubPage(
                                                     cameraDistance = 12f * density.density
                                                 }
                                             }
-                                            .clip(RoundedCornerShape(18.dp))
+                                            .clip(appMediumShape())
                                             .clickable {
                                                 customHaptics.play(Haptic.Select)
                                                 coroutineScope.launch {
@@ -493,7 +498,7 @@ fun TypographySubPage(
                                         Box(
                                             modifier = Modifier
                                                 .size(42.dp)
-                                                .clip(RoundedCornerShape(13.dp))
+                                                .clip(appSmallShape())
                                                 .background(
                                                     if (isCentered) currentAccentColor.copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)
                                                     else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.35f else 0.7f)
@@ -860,7 +865,7 @@ fun TypographySubPage(
                                     verticalArrangement = Arrangement.spacedBy(5.dp),
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(appInputShape())
                                         .clickable {
                                             customHaptics.play(Haptic.Select)
                                             DisplayPreferences.resetCustomTextColor(context)
@@ -925,7 +930,7 @@ fun TypographySubPage(
                                     verticalArrangement = Arrangement.spacedBy(5.dp),
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(appInputShape())
                                         .clickable {
                                             customHaptics.play(Haptic.Select)
                                             DisplayPreferences.setCustomTextColor(context, preset.argb)
@@ -973,7 +978,7 @@ fun TypographySubPage(
                                     verticalArrangement = Arrangement.spacedBy(5.dp),
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(appInputShape())
                                         .clickable {
                                             customHaptics.play(Haptic.Select)
                                             showCustomTextColorDialog = true
@@ -1040,7 +1045,7 @@ fun TypographySubPage(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(appSmallShape())
                                     .background(Color(0xFFF59E0B).copy(alpha = if (isDark || isAmoled) 0.16f else 0.12f))
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1066,7 +1071,7 @@ fun TypographySubPage(
                                     color = currentAccentColor,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(appSmallShape())
                                         .clickable {
                                             customHaptics.play(Haptic.Select)
                                             DisplayPreferences.resetCustomTextColor(context)
@@ -1272,7 +1277,7 @@ private fun CustomTextColorPickerDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = appDialogShape(),
             color = surfaceColor,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
             tonalElevation = 0.dp,
@@ -1313,7 +1318,7 @@ private fun CustomTextColorPickerDialog(
 
                 // Live preview strip inside dialog
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = appInputShape(),
                     color = surfaceColor,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()

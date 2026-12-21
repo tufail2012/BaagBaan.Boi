@@ -13,7 +13,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -29,14 +28,34 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.ui.AppThemeMode
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import com.example.ui.animation.IosMotion
 import com.example.ui.haptics.playSystemScaledHaptic
 
 private val NoOpHapticFeedback = object : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
 }
 
-val LocalAppCardCornerDp = staticCompositionLocalOf<Dp> { 24.dp }
+val LocalAppCardCornerDp = compositionLocalOf<Dp> { 24.dp }
+
+@Composable
+fun appCardShape(): RoundedCornerShape = RoundedCornerShape(LocalAppCardCornerDp.current)
+
+@Composable
+fun appMediumShape(): RoundedCornerShape = RoundedCornerShape((LocalAppCardCornerDp.current * 0.72f).coerceIn(6.dp, 24.dp))
+
+@Composable
+fun appInputShape(): RoundedCornerShape = RoundedCornerShape((LocalAppCardCornerDp.current * 0.62f).coerceIn(6.dp, 20.dp))
+
+@Composable
+fun appSmallShape(): RoundedCornerShape = RoundedCornerShape((LocalAppCardCornerDp.current * 0.45f).coerceIn(4.dp, 14.dp))
+
+@Composable
+fun appDialogShape(): RoundedCornerShape = RoundedCornerShape((LocalAppCardCornerDp.current * 1.05f).coerceIn(10.dp, 34.dp))
 
 private val StandardMaterialShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
@@ -250,10 +269,11 @@ fun MyApplicationTheme(
         DisplayPreferences.MAX_FONT_SCALE
     )
     val hapticsEnabled = DisplayPreferences.hapticsEnabled
+    val context = LocalContext.current
     val cornerPreset = DisplayPreferences.cornerRoundnessPreset
     val customCorner = DisplayPreferences.customCornerDp
     val useStandardShapes = DisplayPreferences.standardMaterialShapes
-    val cardCornerDp = if (useStandardShapes) {
+    val targetCardCornerDp = if (useStandardShapes) {
         12.dp
     } else {
         (customCorner ?: cornerPreset.cardDp).coerceIn(
@@ -261,19 +281,22 @@ fun MyApplicationTheme(
             DisplayPreferences.MAX_CORNER_DP
         ).dp
     }
+    val animateCorners = DisplayPreferences.animationsEnabled && !IosMotion.isReducedMotion(context)
+    val animatedCardCornerDp by animateDpAsState(
+        targetValue = targetCardCornerDp,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
+        label = "AppCardCornerDp"
+    )
+    val cardCornerDp = if (animateCorners) animatedCardCornerDp else targetCardCornerDp
     val mediumCornerDp = if (useStandardShapes) {
         10.dp
-    } else if (customCorner != null) {
-        (customCorner * 0.72f).coerceIn(6f, 24f).dp
     } else {
-        cornerPreset.mediumDp.dp
+        (cardCornerDp * 0.72f).coerceIn(6.dp, 24.dp)
     }
     val smallCornerDp = if (useStandardShapes) {
         8.dp
-    } else if (customCorner != null) {
-        (customCorner * 0.5f).coerceIn(4f, 18f).dp
     } else {
-        cornerPreset.smallDp.dp
+        (cardCornerDp * 0.45f).coerceIn(4.dp, 14.dp)
     }
     val dynamicShapes = if (useStandardShapes) {
         StandardMaterialShapes
@@ -283,7 +306,7 @@ fun MyApplicationTheme(
             small = RoundedCornerShape(smallCornerDp),
             medium = RoundedCornerShape(mediumCornerDp),
             large = RoundedCornerShape(cardCornerDp),
-            extraLarge = RoundedCornerShape((cardCornerDp + 8.dp).coerceAtMost(40.dp))
+            extraLarge = RoundedCornerShape((cardCornerDp * 1.05f).coerceIn(10.dp, 34.dp))
         )
     }
 
@@ -332,7 +355,6 @@ fun MyApplicationTheme(
         density = currentDensity.density,
         fontScale = currentDensity.fontScale * fontScaleMultiplier
     )
-    val context = LocalContext.current
     val currentHaptics = LocalHapticFeedback.current
     val strengthAwareHaptics = remember(context, currentHaptics) {
         object : HapticFeedback {

@@ -83,6 +83,9 @@ import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.PredefinedThemePalettes
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -320,7 +323,7 @@ fun ColorPalettesSubPage(
             ) {
                 // 1. Live Swatch Preview Card with Animated Radial Glow
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = appCardShape(),
                     color = cardFill,
                     border = subtleBorder,
                     tonalElevation = 0.dp,
@@ -516,7 +519,7 @@ fun ColorPalettesSubPage(
                                                 cameraDistance = 12f * density.density
                                             }
                                         }
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(appMediumShape())
                                         .clickable {
                                             customHaptics.play(Haptic.Select)
                                             coroutineScope.launch {
@@ -718,9 +721,9 @@ private fun TonalSwatchPill(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(appInputShape())
             .background(color.copy(alpha = if (isDark) 0.22f else 0.14f))
-            .border(0.75.dp, color.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .border(0.75.dp, color.copy(alpha = 0.35f), appInputShape())
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)

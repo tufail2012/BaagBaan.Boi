@@ -96,6 +96,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -791,7 +794,7 @@ fun ThemeColoursContent(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(appSmallShape())
                         .background(Color(0xFF5856D6).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -845,7 +848,7 @@ fun ThemeColoursContent(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(appSmallShape())
                         .background(Color(0xFF34C759).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -904,7 +907,7 @@ fun ThemeColoursContent(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(appSmallShape())
                         .background(Color(0xFFFF9500).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -971,7 +974,7 @@ fun ThemeColoursContent(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(appSmallShape())
                         .background(Color(0xFF007AFF).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1026,7 +1029,7 @@ fun ThemeColoursContent(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(appSmallShape())
                         .background(Color(0xFFEC4899).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1092,7 +1095,7 @@ private fun VisualStyleTile(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "VisualStyleScale"
     )
-    val tileShape = RoundedCornerShape(20.dp)
+    val tileShape = appMediumShape()
     val bg by animateColorAsState(
         targetValue = when {
             isSelected -> accentColor.copy(alpha = if (isDark) 0.20f else 0.11f)
@@ -1211,7 +1214,7 @@ private fun PaletteCard(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "PaletteCardScale"
     )
-    val tileShape = RoundedCornerShape(20.dp)
+    val tileShape = appMediumShape()
     val activeAccent = palette.getPrimary(isDark = isDark, isAmoled = isAmoled)
     val toggleActiveColor = if (palette.isTwoColor && (isDark || isAmoled)) {
         Color(0xFF52525B)
@@ -1397,7 +1400,7 @@ private fun ThemeModeGlassGroup(
     pageBackdrop: com.example.ui.components.backdrop.Backdrop?,
     primaryTextColor: Color,
 ) {
-    val cardShape = RoundedCornerShape(24.dp)
+    val cardShape = appCardShape()
     val titleColor = MaterialTheme.colorScheme.onSurfaceVariant
     val haptic = LocalHapticFeedback.current
 
@@ -1437,7 +1440,7 @@ private fun ThemeModeGlassGroup(
                         Box(
                             modifier = Modifier
                                 .size(30.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(appSmallShape())
                                 .background(currentAccentColor),
                             contentAlignment = Alignment.Center
                         ) {

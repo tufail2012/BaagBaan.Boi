@@ -59,6 +59,11 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import com.example.util.MapHelper
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appDialogShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Send
@@ -235,7 +240,7 @@ fun serializePaymentHistory(list: List<PaymentInstallment>): String {
 @Composable
 fun Modifier.bookingDetailLiquidGlass(
     backdrop: Backdrop?,
-    shape: Shape = RoundedCornerShape(24.dp)
+    shape: Shape = appCardShape()
 ): Modifier {
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled
@@ -261,7 +266,7 @@ fun Modifier.bookingDetailLiquidGlass(
                 Color.White.copy(alpha = if (isDark || isAmoled) 0.03f else 0.08f)
             )
         )
-        val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(24.dp)
+        val cornerShape = shape as? CornerBasedShape ?: appCardShape()
 
         val glassVeil = if (isDark || isAmoled) {
             Color(0xFF0B1120).copy(alpha = 0.28f)
@@ -471,7 +476,7 @@ fun BookingRecordDetailDialog(
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
                             backdrop = detailAmbientBackdrop,
-                            shape = RoundedCornerShape(24.dp)
+                            shape = appCardShape()
                         )
                 ) {
                     Column(
@@ -524,7 +529,7 @@ fun BookingRecordDetailDialog(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = appSmallShape(),
                                 color = sectionAccentColor.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.16f),
                                 border = BorderStroke(1.dp, sectionAccentColor.copy(alpha = 0.40f))
                             ) {
@@ -615,7 +620,7 @@ fun BookingRecordDetailDialog(
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
                             backdrop = detailAmbientBackdrop,
-                            shape = RoundedCornerShape(24.dp)
+                            shape = appCardShape()
                         )
                 ) {
                     Column(
@@ -697,7 +702,7 @@ fun BookingRecordDetailDialog(
                                     .fillMaxWidth()
                                     .bookingDetailLiquidGlass(
                                         backdrop = detailAmbientBackdrop,
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = appMediumShape()
                                     )
                                     .padding(vertical = 2.dp)
                             ) {
@@ -877,7 +882,7 @@ fun BookingRecordDetailDialog(
                                 .fillMaxWidth()
                                 .bookingDetailLiquidGlass(
                                     backdrop = detailAmbientBackdrop,
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = appMediumShape()
                                 )
                         ) {
                             Column(
@@ -933,8 +938,8 @@ fun BookingRecordDetailDialog(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .boundedFormFieldRipple(shape = RoundedCornerShape(12.dp), accentColor = sectionAccentColor),
-                                shape = RoundedCornerShape(12.dp),
+                                    .boundedFormFieldRipple(shape = appInputShape(), accentColor = sectionAccentColor),
+                                shape = appInputShape(),
                                 colors = elevatedInputFieldColors(isDark = isDark, accentColor = sectionAccentColor)
                             )
 
@@ -959,8 +964,8 @@ fun BookingRecordDetailDialog(
                                     singleLine = true,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .boundedFormFieldRipple(shape = RoundedCornerShape(12.dp), accentColor = sectionAccentColor),
-                                    shape = RoundedCornerShape(12.dp),
+                                        .boundedFormFieldRipple(shape = appInputShape(), accentColor = sectionAccentColor),
+                                    shape = appInputShape(),
                                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = sectionAccentColor)
                                 )
 
@@ -972,8 +977,8 @@ fun BookingRecordDetailDialog(
                                     keyboardOptions = AppDefaultWordKeyboardOptions,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .boundedFormFieldRipple(shape = RoundedCornerShape(12.dp), accentColor = sectionAccentColor),
-                                    shape = RoundedCornerShape(12.dp),
+                                        .boundedFormFieldRipple(shape = appInputShape(), accentColor = sectionAccentColor),
+                                    shape = appInputShape(),
                                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = sectionAccentColor)
                                 )
                             }
@@ -1094,7 +1099,7 @@ fun BookingRecordDetailDialog(
                                             .fillMaxWidth()
                                             .bookingDetailLiquidGlass(
                                                 backdrop = detailAmbientBackdrop,
-                                                shape = RoundedCornerShape(12.dp)
+                                                shape = appMediumShape()
                                             )
                                     ) {
                                         Row(
@@ -1116,7 +1121,7 @@ fun BookingRecordDetailDialog(
                                                         color = detailValueColor
                                                     )
                                                     Surface(
-                                                        shape = RoundedCornerShape(10.dp),
+                                                        shape = appSmallShape(),
                                                         color = if (isDarkOrAmoled) Color(0xFF14532D) else Color(0xFFDCFCE7)
                                                     ) {
                                                         Text(
@@ -1174,7 +1179,7 @@ fun BookingRecordDetailDialog(
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
                             backdrop = detailAmbientBackdrop,
-                            shape = RoundedCornerShape(24.dp)
+                            shape = appCardShape()
                         )
                 ) {
                     Column(
@@ -1236,7 +1241,7 @@ fun BookingRecordDetailDialog(
                                 .fillMaxWidth()
                                 .bookingDetailLiquidGlass(
                                     backdrop = detailAmbientBackdrop,
-                                    shape = RoundedCornerShape(24.dp)
+                                    shape = appCardShape()
                                 )
                         ) {
                             Column(
@@ -1875,7 +1880,7 @@ fun BookingRecordDetailDialog(
 
     // Receipt Image Preview Dialog
     receiptPreviewBitmap?.let { bmp ->
-        val popupShape = RoundedCornerShape(28.dp)
+        val popupShape = appDialogShape()
         val isMaterialLookReceipt = com.example.ui.theme.MaterialLookPreference.enabled
         val receiptGlassEnabled = !isMaterialLookReceipt && isGlassSupported()
         val receiptBaseColor = if (isDark) Color(0xFF1E293B) else Color.White

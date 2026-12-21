@@ -77,6 +77,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.IconPresetSettings
 import com.example.ui.theme.LocalAppPalette
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appInputShape
 import com.kyant.backdrop.Backdrop
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -319,7 +321,7 @@ fun StudioIconInputRow(
     )
     val badgeSize = if (isCompact) 38.dp else 46.dp
     val iconSize = if (isCompact) 21.dp else 24.dp
-    val badgeShape = RoundedCornerShape(if (isCompact) 12.dp else 15.dp)
+    val badgeShape = appInputShape()
     val spacing = if (isCompact) 8.dp else 11.dp
 
     val iconTint = if (badgeColor.luminance() > 0.58f) Color(0xFF0F172A) else Color.White
@@ -465,7 +467,7 @@ fun StudioIconInputRow(
  */
 @Composable
 fun Modifier.modernFormCardSurface(
-    shape: CornerBasedShape = MATTE_CARD_SHAPE,
+    shape: CornerBasedShape = appCardShape(),
     backdrop: Backdrop? = null,
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode(),
@@ -512,7 +514,7 @@ fun Modifier.modernFormCardSurface(
  */
 @Composable
 fun Modifier.matteStudioInputSurface(
-    shape: CornerBasedShape = MATTE_FIELD_SHAPE,
+    shape: CornerBasedShape = appInputShape(),
     isDark: Boolean = isAppInDarkMode(),
     isAmoled: Boolean = isAppInAmoledMode(),
     accentColor: Color = MaterialTheme.colorScheme.primary
@@ -622,7 +624,7 @@ fun LiveBookingPassCard(
 ) {
     val activePalette = LocalAppPalette.current
     val primaryAccent = activePalette.getPrimary(isDark = isDark, isAmoled = isAmoled)
-    val cardShape = MATTE_CARD_SHAPE
+    val cardShape = appCardShape()
     val safeTotal = totalSections.coerceAtLeast(1)
     val rawProgress = (completedSections.toFloat() / safeTotal.toFloat()).coerceIn(0f, 1f)
     val animatedProgress by animateFloatAsState(
@@ -815,17 +817,18 @@ fun LiveBookingPassCard(
                 } else {
                     androidx.compose.ui.text.input.VisualTransformation.None
                 }
+                val fieldShape = appInputShape()
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(MATTE_FIELD_SHAPE)
+                        .clip(fieldShape)
                         .background(inputFill)
-                        .border(1.dp, if (serialFocused) primaryAccent else inputBorder, MATTE_FIELD_SHAPE)
+                        .border(1.dp, if (serialFocused) primaryAccent else inputBorder, fieldShape)
                         .kineticKeystrokePulse(
                             textLength = serialNumber.length,
                             isFocused = serialFocused && !isSerialLocked,
                             accentColor = primaryAccent,
-                            shape = MATTE_FIELD_SHAPE
+                            shape = fieldShape
                         )
                         .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -931,7 +934,7 @@ fun LiveBookingPassCard(
                 // Right-aligned live total badge
                 Column(
                     modifier = Modifier
-                        .clip(MATTE_FIELD_SHAPE)
+                        .clip(fieldShape)
                         .background(
                             if (totalAmount > 0.0) primaryAccent.copy(alpha = if (isDark) 0.15f else 0.10f)
                             else inputFill
@@ -939,7 +942,7 @@ fun LiveBookingPassCard(
                         .border(
                             width = 1.dp,
                             color = if (totalAmount > 0.0) primaryAccent.copy(alpha = 0.36f) else inputBorder,
-                            shape = MATTE_FIELD_SHAPE
+                            shape = fieldShape
                         )
                         .padding(horizontal = 11.dp, vertical = 9.dp),
                     horizontalAlignment = Alignment.End,
@@ -1067,7 +1070,7 @@ fun ModernFormSectionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .modernFormCardSurface(
-                        shape = MATTE_CARD_SHAPE,
+                        shape = appCardShape(),
                         backdrop = backdrop,
                         isDark = isDark,
                         isAmoled = isAmoled,
@@ -1104,21 +1107,22 @@ fun ModernReadonlyBalancePod(
     }
     val secondaryText = matteStudioSecondaryText(isDark)
 
+    val podShape = appInputShape()
     Column(
         modifier = modifier
-            .clip(MATTE_FIELD_SHAPE)
+            .clip(podShape)
             .background(
                 lerp(
                     matteStudioInputFillColor(isDark = isDark, isAmoled = isAmoled, accentColor = podTint),
                     podTint,
                     if (isDark) 0.12f else 0.08f
                 ),
-                MATTE_FIELD_SHAPE
+                podShape
             )
             .border(
                 width = 1.1.dp,
                 color = podTint.copy(alpha = if (isDark) 0.38f else 0.30f),
-                shape = MATTE_FIELD_SHAPE
+                shape = podShape
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center

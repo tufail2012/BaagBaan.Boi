@@ -58,6 +58,9 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Place
 import com.example.util.MapHelper
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appSmallShape
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Spa
@@ -193,7 +196,7 @@ fun FarmerRecordsScreen(
 
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    val searchShape = RoundedCornerShape(24.dp)
+    val searchShape = appInputShape()
     val isPruning = effectiveCategory.equals("Pruning", ignoreCase = true)
     val isSiteVisit = effectiveCategory.equals("Site Visit", ignoreCase = true)
 
@@ -755,7 +758,7 @@ private fun FarmerRecordCard(
 
     val initial = record.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
     val avatarBgColor = MaterialTheme.colorScheme.primary
-    val cardShape = RoundedCornerShape(22.dp)
+    val cardShape = appCardShape()
 
     // Liquid Frosted Glass Cards (List Items)
     // Refraction Fill: 0.25 opacity tinted with active palette
@@ -914,7 +917,7 @@ private fun FarmerRecordCard(
                     ) {
                         if (record.serialNumber.isNotBlank()) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = appSmallShape(),
                                 color = paletteColor.copy(alpha = if (isDark) 0.18f else 0.12f),
                                 border = BorderStroke(
                                     1.dp,
@@ -942,11 +945,12 @@ private fun FarmerRecordCard(
                 }
 
                 // Payment Status Badge: Semi-transparent frosted pill with vibrant accent text
+                val badgeShape = appSmallShape()
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(statusBadgeBg, shape = RoundedCornerShape(12.dp))
-                        .border(BorderStroke(1.dp, statusBadgeBorder), shape = RoundedCornerShape(12.dp))
+                        .clip(badgeShape)
+                        .background(statusBadgeBg, shape = badgeShape)
+                        .border(BorderStroke(1.dp, statusBadgeBorder), shape = badgeShape)
                         .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Text(
@@ -1045,7 +1049,7 @@ private fun FarmerRecordCard(
 
                         if (showBookedChip) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = appSmallShape(),
                                 color = bookedChipBg,
                                 border = BorderStroke(1.dp, bookedChipBorder)
                             ) {
@@ -1070,7 +1074,7 @@ private fun FarmerRecordCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(appSmallShape())
                             .clickable {
                                 MapHelper.openGoogleMaps(context, record.location)
                             }
@@ -1171,7 +1175,7 @@ private fun FarmerRecordCard(
                 ) {
                     if (remBalance > 0 && !record.isCancelled) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = appSmallShape(),
                             color = if (isDark) Color(0xFFEF4444).copy(alpha = 0.20f) else Color(0xFFEF4444).copy(alpha = 0.12f),
                             border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.30f))
                         ) {
@@ -1396,7 +1400,7 @@ private fun FarmerRecordCard(
 private fun DetailChip(label: String, value: String) {
     val isDark = isAppInDarkMode()
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = appSmallShape(),
         color = if (isDark) Color(0xFF1E293B) else Color(0xFFF0F4F8)
     ) {
         Row(
@@ -1468,7 +1472,7 @@ fun SwipeableRecordItem(
                 val alignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
                 val icon = if (isStartToEnd) Icons.Default.Chat else Icons.Default.DeleteOutline
                 val text = if (isStartToEnd) "WhatsApp" else "Delete"
-                val trayShape = RoundedCornerShape(22.dp)
+                val trayShape = appCardShape()
                 val isDark = isAppInDarkMode()
 
                 /* CSS glassmorphism:

@@ -70,6 +70,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -512,7 +515,7 @@ fun DisplayIdentitySubPage(
                                                 .testTag("app_icon_tile_${option.id}"),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            val iconShape = RoundedCornerShape(18.dp)
+                                            val iconShape = appMediumShape()
                                             Box(
                                                 modifier = Modifier
                                                     .size(68.dp)
@@ -763,7 +766,7 @@ fun DisplayIdentitySubPage(
                                                     cameraDistance = 12f * density.density
                                                 }
                                             }
-                                            .clip(RoundedCornerShape(16.dp))
+                                            .clip(appMediumShape())
                                             .clickable {
                                                 customHaptics.play(Haptic.Select)
                                                 coroutineScope.launch {
@@ -944,7 +947,7 @@ fun DisplayIdentitySubPage(
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(appSmallShape())
                                         .background(animatedTint.copy(alpha = if (isDark) 0.18f else 0.12f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1001,7 +1004,7 @@ fun DisplayIdentitySubPage(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        val previewFrameShape = RoundedCornerShape(18.dp)
+                        val previewFrameShape = appMediumShape()
                         val dashColor = MaterialTheme.colorScheme.outlineVariant.copy(
                             alpha = if (isAmoled) 0.5f else 0.7f
                         )

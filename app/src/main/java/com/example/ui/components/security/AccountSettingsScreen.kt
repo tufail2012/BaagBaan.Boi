@@ -95,6 +95,8 @@ import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.data.DeviceSession
 import com.example.data.DeviceSessionManager
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appSmallShape
 import com.example.ui.AppThemeMode
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
@@ -1095,7 +1097,7 @@ private fun AccountHeroProfileCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = appCardShape(),
         color = surfaceColor,
         border = borderStroke,
         tonalElevation = 0.dp,
@@ -1704,7 +1706,7 @@ private fun ActiveDevicesCard(
         }
 
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = appCardShape(),
             color = surfaceColor,
             border = subtleBorder,
             tonalElevation = 0.dp,
@@ -1725,7 +1727,7 @@ private fun ActiveDevicesCard(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .clip(RoundedCornerShape(11.dp))
+                                .clip(appSmallShape())
                                 .background(accentColor.copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1788,7 +1790,7 @@ private fun ActiveDevicesCard(
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
-                                    .clip(RoundedCornerShape(11.dp))
+                                    .clip(appSmallShape())
                                     .background(
                                         if (isDark || isAmoled) Color.White.copy(alpha = 0.08f)
                                         else Color.Black.copy(alpha = 0.05f)

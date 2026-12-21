@@ -96,6 +96,9 @@ import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LiquidGlassSettings
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import kotlin.math.roundToInt
 
 private enum class ValueDialogType {
@@ -1240,7 +1243,7 @@ private fun SettingsGroupCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(appSmallShape())
             .background(cardFill),
     ) {
         content()
@@ -1427,7 +1430,7 @@ private fun GlassValueDialog(
         Column(
             modifier = Modifier
                 .width(320.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .clip(appCardShape())
                 .background(cardFill)
                 .padding(24.dp)
                 .testTag("glass_value_dialog"),
@@ -1559,7 +1562,7 @@ private fun GlassStyleDialog(
         Column(
             modifier = Modifier
                 .width(320.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .clip(appCardShape())
                 .background(cardFill)
                 .padding(24.dp)
                 .testTag("glass_style_dialog"),
@@ -1586,7 +1589,7 @@ private fun GlassStyleDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(appSmallShape())
                         .background(pressedBg)
                         .clickable(
                             interactionSource = interactionSource,

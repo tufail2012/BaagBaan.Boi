@@ -74,6 +74,11 @@ import com.example.data.SeasonalTask
 import com.example.data.SeasonalTaskRepository
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appDialogShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -583,7 +588,7 @@ private fun SeasonalTaskCard(
     }
 
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = appCardShape(),
         colors = CardDefaults.cardColors(
             containerColor = Color.Transparent
         ),
@@ -591,7 +596,7 @@ private fun SeasonalTaskCard(
         modifier = Modifier
             .fillMaxWidth()
             .glassCardBackground(
-                cornerRadius = 18.dp,
+                shape = appCardShape(),
                 accentColor = seasonalAccent,
                 isDark = isDark,
             )
@@ -613,7 +618,7 @@ private fun SeasonalTaskCard(
                     if (task.category.isNotBlank()) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(appSmallShape())
                                 .background(
                                     if (isDark) seasonalAccent.copy(alpha = 0.22f)
                                     else seasonalAccent.copy(alpha = 0.12f)
@@ -621,7 +626,7 @@ private fun SeasonalTaskCard(
                                 .border(
                                     width = 1.dp,
                                     color = if (isDark) seasonalAccent.copy(alpha = 0.45f) else seasonalAccent.copy(alpha = 0.3f),
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = appSmallShape()
                                 )
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
@@ -712,7 +717,7 @@ private fun SeasonalTaskCard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(appSmallShape())
                         .background(
                             if (hasDate) {
                                 if (isDark) Color(0xFF1E293B).copy(alpha = 0.85f)
@@ -729,7 +734,7 @@ private fun SeasonalTaskCard(
                             } else {
                                 if (isDark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.1f)
                             },
-                            shape = RoundedCornerShape(10.dp)
+                            shape = appSmallShape()
                         )
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
@@ -821,7 +826,7 @@ private fun SeasonalTaskEditDialog(
                     .widthIn(max = 540.dp)
                     .fillMaxWidth()
                     .testTag("seasonal_task_edit_dialog"),
-                shape = RoundedCornerShape(24.dp),
+                shape = appDialogShape(),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 8.dp
             ) {
@@ -873,7 +878,7 @@ private fun SeasonalTaskEditDialog(
                                     }
                                 },
                                 label = { Text(cat, fontSize = 11.sp) },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = appSmallShape(),
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -890,7 +895,7 @@ private fun SeasonalTaskEditDialog(
                         onValueChange = { title = it },
                         label = { Text("Task Title") },
                         placeholder = { Text("e.g. Dormant Oil Spray (HMO)") },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = appInputShape(),
                         colors = elevatedInputFieldColors(accentColor = seasonalAccent),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -915,7 +920,7 @@ private fun SeasonalTaskEditDialog(
                     }
 
                     Card(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = appMediumShape(),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                         ),
@@ -972,7 +977,7 @@ private fun SeasonalTaskEditDialog(
                 if (showMonthPicker) {
                     item {
                         Card(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = appMediumShape(),
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
                             ),
@@ -995,7 +1000,7 @@ private fun SeasonalTaskEditDialog(
                                         val isSel = selectedMonth == m
                                         Box(
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(appSmallShape())
                                                 .background(
                                                     if (isSel) MaterialTheme.colorScheme.primary
                                                     else MaterialTheme.colorScheme.surface
@@ -1073,7 +1078,7 @@ private fun SeasonalTaskEditDialog(
                         placeholder = { Text("e.g. Apply 2% HMO spray right after pruning when daytime temperature stays above 5°C.") },
                         minLines = 3,
                         maxLines = 5,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = appInputShape(),
                         colors = elevatedInputFieldColors(accentColor = seasonalAccent),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1084,7 +1089,7 @@ private fun SeasonalTaskEditDialog(
                 // Toggles: Recurring & Enabled
                 item {
                     Card(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = appMediumShape(),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                         ),
@@ -1141,7 +1146,7 @@ private fun SeasonalTaskEditDialog(
                     ) {
                         OutlinedButton(
                             onClick = onDismiss,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = appInputShape(),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)
@@ -1163,7 +1168,7 @@ private fun SeasonalTaskEditDialog(
                                 )
                                 onSave(updated)
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = appInputShape(),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)

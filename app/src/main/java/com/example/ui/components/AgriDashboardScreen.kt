@@ -76,6 +76,10 @@ import androidx.compose.material.icons.outlined.LocalFlorist
 import dev.chrisbanes.haze.materials.HazeMaterials
 import com.example.data.InventoryItem
 import com.example.util.countedQuantity
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -253,7 +257,7 @@ fun Modifier.etchedGlassSurface(
     isDark: Boolean,
     isAmoled: Boolean = false,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = appCardShape(),
     elevation: Dp = 3.dp,
     borderWidth: Dp = 1.dp,
     showTopGlint: Boolean = true,
@@ -1422,7 +1426,7 @@ private fun AccountBannerCard(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = accentColor,
-                shape = RoundedCornerShape(20.dp),
+                shape = appCardShape(),
                 elevation = 3.dp
             )
     ) {
@@ -1591,7 +1595,7 @@ private fun FinancialBreakdownCard(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = accentColor,
-                shape = RoundedCornerShape(20.dp),
+                shape = appCardShape(),
                 elevation = 3.dp
             )
     ) {
@@ -1645,9 +1649,9 @@ private fun FinancialBreakdownCard(
                 // Illuminated Collection Ratio Glass Pill
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(appSmallShape())
                         .background(accentColor.copy(alpha = 0.18f))
-                        .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .border(1.dp, accentColor.copy(alpha = 0.45f), appSmallShape())
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
@@ -1846,7 +1850,7 @@ private fun FinancialMetricBox(
     isAmoled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val podShape = RoundedCornerShape(14.dp)
+    val podShape = appMediumShape()
     val podBgBrush = Brush.verticalGradient(
         colors = if (isDark || isAmoled) {
             listOf(
@@ -1968,7 +1972,7 @@ private fun StatusBadgeCount(
     isDark: Boolean,
     isAmoled: Boolean = false
 ) {
-    val chipShape = RoundedCornerShape(10.dp)
+    val chipShape = appSmallShape()
     val chipBgBrush = if (isDark || isAmoled) {
         Brush.verticalGradient(
             listOf(
@@ -2077,7 +2081,7 @@ private fun CategorySummaryCard(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = badgeColor,
-                shape = RoundedCornerShape(16.dp),
+                shape = appMediumShape(),
                 elevation = 2.5.dp,
                 borderWidth = 1.dp
             )
@@ -2272,7 +2276,7 @@ private fun VarietyDistributionCard(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = accentColor,
-                shape = RoundedCornerShape(18.dp),
+                shape = appCardShape(),
                 elevation = 3.dp
             )
             .padding(16.dp)
@@ -2415,7 +2419,7 @@ private fun RecordLogItemCard(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = serviceAccent,
-                shape = RoundedCornerShape(14.dp),
+                shape = appMediumShape(),
                 elevation = 2.dp,
                 borderWidth = 1.dp
             )
@@ -2537,7 +2541,7 @@ private fun GardenLogItemCard(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = gardenAccent,
-                shape = RoundedCornerShape(14.dp),
+                shape = appMediumShape(),
                 elevation = 2.dp,
                 borderWidth = 1.dp
             )
@@ -2655,7 +2659,7 @@ private fun EmptyStateCard(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = MaterialTheme.colorScheme.outline,
-                shape = RoundedCornerShape(14.dp),
+                shape = appMediumShape(),
                 elevation = 2.dp,
                 borderWidth = 1.dp
             )
@@ -2682,7 +2686,7 @@ private fun EmptyStateCard(
 @Composable
 fun Modifier.frostedLiquidGlassSurface(
     hazeState: HazeState?,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = appCardShape(),
     isDark: Boolean = false,
     isAmoled: Boolean = false
 ): Modifier {
@@ -2981,7 +2985,7 @@ fun FrostedLiquidModuleTile(
             .heightIn(min = 96.dp)
             .frostedLiquidGlassSurface(
                 hazeState = hazeState,
-                shape = RoundedCornerShape(18.dp),
+                shape = appCardShape(),
                 isDark = isDark,
                 isAmoled = isAmoled,
                 elevation = 1.dp
@@ -3002,9 +3006,9 @@ fun FrostedLiquidModuleTile(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(appSmallShape())
                         .background(data.iconBg)
-                        .border(1.dp, data.iconTint.copy(alpha = if (isDark) 0.45f else 0.30f), RoundedCornerShape(11.dp)),
+                        .border(1.dp, data.iconTint.copy(alpha = if (isDark) 0.45f else 0.30f), appSmallShape()),
                     contentAlignment = Alignment.Center
                 ) {
                     ThemedIcon(
@@ -3080,7 +3084,7 @@ fun FrostedLiquidInventoryCard(
             .fillMaxWidth()
             .frostedLiquidGlassSurface(
                 hazeState = hazeState,
-                shape = RoundedCornerShape(24.dp),
+                shape = appCardShape(),
                 isDark = isDark,
                 isAmoled = isAmoled
             )

@@ -126,6 +126,11 @@ import com.example.data.FarmerContact
 import com.example.data.GardenPlanningEntry
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appDialogShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.SerialNumberUtils
 import kotlinx.coroutines.Dispatchers
@@ -736,7 +741,7 @@ fun ContactDirectoryDialog(
                                 val isSavedInPhone = remember(item.name, item.phone, item.serialNumber, savedPhoneKeys) {
                                     getContactKeys(item.name, item.phone, item.serialNumber).any { savedPhoneKeys.contains(it) }
                                 }
-                                val contactCardShape = RoundedCornerShape(18.dp)
+                                val contactCardShape = appCardShape()
 
                                 Card(
                                     modifier = Modifier
@@ -1141,7 +1146,7 @@ fun ContactDirectoryDialog(
         ) {
             val target = contactToDelete ?: lastDeleteTarget
             if (target != null) {
-                val deleteModalShape = RoundedCornerShape(28.dp)
+                val deleteModalShape = appDialogShape()
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1298,7 +1303,7 @@ fun ContactDirectoryDialog(
                                         containerColor = MaterialTheme.colorScheme.error,
                                         contentColor = MaterialTheme.colorScheme.onError
                                     ),
-                                    shape = RoundedCornerShape(14.dp)
+                                    shape = appInputShape()
                                 ) {
                                     Text(text = "Delete", fontWeight = FontWeight.Bold)
                                 }
@@ -1488,8 +1493,8 @@ fun ContactDetailsDialog(
                     item {
                         // Header Profile Card
                         Card(
-                            modifier = cardModifier(RoundedCornerShape(22.dp)),
-                            shape = RoundedCornerShape(22.dp),
+                            modifier = cardModifier(appCardShape()),
+                            shape = appCardShape(),
                             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                             border = null
                         ) {
@@ -1524,7 +1529,7 @@ fun ContactDetailsDialog(
                                 )
 
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = appSmallShape(),
                                     color = detailAccent.copy(alpha = 0.15f),
                                     modifier = Modifier.padding(top = 4.dp)
                                 ) {
@@ -1627,8 +1632,8 @@ fun ContactDetailsDialog(
                     // Booking Summary Stats
                     item {
                         Card(
-                            modifier = cardModifier(RoundedCornerShape(18.dp)),
-                            shape = RoundedCornerShape(18.dp),
+                            modifier = cardModifier(appCardShape()),
+                            shape = appCardShape(),
                             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                             border = null
                         ) {
@@ -1689,8 +1694,8 @@ fun ContactDetailsDialog(
                     if (relatedRecords.isEmpty() && relatedGardenEntries.isEmpty()) {
                         item {
                             Card(
-                                modifier = cardModifier(RoundedCornerShape(16.dp)),
-                                shape = RoundedCornerShape(16.dp),
+                                modifier = cardModifier(appMediumShape()),
+                                shape = appMediumShape(),
                                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                 border = null
                             ) {
@@ -1724,8 +1729,8 @@ fun ContactDetailsDialog(
                         items(relatedRecords, key = { "detail_booking_${it.id}" }) { record ->
                             val isCleared = record.paymentStatus == "Cleared"
                             Card(
-                                modifier = cardModifier(RoundedCornerShape(16.dp)),
-                                shape = RoundedCornerShape(16.dp),
+                                modifier = cardModifier(appMediumShape()),
+                                shape = appMediumShape(),
                                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                 border = null
                             ) {
@@ -1736,7 +1741,7 @@ fun ContactDetailsDialog(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Surface(
-                                            shape = RoundedCornerShape(6.dp),
+                                            shape = appSmallShape(),
                                             color = detailAccent.copy(alpha = 0.14f)
                                         ) {
                                             Text(
@@ -1749,7 +1754,7 @@ fun ContactDetailsDialog(
                                         }
 
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = appSmallShape(),
                                             color = if (isCleared) {
                                                 Color(0xFF2E7D32).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
                                             } else {
@@ -1814,8 +1819,8 @@ fun ContactDetailsDialog(
                         items(relatedGardenEntries, key = { "detail_garden_${it.id}" }) { entry ->
                             val isCleared = entry.paymentStatus == "Cleared" || entry.paymentStatus == "Fully Paid"
                             Card(
-                                modifier = cardModifier(RoundedCornerShape(16.dp)),
-                                shape = RoundedCornerShape(16.dp),
+                                modifier = cardModifier(appMediumShape()),
+                                shape = appMediumShape(),
                                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                 border = null
                             ) {
@@ -1826,7 +1831,7 @@ fun ContactDetailsDialog(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Surface(
-                                            shape = RoundedCornerShape(6.dp),
+                                            shape = appSmallShape(),
                                             color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
                                         ) {
                                             Text(
@@ -1839,7 +1844,7 @@ fun ContactDetailsDialog(
                                         }
 
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = appSmallShape(),
                                             color = if (isCleared) {
                                                 Color(0xFF2E7D32).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
                                             } else {
@@ -2023,7 +2028,7 @@ fun ManualAddContactModal(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || isAmoled
-    val modalShape = RoundedCornerShape(28.dp)
+    val modalShape = appDialogShape()
 
     val fieldContainerFocused = MaterialTheme.colorScheme.surfaceContainerHighest.copy(
         alpha = if (isDarkOrAmoled) 0.52f else 0.72f
@@ -2149,7 +2154,7 @@ fun ManualAddContactModal(
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
                     modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = appInputShape(),
                     colors = fieldColors
                 )
 
@@ -2179,7 +2184,7 @@ fun ManualAddContactModal(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = appInputShape(),
                     colors = fieldColors
                 )
 
@@ -2190,7 +2195,7 @@ fun ManualAddContactModal(
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
                     modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = appInputShape(),
                     colors = fieldColors
                 )
 
@@ -2201,7 +2206,7 @@ fun ManualAddContactModal(
                     singleLine = true,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
                     modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = appInputShape(),
                     colors = fieldColors
                 )
 
@@ -2209,7 +2214,7 @@ fun ManualAddContactModal(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(appSmallShape())
                         .clickable { autoSavePhoneContacts = !autoSavePhoneContacts }
                         .padding(vertical = 2.dp)
                 ) {
@@ -2264,7 +2269,7 @@ fun ManualAddContactModal(
                         disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.12f),
                         disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDarkOrAmoled) 0.55f else 0.45f)
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = appInputShape(),
                     modifier = Modifier.testTag("save_contact_button")
                 ) {
                     if (isSavingContact) {

@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appSmallShape
 
 /**
  * Shared flat grouped page background matching iOS 26 inset-grouped aesthetic.
@@ -75,7 +77,7 @@ fun SettingsInsetGroup(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = appCardShape()
     val borderStroke = BorderStroke(
         width = 0.5.dp,
         color = MaterialTheme.colorScheme.outlineVariant.copy(
@@ -146,7 +148,7 @@ fun SettingsIconTile(
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(appSmallShape())
             .background(tileColor),
         contentAlignment = Alignment.Center
     ) {

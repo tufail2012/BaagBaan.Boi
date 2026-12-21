@@ -162,6 +162,11 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appDialogShape
+import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.appSmallShape
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.animateDpAsState
@@ -598,7 +603,7 @@ private fun FormSectionHeader(
 
 @Composable
 private fun Modifier.formLiquidGlassContainer(
-    shape: CornerBasedShape = RoundedCornerShape(26.dp),
+    shape: CornerBasedShape = appCardShape(),
     backdrop: Backdrop?,
     hazeState: HazeState?,
     isDark: Boolean
@@ -637,7 +642,7 @@ private fun Modifier.formLiquidGlassContainer(
             drawContent()
             val w = size.width
             val h = size.height
-            val cornerRadiusPx = 26.dp.toPx()
+            val cornerRadiusPx = shape.topStart.toPx(size, this)
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
@@ -666,7 +671,7 @@ private fun FormFieldDivider(
 @Composable
 private fun NestedLiquidGlassSection(
     modifier: Modifier = Modifier,
-    shape: CornerBasedShape = RoundedCornerShape(20.dp),
+    shape: CornerBasedShape = appCardShape(),
     backdrop: Backdrop?,
     hazeState: HazeState?,
     isDark: Boolean,
@@ -718,7 +723,7 @@ fun GardenPlanningFormTab(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val textFieldShape = RoundedCornerShape(18.dp)
+    val textFieldShape = appInputShape()
     val pillShape = textFieldShape
 
     var lastEdited by remember { mutableStateOf(LastEditedField.NONE) }
@@ -3139,7 +3144,7 @@ private fun SwipeableGardenPlanningItem(
             val direction = dismissState.dismissDirection
             if (direction != SwipeToDismissBoxValue.Settled) {
                 val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
-                val trayShape = RoundedCornerShape(22.dp)
+                val trayShape = appCardShape()
                 val alignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
                 val icon = if (isStartToEnd) Icons.Default.Chat else Icons.Default.DeleteOutline
                 val text = if (isStartToEnd) "WhatsApp" else "Delete"
@@ -3284,7 +3289,7 @@ private fun GardenPlanningRecordCard(
         else -> Pair(paletteAccent.copy(alpha = if (isDark) 0.25f else 0.12f), paletteAccent)
     }
 
-    val cardShape = RoundedCornerShape(22.dp)
+    val cardShape = appCardShape()
 
     val cardFillBrush = Brush.verticalGradient(
         if (isDark) listOf(
@@ -3394,7 +3399,7 @@ private fun GardenPlanningRecordCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = appSmallShape(),
                             color = if (isMaterialLookCard) MaterialTheme.colorScheme.surfaceContainerHighest else if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
                             border = BorderStroke(
                                 1.dp,
@@ -3423,7 +3428,7 @@ private fun GardenPlanningRecordCard(
                 // Payment Status Badge
                 Surface(
                     color = statusBadgeBg,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = appSmallShape()
                 ) {
                     Text(
                         text = entry.paymentStatus.ifBlank { "Pending" },
@@ -3505,7 +3510,7 @@ private fun GardenPlanningRecordCard(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = appSmallShape(),
                         color = bookedChipBg,
                         border = BorderStroke(1.dp, bookedChipBorder)
                     ) {
@@ -4050,7 +4055,7 @@ fun GardenBookingRecordDetailDialog(
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
                             backdrop = detailAmbientBackdrop,
-                            shape = RoundedCornerShape(24.dp)
+                            shape = appCardShape()
                         )
                 ) {
                     Row(
@@ -4081,7 +4086,7 @@ fun GardenBookingRecordDetailDialog(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = appSmallShape(),
                                 color = paletteAccent.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.16f),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, paletteAccent.copy(alpha = 0.40f))
                             ) {
@@ -4138,7 +4143,7 @@ fun GardenBookingRecordDetailDialog(
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
                             backdrop = detailAmbientBackdrop,
-                            shape = RoundedCornerShape(24.dp)
+                            shape = appCardShape()
                         )
                 ) {
                     Column(
@@ -4167,7 +4172,7 @@ fun GardenBookingRecordDetailDialog(
                                     .fillMaxWidth()
                                     .bookingDetailLiquidGlass(
                                         backdrop = detailAmbientBackdrop,
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = appMediumShape()
                                     )
                                     .padding(vertical = 2.dp)
                             ) {
@@ -4275,7 +4280,7 @@ fun GardenBookingRecordDetailDialog(
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
                             backdrop = detailAmbientBackdrop,
-                            shape = RoundedCornerShape(24.dp)
+                            shape = appCardShape()
                         )
                         .testTag("site_trellis_work_card")
                 ) {
@@ -4296,15 +4301,16 @@ fun GardenBookingRecordDetailDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            val trellisIconShape = appInputShape()
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
-                                    .clip(RoundedCornerShape(13.dp))
+                                    .clip(trellisIconShape)
                                     .background(trellisTintBg)
                                     .border(
                                         width = 1.dp,
                                         color = Color(0xFF10B981).copy(alpha = if (currentEntry.trellisCompleted) 0.55f else 0.28f),
-                                        shape = RoundedCornerShape(13.dp)
+                                        shape = trellisIconShape
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -4365,7 +4371,7 @@ fun GardenBookingRecordDetailDialog(
                         .fillMaxWidth()
                         .bookingDetailLiquidGlass(
                             backdrop = detailAmbientBackdrop,
-                            shape = RoundedCornerShape(24.dp)
+                            shape = appCardShape()
                         )
                 ) {
                     Column(
@@ -4426,7 +4432,7 @@ fun GardenBookingRecordDetailDialog(
                                 .fillMaxWidth()
                                 .bookingDetailLiquidGlass(
                                     backdrop = detailAmbientBackdrop,
-                                    shape = RoundedCornerShape(14.dp)
+                                    shape = appMediumShape()
                                 )
                         ) {
                             Column(
@@ -4481,7 +4487,7 @@ fun GardenBookingRecordDetailDialog(
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = appInputShape(),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedContainerColor = if (isDark) Color(0xFF1E293B) else Color.White,
                                     unfocusedContainerColor = if (isDark) Color(0xFF1E293B) else Color.White,
@@ -4505,7 +4511,7 @@ fun GardenBookingRecordDetailDialog(
                                     label = { Text("Payment Date") },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = appInputShape(),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedContainerColor = if (isDark) Color(0xFF1E293B) else Color.White,
                                         unfocusedContainerColor = if (isDark) Color(0xFF1E293B) else Color.White,
@@ -4526,7 +4532,7 @@ fun GardenBookingRecordDetailDialog(
                                     singleLine = true,
                                     keyboardOptions = AppDefaultWordKeyboardOptions,
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = appInputShape(),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedContainerColor = if (isDark) Color(0xFF1E293B) else Color.White,
                                         unfocusedContainerColor = if (isDark) Color(0xFF1E293B) else Color.White,
@@ -4642,7 +4648,7 @@ fun GardenBookingRecordDetailDialog(
                                             .fillMaxWidth()
                                             .bookingDetailLiquidGlass(
                                                 backdrop = detailAmbientBackdrop,
-                                                shape = RoundedCornerShape(12.dp)
+                                                shape = appMediumShape()
                                             )
                                     ) {
                                         Row(
@@ -4664,7 +4670,7 @@ fun GardenBookingRecordDetailDialog(
                                                         color = detailValueColor
                                                     )
                                                     Surface(
-                                                        shape = RoundedCornerShape(10.dp),
+                                                        shape = appSmallShape(),
                                                         color = if (isDarkOrAmoled) Color(0xFF14532D) else Color(0xFFDCFCE7)
                                                     ) {
                                                         Text(
@@ -4741,7 +4747,7 @@ fun GardenBookingRecordDetailDialog(
                             .fillMaxWidth()
                             .bookingDetailLiquidGlass(
                                 backdrop = detailAmbientBackdrop,
-                                shape = RoundedCornerShape(24.dp)
+                                shape = appCardShape()
                             )
                     ) {
                         Column(
@@ -5259,7 +5265,7 @@ fun GardenBookingRecordDetailDialog(
 
     // Receipt Image Preview Dialog
     receiptPreviewBitmap?.let { bmp ->
-        val popupShape = RoundedCornerShape(28.dp)
+        val popupShape = appDialogShape()
         val isMaterialLookReceipt = com.example.ui.theme.MaterialLookPreference.enabled
         val receiptGlassEnabled = !isMaterialLookReceipt && isGlassSupported()
         val receiptBaseColor = if (isDark) Color(0xFF1E293B) else Color.White
@@ -5776,7 +5782,7 @@ private fun GardenSummaryCardItem(
     backdrop: Backdrop? = null,
     hazeState: HazeState? = null
 ) {
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = appMediumShape()
     Box(
         modifier = modifier
             .then(
@@ -5867,7 +5873,7 @@ fun GardenPlanningVarietyLineCard(
     backdrop: Backdrop? = null
 ) {
     var lastEdited by remember { mutableStateOf(LastEditedField.NONE) }
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = appMediumShape()
     val effectiveHaze = LocalAppGlassHazeState.current
     val isAmoled = isAppInAmoledMode()
     val kineticAccent = com.example.ui.theme.LocalAppPalette.current.getPrimary(isDark = isDark, isAmoled = isAmoled)

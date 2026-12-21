@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appMediumShape
 import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
 import com.example.ui.components.backdrop.effects.blur as vendoredBlur
 import java.util.Random
@@ -68,7 +70,7 @@ fun Modifier.recordsLiquidGlass(
 fun Modifier.recordsDropdownLiquidGlass(
     backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
-    shape: Shape = RoundedCornerShape(20.dp)
+    shape: Shape = appMediumShape()
 ): Modifier {
     if (com.example.ui.theme.MaterialLookPreference.enabled ||
         !com.example.ui.theme.LiquidGlassPreference.enabled ||
@@ -188,14 +190,14 @@ internal fun mochyBackdropScale(blurPx: Float): Float = when {
 @Composable
 fun Modifier.material3SoftBlurSurface(
     backdrop: Backdrop?,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = appCardShape(),
     blurRadius: Dp = 16.dp,
     darkAlpha: Float = 0.78f,
     lightAlpha: Float = 0.78f
 ): Modifier {
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isAppInDarkMode() || isAmoled
-    val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(24.dp)
+    val cornerShape = shape as? CornerBasedShape ?: appCardShape()
     val borderBrush = if (isDarkOrAmoled) {
         Brush.verticalGradient(
             colors = listOf(
@@ -275,7 +277,7 @@ fun Modifier.material3SoftBlurSurface(
 @Composable
 fun Modifier.material3SoftBlurCard(
     backdrop: Backdrop? = null,
-    shape: Shape = RoundedCornerShape(24.dp)
+    shape: Shape = appCardShape()
 ): Modifier = material3SoftBlurSurface(
     backdrop = backdrop,
     shape = shape,
@@ -287,7 +289,7 @@ fun Modifier.material3SoftBlurCard(
 @Composable
 fun Modifier.dropdownLiquidGlass(
     hazeState: HazeState? = null,
-    shape: CornerBasedShape = RoundedCornerShape(16.dp)
+    shape: CornerBasedShape = appMediumShape()
 ): Modifier {
     val popupBackdrop = LocalDropdownGlassBackdrop.current
     val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(

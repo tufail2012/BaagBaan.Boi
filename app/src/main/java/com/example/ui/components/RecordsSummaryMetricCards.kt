@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.appMediumShape
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -169,7 +170,7 @@ private fun SummaryMetricCardItem(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = appMediumShape()
     val isMaterialLook = MaterialLookPreference.enabled
 
     // Glassmorphism styling matching the active theme specs:
