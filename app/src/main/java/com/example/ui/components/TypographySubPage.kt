@@ -135,6 +135,7 @@ private fun AppFontFamilyOption.styleDescription(): String = when (this) {
     AppFontFamilyOption.PLAYFAIR_EDITORIAL -> "High-contrast magazine serif"
     AppFontFamilyOption.GEOMETRIC_GROTESK -> "Crisp geometric & tabular ₹"
     AppFontFamilyOption.ORGANIC_FRAUNCES -> "Warm botanical soft-serif"
+    AppFontFamilyOption.DOT_MATRIX -> "Dot-matrix display titles"
 }
 
 /**

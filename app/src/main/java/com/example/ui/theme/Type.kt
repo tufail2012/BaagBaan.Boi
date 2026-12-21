@@ -56,26 +56,29 @@ fun buildAppTypography(
 ): Typography {
     val base = Typography()
     val family = fontOption.toFontFamily()
+    val isDotMatrix = fontOption == AppFontFamilyOption.DOT_MATRIX
+    val bodyFamily = if (isDotMatrix) FontFamily.SansSerif else family
+    val secondaryDisplayFamily = if (isDotMatrix) FontFamily.SansSerif else family
     return Typography(
         displayLarge = base.displayLarge.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
         displayMedium = base.displayMedium.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
-        displaySmall = base.displaySmall.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
-        headlineLarge = base.headlineLarge.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
-        headlineMedium = base.headlineMedium.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        displaySmall = base.displaySmall.applyFontAndVisibility(secondaryDisplayFamily, fontOption, visibility, isDisplayOrTitle = true),
+        headlineLarge = base.headlineLarge.applyFontAndVisibility(secondaryDisplayFamily, fontOption, visibility, isDisplayOrTitle = true),
+        headlineMedium = base.headlineMedium.applyFontAndVisibility(secondaryDisplayFamily, fontOption, visibility, isDisplayOrTitle = true),
         headlineSmall = base.headlineSmall.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
         titleLarge = base.titleLarge.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
         titleMedium = base.titleMedium.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
-        titleSmall = base.titleSmall.applyFontAndVisibility(family, fontOption, visibility, isDisplayOrTitle = true),
+        titleSmall = base.titleSmall.applyFontAndVisibility(secondaryDisplayFamily, fontOption, visibility, isDisplayOrTitle = true),
         bodyLarge = base.bodyLarge.copy(
             fontSize = 16.sp,
             lineHeight = 24.sp,
             letterSpacing = 0.5.sp
-        ).applyFontAndVisibility(family, fontOption, visibility),
-        bodyMedium = base.bodyMedium.applyFontAndVisibility(family, fontOption, visibility),
-        bodySmall = base.bodySmall.applyFontAndVisibility(family, fontOption, visibility),
+        ).applyFontAndVisibility(bodyFamily, fontOption, visibility),
+        bodyMedium = base.bodyMedium.applyFontAndVisibility(bodyFamily, fontOption, visibility),
+        bodySmall = base.bodySmall.applyFontAndVisibility(bodyFamily, fontOption, visibility),
         labelLarge = base.labelLarge.applyFontAndVisibility(family, fontOption, visibility),
-        labelMedium = base.labelMedium.applyFontAndVisibility(family, fontOption, visibility),
-        labelSmall = base.labelSmall.applyFontAndVisibility(family, fontOption, visibility)
+        labelMedium = base.labelMedium.applyFontAndVisibility(bodyFamily, fontOption, visibility),
+        labelSmall = base.labelSmall.applyFontAndVisibility(bodyFamily, fontOption, visibility)
     )
 }
 

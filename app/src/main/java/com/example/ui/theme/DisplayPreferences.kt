@@ -50,7 +50,8 @@ enum class AppFontFamilyOption(val id: String, val label: String) {
     LEDGER_MONO("mono", "Mono"),
     PLAYFAIR_EDITORIAL("playfair", "Editorial"),
     GEOMETRIC_GROTESK("geometric", "Geometric"),
-    ORGANIC_FRAUNCES("organic", "Organic");
+    ORGANIC_FRAUNCES("organic", "Organic"),
+    DOT_MATRIX("dot", "Dot Matrix");
 
     fun toFontFamily(): FontFamily = when (this) {
         MODERN -> FontFamily.SansSerif
@@ -60,6 +61,7 @@ enum class AppFontFamilyOption(val id: String, val label: String) {
         PLAYFAIR_EDITORIAL -> PLAYFAIR_FONT_FAMILY
         GEOMETRIC_GROTESK -> SPACE_GROTESK_FONT_FAMILY
         ORGANIC_FRAUNCES -> FRAUNCES_FONT_FAMILY
+        DOT_MATRIX -> DOTO_FONT_FAMILY
     }
 
     companion object {
@@ -85,23 +87,32 @@ enum class AppFontFamilyOption(val id: String, val label: String) {
             Font(R.font.fraunces, FontWeight.Normal)
         )
 
+        @Volatile
+        private var dotoFontFamily: FontFamily = FontFamily(
+            Font(R.font.doto, FontWeight.Normal)
+        )
+
         private val PLAYFAIR_FONT_FAMILY: FontFamily
             get() = playfairFontFamily
         private val SPACE_GROTESK_FONT_FAMILY: FontFamily
             get() = spaceGroteskFontFamily
         private val FRAUNCES_FONT_FAMILY: FontFamily
             get() = frauncesFontFamily
+        private val DOTO_FONT_FAMILY: FontFamily
+            get() = dotoFontFamily
 
         internal fun initBundledFontFamilies(context: Context) {
             val map = hashMapOf<Int, Boolean>()
             map[R.font.playfair_display] = hasVariableWeightAxis(context, R.font.playfair_display)
             map[R.font.space_grotesk] = hasVariableWeightAxis(context, R.font.space_grotesk)
             map[R.font.fraunces] = hasVariableWeightAxis(context, R.font.fraunces)
+            map[R.font.doto] = hasVariableWeightAxis(context, R.font.doto)
             variableFontSupportMap = map
 
             playfairFontFamily = buildWeightedFontFamily(R.font.playfair_display)
             spaceGroteskFontFamily = buildWeightedFontFamily(R.font.space_grotesk)
             frauncesFontFamily = buildWeightedFontFamily(R.font.fraunces)
+            dotoFontFamily = buildWeightedFontFamily(R.font.doto)
         }
 
         private fun hasVariableWeightAxis(context: Context, resId: Int): Boolean {
@@ -379,6 +390,7 @@ object DisplayPreferences {
     private const val KEY_DIALOG_SCRIM_ALPHA = "dialog_scrim_alpha"
     private const val KEY_CUSTOM_TEXT_COLOR_ARGB = "custom_text_color_argb"
     private const val KEY_ACTIVE_PROFILE_ID = "active_appearance_profile_id"
+    private const val KEY_ACTIVE_LOOK_ID = "active_look_id"
     private const val KEY_HAS_SAVED_CUSTOM_PROFILE = "has_saved_custom_profile"
     private const val KEY_CP_THEME_MODE = "cp_theme_mode"
     private const val KEY_CP_PURE_BLACK = "cp_pure_black"
@@ -532,6 +544,9 @@ object DisplayPreferences {
     var activeAppearanceProfileId by mutableStateOf<String?>(null)
         private set
 
+    var activeLookId by mutableStateOf<String?>(null)
+        private set
+
     var hasSavedCustomProfile by mutableStateOf(false)
         private set
 
@@ -616,6 +631,7 @@ object DisplayPreferences {
             .coerceIn(MIN_DIALOG_SCRIM_ALPHA, MAX_DIALOG_SCRIM_ALPHA)
         customTextColorArgb = prefs.getInt(KEY_CUSTOM_TEXT_COLOR_ARGB, 0)
         activeAppearanceProfileId = prefs.getString(KEY_ACTIVE_PROFILE_ID, null)
+        activeLookId = prefs.getString(KEY_ACTIVE_LOOK_ID, null)
         hasSavedCustomProfile = prefs.getBoolean(KEY_HAS_SAVED_CUSTOM_PROFILE, false)
         savedCustomProfile = if (hasSavedCustomProfile) {
             SavedCustomAppearanceProfile(
@@ -993,6 +1009,16 @@ object DisplayPreferences {
             .edit()
         if (id != null) editor.putString(KEY_ACTIVE_PROFILE_ID, id)
         else editor.remove(KEY_ACTIVE_PROFILE_ID)
+        editor.apply()
+    }
+
+    fun setActiveLookId(context: Context, id: String?) {
+        activeLookId = id
+        val editor = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+        if (id != null) editor.putString(KEY_ACTIVE_LOOK_ID, id)
+        else editor.remove(KEY_ACTIVE_LOOK_ID)
         editor.apply()
     }
 

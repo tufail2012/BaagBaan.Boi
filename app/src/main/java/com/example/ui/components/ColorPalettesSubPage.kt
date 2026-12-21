@@ -299,6 +299,7 @@ fun ColorPalettesSubPage(
 
     var showCustomAccentPicker by remember { mutableStateOf(false) }
     val customAccentArgb = DisplayPreferences.customAccentArgb
+    val isLookActive = DisplayPreferences.activeLookId != null
     val isMaterialDynamicActive = MaterialLookPreference.enabled && selectedPaletteId == null
 
     val headerHazeState = remember { HazeState() }
@@ -385,6 +386,7 @@ fun ColorPalettesSubPage(
                             )
                             Text(
                                 text = when {
+                                    isLookActive -> "Turn off the active look to use a custom accent"
                                     isMaterialDynamicActive -> "Ignored while Material 3 Phone Dynamic is on"
                                     customAccentArgb != 0 -> String.format("#%06X", 0xFFFFFF and customAccentArgb)
                                     else -> "Tap to pick a custom primary colour"

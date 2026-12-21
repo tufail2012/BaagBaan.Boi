@@ -1221,6 +1221,7 @@ fun ThemeColoursContent(
                             DisplayPreferences.setAnimationSpeed(context, 1.0f)
                             DisplayPreferences.setAnimationsEnabled(context, true)
                             DisplayPreferences.setActiveAppearanceProfileId(context, null)
+                            DisplayPreferences.setActiveLookId(context, null)
                             DisplayPreferences.setPageAnimationsEnabled(context, true)
                             DisplayPreferences.setPopupAnimationsEnabled(context, true)
                             DisplayPreferences.setDialogAnimationsEnabled(context, true)

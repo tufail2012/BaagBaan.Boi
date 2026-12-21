@@ -42,6 +42,7 @@ private val NoOpHapticFeedback = object : HapticFeedback {
 
 val LocalAppCardCornerDp = compositionLocalOf<Dp> { 24.dp }
 val LocalUiDensityScale = compositionLocalOf { 1f }
+val LocalAppLookColors = compositionLocalOf<LookColors?> { null }
 
 @Composable
 fun cardShadowElevationDp(softDefault: Dp, strongFallback: Dp = softDefault * 1.6f): Dp {
@@ -253,22 +254,79 @@ fun MyApplicationTheme(
         }
     }
 
-    val localPalette = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        AppPalette(
-            id = "material_you_dynamic",
-            name = "Material You",
-            isTwoColor = false,
-            primaryHex = colorScheme.primary.toHexRgb(),
-            secondaryHex = colorScheme.secondary.toHexRgb(),
-            tertiaryHex = colorScheme.tertiary.toHexRgb(),
-            neutralHex = colorScheme.outlineVariant.toHexRgb(),
-            primaryName = "Wallpaper Primary",
-            secondaryName = "Wallpaper Secondary",
-            tertiaryName = "Wallpaper Tertiary",
-            neutralName = "Wallpaper Neutral"
+    val activeLook = ThemePresets.fromId(DisplayPreferences.activeLookId)
+    val activeLookColors = activeLook?.let { if (isDark) it.dark else it.light }
+
+    val effectiveColorScheme = if (activeLookColors != null) {
+        val lookAccent = Color(activeLookColors.accentArgb)
+        val lookBg = Color(activeLookColors.backgroundArgb)
+        val lookSurface = Color(activeLookColors.surfaceArgb)
+        val lookOnSurface = Color(activeLookColors.onSurfaceArgb)
+        val lookSecondaryText = Color(activeLookColors.secondaryTextArgb)
+        val lookOutline = Color(activeLookColors.outlineArgb)
+        val containerShiftTarget = if (isDark) Color.White else Color.Black
+        val lookContainerLowest = if (isDark) lerp(lookBg, Color.Black, 0.25f) else lookSurface
+        val lookContainerLow = lookSurface
+        val lookContainerHigh = lerp(lookSurface, containerShiftTarget, if (isDark) 0.06f else 0.04f)
+        val lookContainerHighest = lerp(lookSurface, containerShiftTarget, if (isDark) 0.11f else 0.08f)
+        colorScheme.copy(
+            primary = lookAccent,
+            onPrimary = getContrastingOnColor(lookAccent),
+            primaryContainer = lookAccent.copy(alpha = if (isDark) 0.24f else 0.14f),
+            onPrimaryContainer = if (isDark) Color.White else lookAccent,
+            background = lookBg,
+            onBackground = lookOnSurface,
+            surface = lookSurface,
+            onSurface = lookOnSurface,
+            surfaceVariant = lookContainerHigh,
+            onSurfaceVariant = lookSecondaryText,
+            surfaceContainerLowest = lookContainerLowest,
+            surfaceContainerLow = lookContainerLow,
+            surfaceContainer = lookSurface,
+            surfaceContainerHigh = lookContainerHigh,
+            surfaceContainerHighest = lookContainerHighest,
+            outline = lookOutline,
+            outlineVariant = lookOutline.copy(alpha = 0.45f)
         )
     } else {
-        effectivePalette
+        colorScheme
+    }
+
+    val localPalette = when {
+        activeLookColors != null -> {
+            val lookAccentHex = Color(activeLookColors.accentArgb).toHexRgb()
+            AppPalette(
+                id = "look_${activeLook.id}",
+                name = activeLook.name,
+                isTwoColor = false,
+                primaryHex = lookAccentHex,
+                secondaryHex = lookAccentHex,
+                tertiaryHex = lookAccentHex,
+                neutralHex = Color(activeLookColors.outlineArgb).toHexRgb(),
+                primaryName = "Primary",
+                secondaryName = "Secondary",
+                tertiaryName = "Tertiary",
+                neutralName = "Neutral"
+            )
+        }
+        useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            AppPalette(
+                id = "material_you_dynamic",
+                name = "Material You",
+                isTwoColor = false,
+                primaryHex = colorScheme.primary.toHexRgb(),
+                secondaryHex = colorScheme.secondary.toHexRgb(),
+                tertiaryHex = colorScheme.tertiary.toHexRgb(),
+                neutralHex = colorScheme.outlineVariant.toHexRgb(),
+                primaryName = "Wallpaper Primary",
+                secondaryName = "Wallpaper Secondary",
+                tertiaryName = "Wallpaper Tertiary",
+                neutralName = "Wallpaper Neutral"
+            )
+        }
+        else -> {
+            effectivePalette
+        }
     }
 
     val liquidGlassConfig = LiquidGlassSettings.resolveConfig(isDark = isDark)
@@ -322,26 +380,26 @@ fun MyApplicationTheme(
 
     val boostedColorScheme = when (visibilityLevel) {
         FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) {
-            colorScheme.copy(
+            effectiveColorScheme.copy(
                 onBackground = Color.White,
                 onSurface = Color.White,
                 onSurfaceVariant = Color(0xFFE2E8F0)
             )
         } else {
-            colorScheme.copy(
+            effectiveColorScheme.copy(
                 onBackground = Color.Black,
                 onSurface = Color.Black,
                 onSurfaceVariant = Color(0xFF111827)
             )
         }
-        FontVisibilityLevel.CRISP -> colorScheme.copy(
+        FontVisibilityLevel.CRISP -> effectiveColorScheme.copy(
             onSurfaceVariant = lerp(
-                colorScheme.onSurfaceVariant,
+                effectiveColorScheme.onSurfaceVariant,
                 if (isDark || isAmoled) Color.White else Color.Black,
                 0.35f
             )
         )
-        FontVisibilityLevel.NORMAL -> colorScheme
+        FontVisibilityLevel.NORMAL -> effectiveColorScheme
     }
 
     val customTextArgb = DisplayPreferences.customTextColorArgb
@@ -380,6 +438,7 @@ fun MyApplicationTheme(
 
     CompositionLocalProvider(
         LocalAppPalette provides localPalette,
+        LocalAppLookColors provides activeLookColors,
         LocalLiquidGlassConfig provides liquidGlassConfig,
         LocalAppCardCornerDp provides cardCornerDp,
         LocalUiDensityScale provides DisplayPreferences.densityLevel.scale,
