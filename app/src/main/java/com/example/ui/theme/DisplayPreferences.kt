@@ -996,6 +996,92 @@ object DisplayPreferences {
         editor.apply()
     }
 
+    /**
+     * Updates every [DisplayPreferences] field from [pack] and persists them in one single
+     * SharedPreferences transaction so the UI never sees a half-applied state.
+     */
+    fun applyAppearancePackValues(context: Context, pack: AppearancePack) {
+        val clampedCornerDp = pack.customCornerDp?.coerceIn(MIN_CORNER_DP, MAX_CORNER_DP)
+        val clampedFontScale = pack.fontScaleMultiplier.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
+        val clampedSpeed = pack.animationSpeed.coerceIn(MIN_ANIMATION_SPEED, MAX_ANIMATION_SPEED)
+        val clampedScrim = pack.dialogScrimAlpha.coerceIn(MIN_DIALOG_SCRIM_ALPHA, MAX_DIALOG_SCRIM_ALPHA)
+
+        cornerRoundnessPreset = pack.cornerRoundnessPreset
+        customCornerDp = clampedCornerDp
+        standardMaterialShapes = pack.standardMaterialShapes
+        selectedFontFamily = pack.fontFamily
+        fontScaleMultiplier = clampedFontScale
+        fontVisibilityLevel = pack.fontVisibilityLevel
+        customTextColorArgb = pack.customTextColorArgb
+        motionStyle = pack.motionStyle
+        tabTransitionStyle = pack.tabTransitionStyle
+        animationSpeed = clampedSpeed
+        animationsEnabled = pack.animationsEnabled
+        // Phase 1
+        pageAnimationsEnabled = pack.pageAnimationsEnabled
+        popupAnimationsEnabled = pack.popupAnimationsEnabled
+        dialogAnimationsEnabled = pack.dialogAnimationsEnabled
+        keystrokePulseEnabled = pack.keystrokePulseEnabled
+        // Phase 2
+        customAccentArgb = pack.customAccentArgb
+        navShowLabels = pack.navShowLabels
+        navIndicatorStyle = pack.navIndicatorStyle
+        cardShadowLevel = pack.cardShadowLevel
+        cardBorderEnabled = pack.cardBorderEnabled
+        densityLevel = pack.densityLevel
+        inputFieldStyle = pack.inputFieldStyle
+        sectionAccentEnabled = pack.sectionAccentEnabled
+        // Phase 3
+        numberGrouping = pack.numberGrouping
+        dateDisplayFormat = pack.dateDisplayFormat
+        dialogScrimAlpha = clampedScrim
+        activeAppearanceProfileId = pack.activeAppearanceProfileId
+
+        val editor = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CORNER_PRESET, pack.cornerRoundnessPreset.id)
+            .putBoolean(KEY_STANDARD_MATERIAL_SHAPES, pack.standardMaterialShapes)
+            .putString(KEY_FONT_FAMILY, pack.fontFamily.id)
+            .putFloat(KEY_FONT_SCALE, clampedFontScale)
+            .putString(KEY_FONT_VISIBILITY, pack.fontVisibilityLevel.id)
+            .putInt(KEY_CUSTOM_TEXT_COLOR_ARGB, pack.customTextColorArgb)
+            .putString(KEY_MOTION_STYLE, pack.motionStyle.id)
+            .putString(KEY_TAB_TRANSITION_STYLE, pack.tabTransitionStyle.id)
+            .putFloat(KEY_ANIMATION_SPEED, clampedSpeed)
+            .putBoolean(KEY_ANIMATIONS_ENABLED, pack.animationsEnabled)
+            // Phase 1
+            .putBoolean(KEY_PAGE_ANIMATIONS_ENABLED, pack.pageAnimationsEnabled)
+            .putBoolean(KEY_POPUP_ANIMATIONS_ENABLED, pack.popupAnimationsEnabled)
+            .putBoolean(KEY_DIALOG_ANIMATIONS_ENABLED, pack.dialogAnimationsEnabled)
+            .putBoolean(KEY_KEYSTROKE_PULSE_ENABLED, pack.keystrokePulseEnabled)
+            // Phase 2
+            .putInt(KEY_CUSTOM_ACCENT_ARGB, pack.customAccentArgb)
+            .putBoolean(KEY_NAV_SHOW_LABELS, pack.navShowLabels)
+            .putString(KEY_NAV_INDICATOR_STYLE, pack.navIndicatorStyle.id)
+            .putString(KEY_CARD_SHADOW_LEVEL, pack.cardShadowLevel.id)
+            .putBoolean(KEY_CARD_BORDER_ENABLED, pack.cardBorderEnabled)
+            .putString(KEY_DENSITY_LEVEL, pack.densityLevel.id)
+            .putString(KEY_INPUT_FIELD_STYLE, pack.inputFieldStyle.id)
+            .putBoolean(KEY_SECTION_ACCENT_ENABLED, pack.sectionAccentEnabled)
+            // Phase 3
+            .putString(KEY_NUMBER_GROUPING, pack.numberGrouping.id)
+            .putString(KEY_DATE_DISPLAY_FORMAT, pack.dateDisplayFormat.id)
+            .putFloat(KEY_DIALOG_SCRIM_ALPHA, clampedScrim)
+
+        if (clampedCornerDp != null) {
+            editor.putFloat(KEY_CUSTOM_CORNER_DP, clampedCornerDp)
+        } else {
+            editor.remove(KEY_CUSTOM_CORNER_DP)
+        }
+        if (pack.activeAppearanceProfileId != null) {
+            editor.putString(KEY_ACTIVE_PROFILE_ID, pack.activeAppearanceProfileId)
+        } else {
+            editor.remove(KEY_ACTIVE_PROFILE_ID)
+        }
+        editor.apply()
+    }
+
     fun saveCustomAppearanceProfile(context: Context, profile: SavedCustomAppearanceProfile) {
         savedCustomProfile = profile
         hasSavedCustomProfile = true

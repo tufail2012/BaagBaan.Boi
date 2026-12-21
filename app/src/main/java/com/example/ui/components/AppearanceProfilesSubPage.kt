@@ -42,12 +42,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -66,6 +71,7 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.AppFontFamilyOption
 import com.example.ui.theme.AppearanceProfileId
+import com.example.ui.theme.CardShadowLevel
 import com.example.ui.theme.CornerRoundnessPreset
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
@@ -73,9 +79,14 @@ import com.example.ui.theme.FontVisibilityLevel
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalAppCardCornerDp
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.MotionStyle
+import com.example.ui.theme.NavIndicatorStyle
 import com.example.ui.theme.SavedCustomAppearanceProfile
+import com.example.ui.theme.ThemePreset
+import com.example.ui.theme.ThemePresets
+import com.example.ui.theme.appCardShape
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -135,6 +146,7 @@ fun AppearanceProfilesSubPage(
     val activeProfileId = DisplayPreferences.activeAppearanceProfileId
     val hasSavedCustom = DisplayPreferences.hasSavedCustomProfile
     val savedCustom = DisplayPreferences.savedCustomProfile
+    var pendingPresetToApply by remember { mutableStateOf<ThemePreset?>(null) }
 
     val presetCards = remember {
         listOf(
@@ -425,6 +437,34 @@ fun AppearanceProfilesSubPage(
                             }
                         }
                     }
+                }
+
+                // Theme Presets (6 full-look packs)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "THEME PRESETS",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                    color = secondaryTextColor,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
+
+                ThemePresets.all.forEach { preset ->
+                    ThemePresetCard(
+                        preset = preset,
+                        isSelected = activeProfileId == preset.id,
+                        cardFill = cardFill,
+                        activeAccentColor = currentAccentColor,
+                        primaryTextColor = primaryTextColor,
+                        secondaryTextColor = secondaryTextColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onClick = {
+                            customHaptics.play(Haptic.Select)
+                            pendingPresetToApply = preset
+                        }
+                    )
                 }
 
                 // 4. User-Saved Slot — My Custom Look
@@ -723,6 +763,309 @@ fun AppearanceProfilesSubPage(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+        }
+    }
+
+    val presetToApply = pendingPresetToApply
+    if (presetToApply != null) {
+        MorphAlertDialog(
+            onDismissRequest = { pendingPresetToApply = null },
+            title = {
+                Text(text = "Apply ${presetToApply.displayName}?")
+            },
+            text = {
+                Text(text = "Apply ${presetToApply.displayName}? Your current look will be replaced.")
+            },
+            dismissButton = {
+                val requestClose = LocalMorphDialogRequestClose.current
+                TextButton(
+                    onClick = { requestClose { pendingPresetToApply = null } },
+                    modifier = Modifier.testTag("theme_preset_cancel_button")
+                ) {
+                    Text(text = "Cancel")
+                }
+            },
+            confirmButton = {
+                val requestClose = LocalMorphDialogRequestClose.current
+                TextButton(
+                    onClick = {
+                        requestClose {
+                            ThemePresets.applyPack(
+                                context = context,
+                                pack = presetToApply.pack,
+                                onSelectThemeMode = onSelectThemeMode,
+                                onSetPureBlackEnabled = onSetPureBlackEnabled,
+                                onSelectPaletteId = onSelectPaletteId
+                            )
+                            pendingPresetToApply = null
+                            Toast.makeText(
+                                context,
+                                "Applied ${presetToApply.displayName}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    modifier = Modifier.testTag("theme_preset_apply_button")
+                ) {
+                    Text(text = "Apply")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ThemePresetCard(
+    preset: ThemePreset,
+    isSelected: Boolean,
+    cardFill: Color,
+    activeAccentColor: Color,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onClick: () -> Unit
+) {
+    val pack = preset.pack
+    val presetAccent = Color(pack.customAccentArgb)
+    val previewBg = Color(preset.previewBackgroundHex)
+    val previewCard = Color(preset.previewCardHex)
+    val isPreviewDark = previewBg.luminance() < 0.3f
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) activeAccentColor.copy(alpha = 0.85f)
+        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isAmoled) 0.36f else 0.30f),
+        animationSpec = tween(200),
+        label = "ThemePresetBorder_${preset.id}"
+    )
+
+    Surface(
+        shape = appCardShape(),
+        color = cardFill,
+        border = BorderStroke(if (isSelected) 1.5.dp else 0.75.dp, borderColor),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag("theme_preset_card_${preset.id}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = preset.displayName,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = preset.description,
+                        fontSize = 12.sp,
+                        color = secondaryTextColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(activeAccentColor, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Active preset",
+                            tint = if (activeAccentColor.luminance() > 0.55f) Color.Black else Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+            }
+
+            // Preview strip: accent colour + card sample (preset corner via appCardShape) + nav indicator style
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(previewBg)
+                    .border(
+                        width = 0.75.dp,
+                        color = if (isPreviewDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Accent swatch
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(presetAccent, CircleShape)
+                        .border(
+                            width = 1.5.dp,
+                            color = if (isPreviewDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.12f),
+                            shape = CircleShape
+                        )
+                )
+
+                // Card sample using the preset's corner via existing appCardShape() helper
+                CompositionLocalProvider(
+                    LocalAppCardCornerDp provides pack.cornerRoundnessPreset.cardDp.dp
+                ) {
+                    val sampleShape = appCardShape()
+                    val sampleShadow = when (pack.cardShadowLevel) {
+                        CardShadowLevel.FLAT -> 0.dp
+                        CardShadowLevel.SOFT -> 3.dp
+                        CardShadowLevel.STRONG -> 6.dp
+                    }
+                    val sampleBorder = if (pack.cardBorderEnabled) {
+                        BorderStroke(
+                            width = 0.75.dp,
+                            color = if (isPreviewDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
+                        )
+                    } else {
+                        null
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .shadow(
+                                elevation = sampleShadow,
+                                shape = sampleShape,
+                                clip = false,
+                                ambientColor = Color.Black.copy(alpha = 0.18f),
+                                spotColor = Color.Black.copy(alpha = 0.22f)
+                            )
+                            .clip(sampleShape)
+                            .background(previewCard, sampleShape)
+                            .then(
+                                if (sampleBorder != null) Modifier.border(sampleBorder, sampleShape)
+                                else Modifier
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 24.dp, height = 5.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(presetAccent.copy(alpha = 0.9f))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 18.dp, height = 4.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(
+                                        if (isPreviewDark) Color.White.copy(alpha = 0.25f)
+                                        else Color.Black.copy(alpha = 0.16f)
+                                    )
+                            )
+                        }
+                    }
+                }
+
+                // Nav indicator style sample
+                Row(
+                    modifier = Modifier
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(
+                            if (isPreviewDark) Color.White.copy(alpha = 0.08f)
+                            else Color.Black.copy(alpha = 0.05f)
+                        )
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val inactiveDot = if (isPreviewDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.22f)
+                    when (pack.navIndicatorStyle) {
+                        NavIndicatorStyle.PILL -> {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 18.dp, height = 10.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(presetAccent)
+                            )
+                            Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(inactiveDot))
+                        }
+                        NavIndicatorStyle.DOT -> {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(presetAccent))
+                                Box(modifier = Modifier.size(3.dp).clip(CircleShape).background(presetAccent))
+                            }
+                            Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(inactiveDot))
+                        }
+                        NavIndicatorStyle.NONE -> {
+                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(presetAccent))
+                            Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(inactiveDot))
+                        }
+                    }
+                }
+            }
+
+            // Compact meta summary chips
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val modeChip = when {
+                    pack.themeMode == AppThemeMode.DARK && pack.pureBlackEnabled -> "Pure Black"
+                    pack.themeMode == AppThemeMode.DARK -> "Dark"
+                    else -> "Light"
+                }
+                val chips = listOf(
+                    modeChip,
+                    pack.cornerRoundnessPreset.label,
+                    pack.navIndicatorStyle.label,
+                    pack.cardShadowLevel.label
+                )
+                chips.forEach { chipLabel ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(
+                                if (isDark || isAmoled) Color.White.copy(alpha = 0.08f)
+                                else Color(0xFFF3F4F6)
+                            )
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = chipLabel,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = secondaryTextColor,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
