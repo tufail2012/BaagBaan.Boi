@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -38,7 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.data.DeviceSessionManager
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -123,6 +126,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.exceptions.ClearCredentialException
 
 import com.example.ui.animation.IosMotion
+import com.example.ui.animation.pageOpenRise
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -800,6 +804,9 @@ fun AgriCropMainScreen(
 
                 var animatingNavTargetPage by remember { mutableIntStateOf(-1) }
                 var navAnimationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+                val pagerAlpha = remember { Animatable(1f) }
+                var navRiseTarget by remember { mutableIntStateOf(-1) }
+                var navRiseTick by remember { mutableIntStateOf(0) }
 
                 // Synchronize tab when user finishes swiping to a new page
                 LaunchedEffect(pagerState.settledPage, pagerState.isScrollInProgress) {
@@ -1016,7 +1023,7 @@ fun AgriCropMainScreen(
 
                                         HorizontalPager(
                                             state = pagerState,
-                                            modifier = Modifier.fillMaxSize(),
+                                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = pagerAlpha.value },
                                             beyondViewportPageCount = 1,
                                             key = { mainTabs.getOrElse(it) { "$it" } }
                                         ) { page ->
@@ -1060,6 +1067,7 @@ fun AgriCropMainScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxSize()
+                                                        .pageOpenRise(pagerState = pagerState, page = page, navTarget = navRiseTarget, navTick = navRiseTick)
                                                         .graphicsLayer {
                                                             if (pagerReducedMotion || !DisplayPreferences.animationsEnabled) {
                                                                 scaleX = 1f
@@ -1215,21 +1223,28 @@ fun AgriCropMainScreen(
                                     viewModel.selectServiceCategory(category)
                                     if (targetIndex >= 0 && targetIndex != pagerState.currentPage) {
                                         animatingNavTargetPage = targetIndex
+                                        navRiseTarget = targetIndex
+                                        navRiseTick++
                                         navAnimationJob?.cancel()
                                         navAnimationJob = coroutineScope.launch {
                                             try {
-                                                if (IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled) {
+                                                val reduce = IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+                                                val distance = abs(targetIndex - pagerState.currentPage)
+                                                if (reduce) {
                                                     pagerState.scrollToPage(targetIndex)
+                                                } else if (distance <= 1) {
+                                                    pagerState.animateScrollToPage(page = targetIndex, animationSpec = IosMotion.tabPagerSpring())
                                                 } else {
-                                                    val currentPage = pagerState.currentPage
-                                                    if (abs(targetIndex - currentPage) > 1) {
-                                                        val stepPage = if (targetIndex > currentPage) targetIndex - 1 else targetIndex + 1
-                                                        pagerState.scrollToPage(stepPage)
+                                                    // Far tab: fade out, switch while hidden, fade back in.
+                                                    // No slide across the pages in between.
+                                                    try {
+                                                        pagerAlpha.animateTo(0f, tween(durationMillis = 120))
+                                                        pagerState.scrollToPage(targetIndex)
+                                                    } finally {
+                                                        withContext(NonCancellable) {
+                                                            pagerAlpha.animateTo(1f, IosMotion.tabPagerSpring())
+                                                        }
                                                     }
-                                                    pagerState.animateScrollToPage(
-                                                        page = targetIndex,
-                                                        animationSpec = IosMotion.tabPagerSpring()
-                                                    )
                                                 }
                                             } finally {
                                                 if (animatingNavTargetPage == targetIndex) {

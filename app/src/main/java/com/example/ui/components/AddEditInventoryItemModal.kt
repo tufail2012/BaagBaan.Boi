@@ -65,9 +65,11 @@ fun AddEditInventoryItemModal(
     var isSaving by remember { mutableStateOf(false) }
 
     var categoryExpanded by remember { mutableStateOf(false) }
+    var categoryAnchor by remember { mutableStateOf(Rect.Zero) }
     val categories = listOf("Local Plants", "Imported Plants", "Imported Rootstock", "Garden Planning")
 
     var varietyExpanded by remember { mutableStateOf(false) }
+    var varietyAnchor by remember { mutableStateOf(Rect.Zero) }
     val rootstockVarieties = listOf(
         "M9T337", "MM111", "Geneva G-41", "Geneva G-11",
         "Geneva G-214", "Geneva G-969", "Geneva G-35", "Geneva G-979", "Geneva G-890"
@@ -155,24 +157,31 @@ fun AddEditInventoryItemModal(
                     )
 
                     // Category Dropdown
-                    ExposedDropdownMenuBox(
-                        expanded = categoryExpanded,
-                        onExpandedChange = { categoryExpanded = !categoryExpanded }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { categoryAnchor = it.boundsInWindow() }
+                            .clickable { categoryExpanded = true }
                     ) {
                         OutlinedTextField(
                             value = selectedCategory,
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Category *") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                            trailingIcon = {
+                                IconButton(onClick = { categoryExpanded = true }) {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded)
+                                }
+                            },
                             modifier = Modifier
-                                .menuAnchor()
                                 .fillMaxWidth()
+                                .clickable { categoryExpanded = true }
                                 .testTag("inventory_category_dropdown"),
                             shape = RoundedCornerShape(12.dp)
                         )
-                        ExposedDropdownMenu(
+                        MorphPopupMenu(
                             expanded = categoryExpanded,
+                            anchorBounds = categoryAnchor,
                             onDismissRequest = { categoryExpanded = false }
                         ) {
                             categories.forEach { cat ->
@@ -192,23 +201,31 @@ fun AddEditInventoryItemModal(
 
                     // Variety (Dropdown for Rootstock or TextField for Plants)
                     if (selectedCategory == "Imported Rootstock") {
-                        ExposedDropdownMenuBox(
-                            expanded = varietyExpanded,
-                            onExpandedChange = { varietyExpanded = !varietyExpanded }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { varietyAnchor = it.boundsInWindow() }
+                                .clickable { varietyExpanded = true }
                         ) {
                             OutlinedTextField(
                                 value = variety,
-                                onValueChange = { variety = it },
+                                onValueChange = {},
+                                readOnly = true,
                                 label = { Text("Variety / Rootstock Type *") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = varietyExpanded) },
+                                trailingIcon = {
+                                    IconButton(onClick = { varietyExpanded = true }) {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = varietyExpanded)
+                                    }
+                                },
                                 modifier = Modifier
-                                    .menuAnchor()
                                     .fillMaxWidth()
+                                    .clickable { varietyExpanded = true }
                                     .testTag("inventory_variety_dropdown"),
                                 shape = RoundedCornerShape(12.dp)
                             )
-                            ExposedDropdownMenu(
+                            MorphPopupMenu(
                                 expanded = varietyExpanded,
+                                anchorBounds = varietyAnchor,
                                 onDismissRequest = { varietyExpanded = false }
                             ) {
                                 rootstockVarieties.forEach { v ->

@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,9 +54,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -70,6 +72,7 @@ import com.example.data.AttendanceStatus
 import com.example.data.Worker
 import com.example.ui.AttendanceViewModel
 import com.example.ui.components.MorphAlertDialog
+import com.example.ui.components.MorphPopupMenu
 import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.TopHeaderScrollScrim
@@ -106,6 +109,7 @@ fun DailyMarkingScreen(
     listState.rememberScrollHapticFeedback()
 
     var showOverflowMenu by remember { mutableStateOf(false) }
+    var overflowAnchor by remember { mutableStateOf(Rect.Zero) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var activeFilter by remember { mutableStateOf(DailyFilter.ALL) }
 
@@ -528,7 +532,9 @@ fun DailyMarkingScreen(
                 }
 
                 if (activeWorkers.isNotEmpty()) {
-                    Box {
+                    Box(
+                        modifier = Modifier.onGloballyPositioned { overflowAnchor = it.boundsInWindow() }
+                    ) {
                         IconButton(
                             onClick = { showOverflowMenu = true },
                             modifier = Modifier.testTag("daily_roll_call_menu_button")
@@ -548,8 +554,9 @@ fun DailyMarkingScreen(
                                 )
                             }
                         }
-                        DropdownMenu(
+                        MorphPopupMenu(
                             expanded = showOverflowMenu,
+                            anchorBounds = overflowAnchor,
                             onDismissRequest = { showOverflowMenu = false }
                         ) {
                             DropdownMenuItem(
