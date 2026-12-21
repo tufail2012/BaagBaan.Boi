@@ -51,6 +51,7 @@ import androidx.compose.ui.zIndex
 import com.example.ui.animation.IosMotion
 import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.profileMenuLiquidGlass
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
@@ -211,6 +212,7 @@ fun MorphPopupMenu(
                 explicitBackdrop = backdrop,
                 popupHazeState = hazeState,
                 panelShape = panelShape,
+                respectPopupPref = true,
                 onSizeMeasured = { panelSize = it },
                 content = content,
             )
@@ -367,11 +369,14 @@ private fun MorphPanel(
     explicitBackdrop: Backdrop? = null,
     popupHazeState: HazeState? = null,
     panelShape: CornerBasedShape = RoundedCornerShape(20.dp),
+    respectPopupPref: Boolean = false,
     onSizeMeasured: (IntSize) -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    // Skip popup open and close animations when global or popup animations are disabled.
+    val skipAnim = reduceMotion || !DisplayPreferences.animationsEnabled || (respectPopupPref && !DisplayPreferences.popupAnimationsEnabled)
     val currentOnCloseFinished by rememberUpdatedState(onCloseFinished)
 
     var isMeasured by remember { mutableStateOf(false) }
@@ -380,7 +385,7 @@ private fun MorphPanel(
     val scaleY = remember { Animatable(MORPH_BLOB_SCALE) }
     val alpha = remember { Animatable(0f) }
 
-    LaunchedEffect(expanded, isMeasured, reduceMotion) {
+    LaunchedEffect(expanded, isMeasured, skipAnim) {
         if (expanded) {
             if (!isMeasured) {
                 scaleX.snapTo(MORPH_BLOB_SCALE)
@@ -388,7 +393,7 @@ private fun MorphPanel(
                 alpha.snapTo(0f)
                 return@LaunchedEffect
             }
-            if (reduceMotion) {
+            if (skipAnim) {
                 scaleX.snapTo(1f)
                 scaleY.snapTo(1f)
                 alpha.snapTo(1f)
@@ -418,7 +423,7 @@ private fun MorphPanel(
                 }
             }
         } else {
-            if (!isMeasured || reduceMotion) {
+            if (!isMeasured || skipAnim) {
                 scaleX.snapTo(MORPH_BLOB_SCALE)
                 scaleY.snapTo(MORPH_BLOB_SCALE)
                 alpha.snapTo(0f)
@@ -520,17 +525,17 @@ private fun MorphPanel(
             .graphicsLayer {
                 val effectiveScaleX = when {
                     !isMeasured -> MORPH_BLOB_SCALE
-                    reduceMotion && expanded -> 1f
+                    skipAnim && expanded -> 1f
                     else -> scaleX.value
                 }
                 val effectiveScaleY = when {
                     !isMeasured -> MORPH_BLOB_SCALE
-                    reduceMotion && expanded -> 1f
+                    skipAnim && expanded -> 1f
                     else -> scaleY.value
                 }
                 val effectiveAlpha = when {
                     !isMeasured -> 0f
-                    reduceMotion && expanded -> 1f
+                    skipAnim && expanded -> 1f
                     else -> alpha.value
                 }
                 this.scaleX = effectiveScaleX

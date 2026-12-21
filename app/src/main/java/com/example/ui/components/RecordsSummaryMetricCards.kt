@@ -71,7 +71,6 @@ fun RecordsSummaryMetricCards(
     onTotalQuantityClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val numberFmt = remember { NumberFormat.getNumberInstance(Locale("en", "IN")) }
     val isMaterialLook = MaterialLookPreference.enabled
 
     Column(
@@ -88,7 +87,7 @@ fun RecordsSummaryMetricCards(
             // 1. Total Payment
             SummaryMetricCardItem(
                 title = "Total Payment",
-                value = "₹${numberFmt.format(totalPayment.toLong())}",
+                value = AppFormatter.formatMoneyWhole(totalPayment),
                 icon = Icons.Default.AccountBalanceWallet,
                 cardAccent = if (isMaterialLook) MaterialTheme.colorScheme.primary else paletteAccent,
                 isDark = isDark,
@@ -103,7 +102,7 @@ fun RecordsSummaryMetricCards(
             val receivedColor = if (isMaterialLook) MaterialTheme.colorScheme.primary else if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
             SummaryMetricCardItem(
                 title = "Received Payment",
-                value = "₹${numberFmt.format(receivedPayment.toLong())}",
+                value = AppFormatter.formatMoneyWhole(receivedPayment),
                 icon = Icons.Default.CheckCircle,
                 cardAccent = receivedColor,
                 isDark = isDark,
@@ -124,7 +123,7 @@ fun RecordsSummaryMetricCards(
             val pendingColor = if (isMaterialLook) MaterialTheme.colorScheme.error else if (isDark) Color(0xFFF87171) else Color(0xFFB91C1C)
             SummaryMetricCardItem(
                 title = "Pending Payment",
-                value = "₹${numberFmt.format(pendingPayment.toLong())}",
+                value = AppFormatter.formatMoneyWhole(pendingPayment),
                 icon = Icons.Default.HourglassTop,
                 cardAccent = pendingColor,
                 isDark = isDark,
@@ -139,7 +138,7 @@ fun RecordsSummaryMetricCards(
             val quantityColor = if (isMaterialLook) MaterialTheme.colorScheme.tertiary else if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
             SummaryMetricCardItem(
                 title = "Total Quantity",
-                value = "${numberFmt.format(totalQuantity)} $quantityLabel",
+                value = "${AppFormatter.formatNumber(totalQuantity)} $quantityLabel",
                 subtitle = quantitySubtitle,
                 icon = Icons.Default.Inventory2,
                 cardAccent = quantityColor,

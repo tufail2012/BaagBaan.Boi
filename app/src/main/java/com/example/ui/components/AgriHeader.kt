@@ -190,7 +190,11 @@ fun AgriHeader(
     val focusRequester = remember { FocusRequester() }
 
     val materialHeaderPrimary = MaterialTheme.colorScheme.primary
-    val sectionAccent = accentColor ?: materialHeaderPrimary
+    val sectionAccent = if (com.example.ui.theme.DisplayPreferences.sectionAccentEnabled) {
+        accentColor ?: materialHeaderPrimary
+    } else {
+        materialHeaderPrimary
+    }
     val animatedAccentColor by animateColorAsState(
         targetValue = sectionAccent,
         animationSpec = tween(durationMillis = 280),

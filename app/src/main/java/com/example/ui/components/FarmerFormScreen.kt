@@ -741,9 +741,9 @@ fun FarmerFormScreen(
     val serialStr = if (serialNumber.isBlank()) "N/A" else serialNumber
     val varietyStr = if (isMultiVariety) "${varietyLines.size} Varieties" else if (plantVariety.isNotBlank()) plantVariety else if (rootstock.isNotBlank()) rootstock else selectedService
     val qtyStr = if (isMultiVariety) qtyNum.toString() else quantity
-    val totalAmtFormatted = "₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(totalPayment.toLong())}"
-    val paidAmtFormatted = "₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(paidAmountNum.toLong())}"
-    val remBalFormatted = "₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(remainingBalance.toLong())}"
+    val totalAmtFormatted = AppFormatter.formatMoneyWhole(totalPayment)
+    val paidAmtFormatted = AppFormatter.formatMoneyWhole(paidAmountNum)
+    val remBalFormatted = AppFormatter.formatMoneyWhole(remainingBalance)
     val bookingDateStr = if (bookingDate.isBlank()) "N/A" else bookingDate
     val deliveryDateStr = if (expectedDelivery.isBlank()) "To be scheduled" else expectedDelivery
 
@@ -3012,7 +3012,7 @@ fun FarmerFormScreen(
                     color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
                 )
                 Text(
-                    text = "₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(totalPayment.toLong())}",
+                    text = AppFormatter.formatMoneyWhole(totalPayment),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (isDark) Color.White else formAccent,
@@ -3506,7 +3506,6 @@ fun FarmerFormScreen(
                 onClick = {
                     saveHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
                     viewModel.saveRecord()
-                    generateReceipt()
                 },
                 modifier = Modifier
                     .fillMaxWidth()

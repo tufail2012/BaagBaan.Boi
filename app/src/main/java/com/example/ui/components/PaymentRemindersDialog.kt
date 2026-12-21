@@ -283,7 +283,7 @@ fun PaymentRemindersDialog(
     }
 
     fun openWhatsAppReminder(item: PendingPaymentItem) {
-        val formattedDue = numberFormat.format(item.amountDue)
+        val formattedDue = AppFormatter.formatMoney(item.amountDue)
         val farmerDisplayName = if (item.farmerName.isBlank()) "Valued Customer" else item.farmerName
         val message = com.example.data.MessageTemplateRepository.renderTemplate(
             templateId = "quick_payment_reminder",
@@ -405,7 +405,7 @@ fun PaymentRemindersDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${pendingItems.size} Pending • ${numberFormat.format(totalOutstanding)} Dues",
+                                text = "${pendingItems.size} Pending • ${AppFormatter.formatMoney(totalOutstanding)} Dues",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium
@@ -475,7 +475,7 @@ fun PaymentRemindersDialog(
                                 )
                                 CountUpText(
                                     targetValue = totalOutstanding,
-                                    formatter = { numberFormat.format(it) },
+                                    formatter = { AppFormatter.formatMoney(it) },
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isDark) Color(0xFFEF5350) else Color(0xFFD32F2F)
@@ -994,7 +994,7 @@ fun PendingPaymentRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = numberFormat.format(item.amountDue),
+                        text = AppFormatter.formatMoney(item.amountDue),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) Color(0xFFEF5350) else Color(0xFFD32F2F)

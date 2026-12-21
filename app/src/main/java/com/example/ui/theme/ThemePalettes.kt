@@ -344,15 +344,26 @@ fun getPredefinedPaletteById(id: String?): AppPalette? {
  * Builds an AppPalette from either a selected palette ID or a fallback solid color hex.
  */
 fun resolveAppPalette(paletteId: String?, solidAccentHex: String): AppPalette {
-    val predefined = getPredefinedPaletteById(paletteId)
-    if (predefined != null) return predefined
+    val customArgb = DisplayPreferences.customAccentArgb
+    val ignoreCustom = MaterialLookPreference.enabled && getPredefinedPaletteById(paletteId) == null
+    val customHex = if (customArgb != 0 && !ignoreCustom) {
+        String.format("#%06X", 0xFFFFFF and customArgb)
+    } else {
+        null
+    }
 
+    val predefined = getPredefinedPaletteById(paletteId)
+    if (predefined != null) {
+        return if (customHex != null) predefined.copy(primaryHex = customHex) else predefined
+    }
+
+    val effectivePrimaryHex = customHex ?: solidAccentHex
     // Construct a harmonious fallback palette from the solid color
     return AppPalette(
-        id = "solid_${solidAccentHex.lowercase()}",
+        id = "solid_${effectivePrimaryHex.lowercase()}",
         name = "Solid Color",
         isTwoColor = false,
-        primaryHex = solidAccentHex,
+        primaryHex = effectivePrimaryHex,
         secondaryHex = solidAccentHex,
         tertiaryHex = solidAccentHex,
         neutralHex = "#E2E8F0",

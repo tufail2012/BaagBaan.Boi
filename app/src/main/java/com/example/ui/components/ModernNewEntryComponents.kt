@@ -644,7 +644,6 @@ fun LiveBookingPassCard(
     val inputFill = matteStudioInputFillColor(isDark = isDark, isAmoled = isAmoled, accentColor = primaryAccent)
     val inputBorder = matteStudioInputBorderColor(isDark = isDark, isAmoled = isAmoled, isFocused = false, accentColor = primaryAccent)
     val cardBorder = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled, accentColor = primaryAccent)
-    val inrFormat = remember { NumberFormat.getNumberInstance(Locale("en", "IN")) }
 
     val badgeFg = when {
         isAllReady && isDark -> Color(0xFF34D399)
@@ -957,7 +956,7 @@ fun LiveBookingPassCard(
                         maxLines = 1
                     )
                     Text(
-                        text = if (totalAmount > 0.0) "₹${inrFormat.format(totalAmount.toLong())}" else "New Entry",
+                        text = if (totalAmount > 0.0) AppFormatter.formatMoneyWhole(totalAmount) else "New Entry",
                         fontSize = if (totalAmount > 0.0) 14.5.sp else 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = totalFg,
@@ -1096,7 +1095,6 @@ fun ModernReadonlyBalancePod(
     isAmoled: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val inrFormat = remember { NumberFormat.getNumberInstance(Locale("en", "IN")) }
     val isPending = amount > 0.0
     val podTint = if (isPending) CoralBalance else EmeraldReady
     val valueColor = when {
@@ -1137,7 +1135,7 @@ fun ModernReadonlyBalancePod(
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = "₹${inrFormat.format(amount.toLong())}",
+            text = AppFormatter.formatMoneyWhole(amount),
             fontSize = 16.sp,
             fontWeight = FontWeight.ExtraBold,
             color = valueColor,

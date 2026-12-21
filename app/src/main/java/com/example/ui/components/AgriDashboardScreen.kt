@@ -1586,7 +1586,7 @@ private fun FinancialBreakdownCard(
     isDark: Boolean,
     isAmoled: Boolean = false
 ) {
-    val currencyFormat = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("en", "IN")) }
+    // Formatted live via AppFormatter
 
     Box(
         modifier = Modifier
@@ -1677,7 +1677,7 @@ private fun FinancialBreakdownCard(
                 FinancialMetricBox(
                     label = "Total Volume",
                     targetValue = totalRevenue,
-                    formatter = { "₹${currencyFormat.format(it.toLong())}" },
+                    formatter = { AppFormatter.formatMoneyWhole(it) },
                     icon = Icons.Default.TrendingUp,
                     accentColor = accentColor,
                     isDark = isDark,
@@ -1689,7 +1689,7 @@ private fun FinancialBreakdownCard(
                 FinancialMetricBox(
                     label = "Amount Paid",
                     targetValue = totalPaid,
-                    formatter = { "₹${currencyFormat.format(it.toLong())}" },
+                    formatter = { AppFormatter.formatMoneyWhole(it) },
                     icon = Icons.Default.Payments,
                     accentColor = Color(0xFF10B981),
                     isDark = isDark,
@@ -1701,7 +1701,7 @@ private fun FinancialBreakdownCard(
                 FinancialMetricBox(
                     label = "Remaining",
                     targetValue = totalRemaining,
-                    formatter = { "₹${currencyFormat.format(it.toLong())}" },
+                    formatter = { AppFormatter.formatMoneyWhole(it) },
                     icon = Icons.Default.ReceiptLong,
                     accentColor = if (totalRemaining > 0) Color(0xFFEF4444) else Color(0xFF10B981),
                     isDark = isDark,
@@ -2072,7 +2072,7 @@ private fun CategorySummaryCard(
     isDark: Boolean,
     isAmoled: Boolean = false
 ) {
-    val currencyFormat = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("en", "IN")) }
+    // Formatted live via AppFormatter
 
     Box(
         modifier = Modifier
@@ -2176,7 +2176,7 @@ private fun CategorySummaryCard(
             Column(horizontalAlignment = Alignment.End) {
                 if (totalValue > 0) {
                     Text(
-                        text = "₹${currencyFormat.format(totalValue.toLong())}",
+                        text = AppFormatter.formatMoneyWhole(totalValue),
                         style = glassEtchedTextStyle(
                             isDark = isDark,
                             fontSize = 14.5.sp,
@@ -2194,7 +2194,7 @@ private fun CategorySummaryCard(
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = "Due: ₹${currencyFormat.format(remainingBalance.toLong())}",
+                                text = "Due: ${AppFormatter.formatMoneyWhole(remainingBalance)}",
                                 style = glassEtchedTextStyle(
                                     isDark = isDark,
                                     color = Color(0xFFEF4444),
@@ -2407,7 +2407,6 @@ private fun RecordLogItemCard(
     isDark: Boolean,
     isAmoled: Boolean = false
 ) {
-    val currencyFormat = java.text.NumberFormat.getNumberInstance(java.util.Locale("en", "IN"))
     val serviceAccent = getSectionAccentColor(record.serviceType, defaultColor = MaterialTheme.colorScheme.primary)
     val isCleared = record.isPaymentCleared()
     val remaining = record.calculateRemainingBalance()
@@ -2486,7 +2485,7 @@ private fun RecordLogItemCard(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "₹${currencyFormat.format(record.calculateTotalAmount().toLong())}",
+                    text = AppFormatter.formatMoneyWhole(record.calculateTotalAmount()),
                     style = glassEtchedTextStyle(
                         isDark = isDark,
                         fontSize = 13.5.sp,
@@ -2511,7 +2510,7 @@ private fun RecordLogItemCard(
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = if (isCleared) "PAID" else "DUE ₹${currencyFormat.format(remaining.toLong())}",
+                        text = if (isCleared) "PAID" else "DUE ${AppFormatter.formatMoneyWhole(remaining)}",
                         style = glassEtchedTextStyle(
                             isDark = isDark,
                             color = if (isCleared) Color(0xFF10B981) else Color(0xFFEF4444),
@@ -2531,7 +2530,6 @@ private fun GardenLogItemCard(
     isDark: Boolean,
     isAmoled: Boolean = false
 ) {
-    val currencyFormat = java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en", "IN"))
     val gardenAccent = Color(0xFF00897B)
 
     Box(
@@ -2612,7 +2610,7 @@ private fun GardenLogItemCard(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = currencyFormat.format(entry.totalCost),
+                    text = AppFormatter.formatMoney(entry.totalCost),
                     style = glassEtchedTextStyle(
                         isDark = isDark,
                         fontSize = 13.5.sp,
@@ -2632,7 +2630,7 @@ private fun GardenLogItemCard(
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = if (isCleared) "PAID" else if (isAdvance) "ADVANCE" else "DUE ${currencyFormat.format(entry.remainingBalance.toLong())}",
+                        text = if (isCleared) "PAID" else if (isAdvance) "ADVANCE" else "DUE ${AppFormatter.formatMoneyWhole(entry.remainingBalance)}",
                         style = glassEtchedTextStyle(
                             isDark = isDark,
                             color = badgeColor,
@@ -3712,10 +3710,10 @@ fun FrostedLiquidPaymentReminderCard(
     modifier: Modifier = Modifier
 ) {
     val warningAmber = Color(0xFFF59E0B)
-    val numberFormat = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")) }
-    val formattedDue = remember(totalRemaining) {
+    val groupingPref = com.example.ui.theme.DisplayPreferences.numberGrouping
+    val formattedDue = remember(totalRemaining, groupingPref) {
         try {
-            numberFormat.format(totalRemaining)
+            AppFormatter.formatMoney(totalRemaining)
         } catch (e: Throwable) {
             "₹${totalRemaining.toLong()}"
         }

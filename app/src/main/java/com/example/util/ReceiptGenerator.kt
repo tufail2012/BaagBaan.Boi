@@ -25,9 +25,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.core.content.FileProvider
 import com.example.data.BusinessInfo
 import com.example.data.BusinessInfoRepository
+import com.example.ui.components.AppFormatter
 import java.io.File
 import java.io.FileOutputStream
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -279,14 +279,12 @@ object ReceiptGenerator {
             currentY = startY + cardHeight + 20f
         }
 
-        val currencyFmt = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
-
         // Section 1: Farmer / Customer Details
         drawSectionCard(
             title = "👤 FARMER / CUSTOMER DETAILS",
             items = listOf(
                 "Receipt / Serial #" to data.serialNumber.ifBlank { "N/A" },
-                "Booking Date" to data.bookingDate.ifBlank { "N/A" },
+                "Booking Date" to AppFormatter.formatDisplayDateString(data.bookingDate).ifBlank { "N/A" },
                 "Customer Name" to data.farmerName.ifBlank { "N/A" },
                 "Contact Phone" to data.contactNumber.ifBlank { "N/A" },
                 "Address" to data.address.ifBlank { "N/A" },
@@ -387,7 +385,7 @@ object ReceiptGenerator {
 
                 paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 paint.textAlign = Paint.Align.RIGHT
-                canvas.drawText(currencyFmt.format(lineTotal), width - 90f, rowY, paint)
+                canvas.drawText(AppFormatter.formatMoney(lineTotal), width - 90f, rowY, paint)
 
                 rowY += tableRowHeight
             }
@@ -410,14 +408,14 @@ object ReceiptGenerator {
                 paint.textSize = 17f
                 paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
                 paint.textAlign = Paint.Align.CENTER
-                canvas.drawText("Exp. Delivery: ${data.expectedDelivery}", 520f, rowY + 22f, paint)
+                canvas.drawText("Exp. Delivery: ${AppFormatter.formatDisplayDateString(data.expectedDelivery)}", 520f, rowY + 22f, paint)
             }
 
             paint.color = darkGreen
             paint.textSize = 20f
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText(currencyFmt.format(subtotalSum), width - 90f, rowY + 22f, paint)
+            canvas.drawText(AppFormatter.formatMoney(subtotalSum), width - 90f, rowY + 22f, paint)
 
             currentY = startY + cardHeight + 20f
         } else {
@@ -466,7 +464,7 @@ object ReceiptGenerator {
                     "$cleanQty Plants"
                 }
                 list.add("Quantity / Units" to qtyRateStr)
-                list.add("Expected Delivery" to data.expectedDelivery.ifBlank { "To be scheduled" })
+                list.add("Expected Delivery" to AppFormatter.formatDisplayDateString(data.expectedDelivery).ifBlank { "To be scheduled" })
                 list
             } else if (isRootstock) {
                 val actualRootstock = data.rootstock.ifBlank { "M9-T337" }
@@ -488,7 +486,7 @@ object ReceiptGenerator {
                     list.add("Scion Variety" to actualScion)
                 }
                 list.add("Quantity / Units" to qtyStr)
-                list.add("Expected Delivery" to data.expectedDelivery.ifBlank { "To be scheduled" })
+                list.add("Expected Delivery" to AppFormatter.formatDisplayDateString(data.expectedDelivery).ifBlank { "To be scheduled" })
                 list
             } else {
                 val list = mutableListOf<Pair<String, String>>()
@@ -511,7 +509,7 @@ object ReceiptGenerator {
                     list.add("Feathers" to if (data.feathers.all { it.isDigit() }) "${data.feathers} branches" else data.feathers)
                 }
                 list.add("Quantity / Units" to "${data.quantity} Plants")
-                list.add("Expected Delivery" to data.expectedDelivery.ifBlank { "To be scheduled" })
+                list.add("Expected Delivery" to AppFormatter.formatDisplayDateString(data.expectedDelivery).ifBlank { "To be scheduled" })
                 list
             }
 
@@ -523,9 +521,9 @@ object ReceiptGenerator {
 
         // Section 3: Payment Breakdown
         val paymentBreakdownItems = mutableListOf(
-            "Total Amount" to currencyFmt.format(data.totalAmount),
-            "Advance Paid" to currencyFmt.format(data.amountPaid),
-            "Balance Due" to currencyFmt.format(data.remainingBalance),
+            "Total Amount" to AppFormatter.formatMoney(data.totalAmount),
+            "Advance Paid" to AppFormatter.formatMoney(data.amountPaid),
+            "Balance Due" to AppFormatter.formatMoney(data.remainingBalance),
             "Payment Status" to data.paymentStatus
         )
         if (info.accountNumber.isNotBlank()) {

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -64,6 +66,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +83,7 @@ import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.AppPalette
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
@@ -176,6 +181,7 @@ fun ColorPalettesSubPage(
         forceSolidLightCanvas = !(isDark || isAmoled)
     )
 
+    val context = LocalContext.current
     val customHaptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -291,6 +297,10 @@ fun ColorPalettesSubPage(
         label = "PalettePreviewSurface"
     )
 
+    var showCustomAccentPicker by remember { mutableStateOf(false) }
+    val customAccentArgb = DisplayPreferences.customAccentArgb
+    val isMaterialDynamicActive = MaterialLookPreference.enabled && selectedPaletteId == null
+
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop()
     val headerShape = RoundedCornerShape(percent = 50)
@@ -321,6 +331,96 @@ fun ColorPalettesSubPage(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // 0. Custom Accent Tile (opens existing GlassColorPickerDialog)
+                val customSwatchColor = if (customAccentArgb != 0) Color(customAccentArgb) else previewPrimary
+                Surface(
+                    shape = appCardShape(),
+                    color = cardFill,
+                    border = subtleBorder,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            customHaptics.play(Haptic.Select)
+                            showCustomAccentPicker = true
+                        }
+                        .testTag("custom_accent_tile")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(customSwatchColor)
+                                .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (customAccentArgb == 0) {
+                                Icon(
+                                    imageVector = Icons.Default.Palette,
+                                    contentDescription = "Custom Accent",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Custom Accent",
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = primaryTextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = when {
+                                    isMaterialDynamicActive -> "Ignored while Material 3 Phone Dynamic is on"
+                                    customAccentArgb != 0 -> String.format("#%06X", 0xFFFFFF and customAccentArgb)
+                                    else -> "Tap to pick a custom primary colour"
+                                },
+                                fontSize = 12.sp,
+                                color = secondaryTextColor,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (customAccentArgb != 0) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(MaterialTheme.colorScheme.error.copy(alpha = if (isDark || isAmoled) 0.20f else 0.12f))
+                                    .clickable {
+                                        customHaptics.play(Haptic.Select)
+                                        DisplayPreferences.setCustomAccentArgb(context, 0)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .testTag("custom_accent_clear_button")
+                            ) {
+                                Text(
+                                    text = "Clear",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // 1. Live Swatch Preview Card with Animated Radial Glow
                 Surface(
                     shape = appCardShape(),
@@ -707,6 +807,24 @@ fun ColorPalettesSubPage(
                 fontWeight = FontWeight.SemiBold,
                 color = primaryTextColor,
                 modifier = Modifier.align(Alignment.Center)
+            )
+        }
+
+        if (showCustomAccentPicker) {
+            GlassColorPickerDialog(
+                title = "Custom Accent",
+                initialColor = if (customAccentArgb != 0) Color(customAccentArgb) else previewPrimary,
+                defaultColor = com.example.ui.theme.AgriRedPrimary,
+                isDark = isDark || isAmoled,
+                accentColor = previewPrimary,
+                onDismiss = { showCustomAccentPicker = false },
+                onDone = { selectedColor, isResetToDefault ->
+                    if (isResetToDefault) {
+                        DisplayPreferences.setCustomAccentArgb(context, 0)
+                    } else {
+                        DisplayPreferences.setCustomAccentArgb(context, selectedColor.toArgb())
+                    }
+                }
             )
         }
     }

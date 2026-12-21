@@ -35,6 +35,9 @@ fun getSectionAccentColor(
     customPaletteColor: Color? = null,
     defaultColor: Color = AgriRedPrimary
 ): Color {
+    if (!DisplayPreferences.sectionAccentEnabled) {
+        return customPaletteColor ?: defaultColor
+    }
     return customPaletteColor ?: defaultColor
 }
 

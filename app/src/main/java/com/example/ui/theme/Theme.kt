@@ -41,6 +41,16 @@ private val NoOpHapticFeedback = object : HapticFeedback {
 }
 
 val LocalAppCardCornerDp = compositionLocalOf<Dp> { 24.dp }
+val LocalUiDensityScale = compositionLocalOf { 1f }
+
+@Composable
+fun cardShadowElevationDp(softDefault: Dp, strongFallback: Dp = softDefault * 1.6f): Dp {
+    return when (DisplayPreferences.cardShadowLevel) {
+        CardShadowLevel.FLAT -> 0.dp
+        CardShadowLevel.SOFT -> softDefault
+        CardShadowLevel.STRONG -> if (softDefault > 0.dp) softDefault * 1.6f else strongFallback
+    }
+}
 
 @Composable
 fun appCardShape(): RoundedCornerShape = RoundedCornerShape(LocalAppCardCornerDp.current)
@@ -372,6 +382,7 @@ fun MyApplicationTheme(
         LocalAppPalette provides localPalette,
         LocalLiquidGlassConfig provides liquidGlassConfig,
         LocalAppCardCornerDp provides cardCornerDp,
+        LocalUiDensityScale provides DisplayPreferences.densityLevel.scale,
         LocalDensity provides scaledDensity,
         LocalHapticFeedback provides (if (hapticsEnabled) strengthAwareHaptics else NoOpHapticFeedback)
     ) {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,8 +61,10 @@ import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.NavIndicatorStyle
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -160,9 +163,18 @@ fun AgriBottomNav(
         com.example.ui.theme.LiquidGlassScopePreferences.navAndHeaderEnabled &&
         !isMaterialLook &&
         !isPureFlat
+    val showLabels = DisplayPreferences.navShowLabels
+    val indicatorStyle = DisplayPreferences.navIndicatorStyle
+    val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
     val useFlatColors = isMaterialLook || isPureFlat || !navGlassEnabled
     val contentColor = if (useFlatColors) MaterialTheme.colorScheme.onSurface else glassContentColor()
-    val selectedTabColor = if (useFlatColors) MaterialTheme.colorScheme.onSecondaryContainer else (accentColor ?: MaterialTheme.colorScheme.primary)
+    val selectedTabColor = if (indicatorStyle != NavIndicatorStyle.PILL) {
+        resolvedAccent
+    } else if (useFlatColors) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        resolvedAccent
+    }
     val unselectedColor = if (useFlatColors) MaterialTheme.colorScheme.onSurfaceVariant else contentColor.copy(alpha = 0.65f)
     val indicatorColor = when {
         isMaterialLook -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.80f else 0.88f)
@@ -302,7 +314,7 @@ fun AgriBottomNav(
                     )
                     .padding(PILL_INSET)
             ) {
-                if (showPill && (!useGlass || motion.isFlat)) {
+                if (indicatorStyle == NavIndicatorStyle.PILL && showPill && (!useGlass || motion.isFlat)) {
                     FlatSelectionPill(
                         color = indicatorColor,
                         modifier = Modifier
@@ -322,6 +334,9 @@ fun AgriBottomNav(
                     tabShape = tabShape,
                     selectedColor = selectedTabColor,
                     unselectedColor = unselectedColor,
+                    showLabels = showLabels,
+                    indicatorStyle = indicatorStyle,
+                    dotColor = resolvedAccent,
                     glassSpec = glassSpec,
                     onRowSize = { rowSize = it },
                     dragModifier = Modifier.pointerInput(n, tabStepPx, currentSelectedIndex, isRtl) {
@@ -378,7 +393,7 @@ fun AgriBottomNav(
             }
         }
 
-        if (useGlass && glassBackdrop != null && showPill && !motion.isFlat) {
+        if (indicatorStyle == NavIndicatorStyle.PILL && useGlass && glassBackdrop != null && showPill && !motion.isFlat) {
             GlassSelectionPill(
                 motion = motion,
                 fillColor = indicatorColor,
@@ -406,6 +421,9 @@ private fun NavTabRow(
     tabShape: androidx.compose.ui.graphics.Shape,
     selectedColor: Color,
     unselectedColor: Color,
+    showLabels: Boolean,
+    indicatorStyle: NavIndicatorStyle,
+    dotColor: Color,
     glassSpec: AnimationSpec<Float>,
     onRowSize: (IntSize) -> Unit,
     dragModifier: Modifier,
@@ -457,18 +475,29 @@ private fun NavTabRow(
                         modifier = Modifier.size(24.dp)
                     )
                 }
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        letterSpacing = (-0.2).sp
-                    ),
-                    color = tint,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 1.dp, end = 1.dp)
-                )
+                if (showLabels) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            letterSpacing = (-0.2).sp
+                        ),
+                        color = tint,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 1.dp, end = 1.dp)
+                    )
+                }
+                if (indicatorStyle == NavIndicatorStyle.DOT) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 3.dp)
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) dotColor else Color.Transparent)
+                    )
+                }
             }
         }
     }

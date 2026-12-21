@@ -79,6 +79,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Style
@@ -144,7 +145,16 @@ import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.AppFontFamilyOption
 import com.example.ui.theme.AppIconOption
 import com.example.ui.theme.AppearanceProfileId
+import com.example.ui.theme.CardShadowLevel
+import com.example.ui.theme.CornerRoundnessPreset
+import com.example.ui.theme.DateDisplayFormat
 import com.example.ui.theme.FontVisibilityLevel
+import com.example.ui.theme.InputFieldStyleOption
+import com.example.ui.theme.MotionStyle
+import com.example.ui.theme.NavIndicatorStyle
+import com.example.ui.theme.NumberGrouping
+import com.example.ui.theme.TabTransitionStyle
+import com.example.ui.theme.UiDensity
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.example.ui.AppThemeMode
@@ -207,6 +217,7 @@ private enum class AppearanceSubPage {
     DISPLAY_IDENTITY,
     CORNER_ROUNDNESS,
     MOTION_FEEL,
+    LAYOUT_STYLE,
     PROFILES,
     HAPTICS_SOUND
 }
@@ -250,7 +261,8 @@ fun ThemeColoursDialog(
     )
 
     val materialPrimary = MaterialTheme.colorScheme.primary
-    val activePalette = remember(selectedPaletteId, selectedColorHex) {
+    val customAccentArgb = DisplayPreferences.customAccentArgb
+    val activePalette = remember(selectedPaletteId, selectedColorHex, customAccentArgb) {
         resolveAppPalette(selectedPaletteId, selectedColorHex)
     }
     val isMaterialLook = MaterialLookPreference.enabled
@@ -259,6 +271,7 @@ fun ThemeColoursDialog(
         materialPrimary,
         isMaterialLook,
         selectedPaletteId,
+        customAccentArgb,
         isDark,
         isAmoled
     ) {
@@ -347,6 +360,23 @@ fun ThemeColoursDialog(
                     modifier = modifier,
                 )
             }
+            AppearanceSubPage.LAYOUT_STYLE -> {
+                LayoutStyleSubPage(
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    currentAccentColor = currentAccentColor,
+                    onBack = { activeSubPage = AppearanceSubPage.MAIN },
+                    modifier = modifier,
+                    themeMode = themeMode,
+                    pureBlackEnabled = pureBlackEnabled,
+                    selectedColorHex = selectedColorHex,
+                    selectedPaletteId = selectedPaletteId,
+                    onSelectThemeMode = onSelectThemeMode,
+                    onSetPureBlackEnabled = onSetPureBlackEnabled,
+                    onSelectColorHex = onSelectColorHex,
+                    onSelectPaletteId = onSelectPaletteId,
+                )
+            }
             AppearanceSubPage.PROFILES -> {
                 AppearanceProfilesSubPage(
                     themeMode = themeMode,
@@ -422,6 +452,7 @@ fun ThemeColoursDialog(
                 onOpenDisplayIdentity = { activeSubPage = AppearanceSubPage.DISPLAY_IDENTITY },
                 onOpenCornerRoundness = { activeSubPage = AppearanceSubPage.CORNER_ROUNDNESS },
                 onOpenMotionFeel = { activeSubPage = AppearanceSubPage.MOTION_FEEL },
+                onOpenLayoutStyle = { activeSubPage = AppearanceSubPage.LAYOUT_STYLE },
                 onOpenProfiles = { activeSubPage = AppearanceSubPage.PROFILES },
                 modifier = Modifier.fillMaxSize()
             )
@@ -585,6 +616,7 @@ fun ThemeColoursContent(
     onOpenDisplayIdentity: () -> Unit = {},
     onOpenCornerRoundness: () -> Unit = {},
     onOpenMotionFeel: () -> Unit = {},
+    onOpenLayoutStyle: () -> Unit = {},
     onOpenProfiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -592,6 +624,7 @@ fun ThemeColoursContent(
     val haptic = LocalHapticFeedback.current
     val isLiquidGlass = LiquidGlassPreference.enabled
     val isMaterialLook = MaterialLookPreference.enabled
+    var showResetDialog by remember { mutableStateOf(false) }
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val groupContainerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
@@ -1015,7 +1048,64 @@ fun ThemeColoursContent(
 
             SettingsInsetDivider()
 
-            // Row 6: Appearance Profiles
+            // Row 6: Layout & Components
+            val layoutStyleSubtitle = "${DisplayPreferences.navIndicatorStyle.label} · " +
+                "${DisplayPreferences.cardShadowLevel.label} · " +
+                DisplayPreferences.densityLevel.label
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenLayoutStyle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("layout_style_tab_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(appSmallShape())
+                        .background(Color(0xFF06B6D4).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Widgets,
+                        contentDescription = null,
+                        tint = if (isDark || isAmoled) Color(0xFF22D3EE) else Color(0xFF0891B2),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Layout & Components",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = layoutStyleSubtitle,
+                        fontSize = 12.5.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Open Layout & Components",
+                    tint = secondaryTextColor.copy(alpha = 0.72f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            SettingsInsetDivider()
+
+            // Row 7: Appearance Profiles
             val profilesSubtitle = AppearanceProfileId.fromId(DisplayPreferences.activeAppearanceProfileId)?.label ?: "Custom"
             Row(
                 modifier = Modifier
@@ -1068,6 +1158,97 @@ fun ThemeColoursContent(
                 )
             }
         }
+
+        // ============================================================
+        // 4. RESET ALL APPEARANCE
+        // ============================================================
+        SettingsInsetGroup(
+            title = "Reset",
+            isAmoled = isAmoled,
+            isDark = isDark
+        ) {
+            SettingsInsetRow(
+                icon = Icons.Default.RestartAlt,
+                tileColor = Color(0xFFFF3B30),
+                title = "Reset all appearance",
+                subtitle = "Restore default theme, layout & animations",
+                isDestructive = true,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    showResetDialog = true
+                },
+                testTag = "reset_all_appearance_row"
+            )
+        }
+    }
+
+    if (showResetDialog) {
+        MorphAlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = {
+                Text(text = "Reset all appearance?")
+            },
+            text = {
+                Text(text = "This restores theme, palette, visual style, corners, typography, motion, profile, and all animation toggles to their default values.")
+            },
+            dismissButton = {
+                val requestClose = LocalMorphDialogRequestClose.current
+                TextButton(
+                    onClick = { requestClose { showResetDialog = false } },
+                    modifier = Modifier.testTag("reset_appearance_cancel_button")
+                ) {
+                    Text(text = "Cancel")
+                }
+            },
+            confirmButton = {
+                val requestClose = LocalMorphDialogRequestClose.current
+                TextButton(
+                    onClick = {
+                        requestClose {
+                            onSelectThemeMode(AppThemeMode.SYSTEM)
+                            onSetPureBlackEnabled(false)
+                            onSelectColorHex("#E53935")
+                            onSelectPaletteId(null)
+                            MaterialLookPreference.setEnabled(context, true)
+                            LiquidGlassPreference.setEnabled(context, false)
+                            DisplayPreferences.setCornerRoundnessPreset(context, CornerRoundnessPreset.EXPRESSIVE)
+                            DisplayPreferences.setFontFamily(context, AppFontFamilyOption.MODERN)
+                            DisplayPreferences.setFontScaleMultiplier(context, 1.0f)
+                            DisplayPreferences.setFontVisibilityLevel(context, FontVisibilityLevel.NORMAL)
+                            DisplayPreferences.resetCustomTextColor(context)
+                            DisplayPreferences.setMotionStyle(context, MotionStyle.EXPRESSIVE)
+                            DisplayPreferences.setTabTransitionStyle(context, TabTransitionStyle.DEPTH_GLIDE)
+                            DisplayPreferences.setAnimationSpeed(context, 1.0f)
+                            DisplayPreferences.setAnimationsEnabled(context, true)
+                            DisplayPreferences.setActiveAppearanceProfileId(context, null)
+                            DisplayPreferences.setPageAnimationsEnabled(context, true)
+                            DisplayPreferences.setPopupAnimationsEnabled(context, true)
+                            DisplayPreferences.setDialogAnimationsEnabled(context, true)
+                            DisplayPreferences.setKeystrokePulseEnabled(context, true)
+                            DisplayPreferences.setCustomAccentArgb(context, 0)
+                            DisplayPreferences.setNavShowLabels(context, true)
+                            DisplayPreferences.setNavIndicatorStyle(context, NavIndicatorStyle.PILL)
+                            DisplayPreferences.setCardShadowLevel(context, CardShadowLevel.SOFT)
+                            DisplayPreferences.setCardBorderEnabled(context, true)
+                            DisplayPreferences.setDensityLevel(context, UiDensity.COMFORTABLE)
+                            DisplayPreferences.setInputFieldStyle(context, InputFieldStyleOption.AUTO)
+                            DisplayPreferences.setSectionAccentEnabled(context, true)
+                            DisplayPreferences.setNumberGrouping(context, NumberGrouping.INDIAN)
+                            DisplayPreferences.setDateDisplayFormat(context, DateDisplayFormat.DD_MM_YYYY)
+                            DisplayPreferences.setDialogScrimAlpha(context, DisplayPreferences.DEFAULT_DIALOG_SCRIM_ALPHA)
+                            showResetDialog = false
+                            Toast.makeText(context, "Appearance reset to defaults", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.testTag("reset_appearance_confirm_button")
+                ) {
+                    Text(
+                        text = "Reset",
+                        color = Color(0xFFFF3B30)
+                    )
+                }
+            }
+        )
     }
 }
 

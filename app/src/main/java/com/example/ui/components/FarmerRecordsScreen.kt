@@ -936,7 +936,7 @@ private fun FarmerRecordCard(
 
                         if (record.bookingDate.isNotBlank()) {
                             Text(
-                                text = "• ${record.bookingDate}",
+                                text = "• ${AppFormatter.formatDisplayDateString(record.bookingDate)}",
                                 fontSize = 10.5.sp,
                                 color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
                             )
@@ -982,8 +982,9 @@ private fun FarmerRecordCard(
             } else {
                 record.quantity
             }
-            val formattedBookedCount = remember(bookedCount) {
-                NumberFormat.getNumberInstance(Locale("en", "IN")).format(bookedCount)
+            val groupingPref = com.example.ui.theme.DisplayPreferences.numberGrouping
+            val formattedBookedCount = remember(bookedCount, groupingPref) {
+                AppFormatter.formatNumber(bookedCount)
             }
             val bookedUnit = if (isRootstock) {
                 if (bookedCount == 1) "rootstock" else "rootstocks"
@@ -1180,7 +1181,7 @@ private fun FarmerRecordCard(
                             border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.30f))
                         ) {
                             Text(
-                                text = "Due: ₹${NumberFormat.getNumberInstance(Locale("en", "IN")).format(remBalance.toLong())}",
+                                text = "Due: ${AppFormatter.formatMoneyWhole(remBalance)}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
@@ -1190,7 +1191,7 @@ private fun FarmerRecordCard(
                     }
 
                     Text(
-                        text = "₹${NumberFormat.getNumberInstance(Locale("en", "IN")).format(totalAmount.toLong())}",
+                        text = AppFormatter.formatMoneyWhole(totalAmount),
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary

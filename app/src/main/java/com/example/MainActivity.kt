@@ -152,13 +152,20 @@ class MainActivity : FragmentActivity() {
                 }
                 val effectiveIsAmoled = (themeMode == AppThemeMode.AMOLED) || (effectiveIsDark && pureBlackEnabled)
 
+                val customAccentArgb = com.example.ui.theme.DisplayPreferences.customAccentArgb
                 val manualPalette = androidx.compose.runtime.remember(selectedPaletteId) {
                     com.example.ui.theme.getPredefinedPaletteById(selectedPaletteId)
                 }
                 val isMaterialLookEnabled = com.example.ui.theme.MaterialLookPreference.enabled
-                val effectivePaletteForTheme = androidx.compose.runtime.remember(manualPalette, isMaterialLookEnabled, accentHex) {
+                val effectivePaletteForTheme = androidx.compose.runtime.remember(
+                    manualPalette,
+                    isMaterialLookEnabled,
+                    accentHex,
+                    selectedPaletteId,
+                    customAccentArgb
+                ) {
                     when {
-                        manualPalette != null -> manualPalette
+                        manualPalette != null -> com.example.ui.theme.resolveAppPalette(selectedPaletteId, accentHex)
                         isMaterialLookEnabled -> null
                         else -> com.example.ui.theme.resolveAppPalette("apple_bloom", accentHex)
                     }

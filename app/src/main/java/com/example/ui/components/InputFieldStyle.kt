@@ -30,7 +30,9 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +71,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -400,7 +403,8 @@ fun Modifier.kineticKeystrokePulse(
 ): Modifier {
     val context = LocalContext.current
     val reducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
-    if (reducedMotion) return this
+    // Skip keystroke border pulse when global animations or keystroke pulse are disabled.
+    if (reducedMotion || !com.example.ui.theme.DisplayPreferences.animationsEnabled || !com.example.ui.theme.DisplayPreferences.keystrokePulseEnabled) return this
 
     var prevLength by remember { mutableIntStateOf(textLength) }
     val pulseAnim = remember { Animatable(0f) }
@@ -423,14 +427,19 @@ fun Modifier.kineticKeystrokePulse(
     return this.drawWithContent {
         drawContent()
         val p = pulseAnim.value
-        if (p > 0.01f) {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val strokePx = (1.5.dp.toPx() + (1f - p) * 2.5.dp.toPx())
-            drawOutline(
-                outline = outline,
-                color = accentColor.copy(alpha = p * 0.62f),
-                style = Stroke(width = strokePx)
-            )
+        if (p > 0.001f) {
+            val strokePx = 1.5.dp.toPx() + (1f - p) * 2.5.dp.toPx()
+            val half = strokePx / 2f
+            // Stroke ko box ke andar rakhne ke liye outline ko half stroke width se andar shift karte hain
+            val insetSize = Size(size.width - strokePx, size.height - strokePx)
+            val outline = shape.createOutline(insetSize, layoutDirection, this)
+            translate(left = half, top = half) {
+                drawOutline(
+                    outline = outline,
+                    color = accentColor.copy(alpha = p * 0.62f),
+                    style = Stroke(width = strokePx)
+                )
+            }
         }
     }
 }
@@ -498,43 +507,200 @@ fun AppOutlinedTextField(
         }
     }
 
-    OutlinedTextField(
-        value = value,
-        onValueChange = effectiveOnValueChange,
-        modifier = modifier
-            .boundedFormFieldRipple(
-                shape = shape,
-                accentColor = accentColor,
+    val inputFieldStyle = com.example.ui.theme.DisplayPreferences.inputFieldStyle
+    when (inputFieldStyle) {
+        com.example.ui.theme.InputFieldStyleOption.AUTO -> {
+            OutlinedTextField(
+                value = value,
+                onValueChange = effectiveOnValueChange,
+                modifier = modifier
+                    .boundedFormFieldRipple(
+                        shape = shape,
+                        accentColor = accentColor,
+                        interactionSource = interactionSource,
+                        enabled = enabled
+                    )
+                    .kineticKeystrokePulse(
+                        textLength = value.length,
+                        isFocused = isFieldFocused,
+                        accentColor = accentColor,
+                        shape = shape
+                    ),
+                enabled = enabled,
+                readOnly = readOnly,
+                textStyle = textStyle,
+                label = label,
+                placeholder = placeholder,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
+                isError = isError,
+                visualTransformation = animatedTransformation,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                minLines = minLines,
                 interactionSource = interactionSource,
-                enabled = enabled
+                shape = shape,
+                colors = colors
             )
-            .kineticKeystrokePulse(
-                textLength = value.length,
-                isFocused = isFieldFocused,
-                accentColor = accentColor,
-                shape = shape
-            ),
-        enabled = enabled,
-        readOnly = readOnly,
-        textStyle = textStyle,
-        label = label,
-        placeholder = placeholder,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-        prefix = prefix,
-        suffix = suffix,
-        supportingText = supportingText,
-        isError = isError,
-        visualTransformation = animatedTransformation,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        singleLine = singleLine,
-        maxLines = maxLines,
-        minLines = minLines,
-        interactionSource = interactionSource,
-        shape = shape,
-        colors = colors
-    )
+        }
+        com.example.ui.theme.InputFieldStyleOption.OUTLINED -> {
+            val outlinedColors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
+                errorContainerColor = Color.Transparent,
+                focusedBorderColor = accentColor,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                errorBorderColor = MaterialTheme.colorScheme.error,
+                focusedLabelColor = accentColor,
+                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                errorLabelColor = MaterialTheme.colorScheme.error,
+                cursorColor = accentColor,
+                errorCursorColor = MaterialTheme.colorScheme.error,
+                focusedTextColor = textPrimary,
+                unfocusedTextColor = textPrimary
+            )
+            OutlinedTextField(
+                value = value,
+                onValueChange = effectiveOnValueChange,
+                modifier = modifier
+                    .bringIntoViewOnFocus()
+                    .kineticKeystrokePulse(
+                        textLength = value.length,
+                        isFocused = isFieldFocused,
+                        accentColor = accentColor,
+                        shape = shape
+                    ),
+                enabled = enabled,
+                readOnly = readOnly,
+                textStyle = textStyle,
+                label = label,
+                placeholder = placeholder,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
+                isError = isError,
+                visualTransformation = animatedTransformation,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                minLines = minLines,
+                interactionSource = interactionSource,
+                shape = shape,
+                colors = outlinedColors
+            )
+        }
+        com.example.ui.theme.InputFieldStyleOption.FILLED -> {
+            val fillAlpha = if (isDark) 0.45f else 0.55f
+            val fillColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = fillAlpha)
+            val filledColors = TextFieldDefaults.colors(
+                focusedContainerColor = fillColor,
+                unfocusedContainerColor = fillColor,
+                disabledContainerColor = fillColor.copy(alpha = fillAlpha * 0.6f),
+                errorContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
+                focusedIndicatorColor = accentColor,
+                unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+                errorIndicatorColor = MaterialTheme.colorScheme.error,
+                focusedLabelColor = accentColor,
+                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                errorLabelColor = MaterialTheme.colorScheme.error,
+                cursorColor = accentColor,
+                errorCursorColor = MaterialTheme.colorScheme.error,
+                focusedTextColor = textPrimary,
+                unfocusedTextColor = textPrimary
+            )
+            TextField(
+                value = value,
+                onValueChange = effectiveOnValueChange,
+                modifier = modifier
+                    .bringIntoViewOnFocus()
+                    .kineticKeystrokePulse(
+                        textLength = value.length,
+                        isFocused = isFieldFocused,
+                        accentColor = accentColor,
+                        shape = shape
+                    ),
+                enabled = enabled,
+                readOnly = readOnly,
+                textStyle = textStyle,
+                label = label,
+                placeholder = placeholder,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
+                isError = isError,
+                visualTransformation = animatedTransformation,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                minLines = minLines,
+                interactionSource = interactionSource,
+                shape = shape,
+                colors = filledColors
+            )
+        }
+        com.example.ui.theme.InputFieldStyleOption.UNDERLINED -> {
+            val underlinedColors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
+                errorContainerColor = Color.Transparent,
+                focusedIndicatorColor = accentColor,
+                unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+                errorIndicatorColor = MaterialTheme.colorScheme.error,
+                focusedLabelColor = accentColor,
+                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                errorLabelColor = MaterialTheme.colorScheme.error,
+                cursorColor = accentColor,
+                errorCursorColor = MaterialTheme.colorScheme.error,
+                focusedTextColor = textPrimary,
+                unfocusedTextColor = textPrimary
+            )
+            TextField(
+                value = value,
+                onValueChange = effectiveOnValueChange,
+                modifier = modifier
+                    .bringIntoViewOnFocus()
+                    .kineticKeystrokePulse(
+                        textLength = value.length,
+                        isFocused = isFieldFocused,
+                        accentColor = accentColor,
+                        shape = shape
+                    ),
+                enabled = enabled,
+                readOnly = readOnly,
+                textStyle = textStyle,
+                label = label,
+                placeholder = placeholder,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
+                isError = isError,
+                visualTransformation = animatedTransformation,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                minLines = minLines,
+                interactionSource = interactionSource,
+                shape = androidx.compose.ui.graphics.RectangleShape,
+                colors = underlinedColors
+            )
+        }
+    }
 }
 
 /**
@@ -599,43 +765,200 @@ fun AppOutlinedTextField(
         }
     }
 
-    OutlinedTextField(
-        value = value,
-        onValueChange = effectiveOnValueChange,
-        modifier = modifier
-            .boundedFormFieldRipple(
-                shape = shape,
-                accentColor = accentColor,
+    val inputFieldStyle = com.example.ui.theme.DisplayPreferences.inputFieldStyle
+    when (inputFieldStyle) {
+        com.example.ui.theme.InputFieldStyleOption.AUTO -> {
+            OutlinedTextField(
+                value = value,
+                onValueChange = effectiveOnValueChange,
+                modifier = modifier
+                    .boundedFormFieldRipple(
+                        shape = shape,
+                        accentColor = accentColor,
+                        interactionSource = interactionSource,
+                        enabled = enabled
+                    )
+                    .kineticKeystrokePulse(
+                        textLength = value.text.length,
+                        isFocused = isFieldFocused,
+                        accentColor = accentColor,
+                        shape = shape
+                    ),
+                enabled = enabled,
+                readOnly = readOnly,
+                textStyle = textStyle,
+                label = label,
+                placeholder = placeholder,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
+                isError = isError,
+                visualTransformation = animatedTransformation,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                minLines = minLines,
                 interactionSource = interactionSource,
-                enabled = enabled
+                shape = shape,
+                colors = colors
             )
-            .kineticKeystrokePulse(
-                textLength = value.text.length,
-                isFocused = isFieldFocused,
-                accentColor = accentColor,
-                shape = shape
-            ),
-        enabled = enabled,
-        readOnly = readOnly,
-        textStyle = textStyle,
-        label = label,
-        placeholder = placeholder,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-        prefix = prefix,
-        suffix = suffix,
-        supportingText = supportingText,
-        isError = isError,
-        visualTransformation = animatedTransformation,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        singleLine = singleLine,
-        maxLines = maxLines,
-        minLines = minLines,
-        interactionSource = interactionSource,
-        shape = shape,
-        colors = colors
-    )
+        }
+        com.example.ui.theme.InputFieldStyleOption.OUTLINED -> {
+            val outlinedColors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
+                errorContainerColor = Color.Transparent,
+                focusedBorderColor = accentColor,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                errorBorderColor = MaterialTheme.colorScheme.error,
+                focusedLabelColor = accentColor,
+                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                errorLabelColor = MaterialTheme.colorScheme.error,
+                cursorColor = accentColor,
+                errorCursorColor = MaterialTheme.colorScheme.error,
+                focusedTextColor = textPrimary,
+                unfocusedTextColor = textPrimary
+            )
+            OutlinedTextField(
+                value = value,
+                onValueChange = effectiveOnValueChange,
+                modifier = modifier
+                    .bringIntoViewOnFocus()
+                    .kineticKeystrokePulse(
+                        textLength = value.text.length,
+                        isFocused = isFieldFocused,
+                        accentColor = accentColor,
+                        shape = shape
+                    ),
+                enabled = enabled,
+                readOnly = readOnly,
+                textStyle = textStyle,
+                label = label,
+                placeholder = placeholder,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
+                isError = isError,
+                visualTransformation = animatedTransformation,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                minLines = minLines,
+                interactionSource = interactionSource,
+                shape = shape,
+                colors = outlinedColors
+            )
+        }
+        com.example.ui.theme.InputFieldStyleOption.FILLED -> {
+            val fillAlpha = if (isDark) 0.45f else 0.55f
+            val fillColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = fillAlpha)
+            val filledColors = TextFieldDefaults.colors(
+                focusedContainerColor = fillColor,
+                unfocusedContainerColor = fillColor,
+                disabledContainerColor = fillColor.copy(alpha = fillAlpha * 0.6f),
+                errorContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f),
+                focusedIndicatorColor = accentColor,
+                unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+                errorIndicatorColor = MaterialTheme.colorScheme.error,
+                focusedLabelColor = accentColor,
+                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                errorLabelColor = MaterialTheme.colorScheme.error,
+                cursorColor = accentColor,
+                errorCursorColor = MaterialTheme.colorScheme.error,
+                focusedTextColor = textPrimary,
+                unfocusedTextColor = textPrimary
+            )
+            TextField(
+                value = value,
+                onValueChange = effectiveOnValueChange,
+                modifier = modifier
+                    .bringIntoViewOnFocus()
+                    .kineticKeystrokePulse(
+                        textLength = value.text.length,
+                        isFocused = isFieldFocused,
+                        accentColor = accentColor,
+                        shape = shape
+                    ),
+                enabled = enabled,
+                readOnly = readOnly,
+                textStyle = textStyle,
+                label = label,
+                placeholder = placeholder,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
+                isError = isError,
+                visualTransformation = animatedTransformation,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                minLines = minLines,
+                interactionSource = interactionSource,
+                shape = shape,
+                colors = filledColors
+            )
+        }
+        com.example.ui.theme.InputFieldStyleOption.UNDERLINED -> {
+            val underlinedColors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
+                errorContainerColor = Color.Transparent,
+                focusedIndicatorColor = accentColor,
+                unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
+                errorIndicatorColor = MaterialTheme.colorScheme.error,
+                focusedLabelColor = accentColor,
+                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                errorLabelColor = MaterialTheme.colorScheme.error,
+                cursorColor = accentColor,
+                errorCursorColor = MaterialTheme.colorScheme.error,
+                focusedTextColor = textPrimary,
+                unfocusedTextColor = textPrimary
+            )
+            TextField(
+                value = value,
+                onValueChange = effectiveOnValueChange,
+                modifier = modifier
+                    .bringIntoViewOnFocus()
+                    .kineticKeystrokePulse(
+                        textLength = value.text.length,
+                        isFocused = isFieldFocused,
+                        accentColor = accentColor,
+                        shape = shape
+                    ),
+                enabled = enabled,
+                readOnly = readOnly,
+                textStyle = textStyle,
+                label = label,
+                placeholder = placeholder,
+                leadingIcon = leadingIcon,
+                trailingIcon = trailingIcon,
+                prefix = prefix,
+                suffix = suffix,
+                supportingText = supportingText,
+                isError = isError,
+                visualTransformation = animatedTransformation,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                minLines = minLines,
+                interactionSource = interactionSource,
+                shape = androidx.compose.ui.graphics.RectangleShape,
+                colors = underlinedColors
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -949,10 +1272,10 @@ fun Modifier.glassCardBackground(
                 val cx = w / 2f
                 val cy = h / 2f
 
-                val cornerR = cornerRadius?.toPx() ?: if (effectiveShape is RoundedCornerShape) {
+                val cornerR = if (effectiveShape is RoundedCornerShape) {
                     effectiveShape.topStart.toPx(size, this@drawBehind)
                 } else {
-                    16.dp.toPx()
+                    cornerRadius?.toPx() ?: 16.dp.toPx()
                 }
 
                 // Strict Constraint: Subtract the text field interior so glow ONLY bleeds outward
@@ -1185,18 +1508,32 @@ fun Modifier.staticGlassCard(
         )
     }
 
+    val effectiveElevation = com.example.ui.theme.cardShadowElevationDp(softDefault = elevation)
+    val showBorder = com.example.ui.theme.DisplayPreferences.cardBorderEnabled
     val borderColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.50f)
 
     return this
-        .shadow(
-            elevation = elevation,
-            shape = effectiveShape,
-            spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.08f),
-            ambientColor = Color.Black.copy(alpha = if (isDark) 0.20f else 0.04f)
+        .then(
+            if (effectiveElevation > 0.dp) {
+                Modifier.shadow(
+                    elevation = effectiveElevation,
+                    shape = effectiveShape,
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.08f),
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.20f else 0.04f)
+                )
+            } else {
+                Modifier
+            }
         )
         .clip(effectiveShape)
         .background(brush = cardBgBrush, shape = effectiveShape)
-        .border(width = 1.dp, color = borderColor, shape = effectiveShape)
+        .then(
+            if (showBorder) {
+                Modifier.border(width = 1.dp, color = borderColor, shape = effectiveShape)
+            } else {
+                Modifier
+            }
+        )
 }
 
 /**

@@ -33,9 +33,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -71,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.security.SettingsInsetDivider
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
 import com.example.ui.components.security.settingsGroupSurfaceColor
@@ -179,6 +185,10 @@ fun MotionFeelSubPage(
     val activeTabTransition = DisplayPreferences.tabTransitionStyle
     val committedSpeed = DisplayPreferences.animationSpeed
     val animationsEnabled = DisplayPreferences.animationsEnabled
+    val pageAnimationsEnabled = DisplayPreferences.pageAnimationsEnabled
+    val popupAnimationsEnabled = DisplayPreferences.popupAnimationsEnabled
+    val dialogAnimationsEnabled = DisplayPreferences.dialogAnimationsEnabled
+    val keystrokePulseEnabled = DisplayPreferences.keystrokePulseEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
     var draftSpeed by remember { mutableFloatStateOf(committedSpeed) }
@@ -666,6 +676,156 @@ fun MotionFeelSubPage(
                             DisplayPreferences.setAnimationsEnabled(context, !animationsEnabled)
                         },
                         testTag = "enable_animations_row"
+                    )
+                }
+
+                // 5. Per-Area Animations (active only when global Enable Animations is ON)
+                val perAreaAlpha = if (animationsEnabled) 1f else 0.4f
+                SettingsInsetGroup(
+                    title = "Per-Area Animations",
+                    isAmoled = isAmoled,
+                    isDark = isDark
+                ) {
+                    SettingsInsetRow(
+                        icon = Icons.Default.ViewAgenda,
+                        tileColor = Color(0xFF5856D6),
+                        title = "Page & tab switch",
+                        subtitle = "Tab glide & page open rise",
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = pageAnimationsEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setPageAnimationsEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("page_animations_switch"),
+                                description = "Page & tab switch animations",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setPageAnimationsEnabled(context, !pageAnimationsEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "page_animations_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Widgets,
+                        tileColor = Color(0xFF34C759),
+                        title = "Popups & dropdowns",
+                        subtitle = "Menu morph open & close",
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = popupAnimationsEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setPopupAnimationsEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("popup_animations_switch"),
+                                description = "Popup & dropdown animations",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setPopupAnimationsEnabled(context, !popupAnimationsEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "popup_animations_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Layers,
+                        tileColor = Color(0xFFFF9500),
+                        title = "Dialogs",
+                        subtitle = "Dialog zoom open & close",
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = dialogAnimationsEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setDialogAnimationsEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("dialog_animations_switch"),
+                                description = "Dialog animations",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setDialogAnimationsEnabled(context, !dialogAnimationsEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "dialog_animations_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Keyboard,
+                        tileColor = Color(0xFFFF3B30),
+                        title = "Keystroke pulse",
+                        subtitle = "Border pulse while typing",
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = keystrokePulseEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setKeystrokePulseEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("keystroke_pulse_switch"),
+                                description = "Keystroke border pulse animation",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setKeystrokePulseEnabled(context, !keystrokePulseEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "keystroke_pulse_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
                     )
                 }
 

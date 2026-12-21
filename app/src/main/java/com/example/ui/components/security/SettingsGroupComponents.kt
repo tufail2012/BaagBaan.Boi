@@ -42,8 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.LocalUiDensityScale
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
+import com.example.ui.theme.cardShadowElevationDp
 
 /**
  * Shared flat grouped page background matching iOS 26 inset-grouped aesthetic.
@@ -78,16 +81,22 @@ fun SettingsInsetGroup(
 ) {
     val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
     val shape = appCardShape()
-    val borderStroke = BorderStroke(
-        width = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(
-            alpha = when {
-                isAmoled -> 0.34f
-                isDark -> 0.28f
-                else -> 0.26f
-            }
+    val densityScale = LocalUiDensityScale.current
+    val shadowDp = cardShadowElevationDp(softDefault = 0.dp, strongFallback = 4.dp)
+    val borderStroke = if (DisplayPreferences.cardBorderEnabled) {
+        BorderStroke(
+            width = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(
+                alpha = when {
+                    isAmoled -> 0.34f
+                    isDark -> 0.28f
+                    else -> 0.26f
+                }
+            )
         )
-    )
+    } else {
+        null
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (!title.isNullOrBlank()) {
@@ -96,7 +105,11 @@ fun SettingsInsetGroup(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 18.dp, top = 12.dp, bottom = 8.dp)
+                modifier = Modifier.padding(
+                    start = 18.dp,
+                    top = 12.dp * densityScale,
+                    bottom = 8.dp * densityScale
+                )
             )
         }
 
@@ -105,7 +118,7 @@ fun SettingsInsetGroup(
             color = containerColor,
             border = borderStroke,
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+            shadowElevation = shadowDp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -193,10 +206,11 @@ fun SettingsInsetRow(
         MaterialTheme.colorScheme.onSurface
     }
 
+    val densityScale = LocalUiDensityScale.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 54.dp)
+            .defaultMinSize(minHeight = 54.dp * densityScale)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -221,7 +235,7 @@ fun SettingsInsetRow(
                 }
             )
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp * densityScale),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SettingsIconTile(

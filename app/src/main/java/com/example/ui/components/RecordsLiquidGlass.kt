@@ -25,8 +25,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.cardShadowElevationDp
 import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
 import com.example.ui.components.backdrop.effects.blur as vendoredBlur
 import java.util.Random
@@ -218,12 +220,22 @@ fun Modifier.material3SoftBlurSurface(
         lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.72f)
             .copy(alpha = effectiveLightAlpha)
     }
-    val shadowModifier = Modifier.shadow(
-        elevation = 6.3.dp,
-        shape = cornerShape,
-        spotColor = Color.Black.copy(alpha = 0.12f),
-        ambientColor = Color.Black.copy(alpha = 0.12f)
-    )
+    val effectiveShadowDp = cardShadowElevationDp(softDefault = 6.3.dp)
+    val shadowModifier = if (effectiveShadowDp > 0.dp) {
+        Modifier.shadow(
+            elevation = effectiveShadowDp,
+            shape = cornerShape,
+            spotColor = Color.Black.copy(alpha = 0.12f),
+            ambientColor = Color.Black.copy(alpha = 0.12f)
+        )
+    } else {
+        Modifier
+    }
+    val borderModifier = if (DisplayPreferences.cardBorderEnabled) {
+        Modifier.border(0.75.dp, borderBrush, cornerShape)
+    } else {
+        Modifier
+    }
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     if (backdrop != null && supportsBlur) {
         val density = LocalDensity.current
@@ -251,7 +263,7 @@ fun Modifier.material3SoftBlurSurface(
                 },
                 backdropScale = scale
             )
-            .border(0.75.dp, borderBrush, cornerShape)
+            .then(borderModifier)
     }
     val fallbackTint = if (isDarkOrAmoled) {
         (if (isAmoled) Color.Black else Color(0xFF131313))
@@ -267,7 +279,7 @@ fun Modifier.material3SoftBlurSurface(
             color = fallbackTint,
             shape = cornerShape
         )
-        .border(0.75.dp, borderBrush, cornerShape)
+        .then(borderModifier)
 }
 
 /**

@@ -34,7 +34,8 @@ fun Modifier.pageOpenRise(
 
     LaunchedEffect(navTick) {
         if (navTick == 0) return@LaunchedEffect
-        if (page != navTarget || reduceMotion || !DisplayPreferences.animationsEnabled) {
+        // Skip page open rise animation when global or page animations are disabled.
+        if (page != navTarget || reduceMotion || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled) {
             offsetY.snapTo(0f)
             return@LaunchedEffect
         }

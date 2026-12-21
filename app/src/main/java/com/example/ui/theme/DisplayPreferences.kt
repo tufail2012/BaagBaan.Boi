@@ -219,6 +219,71 @@ enum class TabTransitionStyle(val id: String, val label: String) {
     }
 }
 
+enum class NavIndicatorStyle(val id: String, val label: String) {
+    PILL("pill", "Pill"),
+    DOT("dot", "Dot"),
+    NONE("none", "None");
+
+    companion object {
+        fun fromId(id: String?): NavIndicatorStyle =
+            entries.firstOrNull { it.id == id } ?: PILL
+    }
+}
+
+enum class CardShadowLevel(val id: String, val label: String) {
+    FLAT("flat", "Flat"),
+    SOFT("soft", "Soft"),
+    STRONG("strong", "Strong");
+
+    companion object {
+        fun fromId(id: String?): CardShadowLevel =
+            entries.firstOrNull { it.id == id } ?: SOFT
+    }
+}
+
+enum class UiDensity(val id: String, val label: String, val scale: Float) {
+    COMPACT("compact", "Compact", 0.8f),
+    COMFORTABLE("comfortable", "Comfortable", 1.0f);
+
+    companion object {
+        fun fromId(id: String?): UiDensity =
+            entries.firstOrNull { it.id == id } ?: COMFORTABLE
+    }
+}
+
+enum class InputFieldStyleOption(val id: String, val label: String) {
+    AUTO("auto", "Auto"),
+    OUTLINED("outlined", "Outlined"),
+    FILLED("filled", "Filled"),
+    UNDERLINED("underlined", "Underlined");
+
+    companion object {
+        fun fromId(id: String?): InputFieldStyleOption =
+            entries.firstOrNull { it.id == id } ?: AUTO
+    }
+}
+
+enum class NumberGrouping(val id: String, val label: String) {
+    INDIAN("indian", "Indian"),
+    INTERNATIONAL("international", "International");
+
+    companion object {
+        fun fromId(id: String?): NumberGrouping =
+            entries.firstOrNull { it.id == id } ?: INDIAN
+    }
+}
+
+enum class DateDisplayFormat(val id: String, val label: String, val pattern: String) {
+    DD_MM_YYYY("dd_mm_yyyy", "DD/MM/YYYY", "dd/MM/yyyy"),
+    DD_MMM_YYYY("dd_mmm_yyyy", "DD MMM YYYY", "dd MMM yyyy"),
+    MM_DD_YYYY("mm_dd_yyyy", "MM/DD/YYYY", "MM/dd/yyyy");
+
+    companion object {
+        fun fromId(id: String?): DateDisplayFormat =
+            entries.firstOrNull { it.id == id } ?: DD_MM_YYYY
+    }
+}
+
 enum class AppearanceProfileId(val id: String, val label: String) {
     MORNING_DEW("morning_dew", "Morning Dew"),
     FIELD_SUNLIGHT("field_sunlight", "Field Sunlight"),
@@ -297,6 +362,21 @@ object DisplayPreferences {
     private const val KEY_TAB_TRANSITION_STYLE = "tab_transition_style"
     private const val KEY_ANIMATION_SPEED = "animation_speed"
     private const val KEY_ANIMATIONS_ENABLED = "animations_enabled"
+    private const val KEY_PAGE_ANIMATIONS_ENABLED = "page_animations_enabled"
+    private const val KEY_POPUP_ANIMATIONS_ENABLED = "popup_animations_enabled"
+    private const val KEY_DIALOG_ANIMATIONS_ENABLED = "dialog_animations_enabled"
+    private const val KEY_KEYSTROKE_PULSE_ENABLED = "keystroke_pulse_enabled"
+    private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
+    private const val KEY_NAV_SHOW_LABELS = "nav_show_labels"
+    private const val KEY_NAV_INDICATOR_STYLE = "nav_indicator_style"
+    private const val KEY_CARD_SHADOW_LEVEL = "card_shadow_level"
+    private const val KEY_CARD_BORDER_ENABLED = "card_border_enabled"
+    private const val KEY_DENSITY_LEVEL = "density_level"
+    private const val KEY_INPUT_FIELD_STYLE = "input_field_style"
+    private const val KEY_SECTION_ACCENT_ENABLED = "section_accent_enabled"
+    private const val KEY_NUMBER_GROUPING = "number_grouping"
+    private const val KEY_DATE_DISPLAY_FORMAT = "date_display_format"
+    private const val KEY_DIALOG_SCRIM_ALPHA = "dialog_scrim_alpha"
     private const val KEY_CUSTOM_TEXT_COLOR_ARGB = "custom_text_color_argb"
     private const val KEY_ACTIVE_PROFILE_ID = "active_appearance_profile_id"
     private const val KEY_HAS_SAVED_CUSTOM_PROFILE = "has_saved_custom_profile"
@@ -322,6 +402,11 @@ object DisplayPreferences {
     const val MAX_CORNER_DP = 32f
     const val MIN_ANIMATION_SPEED = 0.5f
     const val MAX_ANIMATION_SPEED = 2.0f
+    const val MIN_DIALOG_SCRIM_ALPHA = 0.2f
+    const val MAX_DIALOG_SCRIM_ALPHA = 0.8f
+    const val DIALOG_SCRIM_STEP = 0.05f
+    // Matches Android's default WindowManager.LayoutParams.dimAmount used by MorphDialog's Dialog window.
+    const val DEFAULT_DIALOG_SCRIM_ALPHA = 0.6f
 
     val DEFAULT_OPEN_TABS = listOf(
         "Local Plants",
@@ -394,6 +479,53 @@ object DisplayPreferences {
     var animationsEnabled by mutableStateOf(true)
         private set
 
+    var pageAnimationsEnabled by mutableStateOf(true)
+        private set
+
+    var popupAnimationsEnabled by mutableStateOf(true)
+        private set
+
+    var dialogAnimationsEnabled by mutableStateOf(true)
+        private set
+
+    var keystrokePulseEnabled by mutableStateOf(true)
+        private set
+
+    var customAccentArgb by mutableStateOf(0)
+        private set
+
+    // Default true to match current AgriBottomNav.kt behavior (tab labels are currently shown).
+    var navShowLabels by mutableStateOf(true)
+        private set
+
+    var navIndicatorStyle by mutableStateOf(NavIndicatorStyle.PILL)
+        private set
+
+    var cardShadowLevel by mutableStateOf(CardShadowLevel.SOFT)
+        private set
+
+    var cardBorderEnabled by mutableStateOf(true)
+        private set
+
+    var densityLevel by mutableStateOf(UiDensity.COMFORTABLE)
+        private set
+
+    var inputFieldStyle by mutableStateOf(InputFieldStyleOption.AUTO)
+        private set
+
+    var sectionAccentEnabled by mutableStateOf(true)
+        private set
+
+    var numberGrouping by mutableStateOf(NumberGrouping.INDIAN)
+        private set
+
+    var dateDisplayFormat by mutableStateOf(DateDisplayFormat.DD_MM_YYYY)
+        private set
+
+    // Default 0.6f matches Android platform Dialog dimAmount (MorphDialog uses Dialog without custom dimAmount).
+    var dialogScrimAlpha by mutableFloatStateOf(DEFAULT_DIALOG_SCRIM_ALPHA)
+        private set
+
     var customTextColorArgb by mutableStateOf(0)
         private set
 
@@ -454,6 +586,34 @@ object DisplayPreferences {
         )
         animationSpeed = prefs.getFloat(KEY_ANIMATION_SPEED, 1.0f).coerceIn(MIN_ANIMATION_SPEED, MAX_ANIMATION_SPEED)
         animationsEnabled = prefs.getBoolean(KEY_ANIMATIONS_ENABLED, true)
+        pageAnimationsEnabled = prefs.getBoolean(KEY_PAGE_ANIMATIONS_ENABLED, true)
+        popupAnimationsEnabled = prefs.getBoolean(KEY_POPUP_ANIMATIONS_ENABLED, true)
+        dialogAnimationsEnabled = prefs.getBoolean(KEY_DIALOG_ANIMATIONS_ENABLED, true)
+        keystrokePulseEnabled = prefs.getBoolean(KEY_KEYSTROKE_PULSE_ENABLED, true)
+        customAccentArgb = prefs.getInt(KEY_CUSTOM_ACCENT_ARGB, 0)
+        navShowLabels = prefs.getBoolean(KEY_NAV_SHOW_LABELS, true)
+        navIndicatorStyle = NavIndicatorStyle.fromId(
+            prefs.getString(KEY_NAV_INDICATOR_STYLE, NavIndicatorStyle.PILL.id)
+        )
+        cardShadowLevel = CardShadowLevel.fromId(
+            prefs.getString(KEY_CARD_SHADOW_LEVEL, CardShadowLevel.SOFT.id)
+        )
+        cardBorderEnabled = prefs.getBoolean(KEY_CARD_BORDER_ENABLED, true)
+        densityLevel = UiDensity.fromId(
+            prefs.getString(KEY_DENSITY_LEVEL, UiDensity.COMFORTABLE.id)
+        )
+        inputFieldStyle = InputFieldStyleOption.fromId(
+            prefs.getString(KEY_INPUT_FIELD_STYLE, InputFieldStyleOption.AUTO.id)
+        )
+        sectionAccentEnabled = prefs.getBoolean(KEY_SECTION_ACCENT_ENABLED, true)
+        numberGrouping = NumberGrouping.fromId(
+            prefs.getString(KEY_NUMBER_GROUPING, NumberGrouping.INDIAN.id)
+        )
+        dateDisplayFormat = DateDisplayFormat.fromId(
+            prefs.getString(KEY_DATE_DISPLAY_FORMAT, DateDisplayFormat.DD_MM_YYYY.id)
+        )
+        dialogScrimAlpha = prefs.getFloat(KEY_DIALOG_SCRIM_ALPHA, DEFAULT_DIALOG_SCRIM_ALPHA)
+            .coerceIn(MIN_DIALOG_SCRIM_ALPHA, MAX_DIALOG_SCRIM_ALPHA)
         customTextColorArgb = prefs.getInt(KEY_CUSTOM_TEXT_COLOR_ARGB, 0)
         activeAppearanceProfileId = prefs.getString(KEY_ACTIVE_PROFILE_ID, null)
         hasSavedCustomProfile = prefs.getBoolean(KEY_HAS_SAVED_CUSTOM_PROFILE, false)
@@ -674,6 +834,142 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_ANIMATIONS_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setPageAnimationsEnabled(context: Context, enabled: Boolean) {
+        pageAnimationsEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_PAGE_ANIMATIONS_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setPopupAnimationsEnabled(context: Context, enabled: Boolean) {
+        popupAnimationsEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_POPUP_ANIMATIONS_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setDialogAnimationsEnabled(context: Context, enabled: Boolean) {
+        dialogAnimationsEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DIALOG_ANIMATIONS_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setKeystrokePulseEnabled(context: Context, enabled: Boolean) {
+        keystrokePulseEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_KEYSTROKE_PULSE_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setCustomAccentArgb(context: Context, argb: Int) {
+        customAccentArgb = argb
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_CUSTOM_ACCENT_ARGB, argb)
+            .apply()
+    }
+
+    fun setNavShowLabels(context: Context, show: Boolean) {
+        navShowLabels = show
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_NAV_SHOW_LABELS, show)
+            .apply()
+    }
+
+    fun setNavIndicatorStyle(context: Context, style: NavIndicatorStyle) {
+        navIndicatorStyle = style
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_NAV_INDICATOR_STYLE, style.id)
+            .apply()
+    }
+
+    fun setCardShadowLevel(context: Context, level: CardShadowLevel) {
+        cardShadowLevel = level
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CARD_SHADOW_LEVEL, level.id)
+            .apply()
+    }
+
+    fun setCardBorderEnabled(context: Context, enabled: Boolean) {
+        cardBorderEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_CARD_BORDER_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setDensityLevel(context: Context, density: UiDensity) {
+        densityLevel = density
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_DENSITY_LEVEL, density.id)
+            .apply()
+    }
+
+    fun setInputFieldStyle(context: Context, style: InputFieldStyleOption) {
+        inputFieldStyle = style
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_INPUT_FIELD_STYLE, style.id)
+            .apply()
+    }
+
+    fun setSectionAccentEnabled(context: Context, enabled: Boolean) {
+        sectionAccentEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SECTION_ACCENT_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setNumberGrouping(context: Context, grouping: NumberGrouping) {
+        numberGrouping = grouping
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_NUMBER_GROUPING, grouping.id)
+            .apply()
+    }
+
+    fun setDateDisplayFormat(context: Context, format: DateDisplayFormat) {
+        dateDisplayFormat = format
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_DATE_DISPLAY_FORMAT, format.id)
+            .apply()
+    }
+
+    fun setDialogScrimAlpha(context: Context, alpha: Float) {
+        val clamped = alpha.coerceIn(MIN_DIALOG_SCRIM_ALPHA, MAX_DIALOG_SCRIM_ALPHA)
+        dialogScrimAlpha = clamped
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_DIALOG_SCRIM_ALPHA, clamped)
             .apply()
     }
 

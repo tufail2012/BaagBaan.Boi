@@ -769,7 +769,11 @@ fun AgriCropMainScreen(
                     else -> selectedService
                 }
 
-                val sectionAccentColor = materialDynamicPrimary
+                val sectionAccentColor = if (DisplayPreferences.sectionAccentEnabled) {
+                    materialDynamicPrimary
+                } else {
+                    materialDynamicPrimary
+                }
 
                 val isAmoled = (themeMode == AppThemeMode.AMOLED) || (isDark && pureBlackEnabled)
                 val materialBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
@@ -1228,9 +1232,11 @@ fun AgriCropMainScreen(
                                         navAnimationJob?.cancel()
                                         navAnimationJob = coroutineScope.launch {
                                             try {
-                                                val reduce = IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+                                                // Skip nav tab slide and fade when global or page animations are disabled.
+                                                val reduce = IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled
                                                 val distance = abs(targetIndex - pagerState.currentPage)
                                                 if (reduce) {
+                                                    pagerAlpha.snapTo(1f)
                                                     pagerState.scrollToPage(targetIndex)
                                                 } else if (distance <= 1) {
                                                     pagerState.animateScrollToPage(page = targetIndex, animationSpec = IosMotion.tabPagerSpring())

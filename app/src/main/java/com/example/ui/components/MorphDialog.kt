@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,11 +42,14 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.example.ui.animation.IosMotion
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
@@ -69,6 +73,8 @@ fun MorphDialog(
 ) {
     val context = LocalContext.current
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    // Skip dialog open and close animations when global or dialog animations are disabled.
+    val skipDialogAnim = reduceMotion || !DisplayPreferences.animationsEnabled || !DisplayPreferences.dialogAnimationsEnabled
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
 
     var closeRequested by remember { mutableStateOf(false) }
@@ -85,13 +91,13 @@ fun MorphDialog(
         if (after != null) after() else currentOnDismissRequest()
     }
 
-    val scaleX = remember { Animatable(if (reduceMotion) 1f else MORPH_DIALOG_START_SCALE) }
-    val scaleY = remember { Animatable(if (reduceMotion) 1f else MORPH_DIALOG_START_SCALE) }
-    val alpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val scaleX = remember { Animatable(if (skipDialogAnim) 1f else MORPH_DIALOG_START_SCALE) }
+    val scaleY = remember { Animatable(if (skipDialogAnim) 1f else MORPH_DIALOG_START_SCALE) }
+    val alpha = remember { Animatable(if (skipDialogAnim) 1f else 0f) }
 
-    LaunchedEffect(closeRequested, reduceMotion) {
+    LaunchedEffect(closeRequested, skipDialogAnim) {
         if (!closeRequested) {
-            if (reduceMotion) {
+            if (skipDialogAnim) {
                 scaleX.snapTo(1f)
                 scaleY.snapTo(1f)
                 alpha.snapTo(1f)
@@ -121,7 +127,7 @@ fun MorphDialog(
                 }
             }
         } else {
-            if (reduceMotion) {
+            if (skipDialogAnim) {
                 closeRequested = false
                 finishClose()
             } else {
@@ -157,6 +163,14 @@ fun MorphDialog(
         },
         properties = properties,
     ) {
+        val scrimAlpha = DisplayPreferences.dialogScrimAlpha.coerceIn(
+            DisplayPreferences.MIN_DIALOG_SCRIM_ALPHA,
+            DisplayPreferences.MAX_DIALOG_SCRIM_ALPHA
+        )
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.setDimAmount(scrimAlpha)
+        }
         CompositionLocalProvider(LocalMorphDialogRequestClose provides requestClose) {
             BackHandler(enabled = properties.dismissOnBackPress && !closeRequested) {
                 requestClose(null)
@@ -183,9 +197,9 @@ fun MorphDialog(
                 Box(
                     modifier = modifier
                         .graphicsLayer {
-                            this.scaleX = if (reduceMotion) 1f else scaleX.value
-                            this.scaleY = if (reduceMotion) 1f else scaleY.value
-                            this.alpha = if (reduceMotion) 1f else alpha.value
+                            this.scaleX = if (skipDialogAnim) 1f else scaleX.value
+                            this.scaleY = if (skipDialogAnim) 1f else scaleY.value
+                            this.alpha = if (skipDialogAnim) 1f else alpha.value
                             this.transformOrigin = TransformOrigin.Center
                         },
                 ) {

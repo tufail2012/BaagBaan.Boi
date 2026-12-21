@@ -950,8 +950,7 @@ fun GardenPlanningFormTab(
 
     // Computed total cost
     val calculatedCost = viewModel.calculateTotalCost()
-    val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
-    val totalCostFormatted = currencyFormat.format(calculatedCost)
+    val totalCostFormatted = AppFormatter.formatMoney(calculatedCost)
 
     val amountPaidDouble = viewModel.calculateAmountPaid()
     val remainingBalance = viewModel.calculateRemainingBalance()
@@ -1937,8 +1936,8 @@ fun GardenPlanningFormTab(
                 if (isAllCostFieldsFilled) {
                     val calcTotalCost = totalPVal!! * costVal!!
                     val calculatedTotalPlants = Math.round(totalPVal).toInt()
-                    val formattedTotalPlants = NumberFormat.getIntegerInstance(Locale("en", "IN")).format(calculatedTotalPlants)
-                    val formattedTotalCost = currencyFormat.format(calcTotalCost)
+                    val formattedTotalPlants = AppFormatter.formatNumber(calculatedTotalPlants)
+                    val formattedTotalCost = AppFormatter.formatMoney(calcTotalCost)
 
                     val areaDisplay = areaVal?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "N/A"
                     val plantsDisplay = plantsVal?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "N/A"
@@ -2095,7 +2094,7 @@ fun GardenPlanningFormTab(
                     color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
                 )
                 Text(
-                    text = "₹${java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).format(calculatedCost.toLong())}",
+                    text = AppFormatter.formatMoneyWhole(calculatedCost),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (isDark) Color.White else gardenAccent,
@@ -3417,7 +3416,7 @@ private fun GardenPlanningRecordCard(
 
                         if (entry.bookingDate.isNotBlank()) {
                             Text(
-                                text = "• ${entry.bookingDate}",
+                                text = "• ${AppFormatter.formatDisplayDateString(entry.bookingDate)}",
                                 fontSize = 10.5.sp,
                                 color = if (isMaterialLookCard) MaterialTheme.colorScheme.onSurfaceVariant else if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
                             )
@@ -3449,8 +3448,9 @@ private fun GardenPlanningRecordCard(
             val isMultiVariety = parsedLines.isNotEmpty()
             val aggregateKanalArea = if (isMultiVariety) parsedLines.sumOf { it.kanalArea } else entry.totalKanalArea
             val aggregateTotalPlants = if (isMultiVariety) parsedLines.sumOf { it.effectiveQuantity } else (entry.totalKanalArea * entry.plantsPerKanal).toInt()
-            val formattedBookedPlants = remember(aggregateTotalPlants) {
-                NumberFormat.getNumberInstance(Locale("en", "IN")).format(aggregateTotalPlants)
+            val groupingPref = com.example.ui.theme.DisplayPreferences.numberGrouping
+            val formattedBookedPlants = remember(aggregateTotalPlants, groupingPref) {
+                AppFormatter.formatNumber(aggregateTotalPlants)
             }
             val isZeroBooked = aggregateTotalPlants <= 0
             val bookedChipBg = if (isZeroBooked) {
@@ -3624,7 +3624,7 @@ private fun GardenPlanningRecordCard(
                 )
 
                 Text(
-                    text = currencyFormat.format(entry.totalCost),
+                    text = AppFormatter.formatMoney(entry.totalCost),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -3672,7 +3672,7 @@ private fun GardenPlanningRecordCard(
                                 data = mapOf(
                                     "farmerName" to entry.farmerName.ifBlank { "Farmer" },
                                     "serialNumber" to entry.serialNumber,
-                                    "totalCost" to currencyFormat.format(entry.totalCost),
+                                    "totalCost" to AppFormatter.formatMoney(entry.totalCost),
                                     "paymentStatus" to entry.paymentStatus
                                 )
                             )
@@ -5613,7 +5613,6 @@ private fun DetailInfoRow(
 }
 
 private fun generateGardenMessageForEntry(entry: GardenPlanningEntry, template: String): String {
-    val currencyFormat = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
     val totalPlants = (entry.totalKanalArea * entry.plantsPerKanal).toInt()
     val farmer = entry.farmerName.ifBlank { "Valued Farmer" }
 
@@ -5621,11 +5620,11 @@ private fun generateGardenMessageForEntry(entry: GardenPlanningEntry, template: 
         "Booking Confirmation" -> {
             "Dear $farmer,\nThank you for booking Garden Planning with The Streets of Kashmir.\n\n" +
                     "📋 Booking Serial: #${entry.serialNumber}\n" +
-                    "📅 Date: ${entry.bookingDate}\n" +
+                    "📅 Date: ${AppFormatter.formatDisplayDateString(entry.bookingDate)}\n" +
                     "📐 Garden Area: ${entry.totalKanalArea} Kanals ($totalPlants Plants)\n" +
-                    "💰 Total Cost: ${currencyFormat.format(entry.totalCost)}\n" +
+                    "💰 Total Cost: ${AppFormatter.formatMoney(entry.totalCost)}\n" +
                     "💳 Status: ${entry.paymentStatus}\n" +
-                    "🚚 Expected Delivery: ${entry.expectedDelivery}\n\n" +
+                    "🚚 Expected Delivery: ${AppFormatter.formatDisplayDateString(entry.expectedDelivery)}\n\n" +
                     "For queries, contact us at +91 9876543210."
         }
         "Payment Received Receipt" -> {
@@ -5633,30 +5632,30 @@ private fun generateGardenMessageForEntry(entry: GardenPlanningEntry, template: 
                     "Received from: $farmer\n" +
                     "Serial No: #${entry.serialNumber}\n" +
                     "Service: Garden Planning (${entry.totalKanalArea} Kanals)\n" +
-                    "Total Cost: ${currencyFormat.format(entry.totalCost)}\n" +
-                    "Amount Paid: ${currencyFormat.format(entry.amountPaid)}\n" +
-                    "Remaining Balance: ${currencyFormat.format(entry.remainingBalance)}\n" +
+                    "Total Cost: ${AppFormatter.formatMoney(entry.totalCost)}\n" +
+                    "Amount Paid: ${AppFormatter.formatMoney(entry.amountPaid)}\n" +
+                    "Remaining Balance: ${AppFormatter.formatMoney(entry.remainingBalance)}\n" +
                     "Status: ${entry.paymentStatus}\n\n" +
                     "Bank Account: 0018010100007537 (IFSC: JAKA0SHOPAN)\n" +
                     "UPI ID: streetsofkashmir@upi\n" +
                     "The Streets of Kashmir"
         }
         "Delivery Schedule Reminder" -> {
-            "Dear $farmer,\nYour Garden Planning delivery (#${entry.serialNumber}) is scheduled for ${entry.expectedDelivery}.\n" +
+            "Dear $farmer,\nYour Garden Planning delivery (#${entry.serialNumber}) is scheduled for ${AppFormatter.formatDisplayDateString(entry.expectedDelivery)}.\n" +
                     "Total Plants: $totalPlants (${entry.totalKanalArea} Kanals)\n" +
-                    "Remaining Balance: ${currencyFormat.format(entry.remainingBalance)}\n\n" +
+                    "Remaining Balance: ${AppFormatter.formatMoney(entry.remainingBalance)}\n\n" +
                     "Please ensure site readiness. - The Streets of Kashmir"
         }
         "Balance Due Notice" -> {
             "PAYMENT REMINDER\n\n" +
                     "Dear $farmer,\nRegarding your Garden Planning booking (#${entry.serialNumber}):\n" +
-                    "Total Cost: ${currencyFormat.format(entry.totalCost)}\n" +
-                    "Amount Paid: ${currencyFormat.format(entry.amountPaid)}\n" +
-                    "Outstanding Balance: ${currencyFormat.format(entry.remainingBalance)}\n\n" +
+                    "Total Cost: ${AppFormatter.formatMoney(entry.totalCost)}\n" +
+                    "Amount Paid: ${AppFormatter.formatMoney(entry.amountPaid)}\n" +
+                    "Outstanding Balance: ${AppFormatter.formatMoney(entry.remainingBalance)}\n\n" +
                     "Pay via UPI: streetsofkashmir@upi or Bank Account: 0018010100007537 (IFSC: JAKA0SHOPAN).\n" +
                     "The Streets of Kashmir"
         }
-        else -> "Dear $farmer, your Garden Planning booking details: Serial #${entry.serialNumber}, Total: ${currencyFormat.format(entry.totalCost)}, Paid: ${currencyFormat.format(entry.amountPaid)}."
+        else -> "Dear $farmer, your Garden Planning booking details: Serial #${entry.serialNumber}, Total: ${AppFormatter.formatMoney(entry.totalCost)}, Paid: ${AppFormatter.formatMoney(entry.amountPaid)}."
     }
 }
 
@@ -5683,11 +5682,7 @@ fun calculateGardenTotalKanal(entries: List<GardenPlanningEntry>): Double {
 }
 
 fun formatGardenTotalKanal(totalKanal: Double): String {
-    val kanalFormat = NumberFormat.getNumberInstance(Locale("en", "IN")).apply {
-        minimumFractionDigits = 2
-        maximumFractionDigits = 2
-    }
-    return "${kanalFormat.format(totalKanal)} Kanal"
+    return "${AppFormatter.formatNumber(totalKanal, minFractionDigits = 2, maxFractionDigits = 2)} Kanal"
 }
 
 @Composable
@@ -5702,8 +5697,8 @@ private fun GardenRecordSummaryCards(
     backdrop: Backdrop? = null,
     hazeState: HazeState? = null
 ) {
-    val numberFmt = NumberFormat.getNumberInstance(Locale("en", "IN"))
-    val kanalSubtitle = remember(totalKanal) { formatGardenTotalKanal(totalKanal) }
+    val groupingPref = com.example.ui.theme.DisplayPreferences.numberGrouping
+    val kanalSubtitle = remember(totalKanal, groupingPref) { formatGardenTotalKanal(totalKanal) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -5716,7 +5711,7 @@ private fun GardenRecordSummaryCards(
             // Card 1: Total Payment
             GardenSummaryCardItem(
                 title = "Total Payment",
-                value = "₹${numberFmt.format(totalPayment.toLong())}",
+                value = AppFormatter.formatMoneyWhole(totalPayment),
                 icon = Icons.Default.AccountBalanceWallet,
                 accentColor = paletteAccent,
                 isDark = isDark,
@@ -5728,7 +5723,7 @@ private fun GardenRecordSummaryCards(
             // Card 2: Received Payment
             GardenSummaryCardItem(
                 title = "Received Payment",
-                value = "₹${numberFmt.format(receivedPayment.toLong())}",
+                value = AppFormatter.formatMoneyWhole(receivedPayment),
                 icon = Icons.Default.CheckCircle,
                 accentColor = paletteAccent,
                 isDark = isDark,
@@ -5745,7 +5740,7 @@ private fun GardenRecordSummaryCards(
             // Card 3: Pending Payment
             GardenSummaryCardItem(
                 title = "Pending Payment",
-                value = "₹${numberFmt.format(pendingPayment.toLong())}",
+                value = AppFormatter.formatMoneyWhole(pendingPayment),
                 icon = Icons.Default.HourglassTop,
                 accentColor = if (isDark) Color(0xFFE57373) else Color(0xFFC62828),
                 isDark = isDark,
@@ -5757,7 +5752,7 @@ private fun GardenRecordSummaryCards(
             // Card 4: Total Quantity
             GardenSummaryCardItem(
                 title = "Total Quantity",
-                value = "${numberFmt.format(totalQuantity)} Plants",
+                value = "${AppFormatter.formatNumber(totalQuantity)} Plants",
                 subtitle = kanalSubtitle,
                 icon = Icons.Default.Inventory2,
                 accentColor = if (isDark) Color(0xFF64B5F6) else Color(0xFF0288D1),
