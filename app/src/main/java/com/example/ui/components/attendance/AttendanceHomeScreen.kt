@@ -60,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -261,13 +262,25 @@ fun AttendanceHomeScreen(
             }
         }
     val attendanceBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
+    val headerBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
+    val headerScrollOffset by remember {
+        derivedStateOf {
+            if (attendanceHomeListState.canScrollBackward) {
+                attendanceHomeListState.firstVisibleItemIndex * 260f +
+                    attendanceHomeListState.firstVisibleItemScrollOffset
+            } else {
+                0f
+            }
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Single non-cyclic hazeSource wrapping BOTH wallpaper backdrop and scrollable content
+        // Single non-cyclic hazeSource + headerBackdrop wrapping BOTH wallpaper backdrop and scrollable content
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
+                .layerBackdrop(headerBackdrop)
         ) {
             // Dedicated non-cyclic backdrop source for in-page cards, buttons, and chips
             Box(
@@ -990,8 +1003,9 @@ fun AttendanceHomeScreen(
             onManualSync = onManualSync,
             onBack = onNavigateBack,
             hazeState = hazeState,
-            backdrop = attendanceBackdrop,
+            backdrop = headerBackdrop,
             isScrolling = attendanceHomeListState.canScrollBackward,
+            scrollOffset = headerScrollOffset,
             modifier = Modifier.align(Alignment.TopCenter)
         )
     }

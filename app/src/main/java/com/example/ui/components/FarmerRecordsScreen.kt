@@ -131,6 +131,8 @@ import com.example.util.varietyQuantityRowsForRecords
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
@@ -161,7 +163,9 @@ fun FarmerRecordsScreen(
     contentBackdrop: LayerBackdrop? = null,
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
 ) {
-    val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current
+    val rawHazeState = hazeState ?: LocalAppGlassHazeState.current
+    val fallbackHazeState = remember { HazeState() }
+    val effectiveHazeState = rawHazeState ?: fallbackHazeState
     val density = LocalDensity.current
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -169,6 +173,12 @@ fun FarmerRecordsScreen(
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
     val recordsBackdrop = backdrop
     val fabEffectiveBackdrop = contentBackdrop ?: recordsBackdrop
+    val localRecordsScrollBackdrop = rememberLayerBackdrop()
+    val floatingControlsBackdrop: Backdrop? = if (recordsBackdrop != null) {
+        rememberCombinedBackdrop(recordsBackdrop, localRecordsScrollBackdrop)
+    } else {
+        localRecordsScrollBackdrop
+    }
 
     val allRecords by viewModel.allRecords.collectAsState()
     val records by viewModel.filteredRecords.collectAsState()
@@ -438,8 +448,8 @@ fun FarmerRecordsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (effectiveHazeState != null) {
-                        Modifier.hazeSource(state = effectiveHazeState)
+                    if (rawHazeState != null) {
+                        Modifier.hazeSource(state = rawHazeState)
                     } else Modifier
                 )
         ) {
@@ -471,8 +481,13 @@ fun FarmerRecordsScreen(
                         if (!isBackdropReady) isBackdropReady = true
                     }
             ) {
-                AnimatedContent(
-                    targetState = subTabTransitionKey,
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(localRecordsScrollBackdrop)
+                ) {
+                    AnimatedContent(
+                        targetState = subTabTransitionKey,
                     transitionSpec = {
                         if (isSubTabReducedMotion) {
                             fadeIn(tween(120)) togetherWith fadeOut(tween(120))
@@ -755,6 +770,7 @@ fun FarmerRecordsScreen(
                     }
                 }
             }
+            }
 
             val viewMode by viewModel.viewMode.collectAsState()
             val isEditing = viewModel.editingRecordId.collectAsState().value != null
@@ -766,26 +782,24 @@ fun FarmerRecordsScreen(
                     .onSizeChanged { floatingControlsHeightPx = it.height },
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (effectiveHazeState != null) {
-                    AgriSegmentedControl(
-                        selectedMode = viewMode,
-                        onModeSelected = { viewModel.setViewMode(it) },
-                        hazeState = effectiveHazeState,
-                        newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
-                        recordsLabel = "Records (${displayedRecords.size})",
-                        accentColor = paletteColor,
-                        backdrop = recordsBackdrop,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                AgriSegmentedControl(
+                    selectedMode = viewMode,
+                    onModeSelected = { viewModel.setViewMode(it) },
+                    hazeState = effectiveHazeState,
+                    newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
+                    recordsLabel = "Records (${displayedRecords.size})",
+                    accentColor = paletteColor,
+                    backdrop = floatingControlsBackdrop,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 if (isPruning) {
                     PruningSubTabs(
                         selectedSubTab = selectedPruningSubTab,
                         onSelectSubTab = { viewModel.selectPruningSubTab(it) },
                         accentColor = paletteColor,
-                        hazeState = effectiveHazeState,
-                        backdrop = recordsBackdrop,
+                        hazeState = rawHazeState,
+                        backdrop = floatingControlsBackdrop,
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else if (isRootstocks) {
@@ -796,8 +810,8 @@ fun FarmerRecordsScreen(
                             viewModel.selectRootstockSubTab(subTab, genevaOpt)
                         },
                         accentColor = paletteColor,
-                        hazeState = effectiveHazeState,
-                        backdrop = recordsBackdrop,
+                        hazeState = rawHazeState,
+                        backdrop = floatingControlsBackdrop,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

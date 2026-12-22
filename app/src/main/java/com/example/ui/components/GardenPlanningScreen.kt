@@ -33,6 +33,7 @@ import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundColor
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 import kotlin.math.roundToInt
@@ -2799,6 +2800,12 @@ fun GardenPlanningRecordsTab(
     showHeader: Boolean = true
 ) {
     val fabEffectiveBackdrop = contentBackdrop ?: backdrop
+    val localGardenScrollBackdrop = rememberLayerBackdrop()
+    val floatingControlsBackdrop: Backdrop? = if (backdrop != null) {
+        rememberCombinedBackdrop(backdrop, localGardenScrollBackdrop)
+    } else {
+        localGardenScrollBackdrop
+    }
     val paletteAccent = customPaletteColor ?: com.example.ui.theme.getSectionAccentColor("Garden Planning", customPaletteColor = customPaletteColor)
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -3098,7 +3105,12 @@ fun GardenPlanningRecordsTab(
                     .fillMaxSize()
                     .hazeSource(state = effectiveHazeState)
             ) {
-                LazyColumn(
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(localGardenScrollBackdrop)
+                ) {
+                    LazyColumn(
                     state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize()
@@ -3321,6 +3333,7 @@ fun GardenPlanningRecordsTab(
                             }
                         }
                     }
+                    }
                 }
 
                 val isEditing = viewModel.editingEntryId.collectAsState().value != null
@@ -3342,7 +3355,7 @@ fun GardenPlanningRecordsTab(
                         newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                         recordsLabel = "Records (${displayedEntries.size})",
                         accentColor = paletteAccent,
-                        backdrop = backdrop,
+                        backdrop = floatingControlsBackdrop,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

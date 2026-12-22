@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,6 +142,17 @@ fun DailyMarkingScreen(
             }
         }
     val screenBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val headerScrollOffset by remember {
+        derivedStateOf {
+            if (listState.canScrollBackward) {
+                listState.firstVisibleItemIndex * 260f +
+                    listState.firstVisibleItemScrollOffset
+            } else {
+                0f
+            }
+        }
+    }
 
     fun openDatePicker() {
         val cal = Calendar.getInstance()
@@ -163,11 +175,12 @@ fun DailyMarkingScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Single non-cyclic hazeSource wrapping BOTH wallpaper backdrop and scrollable content
+        // Single non-cyclic hazeSource + headerBackdrop wrapping BOTH wallpaper backdrop and scrollable content
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
+                .layerBackdrop(headerBackdrop)
         ) {
             // Dedicated non-cyclic ambient backdrop for in-page cards, buttons, and chips
             Box(
@@ -469,7 +482,10 @@ fun DailyMarkingScreen(
         ) {
             TopHeaderScrollScrim(
                 isScrolling = listState.canScrollBackward,
-                hazeState = hazeState
+                scrollOffset = headerScrollOffset,
+                hazeState = hazeState,
+                isDark = palette.isDark,
+                isAmoled = palette.isAmoled
             )
 
             Row(
@@ -478,7 +494,7 @@ fun DailyMarkingScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .attendanceHeaderPillSurface(
-                        backdrop = screenBackdrop,
+                        backdrop = headerBackdrop,
                         shape = RoundedCornerShape(percent = 50),
                         accentColor = MaterialTheme.colorScheme.primary
                     )
@@ -496,7 +512,7 @@ fun DailyMarkingScreen(
                     ) {
                         Box(
                             modifier = Modifier.attendanceIconCircleSurface(
-                                backdrop = screenBackdrop,
+                                backdrop = headerBackdrop,
                                 size = 36.dp
                             ),
                             contentAlignment = Alignment.Center
@@ -541,7 +557,7 @@ fun DailyMarkingScreen(
                         ) {
                             Box(
                                 modifier = Modifier.attendanceIconCircleSurface(
-                                    backdrop = screenBackdrop,
+                                    backdrop = headerBackdrop,
                                     size = 36.dp
                                 ),
                                 contentAlignment = Alignment.Center
