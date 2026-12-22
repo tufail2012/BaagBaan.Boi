@@ -6,14 +6,19 @@
 package com.example.ui.components
 
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -55,16 +60,60 @@ internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Mod
         }
     }
 
-/** The flat pill: a fill using selectionPillColor and selectionPillOpacity. */
+/** The resting active pill: luminous frosted accent tint fill with a top-lit accent hairline rim. */
 @Composable
 internal fun FlatSelectionPill(
     color: Color,
     modifier: Modifier,
 ) {
-    val config = LocalLiquidGlassConfig.current
-    val resolvedColor = config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val isDarkOrAmoled = isDark || isAmoled
+    val animatedColor by animateColorAsState(
+        targetValue = color,
+        animationSpec = tween(durationMillis = 220),
+        label = "FlatSelectionPillAccent"
+    )
     val shape = remember { RoundedCornerShape(percent = 50) }
-    Box(modifier.background(resolvedColor, shape))
+    val fillBrush = remember(animatedColor, isDarkOrAmoled) {
+        if (isDarkOrAmoled) {
+            Brush.verticalGradient(
+                listOf(
+                    animatedColor.copy(alpha = 0.24f),
+                    animatedColor.copy(alpha = 0.14f)
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    animatedColor.copy(alpha = 0.18f),
+                    animatedColor.copy(alpha = 0.11f)
+                )
+            )
+        }
+    }
+    val rimBrush = remember(animatedColor, isDarkOrAmoled) {
+        if (isDarkOrAmoled) {
+            Brush.verticalGradient(
+                listOf(
+                    animatedColor.copy(alpha = 0.55f),
+                    animatedColor.copy(alpha = 0.18f)
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    animatedColor.copy(alpha = 0.42f),
+                    animatedColor.copy(alpha = 0.16f)
+                )
+            )
+        }
+    }
+    Box(
+        modifier
+            .background(brush = fillBrush, shape = shape)
+            .border(width = 0.75.dp, brush = rimBrush, shape = shape)
+    )
 }
 
 /**

@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
@@ -61,21 +62,16 @@ fun PruningSubTabs(
     val selectedIndex = if (selectedSubTab.contains("Winter", ignoreCase = true)) 1 else 0
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    val isMaterialLook = MaterialLookPreference.enabled
-    val isPureFlat = !isMaterialLook && (
-        !LiquidGlassPreference.enabled ||
-            !LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
-        )
 
-    val activeTextColor = when {
-        isMaterialLook || isPureFlat -> MaterialTheme.colorScheme.onSecondaryContainer
-        isDark || isAmoled -> Color.White
-        else -> accentColor
+    val activeTextColor = if (isDark || isAmoled) {
+        Color.White
+    } else {
+        lerp(accentColor, Color(0xFF0F172A), 0.15f)
     }
-    val inactiveTextColor = when {
-        isMaterialLook || isPureFlat -> MaterialTheme.colorScheme.onSurfaceVariant
-        isDark || isAmoled -> Color.White.copy(alpha = 0.65f)
-        else -> Color.Black.copy(alpha = 0.60f)
+    val inactiveTextColor = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.68f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = 0.60f)
     }
 
     RealGlassPillBar(
@@ -147,11 +143,6 @@ fun RootstockSubTabs(
     val haptics = rememberHaptics()
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    val isMaterialLook = MaterialLookPreference.enabled
-    val isPureFlat = !isMaterialLook && (
-        !LiquidGlassPreference.enabled ||
-            !LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
-        )
 
     val isGenevaSelected = selectedSubTab.startsWith("Geneva") || genevaOptions.contains(selectedSubTab)
     val selectedIndex = when {
@@ -167,15 +158,15 @@ fun RootstockSubTabs(
     }
     val rootstockTitles = listOf("M9-T337", "MM111", activeGenevaLabel)
 
-    val activeTextColor = when {
-        isMaterialLook || isPureFlat -> MaterialTheme.colorScheme.onSecondaryContainer
-        isDark || isAmoled -> Color.White
-        else -> accentColor
+    val activeTextColor = if (isDark || isAmoled) {
+        Color.White
+    } else {
+        lerp(accentColor, Color(0xFF0F172A), 0.15f)
     }
-    val inactiveTextColor = when {
-        isMaterialLook || isPureFlat -> MaterialTheme.colorScheme.onSurfaceVariant
-        isDark || isAmoled -> Color.White.copy(alpha = 0.65f)
-        else -> Color.Black.copy(alpha = 0.60f)
+    val inactiveTextColor = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.68f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = 0.60f)
     }
 
     RealGlassPillBar(

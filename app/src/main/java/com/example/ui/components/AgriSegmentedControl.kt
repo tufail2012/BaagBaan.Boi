@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -119,23 +120,18 @@ fun LiquidGlassSegmentedSwitcher(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     backdrop: Backdrop? = null
 ) {
-    val isMaterialLook = MaterialLookPreference.enabled
-    val isPureFlat = !isMaterialLook && (
-        !LiquidGlassPreference.enabled ||
-            !LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
-        )
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
 
-    val activeTextColor = when {
-        isMaterialLook || isPureFlat -> MaterialTheme.colorScheme.onSecondaryContainer
-        isDark || isAmoled -> Color.White
-        else -> accentColor
+    val activeTextColor = if (isDark || isAmoled) {
+        Color.White
+    } else {
+        lerp(accentColor, Color(0xFF0F172A), 0.15f)
     }
-    val inactiveTextColor = when {
-        isMaterialLook || isPureFlat -> MaterialTheme.colorScheme.onSurfaceVariant
-        isDark || isAmoled -> Color.White.copy(alpha = 0.65f)
-        else -> Color.Black.copy(alpha = 0.58f)
+    val inactiveTextColor = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.68f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = 0.60f)
     }
 
     RealGlassPillBar(
@@ -262,11 +258,12 @@ internal fun RealGlassPillBar(
 
     val flatTrackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
     val flatTrackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    val flatThumbColor = when {
-        isMaterialLook -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark || isAmoled) 0.88f else 0.94f)
-        isPureFlat -> MaterialTheme.colorScheme.secondaryContainer
-        else -> config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
-    }
+    val animatedAccentColor by animateColorAsState(
+        targetValue = accentColor,
+        animationSpec = tween(durationMillis = 220),
+        label = "RestPillAccentColor"
+    )
+    val flatThumbColor = animatedAccentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.15f)
     val indicatorColor = if (useGlass) {
         config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
     } else {
@@ -310,7 +307,7 @@ internal fun RealGlassPillBar(
                 if (showPill && (!useGlass || motion.isFlat)) {
                     if (useGlass) {
                         FlatSelectionPill(
-                            color = indicatorColor,
+                            color = accentColor,
                             modifier = Modifier
                                 .matchParentSize()
                                 .pillPlacement(
@@ -319,11 +316,7 @@ internal fun RealGlassPillBar(
                                 ),
                         )
                     } else {
-                        val thumbBorder = if (isDark || isAmoled) {
-                            Color.White.copy(alpha = 0.12f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
-                        }
+                        val thumbBorder = animatedAccentColor.copy(alpha = 0.35f)
                         Box(
                             modifier = Modifier
                                 .matchParentSize()
@@ -336,13 +329,13 @@ internal fun RealGlassPillBar(
                                         Modifier.shadow(
                                             elevation = if (motion.isFlat) 2.dp else 5.dp,
                                             shape = pillShape,
-                                            spotColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.28f else 0.10f),
-                                            ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.18f else 0.05f)
+                                            spotColor = animatedAccentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f),
+                                            ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.16f else 0.05f)
                                         )
                                     } else Modifier
                                 )
                                 .background(flatThumbColor, pillShape)
-                                .border(0.5.dp, thumbBorder, pillShape)
+                                .border(0.75.dp, thumbBorder, pillShape)
                         )
                     }
                 }

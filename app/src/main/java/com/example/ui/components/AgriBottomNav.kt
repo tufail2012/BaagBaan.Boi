@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -170,17 +171,17 @@ fun AgriBottomNav(
     val contentColor = if (useFlatColors) MaterialTheme.colorScheme.onSurface else glassContentColor()
     val selectedTabColor = if (indicatorStyle != NavIndicatorStyle.PILL) {
         resolvedAccent
-    } else if (useFlatColors) {
-        MaterialTheme.colorScheme.onSecondaryContainer
+    } else if (isDark || isAmoled) {
+        lerp(resolvedAccent, Color.White, 0.72f)
     } else {
-        resolvedAccent
+        lerp(resolvedAccent, Color(0xFF0F172A), 0.18f)
     }
-    val unselectedColor = if (useFlatColors) MaterialTheme.colorScheme.onSurfaceVariant else contentColor.copy(alpha = 0.65f)
-    val indicatorColor = when {
-        isMaterialLook -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.80f else 0.88f)
-        isPureFlat || !navGlassEnabled -> MaterialTheme.colorScheme.secondaryContainer
-        else -> config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
+    val unselectedColor = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.68f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = 0.60f)
     }
+    val indicatorColor = resolvedAccent
 
     val useGlass = navGlassEnabled && glassBackdrop != null && isGlassSupported()
 
@@ -316,7 +317,7 @@ fun AgriBottomNav(
             ) {
                 if (indicatorStyle == NavIndicatorStyle.PILL && showPill && (!useGlass || motion.isFlat)) {
                     FlatSelectionPill(
-                        color = indicatorColor,
+                        color = resolvedAccent,
                         modifier = Modifier
                             .matchParentSize()
                             .pillPlacement(
