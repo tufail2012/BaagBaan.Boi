@@ -274,20 +274,13 @@ fun Modifier.bookingDetailLiquidGlass(
         )
         val cornerShape = shape as? CornerBasedShape ?: appCardShape()
 
-        val glassVeil = if (isDark || isAmoled) {
-            Color(0xFF0B1120).copy(alpha = 0.28f)
-        } else {
-            Color.White.copy(alpha = 0.36f)
-        }
         return this
-            .clip(shape)
             .liquidGlassNav(
                 shape = cornerShape,
                 backdrop = backdrop,
                 area = com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
             )
-            .background(glassVeil, shape)
-            .border(0.8.dp, rimBrush, shape)
+            .border(0.75.dp, rimBrush, shape)
     }
 
     val fallbackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh

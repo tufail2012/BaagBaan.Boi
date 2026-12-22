@@ -26,8 +26,10 @@ import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rem
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.example.ui.components.BrandedPullToRefreshBox
+import com.example.ui.animation.BaagBaanMotion
 import com.example.ui.animation.SpringMorphFab
 import com.example.ui.animation.expressiveExpand
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 
@@ -480,7 +482,7 @@ fun GardenPlanningScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazeSource(state = effectiveHazeState)
+                    .then(if (showHeader) Modifier.hazeSource(state = effectiveHazeState) else Modifier)
             ) {
                 // Consistent Main App Header
                 if (showHeader) {
@@ -537,19 +539,15 @@ fun GardenPlanningScreen(
                             if (gardenReducedMotion || !DisplayPreferences.animationsEnabled) {
                                 fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                             } else if (targetState > initialState) {
-                                (slideInHorizontally(IosMotion.navSlideSpec()) { it / 6 } +
-                                    fadeIn(IosMotion.navFadeSpec()) +
-                                    scaleIn(animationSpec = IosMotion.navFadeSpec(), initialScale = 0.96f)) togetherWith
-                                    (slideOutHorizontally(IosMotion.navSlideSpec()) { -it / 6 } +
-                                        fadeOut(IosMotion.navFadeSpec()) +
-                                        scaleOut(animationSpec = IosMotion.navFadeSpec(), targetScale = 0.96f))
+                                (slideInHorizontally(IosMotion.navSlideSpec()) { it / 10 } +
+                                    fadeIn(IosMotion.navFadeSpec())) togetherWith
+                                    (slideOutHorizontally(IosMotion.navSlideSpec()) { -it / 10 } +
+                                        fadeOut(IosMotion.navFadeSpec()))
                             } else {
-                                (slideInHorizontally(IosMotion.navSlideSpec()) { -it / 6 } +
-                                    fadeIn(IosMotion.navFadeSpec()) +
-                                    scaleIn(animationSpec = IosMotion.navFadeSpec(), initialScale = 0.96f)) togetherWith
-                                    (slideOutHorizontally(IosMotion.navSlideSpec()) { it / 6 } +
-                                        fadeOut(IosMotion.navFadeSpec()) +
-                                        scaleOut(animationSpec = IosMotion.navFadeSpec(), targetScale = 0.96f))
+                                (slideInHorizontally(IosMotion.navSlideSpec()) { -it / 10 } +
+                                    fadeIn(IosMotion.navFadeSpec())) togetherWith
+                                    (slideOutHorizontally(IosMotion.navSlideSpec()) { it / 10 } +
+                                        fadeOut(IosMotion.navFadeSpec()))
                             }
                         },
                         modifier = Modifier.fillMaxSize(),
@@ -3314,30 +3312,32 @@ fun GardenPlanningRecordsTab(
                         }
                     }
                 }
+            }
 
-                val isEditing = viewModel.editingEntryId.collectAsState().value != null
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = headerTopPadding
-                        )
-                        .onSizeChanged { floatingControlsHeightPx = it.height }
-                ) {
-                    AgriSegmentedControl(
-                        selectedMode = 1,
-                        onModeSelected = { viewModel.selectedTabIndex.value = it },
-                        hazeState = effectiveHazeState,
-                        newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
-                        recordsLabel = "Records (${displayedEntries.size})",
-                        accentColor = paletteAccent,
-                        backdrop = floatingControlsBackdrop,
-                        modifier = Modifier.fillMaxWidth()
+            // Floating segmented control sibling OUTSIDE localGardenScrollBackdrop (zero cycle)
+            val isEditing = viewModel.editingEntryId.collectAsState().value != null
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(10f)
+                    .fillMaxWidth()
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = headerTopPadding
                     )
-                }
+                    .onSizeChanged { floatingControlsHeightPx = it.height }
+            ) {
+                AgriSegmentedControl(
+                    selectedMode = 1,
+                    onModeSelected = { viewModel.selectedTabIndex.value = it },
+                    hazeState = effectiveHazeState,
+                    newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
+                    recordsLabel = "Records (${displayedEntries.size})",
+                    accentColor = paletteAccent,
+                    backdrop = floatingControlsBackdrop,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             // Floating Multi-Select Bulk Action Bar (above bottom nav)
@@ -3386,10 +3386,113 @@ fun GardenPlanningRecordsTab(
                     .padding(bottom = 96.dp, end = 16.dp)
                     .zIndex(8f)
             ) {
-                val fabShape = RoundedCornerShape(percent = 50)
                 val isFabCollapsed by remember {
                     derivedStateOf { lazyListState.canScrollBackward }
                 }
+                val isMaterialLookFab = MaterialLookPreference.enabled
+                val isNavGlassOnFab = !isMaterialLookFab &&
+                    LiquidGlassPreference.enabled &&
+                    com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER) &&
+                    fabEffectiveBackdrop != null &&
+                    isGlassSupported()
+                val fabCornerRadius by animateDpAsState(
+                    targetValue = if (isFabCollapsed) 18.dp else 28.dp,
+                    animationSpec = BaagBaanMotion.spatialDefault(),
+                    label = "garden_fab_corner"
+                )
+                val fabRotation by animateFloatAsState(
+                    targetValue = if (isFabCollapsed) 90f else 0f,
+                    animationSpec = BaagBaanMotion.spatialDefault(),
+                    label = "garden_fab_rotation"
+                )
+                val fabShape = RoundedCornerShape(fabCornerRadius)
+                val fabInteractionSource = remember { MutableInteractionSource() }
+                val isFabPressed by fabInteractionSource.collectIsPressedAsState()
+                val fabScale by animateFloatAsState(
+                    targetValue = if (isFabPressed) 0.92f else if (isFabCollapsed) 1.04f else 1f,
+                    animationSpec = BaagBaanMotion.spatialFast(),
+                    label = "garden_fab_scale"
+                )
+
+                if (isNavGlassOnFab) {
+                    val glassIconTint = if (isDark || isAmoled) Color.White else paletteAccent
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .graphicsLayer {
+                                scaleX = fabScale
+                                scaleY = fabScale
+                            }
+                            .liquidGlassNav(
+                                shape = fabShape,
+                                backdrop = fabEffectiveBackdrop,
+                                area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+                            )
+                            .background(
+                                paletteAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
+                                fabShape
+                            )
+                            .border(
+                                0.75.dp,
+                                paletteAccent.copy(alpha = if (isDark || isAmoled) 0.35f else 0.25f),
+                                fabShape
+                            )
+                            .clickable(
+                                interactionSource = fabInteractionSource,
+                                indication = null
+                            ) {
+                                haptics.play(if (isFabCollapsed) Haptic.ToggleOff else Haptic.ToggleOn)
+                                onAddNewEntry()
+                            }
+                            .testTag("fab_add_garden_record"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "New Entry",
+                            tint = glassIconTint,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer { rotationZ = fabRotation }
+                        )
+                    }
+                } else if (isMaterialLookFab) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .graphicsLayer {
+                                scaleX = fabScale
+                                scaleY = fabScale
+                            }
+                            .shadow(
+                                elevation = 6.dp,
+                                shape = fabShape,
+                                spotColor = Color.Black.copy(alpha = 0.2f)
+                            )
+                            .material3SoftBlurCard(
+                                backdrop = fabEffectiveBackdrop,
+                                shape = fabShape
+                            )
+                            .clickable(
+                                interactionSource = fabInteractionSource,
+                                indication = null
+                            ) {
+                                haptics.play(if (isFabCollapsed) Haptic.ToggleOff else Haptic.ToggleOn)
+                                onAddNewEntry()
+                            }
+                            .testTag("fab_add_garden_record"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "New Entry",
+                            tint = paletteAccent,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer { rotationZ = fabRotation }
+                        )
+                    }
+                } else {
                     val fabIconTint = if (paletteAccent.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
                     SpringMorphFab(
                         expanded = isFabCollapsed,
@@ -3413,6 +3516,7 @@ fun GardenPlanningRecordsTab(
                         )
                     }
                 }
+            }
 
             // Scroll to Top quick action button
             val showScrollToTop by remember {

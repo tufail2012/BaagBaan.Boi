@@ -74,10 +74,14 @@ import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.data.UserBooking
 import com.example.ui.UserDashboardViewModel
 
+import com.example.ui.theme.appCardShape
+import com.kyant.backdrop.Backdrop
+
 @Composable
 fun UserBookingsSection(
     viewModel: UserDashboardViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: Backdrop? = null
 ) {
     val bookings by viewModel.filteredBookings.collectAsState()
     val allBookings by viewModel.rawBookings.collectAsState()
@@ -85,6 +89,7 @@ fun UserBookingsSection(
     val selectedFilter by viewModel.selectedBookingFilter.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
 
     var showNewBookingModal by remember { mutableStateOf(false) }
     var bookingToDelete by remember { mutableStateOf<UserBooking?>(null) }
@@ -356,7 +361,10 @@ fun UserBookingsSection(
                     items(bookings, key = { it.id }) { booking ->
                         BookingCardItem(
                             booking = booking,
-                            onDelete = { bookingToDelete = booking }
+                            onDelete = { bookingToDelete = booking },
+                            backdrop = backdrop,
+                            isDark = isDark,
+                            isAmoled = isAmoled
                         )
                     }
                 }
@@ -369,7 +377,10 @@ fun UserBookingsSection(
 fun BookingCardItem(
     booking: UserBooking,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: Backdrop? = null,
+    isDark: Boolean = isAppInDarkMode(),
+    isAmoled: Boolean = isAppInAmoledMode()
 ) {
     val typeColor = MaterialTheme.colorScheme.primary
     val typeIcon = when (booking.type) {
@@ -380,16 +391,19 @@ fun BookingCardItem(
         "Site Visit" -> Icons.Outlined.Assignment
         else -> Icons.Outlined.LocalFlorist
     }
+    val cardShape = appCardShape()
 
-    Card(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("booking_card_${booking.id}"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled
+            )
+            .clip(cardShape)
+            .testTag("booking_card_${booking.id}")
     ) {
         Column(
             modifier = Modifier

@@ -83,45 +83,13 @@ fun Modifier.navLiquidGlass(
     val rawBlurPx = with(density) { config.blurRadius.dp.toPx() }
     val clampedRawPx = mochyClampedBlurPx(rawBlurPx)
 
-    if (area == LiquidGlassArea.RECORDS_AND_CARDS) {
-        val cardScale = 0.25f
-        val cardBlurPx = (clampedRawPx * cardScale).coerceAtMost(12f)
-        val isDarkGlass = isAppInDarkMode() || isAppInAmoledMode()
-        val cardBorderBrush = androidx.compose.runtime.remember(isDarkGlass, config.highlightColor, config.highlightOpacity) {
-            val topAlpha = (config.highlightOpacity.coerceIn(0f, 1f) * if (isDarkGlass) 0.34f else 0.72f).coerceIn(0.14f, 0.75f)
-            val bottomAlpha = topAlpha * 0.22f
-            androidx.compose.ui.graphics.Brush.verticalGradient(
-                colors = listOf(
-                    config.highlightColor.copy(alpha = topAlpha),
-                    config.highlightColor.copy(alpha = bottomAlpha)
-                )
-            )
-        }
-        return this
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { shape },
-                effects = {
-                    if (cardBlurPx > 0.5f) {
-                        blur(radius = cardBlurPx, edgeTreatment = TileMode.Clamp)
-                    }
-                },
-                highlight = null,
-                shadow = null,
-                onDrawSurface = {
-                    drawRect(color = surfaceColor, size = size)
-                },
-                backdropScale = cardScale,
-            )
-            .border(0.75.dp, cardBorderBrush, shape)
-    }
-
     val exportedBackdrop = LocalNavGlassExport.current
     val mochyScale = mochyBackdropScale(clampedRawPx)
-    val captureScale = if (isMenu) {
-        config.menuBackdropResolution.coerceIn(0.25f, 1.0f).coerceAtMost(mochyScale)
-    } else {
-        mochyScale
+    val isCardsArea = area == LiquidGlassArea.RECORDS_AND_CARDS
+    val captureScale = when {
+        isCardsArea -> mochyScale.coerceAtMost(0.5f)
+        isMenu -> config.menuBackdropResolution.coerceIn(0.25f, 1.0f).coerceAtMost(mochyScale)
+        else -> mochyScale
     }
     val saturation = config.backdropSaturation
     val blurPx = clampedRawPx * captureScale
@@ -143,7 +111,7 @@ fun Modifier.navLiquidGlass(
                 lens(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
-                    depthEffect = config.depthEffect,
+                    depthEffect = if (isCardsArea) false else config.depthEffect,
                     chromaticAberration = config.chromaticAberration,
                 )
             }
@@ -159,7 +127,13 @@ fun Modifier.navLiquidGlass(
             null
         },
         shadow = if (isLiquid) {
-            { Shadow.Default }
+            {
+                if (isCardsArea) {
+                    Shadow(radius = 8.dp, color = Color.Black.copy(alpha = 0.08f))
+                } else {
+                    Shadow.Default
+                }
+            }
         } else {
             null
         },
@@ -169,7 +143,7 @@ fun Modifier.navLiquidGlass(
                 drawRect(brush = FrostGrainBrush, alpha = 0.035f, size = size)
             }
         },
-        exportedBackdrop = exportedBackdrop,
+        exportedBackdrop = if (isCardsArea) null else exportedBackdrop,
         backdropScale = captureScale,
     )
 }

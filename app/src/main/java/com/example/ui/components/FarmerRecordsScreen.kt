@@ -94,8 +94,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import com.example.ui.animation.BaagBaanMotion
 import com.example.ui.animation.SpringMorphFab
 import com.example.ui.animation.expressiveExpand
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -838,27 +842,132 @@ fun FarmerRecordsScreen(
                     val isFabCollapsed by remember {
                         derivedStateOf { listState.canScrollBackward }
                     }
-                    val fabIconTint = if (paletteColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
-                    SpringMorphFab(
-                        expanded = isFabCollapsed,
-                        onClick = { viewModel.setViewMode(0) },
-                        containerColor = paletteColor,
-                        modifier = Modifier
-                            .shadow(
-                                elevation = 8.dp,
-                                shape = RoundedCornerShape(if (isFabCollapsed) 16.dp else 28.dp),
-                                spotColor = paletteColor.copy(alpha = 0.42f)
-                            )
-                            .testTag("fab_add_crop_record")
-                    ) { rotationDegrees ->
-                        ThemedIcon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "New Entry",
-                            tint = fabIconTint,
+                    val isMaterialLookFab = MaterialLookPreference.enabled
+                    val isNavGlassOnFab = !isMaterialLookFab &&
+                        LiquidGlassPreference.enabled &&
+                        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
+                        fabEffectiveBackdrop != null &&
+                        isGlassSupported()
+                    val fabCornerRadius by animateDpAsState(
+                        targetValue = if (isFabCollapsed) 18.dp else 28.dp,
+                        animationSpec = BaagBaanMotion.spatialDefault(),
+                        label = "crop_fab_corner"
+                    )
+                    val fabRotation by animateFloatAsState(
+                        targetValue = if (isFabCollapsed) 90f else 0f,
+                        animationSpec = BaagBaanMotion.spatialDefault(),
+                        label = "crop_fab_rotation"
+                    )
+                    val fabShape = RoundedCornerShape(fabCornerRadius)
+                    val fabInteractionSource = remember { MutableInteractionSource() }
+                    val isFabPressed by fabInteractionSource.collectIsPressedAsState()
+                    val fabScale by animateFloatAsState(
+                        targetValue = if (isFabPressed) 0.92f else if (isFabCollapsed) 1.04f else 1f,
+                        animationSpec = BaagBaanMotion.spatialFast(),
+                        label = "crop_fab_scale"
+                    )
+
+                    if (isNavGlassOnFab) {
+                        val glassIconTint = if (isDark || isAmoled) Color.White else paletteColor
+                        Box(
                             modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer { rotationZ = rotationDegrees * 2f }
-                        )
+                                .size(56.dp)
+                                .graphicsLayer {
+                                    scaleX = fabScale
+                                    scaleY = fabScale
+                                }
+                                .liquidGlassNav(
+                                    shape = fabShape,
+                                    backdrop = fabEffectiveBackdrop,
+                                    area = LiquidGlassArea.NAV_AND_HEADER
+                                )
+                                .background(
+                                    paletteColor.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
+                                    fabShape
+                                )
+                                .border(
+                                    0.75.dp,
+                                    paletteColor.copy(alpha = if (isDark || isAmoled) 0.35f else 0.25f),
+                                    fabShape
+                                )
+                                .clickable(
+                                    interactionSource = fabInteractionSource,
+                                    indication = null
+                                ) {
+                                    haptics.play(if (isFabCollapsed) Haptic.ToggleOff else Haptic.ToggleOn)
+                                    viewModel.setViewMode(0)
+                                }
+                                .testTag("fab_add_crop_record"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "New Entry",
+                                tint = glassIconTint,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .graphicsLayer { rotationZ = fabRotation }
+                            )
+                        }
+                    } else if (isMaterialLookFab) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .graphicsLayer {
+                                    scaleX = fabScale
+                                    scaleY = fabScale
+                                }
+                                .shadow(
+                                    elevation = 6.dp,
+                                    shape = fabShape,
+                                    spotColor = Color.Black.copy(alpha = 0.2f)
+                                )
+                                .material3SoftBlurCard(
+                                    backdrop = fabEffectiveBackdrop,
+                                    shape = fabShape
+                                )
+                                .clickable(
+                                    interactionSource = fabInteractionSource,
+                                    indication = null
+                                ) {
+                                    haptics.play(if (isFabCollapsed) Haptic.ToggleOff else Haptic.ToggleOn)
+                                    viewModel.setViewMode(0)
+                                }
+                                .testTag("fab_add_crop_record"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "New Entry",
+                                tint = paletteColor,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .graphicsLayer { rotationZ = fabRotation }
+                            )
+                        }
+                    } else {
+                        val fabIconTint = if (paletteColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
+                        SpringMorphFab(
+                            expanded = isFabCollapsed,
+                            onClick = { viewModel.setViewMode(0) },
+                            containerColor = paletteColor,
+                            modifier = Modifier
+                                .shadow(
+                                    elevation = 8.dp,
+                                    shape = RoundedCornerShape(if (isFabCollapsed) 16.dp else 28.dp),
+                                    spotColor = paletteColor.copy(alpha = 0.42f)
+                                )
+                                .testTag("fab_add_crop_record")
+                        ) { rotationDegrees ->
+                            ThemedIcon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "New Entry",
+                                tint = fabIconTint,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .graphicsLayer { rotationZ = rotationDegrees * 2f }
+                            )
+                        }
                     }
                 }
             }
