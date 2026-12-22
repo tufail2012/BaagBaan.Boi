@@ -73,9 +73,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -985,6 +989,122 @@ fun GardenPlanningFormTab(
     val completedRequiredCount = listOf(farmerComplete, specsComplete, orchardComplete, datesComplete).count { it }
     val totalRequiredCount = 4
 
+    val repeatFarmers = remember(allCropRecords, allGardenEntries) {
+        extractRecentRepeatFarmers(allCropRecords, allGardenEntries)
+    }
+    val frequentVillages = remember(allCropRecords, allGardenEntries) {
+        extractFrequentVillages(allCropRecords, allGardenEntries)
+    }
+    val selectedPaymentMode = remember(notes) { extractPaymentModeFromNotes(notes) }
+    val hasAnyInput = farmerName.isNotBlank() ||
+        (contactNumber.any { it.isDigit() } && contactNumber.filter { it.isDigit() }.removePrefix("91").isNotEmpty()) ||
+        farmerAddress.isNotBlank() ||
+        plantVariety.isNotBlank() ||
+        totalKanalArea.isNotBlank() ||
+        totalPlants.isNotBlank() ||
+        costPerPlant.isNotBlank() ||
+        notes.isNotBlank() ||
+        varietyLines.isNotEmpty()
+
+    var notesExpanded by remember(editingEntryId) {
+        mutableStateOf(isEditingGarden || notes.isNotBlank())
+    }
+    LaunchedEffect(isEditingGarden) {
+        if (isEditingGarden && notes.isNotBlank()) notesExpanded = true
+    }
+
+    val jumpSections = remember(
+        farmerComplete,
+        specsComplete,
+        orchardComplete,
+        paymentComplete,
+        datesComplete
+    ) {
+        listOf(
+            StudioJumpSection("farmer", "01", "Farmer", farmerComplete, "section_farmer_details"),
+            StudioJumpSection("specs", "02", "Orchard", specsComplete, "section_garden_planning_specification"),
+            StudioJumpSection("pricing", "03", "Scale & Cost", orchardComplete, "section_cost_quantity_details"),
+            StudioJumpSection("payment", "04", "Payment", paymentComplete, "section_payment_status"),
+            StudioJumpSection("dates", "05", "Dates", datesComplete, "section_schedule_dates")
+        )
+    }
+    val scrollToSectionKey: (String) -> Unit = { targetKey ->
+        val emittedKeys = listOf(
+            "section_serial_number",
+            "section_jump_stepper",
+            "section_farmer_details",
+            "section_garden_planning_specification",
+            "section_cost_quantity_details",
+            "section_payment_status",
+            "section_schedule_dates",
+            "section_special_instructions_notes",
+            "section_actions",
+            "bottom_spacer"
+        )
+        val idx = emittedKeys.indexOf(targetKey)
+        if (idx >= 0) {
+            scope.launch {
+                lazyListState.animateScrollToItem(idx)
+            }
+        }
+    }
+    val displayQtyInt = remember(isMultiVarietyEnabled, varietyLines, totalPlants, totalKanalArea, plantsPerKanal) {
+        if (isMultiVarietyEnabled && varietyLines.isNotEmpty()) {
+            varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
+        } else {
+            totalPlants.toIntOrNull()
+                ?: totalPlants.toDoubleOrNull()?.roundToInt()
+                ?: run {
+                    val area = totalKanalArea.toDoubleOrNull()
+                    val densityVal = plantsPerKanal.toDoubleOrNull()
+                    if (area != null && densityVal != null) Math.round(area * densityVal).toInt() else 0
+                }
+        }
+    }
+    val displayUnitRate = costPerPlant.toDoubleOrNull() ?: 0.0
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val gardenDockHaptics = com.example.ui.haptics.rememberHaptics()
+    val handleStickyGardenSave: () -> Unit = {
+        val cleanDigits = contactNumber.replace("[^0-9]".toRegex(), "")
+        when {
+            farmerName.isBlank() -> {
+                Toast.makeText(context, "Please enter Farmer Name", Toast.LENGTH_SHORT).show()
+                scrollToSectionKey("section_farmer_details")
+            }
+            cleanDigits.length < 10 -> {
+                Toast.makeText(context, "Please enter a valid Contact Number", Toast.LENGTH_SHORT).show()
+                scrollToSectionKey("section_farmer_details")
+            }
+            !specsComplete -> {
+                Toast.makeText(context, "Please complete orchard specifications", Toast.LENGTH_SHORT).show()
+                scrollToSectionKey("section_garden_planning_specification")
+            }
+            !orchardComplete -> {
+                Toast.makeText(context, "Please enter orchard scale and cost per plant", Toast.LENGTH_SHORT).show()
+                scrollToSectionKey("section_cost_quantity_details")
+            }
+            !datesComplete -> {
+                Toast.makeText(context, "Please enter Booking Date", Toast.LENGTH_SHORT).show()
+                scrollToSectionKey("section_schedule_dates")
+            }
+            !isSaving -> {
+                gardenDockHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                isSaving = true
+                scope.launch {
+                    val success = viewModel.saveEntrySync()
+                    isSaving = false
+                    if (success) {
+                        gardenDockHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+                        onSaved()
+                    } else {
+                        gardenDockHaptics.play(com.example.ui.haptics.Haptic.Error, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+                    }
+                }
+            }
+        }
+    }
+
     val scaleDisplayText = remember(isMultiVarietyEnabled, varietyLines, totalKanalArea, totalPlants) {
         val multiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
         val areaLabel = totalKanalArea.trim().takeIf { it.isNotBlank() && it != "—" }?.let { "$it Kanal" }
@@ -1090,14 +1210,14 @@ fun GardenPlanningFormTab(
                 start = 16.dp,
                 end = 16.dp,
                 top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp) + floatingControlsHeightDp + 6.dp,
-                bottom = 110.dp
+                bottom = 186.dp + navBarBottomPadding
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
-        // Hero Live Booking Pass Card (GP Serial + Progress + Summary Strip)
+        // Hero Live Booking Pass Card (GP Serial + Progress + Summary Strip + Clear)
         item(key = "section_serial_number") {
-            LiveBookingPassCard(
+            Studio2LiveBookingPassCard(
                 serviceName = "Garden Planning",
                 serviceIcon = Icons.Default.Park,
                 serialNumber = serialNumber,
@@ -1106,11 +1226,14 @@ fun GardenPlanningFormTab(
                 onSaveSerial = { viewModel.lockSerialNumber() },
                 onNewSerial = { viewModel.resetSerialNumber() },
                 isEditing = isEditingGarden,
+                hasAnyInput = hasAnyInput,
+                onClearConfirmed = { viewModel.clearForm() },
                 completedSections = completedRequiredCount,
                 totalSections = totalRequiredCount,
-                farmerName = farmerName,
-                scaleText = scaleDisplayText,
                 totalAmount = calculatedCost,
+                paidAmount = amountPaidDouble,
+                dueAmount = remainingBalance,
+                qtyDisplayText = if (displayQtyInt > 0) displayQtyInt.toString() else "—",
                 accentColor = gardenAccent,
                 isDark = isDark,
                 isAmoled = isAmoled,
@@ -1120,19 +1243,47 @@ fun GardenPlanningFormTab(
             )
         }
 
-    // Section 2: FARMER DETAILS
+        // Interactive Section Jump Stepper
+        item(key = "section_jump_stepper") {
+            StudioSectionJumpStepper(
+                sections = jumpSections,
+                accentColor = gardenAccent,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onJumpTo = { section -> scrollToSectionKey(section.itemKey) }
+            )
+        }
+
+    // Section 1: FARMER DETAILS
     item(key = "section_farmer_details") {
-        ModernFormSectionCard(
+        Studio2SectionCard(
+            sectionNumber = "01",
             title = "Farmer Details",
-            icon = Icons.Default.Person,
             badgeState = if (farmerComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-            iconTileColor = iconTileColor(Icons.Default.Person, formAccent, isDark),
-            accentColor = gardenAccent,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            hazeState = effectiveHaze
+            backdrop = backdrop
         ) {
+
+            if (farmerName.isBlank() && !isEditingGarden && repeatFarmers.isNotEmpty()) {
+                RepeatFarmerQuickFillRow(
+                    farmers = repeatFarmers,
+                    accentColor = gardenAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onSelect = { farmer ->
+                        viewModel.farmerName.value = farmer.name
+                        if (farmer.phone.isNotBlank()) {
+                            val cleanDigits = farmer.phone.replace("[^0-9]".toRegex(), "")
+                            val tenDigits = if (cleanDigits.length > 10) cleanDigits.takeLast(10) else cleanDigits
+                            viewModel.contactNumber.value = prefix + tenDigits
+                        }
+                        if (farmer.address.isNotBlank()) {
+                            viewModel.farmerAddress.value = farmer.address
+                        }
+                    }
+                )
+            }
 
             // Farmer Name
             val farmerNameIcon = Icons.Default.Person
@@ -1201,6 +1352,16 @@ fun GardenPlanningFormTab(
                         .bringIntoViewOnFocus()
                         .testTag("garden_farmer_address_input"),
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
+                )
+            }
+
+            if (farmerAddress.isBlank() && frequentVillages.isNotEmpty()) {
+                FrequentVillageQuickChipsRow(
+                    villages = frequentVillages,
+                    accentColor = gardenAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onSelect = { village -> viewModel.farmerAddress.value = village }
                 )
             }
 
@@ -1299,16 +1460,13 @@ fun GardenPlanningFormTab(
 
     // Section 3: GARDEN PLANNING SPECIFICATION
     item(key = "section_garden_planning_specification") {
-        ModernFormSectionCard(
+        Studio2SectionCard(
+            sectionNumber = "02",
             title = "Orchard Specifications",
-            icon = Icons.Default.Yard,
             badgeState = if (specsComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-            iconTileColor = iconTileColor(Icons.Default.Yard, formAccent, isDark),
-            accentColor = gardenAccent,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            hazeState = effectiveHaze
+            backdrop = backdrop
         ) {
 
             if (isMultiVarietyEnabled) {
@@ -1662,16 +1820,13 @@ fun GardenPlanningFormTab(
 
     // Section 4: COST & QUANTITY DETAILS (Liquid Glass Card)
     item(key = "section_cost_quantity_details") {
-        ModernFormSectionCard(
+        Studio2SectionCard(
+            sectionNumber = "03",
             title = "Orchard Scale & Cost",
-            icon = Icons.Default.CurrencyRupee,
             badgeState = if (orchardComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-            iconTileColor = iconTileColor(Icons.Default.CurrencyRupee, formAccent, isDark),
-            accentColor = gardenAccent,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            hazeState = effectiveHaze
+            backdrop = backdrop
         ) {
 
             if (isMultiVarietyEnabled && varietyLines.isNotEmpty()) {
@@ -1902,6 +2057,30 @@ fun GardenPlanningFormTab(
                     )
                 }
 
+                QuantityQuickChipsRow(
+                    quantities = listOf(50, 100, 200, 500, 1000),
+                    currentQuantity = totalPlants,
+                    accentColor = gardenAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onSelect = { qty ->
+                        val qtyStr = qty.toString()
+                        viewModel.totalPlants.value = qtyStr
+                        lastEdited = LastEditedField.TOTAL_PLANTS
+                        val densityVal = plantsPerKanal.toDoubleOrNull()
+                        if (densityVal != null && densityVal > 0) {
+                            val calcArea = qty / densityVal
+                            val formattedKanal = if (calcArea % 1.0 == 0.0) {
+                                calcArea.toInt().toString()
+                            } else {
+                                String.format(java.util.Locale.US, "%.2f", calcArea)
+                            }
+                            viewModel.totalKanalArea.value = formattedKanal
+                        }
+                        viewModel.recalculatePaymentStatus()
+                    }
+                )
+
                 // Field 4: Cost per Plant (Full-Width)
                 val costPerPlantIcon = Icons.Default.CurrencyRupee
                 val costPerPlantFieldAccent = iconTileColor(costPerPlantIcon, formAccent, isDark)
@@ -2015,21 +2194,28 @@ fun GardenPlanningFormTab(
                     }
                 }
             }
+            LivePricingFormulaPill(
+                qty = displayQtyInt,
+                unitRate = displayUnitRate,
+                totalAmount = calculatedCost,
+                accentColor = gardenAccent,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                isMultiVariety = isMultiVarietyEnabled && varietyLines.isNotEmpty(),
+                varietyCount = varietyLines.size
+            )
         }
     }
 
-    // Section 5: PAYMENT & BILLING
+    // Section 4: PAYMENT & BILLING
     item(key = "section_payment_status") {
-        ModernFormSectionCard(
+        Studio2SectionCard(
+            sectionNumber = "04",
             title = "Payment & Billing",
-            icon = Icons.Default.Payments,
             badgeState = if (paymentComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-            iconTileColor = iconTileColor(Icons.Default.Payments, formAccent, isDark),
-            accentColor = gardenAccent,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            hazeState = effectiveHaze
+            backdrop = backdrop
         ) {
 
             PaymentStatusSelector(
@@ -2040,6 +2226,18 @@ fun GardenPlanningFormTab(
                 testTagPrefix = "garden_payment_status",
                 backdrop = backdrop,
                 hazeState = effectiveHaze
+            )
+
+            PaymentSplitChipsRow(
+                totalAmount = calculatedCost,
+                currentPaidAmount = amountPaidDouble,
+                accentColor = gardenAccent,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onSelectSplit = { roundedAmount, targetStatus ->
+                    viewModel.onAmountPaidChanged(formatRoundedRupeeInput(roundedAmount))
+                    viewModel.paymentStatus.value = targetStatus
+                }
             )
 
             // Full-Width Stacked: Amount Paid + Remaining Balance
@@ -2076,6 +2274,16 @@ fun GardenPlanningFormTab(
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
                 )
             }
+
+            PaymentModeChipsRow(
+                selectedMode = selectedPaymentMode,
+                accentColor = gardenAccent,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onSelectMode = { mode ->
+                    viewModel.notes.value = applyPaymentModeToNotes(notes, mode)
+                }
+            )
 
             ModernReadonlyBalancePod(
                 label = "Remaining Balance",
@@ -2120,16 +2328,13 @@ fun GardenPlanningFormTab(
 
     // Section 6: SCHEDULE & DATES
     item(key = "section_schedule_dates") {
-        ModernFormSectionCard(
+        Studio2SectionCard(
+            sectionNumber = "05",
             title = "Schedule & Dates",
-            icon = Icons.Default.CalendarMonth,
             badgeState = if (datesComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-            iconTileColor = iconTileColor(Icons.Default.CalendarMonth, formAccent, isDark),
-            accentColor = gardenAccent,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            hazeState = effectiveHaze
+            backdrop = backdrop
         ) {
 
             // 1. Booking Date (Full-Width)
@@ -2255,21 +2460,36 @@ fun GardenPlanningFormTab(
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = gardenAccent)
                 )
             }
+
+            DeliveryQuickDateChipsRow(
+                currentDate = expectedDelivery,
+                accentColor = gardenAccent,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onSelectDate = { formatted ->
+                    viewModel.expectedDelivery.value = formatted
+                    expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(formatted.length))
+                }
+            )
         }
     }
 
-    // Section 7: NOTES & PREVIEW
+    // Section 6: NOTES & PREVIEW (Collapsible)
     item(key = "section_special_instructions_notes") {
-        ModernFormSectionCard(
+        val notesCollapsedPreview = remember(notes) {
+            notes.replace(Regex("""\[Payment Mode:\s*[^\]]+\]"""), "").trim().takeIf { it.isNotBlank() }
+        }
+        Studio2SectionCard(
+            sectionNumber = "06",
             title = "Notes & Preview",
-            icon = Icons.Default.Description,
             badgeState = if (notesComplete) SectionBadgeState.COMPLETE else SectionBadgeState.OPTIONAL,
-            iconTileColor = iconTileColor(Icons.Default.Description, formAccent, isDark),
-            accentColor = gardenAccent,
+            collapsible = true,
+            expanded = notesExpanded,
+            onToggleExpanded = { notesExpanded = !notesExpanded },
+            collapsedPreview = notesCollapsedPreview,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            hazeState = effectiveHaze
+            backdrop = backdrop
         ) {
 
             // Notes
@@ -2338,16 +2558,13 @@ fun GardenPlanningFormTab(
 
     // Section 8: SHARE & ACTIONS
     item(key = "section_actions") {
-        ModernFormSectionCard(
+        Studio2SectionCard(
+            sectionNumber = "07",
             title = "Share & Actions",
-            icon = Icons.Default.Share,
             badgeState = SectionBadgeState.OPTIONAL,
-            iconTileColor = iconTileColor(Icons.Default.Share, formAccent, isDark),
-            accentColor = gardenAccent,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            hazeState = effectiveHaze
+            backdrop = backdrop
         ) {
 
             // 1. Save Booking / Update Entry
@@ -2595,6 +2812,33 @@ fun GardenPlanningFormTab(
             accentColor = gardenAccent,
             backdrop = newEntryPageBackdrop,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    // Sticky Floating Bottom Live Save Dock (hidden when IME keyboard is open)
+    AnimatedVisibility(
+        visible = !isImeVisible,
+        enter = fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(220)) { it / 2 },
+        exit = fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically(tween(150)) { it / 2 },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp)
+            .padding(bottom = 80.dp)
+    ) {
+        StudioStickySaveDock(
+            totalAmount = calculatedCost,
+            dueAmount = remainingBalance,
+            completedCount = completedRequiredCount,
+            totalCount = totalRequiredCount,
+            isEditing = isEditingGarden,
+            isSaving = isSaving,
+            accentColor = gardenAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            backdrop = backdrop,
+            onSaveClick = handleStickyGardenSave,
+            saveButtonTestTag = "garden_sticky_save_button"
         )
     }
 }

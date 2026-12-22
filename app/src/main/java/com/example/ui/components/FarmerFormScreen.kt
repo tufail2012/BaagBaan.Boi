@@ -42,9 +42,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -948,9 +953,128 @@ fun FarmerFormScreen(
         val paymentComplete = paymentStatus.isNotBlank()
         val datesComplete = bookingDate.isNotBlank()
         val notesComplete = notes.isNotBlank()
+        val graftingComplete = scionVariety.isNotBlank() || graftType.isNotBlank()
 
         val completedRequiredCount = listOf(farmerComplete, specsComplete, pricingComplete, datesComplete).count { it }
         val totalRequiredCount = 4
+
+        val repeatFarmers = remember(allRecords, gardenPlanningEntries) {
+            extractRecentRepeatFarmers(allRecords, gardenPlanningEntries)
+        }
+        val frequentVillages = remember(allRecords, gardenPlanningEntries) {
+            extractFrequentVillages(allRecords, gardenPlanningEntries)
+        }
+        val selectedPaymentMode = remember(notes) { extractPaymentModeFromNotes(notes) }
+        val hasAnyInput = farmerName.isNotBlank() ||
+            contactNumber.any { it.isDigit() } && contactNumber.filter { it.isDigit() }.removePrefix("91").isNotEmpty() ||
+            farmerAddress.isNotBlank() ||
+            plantVariety.isNotBlank() ||
+            quantity.isNotBlank() ||
+            landAreaAcres.isNotBlank() ||
+            notes.isNotBlank() ||
+            paymentProofUri.isNotBlank() ||
+            varietyLines.isNotEmpty()
+
+        var upiProofExpanded by remember(editingId) {
+            mutableStateOf(isEditing || paymentProofUri.isNotBlank())
+        }
+        LaunchedEffect(paymentProofUri) {
+            if (paymentProofUri.isNotBlank()) upiProofExpanded = true
+        }
+        var notesExpanded by remember(editingId) {
+            mutableStateOf(isEditing || notes.isNotBlank())
+        }
+        LaunchedEffect(isEditing) {
+            if (isEditing && notes.isNotBlank()) notesExpanded = true
+        }
+
+        val jumpSections = remember(
+            isImportedRootstocks,
+            farmerComplete,
+            specsComplete,
+            graftingComplete,
+            pricingComplete,
+            paymentComplete,
+            datesComplete
+        ) {
+            buildList {
+                add(StudioJumpSection("farmer", "01", "Farmer", farmerComplete, "section_farmer_details"))
+                add(StudioJumpSection("specs", "02", "Specs", specsComplete, "section_crop_specification"))
+                if (isImportedRootstocks) {
+                    add(StudioJumpSection("grafting", "03", "Grafting", graftingComplete, "section_grafting_details"))
+                    add(StudioJumpSection("pricing", "04", "Pricing", pricingComplete, "section_pricing_details"))
+                    add(StudioJumpSection("payment", "05", "Payment", paymentComplete, "section_payment_status"))
+                    add(StudioJumpSection("dates", "06", "Dates", datesComplete, "section_schedule_dates"))
+                } else {
+                    add(StudioJumpSection("pricing", "03", "Pricing", pricingComplete, "section_pricing_details"))
+                    add(StudioJumpSection("payment", "04", "Payment", paymentComplete, "section_payment_status"))
+                    add(StudioJumpSection("dates", "05", "Dates", datesComplete, "section_schedule_dates"))
+                }
+            }
+        }
+        val hasExistingLookup = matchingPreviousBookings.isNotEmpty()
+        val scrollToSectionKey: (String) -> Unit = { targetKey ->
+            val emittedKeys = buildList {
+                add("serial_number_field")
+                add("section_jump_stepper")
+                add("section_farmer_details")
+                if (hasExistingLookup) add("existing_bookings_lookup")
+                add("section_crop_specification")
+                if (isImportedRootstocks) add("section_grafting_details")
+                add("section_pricing_details")
+                add("section_payment_status")
+                add("section_schedule_dates")
+                add("section_upi_payment_proof")
+                add("section_special_instructions_notes")
+                add("action_buttons_section")
+                add("bottom_spacer")
+            }
+            val idx = emittedKeys.indexOf(targetKey)
+            if (idx >= 0) {
+                coroutineScope.launch {
+                    lazyListState.animateScrollToItem(idx)
+                }
+            }
+        }
+        val qtyChipOptions = remember(isSiteVisit) {
+            if (isSiteVisit) listOf(1, 2, 3, 5) else listOf(50, 100, 200, 500, 1000)
+        }
+        val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+        val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val handleStickySave: () -> Unit = {
+            val cleanDigits = contactNumber.replace("[^0-9]".toRegex(), "")
+            when {
+                serialNumber.isBlank() -> {
+                    Toast.makeText(context, "Please enter and save a Serial Number", Toast.LENGTH_SHORT).show()
+                    scrollToSectionKey("serial_number_field")
+                }
+                farmerName.isBlank() -> {
+                    Toast.makeText(context, "Please enter Farmer Name", Toast.LENGTH_SHORT).show()
+                    scrollToSectionKey("section_farmer_details")
+                }
+                farmerAddress.isBlank() -> {
+                    Toast.makeText(context, "Please enter Farmer Address", Toast.LENGTH_SHORT).show()
+                    scrollToSectionKey("section_farmer_details")
+                }
+                cleanDigits.length < 10 -> {
+                    Toast.makeText(context, "Please enter a valid Contact Number", Toast.LENGTH_SHORT).show()
+                    scrollToSectionKey("section_farmer_details")
+                }
+                !specsComplete -> {
+                    Toast.makeText(context, "Please complete specification details", Toast.LENGTH_SHORT).show()
+                    scrollToSectionKey("section_crop_specification")
+                }
+                !pricingComplete -> {
+                    Toast.makeText(context, "Please enter quantity and unit price", Toast.LENGTH_SHORT).show()
+                    scrollToSectionKey("section_pricing_details")
+                }
+                !datesComplete -> {
+                    Toast.makeText(context, "Please enter Booking Date", Toast.LENGTH_SHORT).show()
+                    scrollToSectionKey("section_schedule_dates")
+                }
+                else -> viewModel.saveRecord()
+            }
+        }
 
         val generateReceipt = {
             val isRootstockForm = selectedService.equals("Rootstocks", ignoreCase = true) || selectedService.contains("Rootstock", ignoreCase = true)
@@ -1128,14 +1252,14 @@ fun FarmerFormScreen(
                             start = 16.dp,
                             end = 16.dp,
                             top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 6.dp,
-                            bottom = 110.dp
+                            bottom = 186.dp + navBarBottomPadding
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
 
-            // Hero Live Booking Pass Card (Serial Number + Progress + Summary Strip)
+            // Hero Live Booking Pass Card (Serial Number + Progress + Summary Strip + Clear)
             item(key = "serial_number_field") {
-                LiveBookingPassCard(
+                Studio2LiveBookingPassCard(
                     serviceName = serviceType.ifBlank { selectedService },
                     serviceIcon = serviceTabIcon,
                     serialNumber = serialNumber,
@@ -1155,11 +1279,14 @@ fun FarmerFormScreen(
                     },
                     onNewSerial = { viewModel.generateNewSerialNumber() },
                     isEditing = isEditing,
+                    hasAnyInput = hasAnyInput,
+                    onClearConfirmed = { viewModel.resetForm() },
                     completedSections = completedRequiredCount,
                     totalSections = totalRequiredCount,
-                    farmerName = farmerName,
-                    scaleText = scaleSummaryText,
                     totalAmount = totalPayment,
+                    paidAmount = paidAmountNum,
+                    dueAmount = remainingBalance,
+                    qtyDisplayText = if (qtyNum > 0) qtyNum.toString() else "—",
                     accentColor = formAccent,
                     isDark = isDark,
                     isAmoled = isAmoled,
@@ -1169,18 +1296,26 @@ fun FarmerFormScreen(
                 )
             }
 
-            // Section 1: FARMER DETAILS
-            item(key = "section_farmer_details") {
-                ModernFormSectionCard(
-                    title = "Farmer Details",
-                    icon = Icons.Default.Person,
-                    badgeState = if (farmerComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-                    iconTileColor = iconTileColor(Icons.Default.Person, formAccent, isDark),
+            // Interactive Section Jump Stepper
+            item(key = "section_jump_stepper") {
+                StudioSectionJumpStepper(
+                    sections = jumpSections,
                     accentColor = formAccent,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = backdrop,
-                    hazeState = hazeState
+                    onJumpTo = { section -> scrollToSectionKey(section.itemKey) }
+                )
+            }
+
+            // Section 1: FARMER DETAILS
+            item(key = "section_farmer_details") {
+                Studio2SectionCard(
+                    sectionNumber = "01",
+                    title = "Farmer Details",
+                    badgeState = if (farmerComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = backdrop
                 ) {
 
                     // Farmer Name
@@ -1355,16 +1490,55 @@ fun FarmerFormScreen(
                         }
                     }
 
+                    if (farmerName.isBlank() && !isEditing && repeatFarmers.isNotEmpty()) {
+                        RepeatFarmerQuickFillRow(
+                            farmers = repeatFarmers,
+                            accentColor = formAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onSelect = { farmer ->
+                                viewModel.farmerName.value = farmer.name
+                                if (farmer.phone.isNotBlank()) {
+                                    viewModel.contactNumber.value = formatPhoneNumber(farmer.phone)
+                                }
+                                if (farmer.address.isNotBlank()) {
+                                    viewModel.farmerAddress.value = farmer.address
+                                }
+                                if (farmer.location.isNotBlank()) {
+                                    viewModel.location.value = farmer.location
+                                }
+                            }
+                        )
+                    }
+
                     if (isLocalPlants) {
                         // fieldGlass() already draws the rim border on each field,
                         // so no extra outline wrapper here (it caused a double line).
                         farmerNameField()
                         farmerAddressField()
+                        if (farmerAddress.isBlank() && frequentVillages.isNotEmpty()) {
+                            FrequentVillageQuickChipsRow(
+                                villages = frequentVillages,
+                                accentColor = formAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onSelect = { village -> viewModel.farmerAddress.value = village }
+                            )
+                        }
                         contactNumberField()
                     } else {
                         farmerNameField()
                         FormFieldDivider(isDark = isDark)
                         farmerAddressField()
+                        if (farmerAddress.isBlank() && frequentVillages.isNotEmpty()) {
+                            FrequentVillageQuickChipsRow(
+                                villages = frequentVillages,
+                                accentColor = formAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onSelect = { village -> viewModel.farmerAddress.value = village }
+                            )
+                        }
                         FormFieldDivider(isDark = isDark)
                         contactNumberField()
                     }
@@ -1391,16 +1565,13 @@ fun FarmerFormScreen(
                     isPruning -> "Pruning Specifications"
                     else -> "Plant Specifications"
                 }
-                ModernFormSectionCard(
+                Studio2SectionCard(
+                    sectionNumber = "02",
                     title = specSectionTitle,
-                    icon = serviceTabIcon,
                     badgeState = if (specsComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-                    iconTileColor = iconTileColor(serviceTabIcon, formAccent, isDark),
-                    accentColor = formAccent,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = backdrop,
-                    hazeState = hazeState
+                    backdrop = backdrop
                 ) {
 
                     if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
@@ -2491,16 +2662,13 @@ fun FarmerFormScreen(
             // Section 3: GRAFTING DETAILS (Only for Imported Rootstocks)
             if (isImportedRootstocks) {
                 item(key = "section_grafting_details") {
-                    ModernFormSectionCard(
+                    Studio2SectionCard(
+                        sectionNumber = "03",
                         title = "Grafting Details",
-                        icon = Icons.Default.ContentCut,
-                        badgeState = if (scionVariety.isNotBlank() || graftType.isNotBlank()) SectionBadgeState.COMPLETE else SectionBadgeState.OPTIONAL,
-                        iconTileColor = iconTileColor(Icons.Default.ContentCut, formAccent, isDark),
-                        accentColor = formAccent,
+                        badgeState = if (graftingComplete) SectionBadgeState.COMPLETE else SectionBadgeState.OPTIONAL,
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        backdrop = backdrop,
-                        hazeState = hazeState
+                        backdrop = backdrop
                     ) {
 
                         // Scion Variety (Manual Text Field)
@@ -2630,16 +2798,13 @@ fun FarmerFormScreen(
                     }
                 }
 
-                ModernFormSectionCard(
+                Studio2SectionCard(
+                    sectionNumber = if (isImportedRootstocks) "04" else "03",
                     title = if (isSiteVisit) "Pricing & Visit Details" else "Pricing & Quantity",
-                    icon = Icons.Default.CurrencyRupee,
                     badgeState = if (pricingComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-                    iconTileColor = iconTileColor(Icons.Default.CurrencyRupee, formAccent, isDark),
-                    accentColor = formAccent,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = backdrop,
-                    hazeState = hazeState
+                    backdrop = backdrop
                 ) {
 
                     if (isStockApplicable && matchedInventoryItem != null) {
@@ -2802,6 +2967,18 @@ fun FarmerFormScreen(
                     )
                 }
 
+                QuantityQuickChipsRow(
+                    quantities = qtyChipOptions,
+                    currentQuantity = quantity,
+                    accentColor = formAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onSelect = { qty ->
+                        viewModel.quantity.value = qty.toString()
+                        viewModel.updateQuantityOrPrice()
+                    }
+                )
+
                 FormFieldDivider(isDark = isDark)
 
                 // 2. Unit Price (Full-Width)
@@ -2942,6 +3119,18 @@ fun FarmerFormScreen(
                     )
                 }
 
+                QuantityQuickChipsRow(
+                    quantities = qtyChipOptions,
+                    currentQuantity = quantity,
+                    accentColor = formAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onSelect = { qty ->
+                        viewModel.quantity.value = qty.toString()
+                        viewModel.updateQuantityOrPrice()
+                    }
+                )
+
                 FormFieldDivider(isDark = isDark)
 
                 // 2. Unit Price / Visit Charge (Full-Width)
@@ -2982,21 +3171,30 @@ fun FarmerFormScreen(
                     )
                 }
             }
+
+            LivePricingFormulaPill(
+                qty = qtyNum,
+                unitRate = priceNum,
+                graftingTotal = graftingChargesNum,
+                totalAmount = totalPayment,
+                accentColor = formAccent,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                isMultiVariety = isMultiVariety,
+                varietyCount = varietyLines.size
+            )
         }
             }
 
             // Section 5: PAYMENT & BILLING
             item(key = "section_payment_status") {
-                ModernFormSectionCard(
+                Studio2SectionCard(
+                    sectionNumber = if (isImportedRootstocks) "05" else "04",
                     title = "Payment & Billing",
-                    icon = Icons.Default.Payments,
                     badgeState = if (paymentComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-                    iconTileColor = iconTileColor(Icons.Default.Payments, formAccent, isDark),
-                    accentColor = formAccent,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = backdrop,
-                    hazeState = hazeState
+                    backdrop = backdrop
                 ) {
 
                     PaymentStatusSelector(
@@ -3007,6 +3205,18 @@ fun FarmerFormScreen(
                         testTagPrefix = "payment_status",
                         backdrop = backdrop,
                         hazeState = hazeState
+                    )
+
+                    PaymentSplitChipsRow(
+                        totalAmount = totalPayment,
+                        currentPaidAmount = paidAmountNum,
+                        accentColor = formAccent,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onSelectSplit = { roundedAmount, targetStatus ->
+                            viewModel.updateAmountPaid(formatRoundedRupeeInput(roundedAmount))
+                            viewModel.paymentStatus.value = targetStatus
+                        }
                     )
 
             // Full-Width Stacked: Amount Paid + Remaining Balance pod
@@ -3043,6 +3253,16 @@ fun FarmerFormScreen(
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
                 )
             }
+
+            PaymentModeChipsRow(
+                selectedMode = selectedPaymentMode,
+                accentColor = formAccent,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onSelectMode = { mode ->
+                    viewModel.notes.value = applyPaymentModeToNotes(notes, mode)
+                }
+            )
 
             ModernReadonlyBalancePod(
                 label = "Remaining Balance",
@@ -3087,16 +3307,13 @@ fun FarmerFormScreen(
 
             // Section 6: SCHEDULE & DATES
             item(key = "section_schedule_dates") {
-                ModernFormSectionCard(
+                Studio2SectionCard(
+                    sectionNumber = if (isImportedRootstocks) "06" else "05",
                     title = "Schedule & Dates",
-                    icon = Icons.Default.CalendarMonth,
                     badgeState = if (datesComplete) SectionBadgeState.COMPLETE else SectionBadgeState.REQUIRED,
-                    iconTileColor = iconTileColor(Icons.Default.CalendarMonth, formAccent, isDark),
-                    accentColor = formAccent,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = backdrop,
-                    hazeState = hazeState
+                    backdrop = backdrop
                 ) {
 
             // 1. Booking Date (Full-Width)
@@ -3232,21 +3449,34 @@ fun FarmerFormScreen(
                     colors = elevatedInputFieldColors(isDark = isDark, accentColor = formAccent)
                 )
             }
+
+            DeliveryQuickDateChipsRow(
+                currentDate = expectedDelivery,
+                accentColor = formAccent,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onSelectDate = { formatted ->
+                    viewModel.expectedDelivery.value = formatted
+                    expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(formatted.length))
+                }
+            )
         }
             }
 
-            // Section: ATTACH UPI PAYMENT PROOF
+            // Section: ATTACH UPI PAYMENT PROOF (Collapsible)
             item(key = "section_upi_payment_proof") {
-                ModernFormSectionCard(
+                Studio2SectionCard(
+                    sectionNumber = if (isImportedRootstocks) "07" else "06",
                     title = "Payment Proof",
-                    icon = Icons.Default.AttachFile,
                     badgeState = if (paymentProofUri.isNotBlank()) SectionBadgeState.COMPLETE else SectionBadgeState.OPTIONAL,
-                    iconTileColor = iconTileColor(Icons.Default.AttachFile, formAccent, isDark),
-                    accentColor = formAccent,
+                    statusOverrideLabel = if (paymentProofUri.isNotBlank()) "Attached ✓" else null,
+                    collapsible = true,
+                    expanded = upiProofExpanded,
+                    onToggleExpanded = { upiProofExpanded = !upiProofExpanded },
+                    collapsedPreview = if (paymentProofUri.isNotBlank()) paymentProofName.ifBlank { "UPI proof attached" } else null,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = backdrop,
-                    hazeState = hazeState
+                    backdrop = backdrop
                 ) {
 
                     Row(
@@ -3301,16 +3531,20 @@ fun FarmerFormScreen(
 
             // Section 8: SCHEDULE & NOTES
             item(key = "section_special_instructions_notes") {
-                ModernFormSectionCard(
+                val notesCollapsedPreview = remember(notes) {
+                    notes.replace(Regex("""\[Payment Mode:\s*[^\]]+\]"""), "").trim().takeIf { it.isNotBlank() }
+                }
+                Studio2SectionCard(
+                    sectionNumber = if (isImportedRootstocks) "08" else "07",
                     title = "Notes & Preview",
-                    icon = Icons.Default.Description,
                     badgeState = if (notesComplete) SectionBadgeState.COMPLETE else SectionBadgeState.OPTIONAL,
-                    iconTileColor = iconTileColor(Icons.Default.Description, formAccent, isDark),
-                    accentColor = formAccent,
+                    collapsible = true,
+                    expanded = notesExpanded,
+                    onToggleExpanded = { notesExpanded = !notesExpanded },
+                    collapsedPreview = notesCollapsedPreview,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    backdrop = backdrop,
-                    hazeState = hazeState
+                    backdrop = backdrop
                 ) {
 
                     // Notes & Special Observations
@@ -3550,16 +3784,13 @@ fun FarmerFormScreen(
 
             // Action Buttons (Secondary Actions: WhatsApp, SMS, Digital Receipt, Clear)
             item(key = "action_buttons_section") {
-        ModernFormSectionCard(
+        Studio2SectionCard(
+            sectionNumber = if (isImportedRootstocks) "09" else "08",
             title = "Share & Actions",
-            icon = Icons.Default.Share,
             badgeState = SectionBadgeState.OPTIONAL,
-            iconTileColor = iconTileColor(Icons.Default.Share, formAccent, isDark),
-            accentColor = formAccent,
             isDark = isDark,
             isAmoled = isAmoled,
-            backdrop = backdrop,
-            hazeState = hazeState
+            backdrop = backdrop
         ) {
 
             // 1. Save Booking Entry
@@ -3780,6 +4011,33 @@ fun FarmerFormScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+
+    // Sticky Floating Bottom Live Save Dock (hidden when IME keyboard is open)
+    AnimatedVisibility(
+        visible = !isImeVisible,
+        enter = fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(220)) { it / 2 },
+        exit = fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically(tween(150)) { it / 2 },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp)
+            .padding(bottom = 80.dp)
+    ) {
+        StudioStickySaveDock(
+            totalAmount = totalPayment,
+            dueAmount = remainingBalance,
+            completedCount = completedRequiredCount,
+            totalCount = totalRequiredCount,
+            isEditing = isEditing,
+            isSaving = false,
+            accentColor = formAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            backdrop = backdrop,
+            onSaveClick = handleStickySave,
+            saveButtonTestTag = "sticky_save_booking_button"
+        )
     }
 }
 
