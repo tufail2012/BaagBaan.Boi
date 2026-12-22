@@ -98,28 +98,24 @@ object IosMotion {
     // Dynamic Mochy-Music physics spring tokens responding live to Motion & Feel Studio
     val NavSlide
         get() = spring<IntOffset>(
-            dampingRatio = DisplayPreferences.motionStyle.dampingRatio,
-            stiffness = scaledStiffness(420f)
+            dampingRatio = 0.92f,
+            stiffness = scaledStiffness(520f)
         )
 
     val NavFade
         get() = spring<Float>(
-            dampingRatio = DisplayPreferences.motionStyle.dampingRatio.coerceAtLeast(0.95f),
-            stiffness = scaledStiffness(480f)
+            dampingRatio = 1.0f,
+            stiffness = scaledStiffness(600f)
         )
 
     fun navSlideSpec(): SpringSpec<IntOffset> = NavSlide
 
     fun navFadeSpec(): SpringSpec<Float> = NavFade
 
-    fun tabPagerSpring(): SpringSpec<Float> {
-        val damping = (0.88f + (DisplayPreferences.motionStyle.dampingRatio - 0.78f) * 0.45f)
-            .coerceIn(0.76f, 0.98f)
-        return spring(
-            dampingRatio = damping,
-            stiffness = scaledStiffness(380f)
-        )
-    }
+    fun tabPagerSpring(): SpringSpec<Float> = spring(
+        dampingRatio = 0.92f,
+        stiffness = scaledStiffness(480f)
+    )
 
     val SheetSpring
         get() = spring<Float>(

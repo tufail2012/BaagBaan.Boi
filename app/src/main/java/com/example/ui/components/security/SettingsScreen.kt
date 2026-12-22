@@ -603,10 +603,8 @@ fun SettingsScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val settingsScrollOffset by remember {
-        derivedStateOf {
-            settingsListState.firstVisibleItemIndex * 200f + settingsListState.firstVisibleItemScrollOffset
-        }
+    val isHeaderScrolled by remember {
+        derivedStateOf { settingsListState.canScrollBackward }
     }
     val headerShape = RoundedCornerShape(percent = 50)
     val accentTint = customPaletteColor ?: MaterialTheme.colorScheme.primary
@@ -943,8 +941,8 @@ fun SettingsScreen(
 
         // Progressive top scroll blur scrim
         TopHeaderScrollScrim(
-            isScrolling = settingsListState.canScrollBackward,
-            scrollOffset = settingsScrollOffset,
+            isScrolling = isHeaderScrolled,
+            scrollOffset = 0f,
             hazeState = settingsHazeState,
             isDark = isDark,
             isAmoled = isAmoled,

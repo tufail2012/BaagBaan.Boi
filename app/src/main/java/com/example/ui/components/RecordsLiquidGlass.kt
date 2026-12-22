@@ -57,6 +57,26 @@ fun Modifier.recordsLiquidGlass(
     area: com.example.ui.theme.LiquidGlassArea = com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
 ): Modifier {
     val cornerShape = shape as? CornerBasedShape ?: RoundedCornerShape(percent = 50)
+    if ((!com.example.ui.theme.LiquidGlassPreference.enabled && !com.example.ui.theme.MaterialLookPreference.enabled) ||
+        (com.example.ui.theme.LiquidGlassPreference.enabled && !com.example.ui.theme.MaterialLookPreference.enabled && !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(area)) ||
+        backdrop == null
+    ) {
+        val isAmoled = isAppInAmoledMode()
+        val isDark = isAppInDarkMode()
+        val flatBg = when {
+            isAmoled -> Color(0xFF141416)
+            isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> Color.White
+        }
+        val flatBorder = when {
+            isAmoled -> Color.White.copy(alpha = 0.08f)
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        }
+        return this
+            .clip(cornerShape)
+            .background(customSurfaceTint ?: flatBg, cornerShape)
+            .border(0.75.dp, flatBorder, cornerShape)
+    }
     return this.liquidGlassNav(shape = cornerShape, backdrop = backdrop, area = area)
 }
 

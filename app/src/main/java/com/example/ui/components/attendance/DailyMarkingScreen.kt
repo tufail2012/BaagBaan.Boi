@@ -143,15 +143,8 @@ fun DailyMarkingScreen(
         }
     val screenBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val headerScrollOffset by remember {
-        derivedStateOf {
-            if (listState.canScrollBackward) {
-                listState.firstVisibleItemIndex * 260f +
-                    listState.firstVisibleItemScrollOffset
-            } else {
-                0f
-            }
-        }
+    val isHeaderScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
     }
 
     fun openDatePicker() {
@@ -481,8 +474,8 @@ fun DailyMarkingScreen(
                 .fillMaxWidth()
         ) {
             TopHeaderScrollScrim(
-                isScrolling = listState.canScrollBackward,
-                scrollOffset = headerScrollOffset,
+                isScrolling = isHeaderScrolled,
+                scrollOffset = 0f,
                 hazeState = hazeState,
                 isDark = palette.isDark,
                 isAmoled = palette.isAmoled

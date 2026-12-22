@@ -263,15 +263,8 @@ fun AttendanceHomeScreen(
         }
     val attendanceBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
     val headerBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
-    val headerScrollOffset by remember {
-        derivedStateOf {
-            if (attendanceHomeListState.canScrollBackward) {
-                attendanceHomeListState.firstVisibleItemIndex * 260f +
-                    attendanceHomeListState.firstVisibleItemScrollOffset
-            } else {
-                0f
-            }
-        }
+    val isHeaderScrolled by remember {
+        derivedStateOf { attendanceHomeListState.canScrollBackward }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1004,8 +997,8 @@ fun AttendanceHomeScreen(
             onBack = onNavigateBack,
             hazeState = hazeState,
             backdrop = headerBackdrop,
-            isScrolling = attendanceHomeListState.canScrollBackward,
-            scrollOffset = headerScrollOffset,
+            isScrolling = isHeaderScrolled,
+            scrollOffset = 0f,
             modifier = Modifier.align(Alignment.TopCenter)
         )
     }

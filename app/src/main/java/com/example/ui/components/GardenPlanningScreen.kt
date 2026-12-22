@@ -2799,13 +2799,13 @@ fun GardenPlanningRecordsTab(
     lazyListState: LazyListState = rememberLazyListState(),
     showHeader: Boolean = true
 ) {
-    val fabEffectiveBackdrop = contentBackdrop ?: backdrop
     val localGardenScrollBackdrop = rememberLayerBackdrop()
     val floatingControlsBackdrop: Backdrop? = if (backdrop != null) {
         rememberCombinedBackdrop(backdrop, localGardenScrollBackdrop)
     } else {
         localGardenScrollBackdrop
     }
+    val fabEffectiveBackdrop = floatingControlsBackdrop
     val paletteAccent = customPaletteColor ?: com.example.ui.theme.getSectionAccentColor("Garden Planning", customPaletteColor = customPaletteColor)
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -2934,20 +2934,7 @@ fun GardenPlanningRecordsTab(
         }
     }
 
-    var isBackdropReady by remember { mutableStateOf(false) }
-    var contentVersion by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        if (!isBackdropReady) {
-            isBackdropReady = true
-        }
-    }
-
-    LaunchedEffect(displayedEntries, isInitialLoading) {
-        withFrameNanos { }
-        contentVersion++
-    }
+    // Single scroll backdrop layer records LazyColumn once; no contentVersion RenderNode churn.
 
     entryToDelete?.let { entry ->
         DeleteBookingConfirmationDialog(
@@ -3099,41 +3086,26 @@ fun GardenPlanningRecordsTab(
         Box(
             modifier = Modifier.fillMaxSize()
         ) {
-            // Scrollable Content (Unified scroll flow on single seamless canvas)
+            val headerTopPadding = if (!showHeader) rememberScrollUnderHeaderTopPadding() else 10.dp
+            // Scrollable Content (single local scroll backdrop, zero nested hazeSource)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazeSource(state = effectiveHazeState)
+                    .layerBackdrop(localGardenScrollBackdrop)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(localGardenScrollBackdrop)
-                ) {
-                    LazyColumn(
+                LazyColumn(
                     state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(
-                            if (contentBackdrop != null) {
-                                Modifier.layerBackdrop(contentBackdrop)
-                            } else Modifier
-                        )
-                        .scrollGlassSource()
-                        .onGloballyPositioned {
-                            if (!isBackdropReady) {
-                                isBackdropReady = true
-                            }
-                        }
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
                     contentPadding = PaddingValues(
-                        top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 10.dp) + floatingControlsHeightDp,
+                        top = headerTopPadding + floatingControlsHeightDp,
                         bottom = if (inSelectionMode) 176.dp else 110.dp
                     )
                 ) {
                     // Unified Controls Header: Header Pill, Search Bar, Controls Strip, and KPI Summary
-                    item(key = "garden_records_header_controls") {
+                    item(key = "garden_records_header_controls", contentType = "header_controls") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -3235,11 +3207,11 @@ fun GardenPlanningRecordsTab(
 
                     if (displayedEntries.isEmpty()) {
                         if (isInitialLoading) {
-                            items(4) {
+                            items(4, key = { "garden_skeleton_$it" }, contentType = { "skeleton" }) {
                                 SkeletonCard(isDark = isDark, lineCount = 4, hasActionRow = true)
                             }
                         } else {
-                            item {
+                            item(key = "garden_empty_state", contentType = "empty_state") {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -3286,7 +3258,11 @@ fun GardenPlanningRecordsTab(
                             }
                         }
                     } else {
-                        itemsIndexed(displayedEntries, key = { _, entry -> entry.id }) { index, entry ->
+                        itemsIndexed(
+                            items = displayedEntries,
+                            key = { _, entry -> entry.id },
+                            contentType = { _, _ -> if (isCompactView) "compact_garden_row" else "garden_record_card" }
+                        ) { index, entry ->
                             val isSelected = entry.id in selectedIds
                             StaggeredEntranceWrapper(
                                 itemId = entry.id,
@@ -3333,7 +3309,6 @@ fun GardenPlanningRecordsTab(
                             }
                         }
                     }
-                    }
                 }
 
                 val isEditing = viewModel.editingEntryId.collectAsState().value != null
@@ -3344,7 +3319,7 @@ fun GardenPlanningRecordsTab(
                         .padding(
                             start = 16.dp,
                             end = 16.dp,
-                            top = if (!showHeader) rememberScrollUnderHeaderTopPadding() else 10.dp
+                            top = headerTopPadding
                         )
                         .onSizeChanged { floatingControlsHeightPx = it.height }
                 ) {
@@ -3407,32 +3382,30 @@ fun GardenPlanningRecordsTab(
                     .padding(bottom = 96.dp, end = 16.dp)
                     .zIndex(8f)
             ) {
-                key(isBackdropReady, contentVersion) {
-                    val fabShape = RoundedCornerShape(percent = 50)
-                    val isFabCollapsed by remember {
-                        derivedStateOf {
-                            lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0
-                        }
-                    }
-                    Surface(
-                        onClick = { onAddNewEntry() },
-                        shape = fabShape,
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .then(
-                                if (MaterialLookPreference.enabled) {
-                                    Modifier
-                                        .shadow(6.dp, fabShape, spotColor = Color.Black.copy(alpha = 0.2f))
-                                        .material3SoftBlurCard(
-                                            backdrop = fabEffectiveBackdrop,
-                                            shape = fabShape
-                                        )
-                                } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
-                                    Modifier.recordsLiquidGlass(
+                val fabShape = RoundedCornerShape(percent = 50)
+                val isFabCollapsed by remember {
+                    derivedStateOf { lazyListState.canScrollBackward }
+                }
+                Surface(
+                    onClick = { onAddNewEntry() },
+                    shape = fabShape,
+                    color = Color.Transparent,
+                    modifier = Modifier
+                        .then(
+                            if (MaterialLookPreference.enabled) {
+                                Modifier
+                                    .shadow(6.dp, fabShape, spotColor = Color.Black.copy(alpha = 0.2f))
+                                    .material3SoftBlurCard(
                                         backdrop = fabEffectiveBackdrop,
-                                        shape = fabShape,
-                                        customSurfaceTint = null
+                                        shape = fabShape
                                     )
+                            } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
+                                Modifier.recordsLiquidGlass(
+                                    backdrop = fabEffectiveBackdrop,
+                                    shape = fabShape,
+                                    customSurfaceTint = null,
+                                    area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
+                                )
                                 } else {
                                     Modifier
                                         .shadow(
@@ -3499,11 +3472,13 @@ fun GardenPlanningRecordsTab(
                         }
                     }
                 }
-            }
 
             // Scroll to Top quick action button
+            val showScrollToTop by remember {
+                derivedStateOf { lazyListState.firstVisibleItemIndex > 2 }
+            }
             AnimatedVisibility(
-                visible = !inSelectionMode && lazyListState.firstVisibleItemIndex > 2,
+                visible = !inSelectionMode && showScrollToTop,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
                 modifier = Modifier
@@ -4104,13 +4079,35 @@ private fun CompactGardenRecordRow(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val rowShape = appSmallShape()
-    val statusColor = gardenStatusColor(entry, isDark)
+    val statusColor = remember(entry, isDark) {
+        gardenStatusColor(entry, isDark)
+    }
     val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF047857)
     val isCancelled = entry.paymentStatus.equals("Cancelled", ignoreCase = true)
     val totalAmount = entry.totalCost
-    val remBalance = if (isCancelled) 0.0 else maxOf(0.0, totalAmount - entry.amountPaid)
-    val initial = entry.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
-    val village = entry.farmerAddress.trim().split(",").firstOrNull()?.trim().orEmpty()
+    val remBalance = remember(totalAmount, entry.amountPaid, isCancelled) {
+        if (isCancelled) 0.0 else maxOf(0.0, totalAmount - entry.amountPaid)
+    }
+    val initial = remember(entry.farmerName) {
+        entry.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+    }
+    val village = remember(entry.farmerAddress) {
+        entry.farmerAddress.trim().split(",").firstOrNull()?.trim().orEmpty()
+    }
+    val formattedTotal = remember(totalAmount) { AppFormatter.formatMoneyWhole(totalAmount) }
+    val formattedDue = remember(remBalance) { AppFormatter.formatMoneyWhole(remBalance) }
+    val avatarBrush = remember(isSelected, paletteAccent, statusColor, isDark) {
+        if (isSelected) {
+            Brush.linearGradient(listOf(paletteAccent, paletteAccent.copy(alpha = 0.85f)))
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    paletteAccent.copy(alpha = if (isDark) 0.30f else 0.18f),
+                    statusColor.copy(alpha = if (isDark) 0.18f else 0.11f)
+                )
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -4152,18 +4149,7 @@ private fun CompactGardenRecordRow(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (isSelected) {
-                            Brush.linearGradient(listOf(paletteAccent, paletteAccent.copy(alpha = 0.85f)))
-                        } else {
-                            Brush.linearGradient(
-                                listOf(
-                                    paletteAccent.copy(alpha = if (isDark) 0.30f else 0.18f),
-                                    statusColor.copy(alpha = if (isDark) 0.18f else 0.11f)
-                                )
-                            )
-                        }
-                    )
+                    .background(avatarBrush)
                     .border(
                         1.dp,
                         paletteAccent.copy(alpha = if (isSelected) 0.9f else 0.32f),
@@ -4259,7 +4245,7 @@ private fun CompactGardenRecordRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = AppFormatter.formatMoneyWhole(totalAmount),
+                    text = formattedTotal,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
@@ -4271,7 +4257,7 @@ private fun CompactGardenRecordRow(
                         color = Color(0xFFEF4444).copy(alpha = if (isDark) 0.22f else 0.12f)
                     ) {
                         Text(
-                            text = "Due ${AppFormatter.formatMoneyWhole(remBalance)}",
+                            text = "Due $formattedDue",
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
@@ -4642,23 +4628,46 @@ private fun GardenPlanningRecordCard(
     val haptics = rememberHaptics()
     val isAmoled = isAppInAmoledMode()
     val cardShape = appCardShape()
-    val statusLabel = gardenStatusKey(entry)
-    val statusAccent = gardenStatusColor(entry, isDark)
+    val isDarkOrAmoled = isDark || isAmoled
+    val statusLabel = remember(entry) {
+        gardenStatusKey(entry)
+    }
+    val statusAccent = remember(entry, isDark) {
+        gardenStatusColor(entry, isDark)
+    }
     val isCancelled = statusLabel == "Cancelled"
     val totalAmount = entry.totalCost
-    val remBalance = if (isCancelled) 0.0 else maxOf(0.0, totalAmount - entry.amountPaid)
-    val rawPaidRatio = if (totalAmount > 0.01) {
-        (entry.amountPaid / totalAmount).toFloat().coerceIn(0f, 1f)
-    } else 0f
+    val remBalance = remember(totalAmount, entry.amountPaid, isCancelled) {
+        if (isCancelled) 0.0 else maxOf(0.0, totalAmount - entry.amountPaid)
+    }
+    val rawPaidRatio = remember(totalAmount, entry.amountPaid) {
+        if (totalAmount > 0.01) {
+            (entry.amountPaid / totalAmount).toFloat().coerceIn(0f, 1f)
+        } else 0f
+    }
     val animatedPaidRatio by animateFloatAsState(
         targetValue = rawPaidRatio,
         animationSpec = tween(durationMillis = 420),
         label = "gardenCardPaidRatio_${entry.id}"
     )
 
-    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
-    val red = if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
-    val initialLetter = entry.farmerName.trim().take(1).uppercase().ifBlank { "F" }
+    val emerald = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val red = if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    val initialLetter = remember(entry.farmerName) {
+        entry.farmerName.trim().take(1).uppercase().ifBlank { "F" }
+    }
+    val avatarBrush = remember(isSelected, paletteAccent, statusAccent, isDarkOrAmoled) {
+        if (isSelected) {
+            Brush.linearGradient(listOf(paletteAccent, paletteAccent.copy(alpha = 0.85f)))
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    paletteAccent.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
+                    statusAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)
+                )
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -4718,18 +4727,7 @@ private fun GardenPlanningRecordCard(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (isSelected) {
-                                Brush.linearGradient(listOf(paletteAccent, paletteAccent.copy(alpha = 0.85f)))
-                            } else {
-                                Brush.linearGradient(
-                                    listOf(
-                                        paletteAccent.copy(alpha = if (isDark || isAmoled) 0.34f else 0.22f),
-                                        statusAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)
-                                    )
-                                )
-                            }
-                        )
+                        .background(avatarBrush)
                         .border(
                             1.25.dp,
                             if (isSelected) paletteAccent else paletteAccent.copy(alpha = if (isDark || isAmoled) 0.55f else 0.35f),

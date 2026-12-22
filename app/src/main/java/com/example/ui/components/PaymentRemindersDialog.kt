@@ -2,92 +2,144 @@
 
 package com.example.ui.components
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.CompositionLocalProvider
-import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowDropUp
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.Payment
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.AppDatabase
 import com.example.data.CropRecord
+import com.example.data.FirestoreSyncManager
 import com.example.data.GardenPlanningEntry
 import com.example.data.calculateRemainingBalance
-import com.example.data.calculateTotalAmount
+import com.example.data.calculateTotalAmountMultiVariety
+import com.example.ui.CropViewModel
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
+import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
-import com.example.ui.theme.getAppDimBackgroundBrush
-import com.example.util.PdfReceiptManager
 import com.example.util.SerialNumberUtils
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.example.util.WhatsAppHelper
+import com.example.util.rememberScrollHapticFeedback
+import com.example.widget.PendingPaymentsWidgetUpdater
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 data class PendingPaymentItem(
     val id: Long,
@@ -99,51 +151,217 @@ data class PendingPaymentItem(
     val amountPaid: Double,
     val paymentStatus: String,
     val serviceType: String,
-    val source: String // "CROP" or "GARDEN"
+    val source: String, // "CROP" or "GARDEN"
+    val farmerAddress: String = "",
+    val bookingDate: String = "",
+    val cropRecord: CropRecord? = null,
+    val gardenEntry: GardenPlanningEntry? = null
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class DueSortOption(val label: String) {
+    HIGHEST_DUE("Highest Due"),
+    LOWEST_PAID_PCT("Lowest % Paid"),
+    NAME_AZ("Name A–Z"),
+    HIGHEST_TOTAL("Highest Total ₹");
+
+    fun next(): DueSortOption {
+        val list = entries
+        return list[(ordinal + 1) % list.size]
+    }
+}
+
+private enum class UrgencyFilter(val label: String) {
+    ALL("All"),
+    UNPAID_ZERO("Unpaid 0%"),
+    PARTIAL("Partial Paid"),
+    UNDER_50("Under 50%"),
+    OVER_25K("₹25k+ Due")
+}
+
+private enum class ReminderTone(val label: String) {
+    POLITE("Polite"),
+    FIRM("Firm"),
+    URGENT("Urgent");
+
+    fun next(): ReminderTone {
+        val list = entries
+        return list[(ordinal + 1) % list.size]
+    }
+}
+
+private enum class ServiceFilterChip(val label: String, val accent: Color) {
+    ALL("All", Color(0xFF64748B)),
+    LOCAL("Local", Color(0xFF10B981)),
+    IMPORTED("Imported", Color(0xFF3B82F6)),
+    ROOTSTOCKS("Rootstocks", Color(0xFF8B5CF6)),
+    PRUNING("Pruning", Color(0xFFF59E0B)),
+    SITE_VISIT("Site Visit", Color(0xFF06B6D4)),
+    GARDEN("Garden", Color(0xFF16A34A))
+}
+
+private val DueDangerColor = Color(0xFFEF4444)
+private val DueAmberColor = Color(0xFFF59E0B)
+private val DueEmeraldColor = Color(0xFF10B981)
+private val DueWhatsAppColor = Color(0xFF22C55E)
+
+private val QUICK_PAYMENT_MODES = listOf("Cash", "mPay", "GPay", "Bank", "Cheque")
+
+private fun serviceChipMatches(item: PendingPaymentItem, chip: ServiceFilterChip): Boolean {
+    if (chip == ServiceFilterChip.ALL) return true
+    if (chip == ServiceFilterChip.GARDEN) {
+        return item.source == "GARDEN" || item.serviceType.contains("Garden", ignoreCase = true)
+    }
+    val s = item.serviceType.lowercase(Locale.ROOT).trim()
+    return when (chip) {
+        ServiceFilterChip.LOCAL -> s.contains("local")
+        ServiceFilterChip.IMPORTED -> s.contains("imported")
+        ServiceFilterChip.ROOTSTOCKS -> s.contains("rootstock")
+        ServiceFilterChip.PRUNING -> s.contains("pruning")
+        ServiceFilterChip.SITE_VISIT -> s.contains("site visit") || s.contains("sitevisit")
+        else -> true
+    }
+}
+
+private fun serviceBadgeAccent(item: PendingPaymentItem): Color {
+    return when {
+        item.source == "GARDEN" || item.serviceType.contains("Garden", ignoreCase = true) -> ServiceFilterChip.GARDEN.accent
+        item.serviceType.contains("Local", ignoreCase = true) -> ServiceFilterChip.LOCAL.accent
+        item.serviceType.contains("Imported", ignoreCase = true) -> ServiceFilterChip.IMPORTED.accent
+        item.serviceType.contains("Rootstock", ignoreCase = true) -> ServiceFilterChip.ROOTSTOCKS.accent
+        item.serviceType.contains("Pruning", ignoreCase = true) -> ServiceFilterChip.PRUNING.accent
+        item.serviceType.contains("Site Visit", ignoreCase = true) -> ServiceFilterChip.SITE_VISIT.accent
+        else -> Color(0xFF64748B)
+    }
+}
+
+private fun paidFraction(item: PendingPaymentItem): Float {
+    if (item.totalCost <= 0.0) return 0f
+    return (item.amountPaid / item.totalCost).toFloat().coerceIn(0f, 1f)
+}
+
+private fun paidPercentInt(item: PendingPaymentItem): Int {
+    return (paidFraction(item) * 100f).toInt().coerceIn(0, 100)
+}
+
+private fun urgencyColor(item: PendingPaymentItem): Color {
+    val pct = paidPercentInt(item)
+    return when {
+        item.amountPaid <= 0.01 || pct == 0 -> DueDangerColor
+        pct <= 50 -> DueAmberColor
+        else -> DueEmeraldColor
+    }
+}
+
+private fun initialsForName(name: String): String {
+    val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    return when {
+        parts.isEmpty() -> "F"
+        parts.size == 1 -> parts[0].take(2).uppercase(Locale.ROOT)
+        else -> "${parts.first().first()}${parts.last().first()}".uppercase(Locale.ROOT)
+    }
+}
+
+private fun buildToneReminderMessage(item: PendingPaymentItem, tone: ReminderTone): String {
+    val farmerName = item.farmerName.ifBlank { "Valued Customer" }
+    val totalStr = AppFormatter.formatMoneyWhole(item.totalCost)
+    val paidStr = AppFormatter.formatMoneyWhole(item.amountPaid)
+    val dueStr = AppFormatter.formatMoneyWhole(item.amountDue)
+    val serialLine = if (item.serialNumber.isNotBlank()) " (#${item.serialNumber})" else ""
+    val header = "Booking$serialLine — ${item.serviceType}\nTotal: $totalStr | Paid: $paidStr | Balance Due: $dueStr"
+    return when (tone) {
+        ReminderTone.POLITE ->
+            "Assalamu Alaikum / Hello $farmerName,\n\nThis is a friendly reminder regarding your pending balance with BaagBaan.\n\n$header\n\nKindly share an update at your convenience. Thank you!"
+        ReminderTone.FIRM ->
+            "Hello $farmerName,\n\nYour balance payment with BaagBaan is currently pending.\n\n$header\n\nPlease arrange the remaining payment of $dueStr at the earliest and share confirmation once paid. Thank you."
+        ReminderTone.URGENT ->
+            "Urgent Payment Reminder — $farmerName\n\nYour account has an overdue balance awaiting immediate clearance.\n\n$header\n\nPlease clear the balance of $dueStr today or call us immediately to confirm payment timing."
+    }
+}
+
+private fun buildDuesSummaryShareText(
+    items: List<PendingPaymentItem>,
+    totalDue: Double,
+    totalPaid: Double,
+    totalValue: Double
+): String {
+    val sb = StringBuilder()
+    sb.appendLine("BaagBaan — Pending Dues Summary")
+    sb.appendLine("Accounts Due: ${items.size}")
+    sb.appendLine("Total Outstanding: ${AppFormatter.formatMoneyWhole(totalDue)}")
+    sb.appendLine("Collected So Far: ${AppFormatter.formatMoneyWhole(totalPaid)} / ${AppFormatter.formatMoneyWhole(totalValue)}")
+    sb.appendLine()
+    sb.appendLine("Top Pending Farmers:")
+    items.take(15).forEachIndexed { idx, item ->
+        val name = item.farmerName.ifBlank { "Unknown Farmer" }
+        val serial = if (item.serialNumber.isNotBlank()) " (#${item.serialNumber})" else ""
+        sb.appendLine("${idx + 1}. $name$serial — ${AppFormatter.formatMoneyWhole(item.amountDue)} due")
+    }
+    if (items.size > 15) {
+        sb.appendLine("...and ${items.size - 15} more accounts.")
+    }
+    return sb.toString().trim()
+}
+
 @Composable
 fun PaymentRemindersDialog(
     onDismiss: () -> Unit,
-    viewModel: com.example.ui.CropViewModel? = null,
+    viewModel: CropViewModel? = null,
     customPaletteColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val db = remember { AppDatabase.getDatabase(context, scope) }
-    val isDark = isAppInDarkMode()
+    val firestoreSync = remember { FirestoreSyncManager() }
 
-    val vmAccentHex by (viewModel?.accentColorHex ?: kotlinx.coroutines.flow.MutableStateFlow(null)).collectAsState()
-    val isMaterialLookPay = com.example.ui.theme.MaterialLookPreference.enabled
-    val materialPayPrimary = MaterialTheme.colorScheme.primary
-    val parsedPaletteColor = remember(vmAccentHex, customPaletteColor, isMaterialLookPay, materialPayPrimary) {
-        if (isMaterialLookPay) return@remember materialPayPrimary
-        if (customPaletteColor != null) return@remember customPaletteColor
-        val hex = vmAccentHex
-        if (hex != null) {
-            try {
-                Color(android.graphics.Color.parseColor(hex))
-            } catch (e: Exception) {
-                null
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val isMaterialLook = MaterialLookPreference.enabled
+    val navGlassEnabled = LiquidGlassPreference.enabled &&
+        !isMaterialLook &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
+
+    val vmAccentHex by (viewModel?.accentColorHex ?: remember { MutableStateFlow(null) }).collectAsState()
+    val materialPrimary = MaterialTheme.colorScheme.primary
+    val paymentAccent = remember(vmAccentHex, customPaletteColor, isMaterialLook, materialPrimary) {
+        when {
+            isMaterialLook -> materialPrimary
+            customPaletteColor != null -> customPaletteColor
+            vmAccentHex != null -> try {
+                Color(android.graphics.Color.parseColor(vmAccentHex))
+            } catch (_: Exception) {
+                materialPrimary
             }
-        } else {
-            null
+            else -> materialPrimary
         }
     }
 
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedServiceTypes by remember { mutableStateOf(setOf<String>()) }
-    var selectedPaidBands by remember { mutableStateOf(setOf<Int>()) }
-    var serviceTypeDropdownExpanded by remember { mutableStateOf(false) }
-    var paidBandDropdownExpanded by remember { mutableStateOf(false) }
+    var isSearchOpen by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var sortOptionName by rememberSaveable { mutableStateOf(DueSortOption.HIGHEST_DUE.name) }
+    var urgencyFilterName by rememberSaveable { mutableStateOf(UrgencyFilter.ALL.name) }
+    var serviceFilterName by rememberSaveable { mutableStateOf(ServiceFilterChip.ALL.name) }
+    var reminderToneName by rememberSaveable { mutableStateOf(ReminderTone.POLITE.name) }
+    var isSummaryCollapsed by rememberSaveable { mutableStateOf(false) }
+
+    val sortOption = remember(sortOptionName) {
+        DueSortOption.entries.firstOrNull { it.name == sortOptionName } ?: DueSortOption.HIGHEST_DUE
+    }
+    val urgencyFilter = remember(urgencyFilterName) {
+        UrgencyFilter.entries.firstOrNull { it.name == urgencyFilterName } ?: UrgencyFilter.ALL
+    }
+    val serviceFilter = remember(serviceFilterName) {
+        ServiceFilterChip.entries.firstOrNull { it.name == serviceFilterName } ?: ServiceFilterChip.ALL
+    }
+    val reminderTone = remember(reminderToneName) {
+        ReminderTone.entries.firstOrNull { it.name == reminderToneName } ?: ReminderTone.POLITE
+    }
+
     var isRefreshing by remember { mutableStateOf(false) }
     var selectedReceiptItem by remember { mutableStateOf<PendingPaymentItem?>(null) }
+    var quickPayItem by remember { mutableStateOf<PendingPaymentItem?>(null) }
 
-    var loadErrorTrace by remember { mutableStateOf<String?>(null) }
-
-    // Load Crop Records and Garden Planning Entries
     val cropRecords by db.cropRecordDao().getAllRecords().collectAsState(initial = emptyList())
     val gardenEntries by db.gardenPlanningDao().getAllEntries().collectAsState(initial = emptyList())
 
@@ -152,165 +370,666 @@ fun PaymentRemindersDialog(
         if (cropRecords.isNotEmpty() || gardenEntries.isNotEmpty()) {
             isInitialLoading = false
         } else {
-            kotlinx.coroutines.delay(300)
+            delay(300)
             isInitialLoading = false
+        }
+    }
+
+    val listState = rememberLazyListState()
+    listState.rememberScrollHapticFeedback()
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(isSearchOpen) {
+        if (isSearchOpen) {
+            delay(80)
+            try {
+                searchFocusRequester.requestFocus()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    LaunchedEffect(searchQuery) {
+        if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+            listState.scrollToItem(0)
         }
     }
 
     val numberFormat = remember { NumberFormat.getCurrencyInstance(Locale("en", "IN")) }
 
-    // Predefined service type order
-    val preferredServiceOrder = remember {
-        listOf(
-            "Local Plants",
-            "Imported",
-            "Rootstocks",
-            "Pruning",
-            "Site Visit",
-            "Garden Planning"
-        )
-    }
-
-    val paidBandOptions = remember {
-        (10..100 step 10).toList()
-    }
-
-    // Helper function for paid percentage band (clamped to 0..100, 10-point bands)
-    fun getPaidBand(item: PendingPaymentItem): Int {
-        if (item.totalCost <= 0.0) return 0
-        val paidShare = ((item.amountPaid / item.totalCost) * 100.0).coerceIn(0.0, 100.0)
-        return (((paidShare + 1e-6) / 10.0).toInt() * 10).coerceAtMost(100)
-    }
-
-    // All pending payment items extracted from DB records
     val allPendingRecords = remember(cropRecords, gardenEntries) {
-        try {
-            val list = mutableListOf<PendingPaymentItem>()
-
-            // 1. Process Crop Records
-            cropRecords.forEach { crop ->
-                val remDue = crop.calculateRemainingBalance()
-                val isPending = !crop.paymentStatus.equals("Fully Paid", ignoreCase = true) && remDue > 0.01
-                if (isPending) {
-                    list.add(
-                        PendingPaymentItem(
-                            id = crop.id,
-                            serialNumber = crop.serialNumber,
-                            farmerName = crop.farmerName,
-                            contactNumber = crop.contactNumber,
-                            amountDue = remDue,
-                            totalCost = crop.calculateTotalAmount(),
-                            amountPaid = crop.amountPaid,
-                            paymentStatus = crop.paymentStatus,
-                            serviceType = if (crop.serviceType.isNotBlank()) crop.serviceType else "Crop Order",
-                            source = "CROP"
-                        )
+        val list = mutableListOf<PendingPaymentItem>()
+        cropRecords.forEach { crop ->
+            if (crop.isCancelled || crop.paymentStatus.equals("Cancelled", ignoreCase = true)) return@forEach
+            val remDue = crop.calculateRemainingBalance()
+            val isPending = !crop.paymentStatus.equals("Fully Paid", ignoreCase = true) && remDue > 0.01
+            if (isPending) {
+                list.add(
+                    PendingPaymentItem(
+                        id = crop.id,
+                        serialNumber = crop.serialNumber,
+                        farmerName = crop.farmerName,
+                        contactNumber = crop.contactNumber,
+                        amountDue = remDue,
+                        totalCost = crop.calculateTotalAmountMultiVariety(),
+                        amountPaid = crop.amountPaid,
+                        paymentStatus = crop.paymentStatus,
+                        serviceType = crop.serviceType.ifBlank { "Crop Order" },
+                        source = "CROP",
+                        farmerAddress = crop.farmerAddress,
+                        bookingDate = crop.bookingDate,
+                        cropRecord = crop
                     )
-                }
+                )
             }
-
-            // 2. Process Garden Planning Entries
-            gardenEntries.forEach { garden ->
-                val remDue = (garden.totalCost - garden.amountPaid).coerceAtLeast(0.0)
-                val isPending = !garden.paymentStatus.equals("Fully Paid", ignoreCase = true) && remDue > 0.01
-                if (isPending) {
-                    list.add(
-                        PendingPaymentItem(
-                            id = garden.id,
-                            serialNumber = garden.serialNumber,
-                            farmerName = garden.farmerName,
-                            contactNumber = garden.contactNumber,
-                            amountDue = remDue,
-                            totalCost = garden.totalCost,
-                            amountPaid = garden.amountPaid,
-                            paymentStatus = garden.paymentStatus,
-                            serviceType = "Garden Planning",
-                            source = "GARDEN"
-                        )
+        }
+        gardenEntries.forEach { garden ->
+            val remDue = (garden.totalCost - garden.amountPaid).coerceAtLeast(0.0)
+            val isPending = !garden.paymentStatus.equals("Fully Paid", ignoreCase = true) && remDue > 0.01
+            if (isPending) {
+                list.add(
+                    PendingPaymentItem(
+                        id = garden.id,
+                        serialNumber = garden.serialNumber,
+                        farmerName = garden.farmerName,
+                        contactNumber = garden.contactNumber,
+                        amountDue = remDue,
+                        totalCost = garden.totalCost,
+                        amountPaid = garden.amountPaid,
+                        paymentStatus = garden.paymentStatus,
+                        serviceType = "Garden Planning",
+                        source = "GARDEN",
+                        farmerAddress = garden.farmerAddress,
+                        bookingDate = garden.bookingDate,
+                        gardenEntry = garden
                     )
-                }
+                )
             }
+        }
+        list
+    }
 
-            list
-        } catch (e: Exception) {
-            loadErrorTrace = "Error loading payment reminders: ${e.message}\n${e.stackTraceToString()}"
-            emptyList()
+    val totalUnpaidZeroCount = remember(allPendingRecords) {
+        allPendingRecords.count { it.amountPaid <= 0.01 }
+    }
+    val totalPartialCount = remember(allPendingRecords) {
+        allPendingRecords.count { it.amountPaid > 0.01 }
+    }
+    val serviceCounts = remember(allPendingRecords) {
+        ServiceFilterChip.entries.associateWith { chip ->
+            allPendingRecords.count { serviceChipMatches(it, chip) }
         }
     }
 
-    // Service type options: always includes known types in preferred order, plus any other distinct pending types alphabetically
-    val serviceTypeOptions = remember(allPendingRecords) {
-        val pendingTypes = allPendingRecords.map { it.serviceType }.filter { it.isNotBlank() }.distinct()
-        val combined = (preferredServiceOrder + pendingTypes).distinct()
-        combined.sortedWith { a, b ->
-            val idxA = preferredServiceOrder.indexOf(a)
-            val idxB = preferredServiceOrder.indexOf(b)
-            when {
-                idxA != -1 && idxB != -1 -> idxA.compareTo(idxB)
-                idxA != -1 -> -1
-                idxB != -1 -> 1
-                else -> a.compareTo(b, ignoreCase = true)
-            }
-        }
-    }
-
-    // Filtered items based on search query, service type filter, and paid % band filter
-    val pendingItems = remember(allPendingRecords, searchQuery, selectedServiceTypes, selectedPaidBands) {
-        val q = searchQuery.trim().lowercase()
-        val filteredList = allPendingRecords.filter { item ->
+    val pendingItems = remember(allPendingRecords, searchQuery, urgencyFilter, serviceFilter, sortOption) {
+        val q = searchQuery.trim().lowercase(Locale.ROOT)
+        val filtered = allPendingRecords.filter { item ->
             val matchesSearch = if (q.isBlank()) true else {
-                item.farmerName.lowercase().contains(q) ||
-                        item.serialNumber.lowercase().contains(q) ||
-                        item.contactNumber.contains(q) ||
-                        item.serviceType.lowercase().contains(q)
+                item.farmerName.lowercase(Locale.ROOT).contains(q) ||
+                    item.serialNumber.lowercase(Locale.ROOT).contains(q) ||
+                    item.contactNumber.contains(q) ||
+                    item.farmerAddress.lowercase(Locale.ROOT).contains(q) ||
+                    item.serviceType.lowercase(Locale.ROOT).contains(q)
             }
-            val matchesServiceType = if (selectedServiceTypes.isEmpty()) true else {
-                item.serviceType in selectedServiceTypes
+            val matchesService = serviceChipMatches(item, serviceFilter)
+            val matchesUrgency = when (urgencyFilter) {
+                UrgencyFilter.ALL -> true
+                UrgencyFilter.UNPAID_ZERO -> item.amountPaid <= 0.01
+                UrgencyFilter.PARTIAL -> item.amountPaid > 0.01
+                UrgencyFilter.UNDER_50 -> paidPercentInt(item) < 50
+                UrgencyFilter.OVER_25K -> item.amountDue >= 25_000.0
             }
-            val matchesPaidBand = if (selectedPaidBands.isEmpty()) true else {
-                getPaidBand(item) in selectedPaidBands
-            }
-
-            matchesSearch && matchesServiceType && matchesPaidBand
+            matchesSearch && matchesService && matchesUrgency
         }
-        filteredList.sortedWith { i1, i2 ->
-            SerialNumberUtils.compareSerials(i1.serialNumber, i2.serialNumber)
-        }
-    }
-
-    val totalOutstanding = remember(pendingItems) {
-        pendingItems.sumOf { it.amountDue }
-    }
-
-    fun openWhatsAppReminder(item: PendingPaymentItem) {
-        val formattedDue = AppFormatter.formatMoney(item.amountDue)
-        val farmerDisplayName = if (item.farmerName.isBlank()) "Valued Customer" else item.farmerName
-        val message = com.example.data.MessageTemplateRepository.renderTemplate(
-            templateId = "quick_payment_reminder",
-            data = mapOf(
-                "farmerName" to farmerDisplayName,
-                "serialNumber" to item.serialNumber,
-                "serviceType" to item.serviceType,
-                "amountDue" to formattedDue
+        when (sortOption) {
+            DueSortOption.HIGHEST_DUE -> filtered.sortedWith(
+                compareByDescending<PendingPaymentItem> { it.amountDue }
+                    .thenComparator { a, b -> SerialNumberUtils.compareSerials(a.serialNumber, b.serialNumber) }
             )
-        )
+            DueSortOption.LOWEST_PAID_PCT -> filtered.sortedWith(
+                compareBy<PendingPaymentItem> { paidFraction(it) }
+                    .thenByDescending { it.amountDue }
+            )
+            DueSortOption.NAME_AZ -> filtered.sortedWith(
+                compareBy<PendingPaymentItem> { it.farmerName.lowercase(Locale.ROOT) }
+                    .thenByDescending { it.amountDue }
+            )
+            DueSortOption.HIGHEST_TOTAL -> filtered.sortedWith(
+                compareByDescending<PendingPaymentItem> { it.totalCost }
+                    .thenByDescending { it.amountDue }
+            )
+        }
+    }
 
-        com.example.util.WhatsAppHelper.openWhatsAppChat(
+    val totalOutstanding = remember(pendingItems) { pendingItems.sumOf { it.amountDue } }
+    val totalPaidSum = remember(pendingItems) { pendingItems.sumOf { it.amountPaid } }
+    val totalValueSum = remember(pendingItems) { pendingItems.sumOf { it.totalCost } }
+    val overallCollectedFraction = if (totalValueSum > 0.0) {
+        (totalPaidSum / totalValueSum).toFloat().coerceIn(0f, 1f)
+    } else 0f
+
+    val hasActiveFilters = searchQuery.isNotBlank() ||
+        urgencyFilter != UrgencyFilter.ALL ||
+        serviceFilter != ServiceFilterChip.ALL
+
+    val resetAllFilters: () -> Unit = {
+        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+        searchQuery = ""
+        isSearchOpen = false
+        urgencyFilterName = UrgencyFilter.ALL.name
+        serviceFilterName = ServiceFilterChip.ALL.name
+    }
+
+    val openWhatsAppReminder: (PendingPaymentItem) -> Unit = { item ->
+        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+        val message = buildToneReminderMessage(item, reminderTone)
+        WhatsAppHelper.openWhatsAppChat(
             context = context,
             rawPhone = item.contactNumber,
             messageText = message,
             onInvalidNumber = {
-                Toast.makeText(context, "No valid phone number for ${item.farmerName}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "No valid phone number for ${item.farmerName.ifBlank { "farmer" }}", Toast.LENGTH_SHORT).show()
             }
         )
     }
 
-    fun makePhoneCall(phone: String) {
-        try {
-            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            Toast.makeText(context, "Cannot make phone call", Toast.LENGTH_SHORT).show()
+    val makePhoneCall: (String) -> Unit = { phone ->
+        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+        if (phone.isBlank()) {
+            Toast.makeText(context, "No phone number available", Toast.LENGTH_SHORT).show()
+        } else {
+            try {
+                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+            } catch (_: Exception) {
+                Toast.makeText(context, "Cannot open phone dialer", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val shareDuesSummary: () -> Unit = {
+        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+        if (pendingItems.isEmpty()) {
+            Toast.makeText(context, "No pending dues to share", Toast.LENGTH_SHORT).show()
+        } else {
+            val summary = buildDuesSummaryShareText(
+                items = pendingItems,
+                totalDue = totalOutstanding,
+                totalPaid = totalPaidSum,
+                totalValue = totalValueSum
+            )
+            shareTextPlain(context, "Pending Dues Summary", summary)
+        }
+    }
+
+    // Zero-wallpaper matte/AMOLED canvas + non-cyclic dual backdrops
+    val pageBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(pageBgColor) {
+        {
+            drawRect(pageBgColor)
+            drawContent()
+        }
+    }
+    val cardsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val hazeState = remember { HazeState() }
+    val isHeaderScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
+    }
+
+    BackHandler(onBack = {
+        if (isSearchOpen) {
+            searchQuery = ""
+            isSearchOpen = false
+        } else {
+            onDismiss()
+        }
+    })
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(pageBgColor)
+            .testTag("payment_reminders_dialog")
+    ) {
+        // Non-cyclic scrolling wrapper feeding headerBackdrop + hazeState
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState)
+                .layerBackdrop(headerBackdrop)
+        ) {
+            // Childless matte/AMOLED background layer for in-page cards
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(pageBgColor)
+                    .layerBackdrop(cardsBackdrop)
+            )
+
+            BrandedPullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = {
+                    if (isRefreshing) return@BrandedPullToRefreshBox
+                    isRefreshing = true
+                    scope.launch {
+                        try {
+                            delay(420)
+                        } finally {
+                            isRefreshing = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding(),
+                    contentPadding = PaddingValues(
+                        top = rememberScrollUnderHeaderTopPadding() + 10.dp,
+                        bottom = 36.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // 1. Collapsible Executive Recovery Hero Card
+                    item(key = "recovery_hero") {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                            RecoveryHeroCard(
+                                totalOutstanding = totalOutstanding,
+                                totalPaid = totalPaidSum,
+                                totalValue = totalValueSum,
+                                collectedFraction = overallCollectedFraction,
+                                allDueCount = allPendingRecords.size,
+                                unpaidZeroCount = totalUnpaidZeroCount,
+                                partialCount = totalPartialCount,
+                                activeUrgency = urgencyFilter,
+                                isCollapsed = isSummaryCollapsed,
+                                backdrop = cardsBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggleCollapse = {
+                                    haptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
+                                    isSummaryCollapsed = !isSummaryCollapsed
+                                },
+                                onSelectUrgency = { filter ->
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                    urgencyFilterName = filter.name
+                                }
+                            )
+                        }
+                    }
+
+                    // 2. Modern Sort, Urgency, Reminder Tone & Category Filter Strips
+                    item(key = "filter_strips") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Row 1: Sort Cycle + Urgency Quick Chips + Tone Cycle
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                item(key = "sort_cycle") {
+                                    CompactFilterPill(
+                                        label = sortOption.label,
+                                        icon = Icons.Rounded.SwapVert,
+                                        selected = true,
+                                        accent = paymentAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onClick = {
+                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                            sortOptionName = sortOption.next().name
+                                        },
+                                        modifier = Modifier.testTag("payment_reminders_sort_pill")
+                                    )
+                                }
+                                item(key = "tone_cycle") {
+                                    val toneAccent = when (reminderTone) {
+                                        ReminderTone.POLITE -> DueEmeraldColor
+                                        ReminderTone.FIRM -> DueAmberColor
+                                        ReminderTone.URGENT -> DueDangerColor
+                                    }
+                                    CompactFilterPill(
+                                        label = "Tone: ${reminderTone.label}",
+                                        icon = Icons.Rounded.Chat,
+                                        selected = false,
+                                        accent = toneAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        borderColor = toneAccent.copy(alpha = if (isDark) 0.50f else 0.40f),
+                                        textColor = toneAccent,
+                                        onClick = {
+                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                            reminderToneName = reminderTone.next().name
+                                            Toast.makeText(
+                                                context,
+                                                "WhatsApp tone: ${reminderTone.next().label}",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        modifier = Modifier.testTag("payment_reminders_tone_pill")
+                                    )
+                                }
+                                val quickUrgencies = listOf(
+                                    UrgencyFilter.ALL,
+                                    UrgencyFilter.UNPAID_ZERO,
+                                    UrgencyFilter.UNDER_50,
+                                    UrgencyFilter.OVER_25K
+                                )
+                                items(quickUrgencies, key = { "urg_${it.name}" }) { urg ->
+                                    val isSelected = urgencyFilter == urg
+                                    val chipAccent = when (urg) {
+                                        UrgencyFilter.UNPAID_ZERO -> DueDangerColor
+                                        UrgencyFilter.UNDER_50 -> DueAmberColor
+                                        UrgencyFilter.OVER_25K -> Color(0xFFEC4899)
+                                        else -> paymentAccent
+                                    }
+                                    CompactFilterPill(
+                                        label = urg.label,
+                                        selected = isSelected,
+                                        accent = chipAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onClick = {
+                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                            urgencyFilterName = if (isSelected && urg != UrgencyFilter.ALL) {
+                                                UrgencyFilter.ALL.name
+                                            } else {
+                                                urg.name
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("payment_urgency_${urg.name.lowercase(Locale.ROOT)}")
+                                    )
+                                }
+                            }
+
+                            // Row 2: Service Category Chips with live counts + Reset Filters
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                items(ServiceFilterChip.entries, key = { "svc_${it.name}" }) { chip ->
+                                    val count = serviceCounts[chip] ?: 0
+                                    val isSelected = serviceFilter == chip
+                                    val chipAccent = if (chip == ServiceFilterChip.ALL) paymentAccent else chip.accent
+                                    CompactFilterPill(
+                                        label = "${chip.label} ($count)",
+                                        selected = isSelected,
+                                        accent = chipAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onClick = {
+                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                            serviceFilterName = if (isSelected && chip != ServiceFilterChip.ALL) {
+                                                ServiceFilterChip.ALL.name
+                                            } else {
+                                                chip.name
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("payment_service_${chip.name.lowercase(Locale.ROOT)}")
+                                    )
+                                }
+                                if (hasActiveFilters) {
+                                    item(key = "reset_filters") {
+                                        CompactFilterPill(
+                                            label = "Reset Filters",
+                                            icon = Icons.Rounded.Refresh,
+                                            selected = false,
+                                            accent = DueDangerColor,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            borderColor = DueDangerColor.copy(alpha = 0.45f),
+                                            textColor = DueDangerColor,
+                                            onClick = resetAllFilters,
+                                            modifier = Modifier.testTag("payment_reminders_clear_all_filters")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Loading Skeletons / Empty States / Dues List
+                    if (pendingItems.isEmpty()) {
+                        if (isInitialLoading) {
+                            items(4, key = { "skeleton_$it" }) {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    SkeletonCard(isDark = isDark, lineCount = 3, hasActionRow = true)
+                                }
+                            }
+                        } else {
+                            item(key = "empty_state") {
+                                PaymentEmptyState(
+                                    allCleared = allPendingRecords.isEmpty(),
+                                    onResetFilters = resetAllFilters
+                                )
+                            }
+                        }
+                    } else {
+                        items(pendingItems, key = { "${it.source}_${it.id}" }) { item ->
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                PendingPaymentRow(
+                                    item = item,
+                                    numberFormat = numberFormat,
+                                    backdrop = cardsBackdrop,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onOpenDetails = {
+                                        haptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
+                                        when {
+                                            item.cropRecord != null && viewModel != null ->
+                                                viewModel.openCropRecordDetail(item.cropRecord)
+                                            item.gardenEntry != null && viewModel != null ->
+                                                viewModel.openGardenEntryDetail(item.gardenEntry)
+                                            else ->
+                                                selectedReceiptItem = item
+                                        }
+                                    },
+                                    onQuickPay = {
+                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                        quickPayItem = item
+                                    },
+                                    onOpenReceipt = {
+                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                        selectedReceiptItem = item
+                                    },
+                                    onSendWhatsApp = { openWhatsAppReminder(item) },
+                                    onCall = { makePhoneCall(item.contactNumber) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Floating 3-Mode Pill Header Overlay (strictly sibling outside headerBackdrop)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+        ) {
+            TopHeaderScrollScrim(
+                isScrolling = isHeaderScrolled,
+                scrollOffset = 0f,
+                hazeState = hazeState,
+                isDark = isDark,
+                isAmoled = isAmoled
+            )
+
+            val pillShape = RoundedCornerShape(percent = 50)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .then(
+                        when {
+                            isMaterialLook -> Modifier.material3SoftBlurSurface(
+                                backdrop = headerBackdrop,
+                                shape = pillShape,
+                                blurRadius = 20.dp,
+                                darkAlpha = 0.65f,
+                                lightAlpha = 0.74f
+                            )
+                            navGlassEnabled && isGlassSupported() -> Modifier
+                                .liquidGlassNav(
+                                    shape = pillShape,
+                                    backdrop = headerBackdrop,
+                                    area = LiquidGlassArea.NAV_AND_HEADER
+                                )
+                                .glassEdge(pillShape)
+                            else -> Modifier
+                                .clip(pillShape)
+                                .background(
+                                    if (isAmoled) Color(0xFF141416)
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    pillShape
+                                )
+                                .border(
+                                    width = 0.75.dp,
+                                    color = if (isAmoled) Color.White.copy(alpha = 0.12f)
+                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                    shape = pillShape
+                                )
+                        }
+                    )
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                        if (isSearchOpen) {
+                            searchQuery = ""
+                            isSearchOpen = false
+                        } else {
+                            onDismiss()
+                        }
+                    },
+                    modifier = Modifier.testTag("payment_reminders_back_button")
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+
+                AnimatedContent(
+                    targetState = isSearchOpen,
+                    transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(140)) },
+                    label = "paymentHeaderSearch",
+                    modifier = Modifier.weight(1f)
+                ) { searching ->
+                    if (searching) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = 4.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = "Search farmer, phone, village, #serial...",
+                                    fontSize = 13.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                cursorBrush = SolidColor(paymentAccent),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(searchFocusRequester)
+                                    .testTag("payment_reminders_search_input")
+                            )
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Payment Reminders",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.5.sp,
+                                    letterSpacing = (-0.2).sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (pendingItems.isNotEmpty()) {
+                                Surface(
+                                    color = DueDangerColor.copy(alpha = if (isDark) 0.24f else 0.14f),
+                                    shape = CircleShape
+                                ) {
+                                    Text(
+                                        text = "${pendingItems.size} due",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DueDangerColor,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Search Toggle
+                IconButton(
+                    onClick = {
+                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                        if (isSearchOpen) {
+                            searchQuery = ""
+                            isSearchOpen = false
+                        } else {
+                            isSearchOpen = true
+                        }
+                    },
+                    modifier = Modifier.testTag("payment_reminders_search_toggle")
+                ) {
+                    ThemedIcon(
+                        imageVector = if (isSearchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                        contentDescription = if (isSearchOpen) "Close search" else "Search dues",
+                        tint = if (isSearchOpen) paymentAccent else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                // Share Dues Summary
+                IconButton(
+                    onClick = shareDuesSummary,
+                    modifier = Modifier.testTag("payment_reminders_share_summary")
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Share dues summary",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
         }
     }
 
@@ -324,576 +1043,442 @@ fun PaymentRemindersDialog(
         )
     }
 
-    val paymentAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary
-    val paymentBgBrush = remember(isDark, paymentAccent) {
-        getAppDimBackgroundBrush(paymentAccent, isDark = isDark)
-    }
-
-    BackHandler(onBack = onDismiss)
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(paymentBgBrush)
-            .testTag("payment_reminders_dialog")
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            // Wide Pill-Shaped Glass Header (Matching Dashboard Header Style)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .frostedGlassChrome(
-                        isDark = isDark,
-                        accentColor = paymentAccent,
-                        shape = RoundedCornerShape(percent = 50)
-                    )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f, fill = false)
-                    ) {
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("payment_reminders_back_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Back",
-                                tint = paymentAccent
-                            )
+    // 1-Tap Quick Receive Payment Dialog
+    quickPayItem?.let { item ->
+        QuickReceiveDueDialog(
+            item = item,
+            onDismiss = { quickPayItem = null },
+            onConfirmPayment = { addedAmount, paymentMode ->
+                val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                if (item.source == "CROP") {
+                    val rec = item.cropRecord ?: cropRecords.firstOrNull { it.id == item.id }
+                    if (rec != null) {
+                        val totalAmount = rec.calculateTotalAmountMultiVariety()
+                        val newPaid = (rec.amountPaid + addedAmount).coerceAtMost(totalAmount)
+                        val newStatus = when {
+                            totalAmount - newPaid <= 0.01 -> "Fully Paid"
+                            newPaid > 0.0 -> "Advance Paid"
+                            else -> "Pending"
                         }
-
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(paymentAccent.copy(alpha = if (isDark) 0.25f else 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Payment,
-                                contentDescription = "Payment Icon",
-                                tint = paymentAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
+                        val existingHistory = parsePaymentHistory(
+                            rec.paymentHistoryJson,
+                            rec.amountPaid,
+                            rec.bookingDate
+                        )
+                        val newInstallment = PaymentInstallment(
+                            amount = addedAmount,
+                            date = todayStr,
+                            modeNote = paymentMode,
+                            typeLabel = if (totalAmount - newPaid <= 0.01) "Final Payment" else "Quick Payment"
+                        )
+                        val updated = rec.copy(
+                            amountPaid = newPaid,
+                            paymentStatus = newStatus,
+                            paymentHistoryJson = serializePaymentHistory(existingHistory + newInstallment),
+                            timestamp = System.currentTimeMillis()
+                        )
+                        if (viewModel != null) {
+                            viewModel.updateRecord(updated)
+                        } else {
+                            scope.launch {
+                                db.cropRecordDao().updateRecord(updated)
+                                try {
+                                    firestoreSync.saveCropRecord(updated)
+                                } catch (_: Exception) {
+                                }
+                                PendingPaymentsWidgetUpdater.triggerUpdate()
+                            }
                         }
-
-                        Column {
-                            Text(
-                                text = "Payment Reminders",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    letterSpacing = (-0.3).sp
-                                ),
-                                color = if (isDark) Color.White else Color(0xFF0F172A),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${pendingItems.size} Pending • ${AppFormatter.formatMoney(totalOutstanding)} Dues",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(
+                            context,
+                            "${AppFormatter.formatMoneyWhole(addedAmount)} recorded via $paymentMode",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } else {
+                    val entry = item.gardenEntry ?: gardenEntries.firstOrNull { it.id == item.id }
+                    if (entry != null) {
+                        val totalAmount = entry.totalCost
+                        val newPaid = (entry.amountPaid + addedAmount).coerceAtMost(totalAmount)
+                        val newRemaining = (totalAmount - newPaid).coerceAtLeast(0.0)
+                        val newStatus = when {
+                            newRemaining <= 0.01 -> "Fully Paid"
+                            newPaid > 0.0 -> "Advance Paid"
+                            else -> "Pending"
                         }
+                        val existingHistory = parseGardenInstallments(
+                            entry.installmentHistoryJson,
+                            entry.amountPaid,
+                            entry.bookingDate
+                        )
+                        val newInstallment = GardenInstallment(
+                            amount = addedAmount,
+                            paymentMode = paymentMode,
+                            date = todayStr,
+                            note = if (newRemaining <= 0.01) "Final Payment" else "Quick Payment"
+                        )
+                        val updated = entry.copy(
+                            amountPaid = newPaid,
+                            remainingBalance = newRemaining,
+                            paymentStatus = newStatus,
+                            installmentHistoryJson = serializeGardenInstallments(existingHistory + newInstallment),
+                            timestamp = System.currentTimeMillis()
+                        )
+                        scope.launch {
+                            db.gardenPlanningDao().updateEntry(updated)
+                            try {
+                                firestoreSync.saveGardenPlanningEntry(updated)
+                            } catch (_: Exception) {
+                            }
+                            PendingPaymentsWidgetUpdater.triggerUpdate()
+                        }
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(
+                            context,
+                            "${AppFormatter.formatMoneyWhole(addedAmount)} recorded via $paymentMode",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
+                quickPayItem = null
             }
+        )
+    }
+}
 
-            Column(
+@Composable
+private fun RecoveryHeroCard(
+    totalOutstanding: Double,
+    totalPaid: Double,
+    totalValue: Double,
+    collectedFraction: Float,
+    allDueCount: Int,
+    unpaidZeroCount: Int,
+    partialCount: Int,
+    activeUrgency: UrgencyFilter,
+    isCollapsed: Boolean,
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onToggleCollapse: () -> Unit,
+    onSelectUrgency: (UrgencyFilter) -> Unit
+) {
+    val cardShape = appCardShape()
+    val animatedProgress by animateFloatAsState(
+        targetValue = collectedFraction,
+        animationSpec = tween(durationMillis = 550, easing = EaseOutCubic),
+        label = "recoveryHeroProgress"
+    )
+    val collectedPct = (collectedFraction * 100f).toInt().coerceIn(0, 100)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = DueDangerColor.copy(alpha = if (isDark) 0.28f else 0.18f),
+                activeBorderWidthDp = 1f
+            )
+            .clip(cardShape)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggleCollapse)
+                    .testTag("recovery_hero_toggle"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Outstanding Summary Card - Liquid Glass
-                    Card(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                            .glassCardBackground(
-                                shape = appCardShape(),
-                                accentColor = Color(0xFFEF5350),
-                                isDark = isDark,
-                            ),
-                        shape = appCardShape(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.Transparent
-                        ),
-                        border = null
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(DueDangerColor.copy(alpha = if (isDark) 0.22f else 0.12f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isDark) Color(0xFFEF5350).copy(alpha = 0.20f)
-                                        else Color(0xFFD32F2F).copy(alpha = 0.12f)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Payment,
-                                    contentDescription = null,
-                                    tint = if (isDark) Color(0xFFEF5350) else Color(0xFFD32F2F),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Total Outstanding Dues",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                CountUpText(
-                                    targetValue = totalOutstanding,
-                                    formatter = { AppFormatter.formatMoney(it) },
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color(0xFFEF5350) else Color(0xFFD32F2F)
-                                )
-                            }
-                        }
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = DueDangerColor,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
-
-                    // Search input - Liquid Glass Input Field
-                    val searchShape = appInputShape()
-                    AppOutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .bringIntoViewOnFocus()
-                            .glassCardBackground(
-                                isDark = isDark,
-                                accentColor = paymentAccent,
-                                shape = searchShape,
-                            )
-                            .testTag("payment_reminders_search_input"),
-                        placeholder = {
-                            Text(
-                                text = "Search by farmer name, serial or phone...",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        leadingIcon = {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = "Search",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(0.dp)
-                            ) {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { searchQuery = "" }) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Clear,
-                                            contentDescription = "Clear search",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                VoiceSearchIconButton(
-                                    onQueryChange = { searchQuery = capitalizeWordsNaturally(it) },
-                                    accentColor = MaterialTheme.colorScheme.primary,
-                                    isDark = isDark,
-                                    buttonSize = 34.dp,
-                                    iconSize = 18.dp,
-                                    testTag = "payment_reminders_voice_btn"
-                                )
-                            }
-                        },
-                        shape = searchShape,
-                        singleLine = true,
-                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = paymentAccent)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Filters header & Clear all button
-                    val totalSelectedFilters = selectedServiceTypes.size + selectedPaidBands.size
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Column {
                         Text(
-                            text = "Filters",
+                            text = "Total Outstanding",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        if (totalSelectedFilters > 0) {
-                            TextButton(
-                                onClick = {
-                                    selectedServiceTypes = emptySet()
-                                    selectedPaidBands = emptySet()
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .height(28.dp)
-                                    .testTag("payment_reminders_clear_all_filters")
-                            ) {
-                                Text(
-                                    text = "Clear all ($totalSelectedFilters)",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
+                        if (isCollapsed) {
+                            Text(
+                                text = "${AppFormatter.formatMoneyWhole(totalOutstanding)} · $allDueCount accounts",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = DueDangerColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                ThemedIcon(
+                    imageVector = if (isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                    contentDescription = if (isCollapsed) "Expand summary" else "Collapse summary",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = !isCollapsed,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        CountUpText(
+                            targetValue = totalOutstanding,
+                            formatter = { AppFormatter.formatMoneyWhole(it) },
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = DueDangerColor
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.7f),
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = "$allDueCount pending",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // Dropdowns side-by-side
-                    val dropdownContainerBg = if (isDark) {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                    } else {
-                        Color(0xFFF1F5F9)
+                    // Animated Recovery Progress Bar
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "$collectedPct% Collected",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DueEmeraldColor
+                            )
+                            Text(
+                                text = "${AppFormatter.formatMoneyWhole(totalPaid)} / ${AppFormatter.formatMoneyWhole(totalValue)}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isDark) Color.White.copy(alpha = 0.10f)
+                                    else Color.Black.copy(alpha = 0.08f)
+                                )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(animatedProgress)
+                                    .height(7.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(DueAmberColor, DueEmeraldColor)
+                                        )
+                                    )
+                            )
+                        }
                     }
-                    val dropdownBorderColor = if (isDark) {
-                        Color.White.copy(alpha = 0.12f)
-                    } else {
-                        Color(0xFFCBD5E1)
-                    }
 
+                    // 3 Interactive Mini-Tiles
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Dropdown 1: Service type
-                        Box(
+                        RecoveryMiniTile(
+                            label = "All Due",
+                            count = allDueCount,
+                            accent = MaterialTheme.colorScheme.primary,
+                            selected = activeUrgency == UrgencyFilter.ALL,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onClick = { onSelectUrgency(UrgencyFilter.ALL) },
                             modifier = Modifier
                                 .weight(1f)
-                        ) {
-                            val serviceSummary = when (selectedServiceTypes.size) {
-                                0 -> "All"
-                                1, 2 -> {
-                                    // Keep preferred display order in summary
-                                    serviceTypeOptions.filter { it in selectedServiceTypes }.joinToString(", ")
-                                }
-                                else -> "${selectedServiceTypes.size} selected"
-                            }
-
-                            var serviceTypeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                            Surface(
-                                shape = appInputShape(),
-                                color = dropdownContainerBg,
-                                border = BorderStroke(1.dp, dropdownBorderColor),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onGloballyPositioned { serviceTypeAnchorBounds = it.boundsInWindow() }
-                                    .clickable { serviceTypeDropdownExpanded = true }
-                                    .testTag("payment_reminders_service_type_dropdown")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = "Service type",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = serviceSummary,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selectedServiceTypes.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (selectedServiceTypes.isNotEmpty()) paymentAccent else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    ThemedIcon(
-                                        imageVector = if (serviceTypeDropdownExpanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            MorphPopupMenu(
-                                expanded = serviceTypeDropdownExpanded,
-                                anchorBounds = serviceTypeAnchorBounds,
-                                onDismissRequest = { serviceTypeDropdownExpanded = false },
-                                modifier = Modifier.testTag("payment_reminders_service_type_menu")
-                            ) {
-                                serviceTypeOptions.forEach { type ->
-                                    val isChecked = type in selectedServiceTypes
-                                    DropdownMenuItem(
-                                        text = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Checkbox(
-                                                    checked = isChecked,
-                                                    onCheckedChange = null,
-                                                    colors = CheckboxDefaults.colors(
-                                                        checkedColor = paymentAccent
-                                                    )
-                                                )
-                                                Text(
-                                                    text = type,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (isChecked) FontWeight.Bold else FontWeight.Normal,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            selectedServiceTypes = if (isChecked) {
-                                                selectedServiceTypes - type
-                                            } else {
-                                                selectedServiceTypes + type
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("service_type_item_${type.lowercase().replace(" ", "_")}")
-                                    )
-                                }
-                            }
-                        }
-
-                        // Dropdown 2: Paid %
-                        Box(
+                                .testTag("hero_tile_all_due")
+                        )
+                        RecoveryMiniTile(
+                            label = "Unpaid (0%)",
+                            count = unpaidZeroCount,
+                            accent = DueDangerColor,
+                            selected = activeUrgency == UrgencyFilter.UNPAID_ZERO,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onClick = { onSelectUrgency(UrgencyFilter.UNPAID_ZERO) },
                             modifier = Modifier
                                 .weight(1f)
-                        ) {
-                            val paidSummary = when (selectedPaidBands.size) {
-                                0 -> "All"
-                                1, 2 -> {
-                                    // Order numerically
-                                    paidBandOptions.filter { it in selectedPaidBands }.joinToString(", ") { "$it%" }
-                                }
-                                else -> "${selectedPaidBands.size} selected"
-                            }
-
-                            var paidBandAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                            Surface(
-                                shape = appInputShape(),
-                                color = dropdownContainerBg,
-                                border = BorderStroke(1.dp, dropdownBorderColor),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onGloballyPositioned { paidBandAnchorBounds = it.boundsInWindow() }
-                                    .clickable { paidBandDropdownExpanded = true }
-                                    .testTag("payment_reminders_paid_band_dropdown")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = "Paid %",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = paidSummary,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (selectedPaidBands.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (selectedPaidBands.isNotEmpty()) paymentAccent else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    ThemedIcon(
-                                        imageVector = if (paidBandDropdownExpanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            MorphPopupMenu(
-                                expanded = paidBandDropdownExpanded,
-                                anchorBounds = paidBandAnchorBounds,
-                                onDismissRequest = { paidBandDropdownExpanded = false },
-                                modifier = Modifier.testTag("payment_reminders_paid_band_menu")
-                            ) {
-                                paidBandOptions.forEach { band ->
-                                    val isChecked = band in selectedPaidBands
-                                    DropdownMenuItem(
-                                        text = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Checkbox(
-                                                    checked = isChecked,
-                                                    onCheckedChange = null,
-                                                    colors = CheckboxDefaults.colors(
-                                                        checkedColor = paymentAccent
-                                                    )
-                                                )
-                                                Text(
-                                                    text = "$band%",
-                                                    fontSize = 13.sp,
-                                                    fontWeight = if (isChecked) FontWeight.Bold else FontWeight.Normal,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            selectedPaidBands = if (isChecked) {
-                                                selectedPaidBands - band
-                                            } else {
-                                                selectedPaidBands + band
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("paid_band_item_$band")
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    if (pendingItems.isEmpty()) {
-                        if (isInitialLoading) {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                items(4) {
-                                    SkeletonCard(isDark = isDark, lineCount = 3, hasActionRow = true)
-                                }
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.HourglassTop,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(48.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = if (searchQuery.isBlank() && selectedServiceTypes.isEmpty() && selectedPaidBands.isEmpty()) "No pending payments found" else "No matching pending records",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        BrandedPullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = {
-                                if (isRefreshing) return@BrandedPullToRefreshBox
-                                isRefreshing = true
-                                scope.launch {
-                                    try {
-                                        delay(400)
-                                    } catch (_: Exception) {
-                                    } finally {
-                                        isRefreshing = false
-                                    }
-                                }
-                            },
+                                .testTag("hero_tile_unpaid_zero")
+                        )
+                        RecoveryMiniTile(
+                            label = "Partial Paid",
+                            count = partialCount,
+                            accent = DueAmberColor,
+                            selected = activeUrgency == UrgencyFilter.PARTIAL,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onClick = { onSelectUrgency(UrgencyFilter.PARTIAL) },
                             modifier = Modifier
-                                .fillMaxWidth()
                                 .weight(1f)
-                        ) {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                items(pendingItems, key = { "${it.source}_${it.id}" }) { item ->
-                                    PendingPaymentRow(
-                                        item = item,
-                                        numberFormat = numberFormat,
-                                        isDark = isDark,
-                                        accentColor = paymentAccent,
-                                        onOpenReceipt = { selectedReceiptItem = item },
-                                        onPrintReceipt = {
-                                            PdfReceiptManager.printReceipt(
-                                                context = context,
-                                                item = item,
-                                                cropRecords = cropRecords,
-                                                gardenEntries = gardenEntries
-                                            )
-                                        },
-                                        onSendWhatsApp = { openWhatsAppReminder(item) },
-                                        onCall = { makePhoneCall(item.contactNumber) }
-                                    )
-                                }
-                                item {
-                                    Spacer(modifier = Modifier.height(20.dp))
-                                }
-                            }
-                        }
+                                .testTag("hero_tile_partial_paid")
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RecoveryMiniTile(
+    label: String,
+    count: Int,
+    accent: Color,
+    selected: Boolean,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = appSmallShape()
+    val bg = when {
+        selected -> accent.copy(alpha = if (isDark) 0.24f else 0.14f)
+        isAmoled -> Color(0xFF1A1A1E)
+        isDark -> Color.White.copy(alpha = 0.05f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    }
+    Surface(
+        color = bg,
+        shape = shape,
+        border = BorderStroke(
+            width = if (selected) 1.3.dp else 0.75.dp,
+            color = if (selected) accent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        ),
+        modifier = modifier
+            .clip(shape)
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = count.toString(),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (selected || count > 0) accent else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactFilterPill(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    borderColor: Color? = null,
+    textColor: Color? = null
+) {
+    val bg = when {
+        selected -> accent
+        isAmoled -> Color(0xFF18181B)
+        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    }
+    val fg = textColor ?: if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        color = bg,
+        shape = CircleShape,
+        border = if (selected) null else BorderStroke(
+            width = 1.dp,
+            color = borderColor ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.55f)
+        ),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (icon != null) {
+                ThemedIcon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                color = fg,
+                maxLines = 1
+            )
+        }
+    }
 }
 
 @Composable
@@ -901,212 +1486,702 @@ fun PendingPaymentRow(
     item: PendingPaymentItem,
     numberFormat: NumberFormat,
     isDark: Boolean,
-    accentColor: Color = Color(0xFFF59E0B),
+    accentColor: Color = DueAmberColor,
     onOpenReceipt: () -> Unit,
-    onPrintReceipt: () -> Unit,
+    onPrintReceipt: () -> Unit = {},
     onSendWhatsApp: () -> Unit,
-    onCall: () -> Unit
+    onCall: () -> Unit,
+    backdrop: Backdrop? = null,
+    isAmoled: Boolean = isAppInAmoledMode(),
+    onOpenDetails: () -> Unit = onOpenReceipt,
+    onQuickPay: () -> Unit = {}
 ) {
-    Card(
+    val cardShape = appCardShape()
+    val statusBarColor = urgencyColor(item)
+    val svcAccent = serviceBadgeAccent(item)
+    val pctInt = paidPercentInt(item)
+    val targetFraction = paidFraction(item)
+    val animatedPct by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = tween(durationMillis = 480, easing = EaseOutCubic),
+        label = "cardPaidProgress"
+    )
+    val initials = remember(item.farmerName) { initialsForName(item.farmerName) }
+    val insetBg = when {
+        isAmoled -> Color(0xFF1A1A1F)
+        isDark -> Color.White.copy(alpha = 0.045f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .glassCardBackground(
-                shape = appCardShape(),
-                accentColor = accentColor,
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
                 isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = statusBarColor.copy(alpha = if (isDark) 0.25f else 0.16f),
+                activeBorderWidthDp = 1f
             )
-            .testTag("pending_payment_row_${item.serialNumber}"),
-        shape = appCardShape(),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.Transparent
-        ),
-        border = null
+            .clip(cardShape)
+            .drawBehind {
+                val barW = 3.5.dp.toPx()
+                drawLine(
+                    color = statusBarColor,
+                    start = Offset(barW / 2f, 0f),
+                    end = Offset(barW / 2f, size.height),
+                    strokeWidth = barW
+                )
+            }
+            .clickable(onClick = onOpenDetails)
+            .testTag("pending_payment_row_${item.serialNumber}")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(start = 15.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Row 1: Header (Farmer Name + Service Badge)
+            // Card Header: Avatar + Farmer Name + Badges
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    statusBarColor.copy(alpha = if (isDark) 0.34f else 0.22f),
+                                    svcAccent.copy(alpha = if (isDark) 0.28f else 0.18f)
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = initials,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = statusBarColor
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
                         text = item.farmerName.ifBlank { "Unknown Farmer" },
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = "Serial #${item.serialNumber}",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
 
-                // Service tag chip - Theme-Aware Colors
-                val isGardenOrPlants = item.source == "GARDEN" ||
-                        item.serviceType.contains("Plant", ignoreCase = true) ||
-                        item.serviceType.contains("Rootstock", ignoreCase = true)
+                    // Pills: #Serial | Category | Paid %
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (item.serialNumber.isNotBlank()) {
+                            InlineMetaPill(
+                                text = "#${item.serialNumber}",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                bg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.48f else 0.72f),
+                                icon = Icons.Rounded.Tag
+                            )
+                        }
+                        InlineMetaPill(
+                            text = item.serviceType,
+                            color = svcAccent,
+                            bg = svcAccent.copy(alpha = if (isDark) 0.20f else 0.12f)
+                        )
+                        InlineMetaPill(
+                            text = "$pctInt% paid",
+                            color = statusBarColor,
+                            bg = statusBarColor.copy(alpha = if (isDark) 0.20f else 0.12f)
+                        )
+                    }
 
-                val chipBg = if (isGardenOrPlants) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.35f else 0.55f)
-                } else {
-                    if (isDark) Color(0xFF0C4A6E).copy(alpha = 0.40f) else Color(0xFFE0F2FE)
-                }
-                val chipText = if (isGardenOrPlants) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    if (isDark) Color(0xFF7DD3FC) else Color(0xFF0369A1)
-                }
-
-                Surface(
-                    shape = appSmallShape(),
-                    color = chipBg
-                ) {
-                    Text(
-                        text = item.serviceType,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = chipText,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                    // Address + Phone Row
+                    if (item.farmerAddress.isNotBlank() || item.contactNumber.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (item.farmerAddress.isNotBlank()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier.weight(1f, fill = false)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.LocationOn,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = item.farmerAddress,
+                                        fontSize = 11.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (item.contactNumber.isNotBlank()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable(onClick = onCall)
+                                        .padding(horizontal = 2.dp, vertical = 1.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.Phone,
+                                        contentDescription = "Call farmer",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = item.contactNumber,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Row 2: Outstanding Amount & Contact Info
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // 3-Column Financial Strip + Mini 4dp Animated Progress Bar
+            Surface(
+                color = insetBg,
+                shape = appSmallShape(),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column {
-                    Text(
-                        text = "Amount Due",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = AppFormatter.formatMoney(item.amountDue),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDark) Color(0xFFEF5350) else Color(0xFFD32F2F)
-                    )
-                }
-
-                if (item.contactNumber.isNotBlank()) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(appSmallShape())
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.15f else 0.08f))
-                            .clickable { onCall() }
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Phone,
-                            contentDescription = "Call",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
+                        FinancialStatColumn(
+                            label = "Total",
+                            value = AppFormatter.formatMoneyWhole(item.totalCost),
+                            valueColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = item.contactNumber,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                        FinancialStatColumn(
+                            label = "Paid",
+                            value = AppFormatter.formatMoneyWhole(item.amountPaid),
+                            valueColor = DueEmeraldColor,
+                            alignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FinancialStatColumn(
+                            label = "Due",
+                            value = AppFormatter.formatMoneyWhole(item.amountDue),
+                            valueColor = DueDangerColor,
+                            valueWeight = FontWeight.ExtraBold,
+                            alignment = Alignment.End,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isDark) Color.White.copy(alpha = 0.10f)
+                                else Color.Black.copy(alpha = 0.08f)
+                            )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(animatedPct)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(statusBarColor)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.4f)
+            )
 
-            // Row 3: Actions (Print PDF Receipt, WhatsApp Reminder)
+            // 4-Button Tactile Action Row: +₹ Pay | WhatsApp | Call | PDF Receipt
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Receipt PDF / Print Action Button
-                OutlinedButton(
-                    onClick = onOpenReceipt,
-                    shape = appInputShape(),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isDark) MaterialTheme.colorScheme.outline
-                        else MaterialTheme.colorScheme.outlineVariant
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.primary
-                    ),
+                TactileActionPill(
+                    label = "+₹ Pay",
+                    icon = Icons.Rounded.Add,
+                    tint = DueEmeraldColor,
+                    containerColor = DueEmeraldColor.copy(alpha = if (isDark) 0.20f else 0.13f),
+                    onClick = onQuickPay,
                     modifier = Modifier
-                        .weight(1f)
-                        .height(38.dp)
-                        .testTag("receipt_pdf_button_${item.serialNumber}")
+                        .weight(1.15f)
+                        .testTag("pending_pay_button_${item.serialNumber}")
+                )
+                TactileActionPill(
+                    label = "WhatsApp",
+                    icon = Icons.Rounded.Chat,
+                    tint = DueWhatsAppColor,
+                    containerColor = DueWhatsAppColor.copy(alpha = if (isDark) 0.18f else 0.12f),
+                    onClick = onSendWhatsApp,
+                    modifier = Modifier
+                        .weight(1.25f)
+                        .testTag("pending_whatsapp_button_${item.serialNumber}")
+                )
+                TactileActionPill(
+                    label = "Call",
+                    icon = Icons.Rounded.Phone,
+                    tint = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.5f else 0.7f),
+                    onClick = onCall,
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .testTag("pending_call_button_${item.serialNumber}")
+                )
+                TactileActionPill(
+                    label = "PDF",
+                    icon = Icons.Rounded.ReceiptLong,
+                    tint = accentColor,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.65f),
+                    onClick = onOpenReceipt,
+                    modifier = Modifier
+                        .weight(0.85f)
+                        .testTag("pending_receipt_button_${item.serialNumber}")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineMetaPill(
+    text: String,
+    color: Color,
+    bg: Color,
+    icon: ImageVector? = null
+) {
+    Surface(
+        color = bg,
+        shape = CircleShape
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            if (icon != null) {
+                ThemedIcon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(10.dp)
+                )
+            }
+            Text(
+                text = text,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun FinancialStatColumn(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+    valueWeight: FontWeight = FontWeight.Bold,
+    alignment: Alignment.Horizontal = Alignment.Start
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = alignment
+    ) {
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = valueWeight,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun TactileActionPill(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    containerColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = appSmallShape()
+    Surface(
+        color = containerColor,
+        shape = shape,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(shape)
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            ThemedIcon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(3.dp))
+            Text(
+                text = label,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = tint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaymentEmptyState(
+    allCleared: Boolean,
+    onResetFilters: () -> Unit
+) {
+    val icon = if (allCleared) Icons.Rounded.CheckCircle else Icons.Rounded.SearchOff
+    val accent = if (allCleared) DueEmeraldColor else MaterialTheme.colorScheme.primary
+    val title = if (allCleared) "All Payments Settled!" else "No matching dues"
+    val subtitle = if (allCleared) {
+        "Every crop booking and garden plan has been fully paid."
+    } else {
+        "No pending accounts match your current search or filter."
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 56.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                ThemedIcon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (allCleared) DueEmeraldColor else MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = subtitle,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                lineHeight = 18.sp
+            )
+            if (!allCleared) {
+                OutlinedButton(
+                    onClick = onResetFilters,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .testTag("empty_state_reset_filters_button")
                 ) {
                     ThemedIcon(
-                        imageVector = Icons.Default.ReceiptLong,
-                        contentDescription = "PDF Receipt",
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = "PDF Receipt",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                if (item.contactNumber.isBlank()) {
-                    Surface(
-                        shape = appSmallShape(),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Text(
-                            text = "No number",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                } else {
-                    Button(
-                        onClick = onSendWhatsApp,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF25D366)
-                        ),
-                        shape = appInputShape(),
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .height(38.dp)
-                            .testTag("send_whatsapp_reminder_${item.serialNumber}")
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Chat,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "WhatsApp",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Reset Filters", fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun QuickReceiveDueDialog(
+    item: PendingPaymentItem,
+    onDismiss: () -> Unit,
+    onConfirmPayment: (amount: Double, paymentMode: String) -> Unit
+) {
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    var amountText by remember { mutableStateOf("") }
+    var paymentMode by remember { mutableStateOf("Cash") }
+    val dueAmount = item.amountDue.coerceAtLeast(0.0)
+    val parsedAmount = amountText.trim().replace(",", "").toDoubleOrNull() ?: 0.0
+    val inputShape = appInputShape()
+
+    val quickAmounts = remember(dueAmount) {
+        val list = mutableListOf<Pair<String, Double>>()
+        list.add("Full (${AppFormatter.formatMoneyWhole(dueAmount)})" to dueAmount)
+        val half = (dueAmount * 0.5).toInt().toDouble()
+        if (half >= 1.0 && half < dueAmount) list.add("50%" to half)
+        if (dueAmount >= 5000.0) list.add("₹5,000" to 5000.0)
+        if (dueAmount >= 10000.0) list.add("₹10,000" to 10000.0)
+        list
+    }
+
+    MorphAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(DueEmeraldColor.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.Payments,
+                        contentDescription = null,
+                        tint = DueEmeraldColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column {
+                    Text("Record Payment", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                    Text(
+                        text = "${item.farmerName.ifBlank { "Farmer" }} · Due ${AppFormatter.formatMoneyWhole(dueAmount)}",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { raw ->
+                        amountText = raw.filter { it.isDigit() || it == '.' }
+                    },
+                    label = { Text("Amount (₹)") },
+                    placeholder = { Text("Enter amount received") },
+                    singleLine = true,
+                    shape = inputShape,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = elevatedInputFieldColors(accentColor = DueEmeraldColor),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quick_pay_amount_input")
+                )
+
+                // Quick Amount Chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    quickAmounts.forEach { (label, value) ->
+                        val fmtVal = if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.US, "%.2f", value)
+                        val isSelected = amountText == fmtVal
+                        Surface(
+                            color = if (isSelected) DueEmeraldColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable {
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                    amountText = fmtVal
+                                }
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Payment Mode Input + Shortcut Chips
+                OutlinedTextField(
+                    value = paymentMode,
+                    onValueChange = { paymentMode = it },
+                    label = { Text("Payment Mode / Method") },
+                    placeholder = { Text("Cash, mPay, GPay, Bank, Cheque...") },
+                    singleLine = true,
+                    shape = inputShape,
+                    keyboardOptions = AppDefaultWordKeyboardOptions,
+                    colors = elevatedInputFieldColors(accentColor = MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quick_pay_mode_input")
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    QUICK_PAYMENT_MODES.forEach { mode ->
+                        val isSelected = paymentMode.equals(mode, ignoreCase = true)
+                        Surface(
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable {
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                    paymentMode = mode
+                                }
+                                .testTag("quick_pay_mode_chip_${mode.lowercase(Locale.ROOT)}")
+                        ) {
+                            Text(
+                                text = mode,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (parsedAmount > 0.0) {
+                    val newRem = (dueAmount - parsedAmount).coerceAtLeast(0.0)
+                    Surface(
+                        color = DueEmeraldColor.copy(alpha = 0.12f),
+                        shape = appMediumShape(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (newRem <= 0.01) "Will mark as Fully Paid" else "Remaining after payment",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DueEmeraldColor
+                            )
+                            Text(
+                                text = AppFormatter.formatMoneyWhole(newRem),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (newRem <= 0.01) DueEmeraldColor else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (parsedAmount <= 0.0) {
+                        haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(context, "Enter a valid payment amount", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    val mode = paymentMode.trim().ifBlank { "Cash" }
+                    onConfirmPayment(parsedAmount, mode)
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = DueEmeraldColor,
+                    contentColor = Color.White
+                ),
+                shape = CircleShape,
+                modifier = Modifier.testTag("quick_pay_confirm_button")
+            ) {
+                Text("Save Payment", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    )
 }

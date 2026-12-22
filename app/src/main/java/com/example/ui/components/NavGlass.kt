@@ -79,10 +79,44 @@ fun Modifier.navLiquidGlass(
             .background(surfaceColor, shape)
     }
 
-    val exportedBackdrop = LocalNavGlassExport.current
     val density = LocalDensity.current
     val rawBlurPx = with(density) { config.blurRadius.dp.toPx() }
     val clampedRawPx = mochyClampedBlurPx(rawBlurPx)
+
+    if (area == LiquidGlassArea.RECORDS_AND_CARDS) {
+        val cardScale = 0.25f
+        val cardBlurPx = (clampedRawPx * cardScale).coerceAtMost(12f)
+        val isDarkGlass = isAppInDarkMode() || isAppInAmoledMode()
+        val cardBorderBrush = androidx.compose.runtime.remember(isDarkGlass, config.highlightColor, config.highlightOpacity) {
+            val topAlpha = (config.highlightOpacity.coerceIn(0f, 1f) * if (isDarkGlass) 0.34f else 0.72f).coerceIn(0.14f, 0.75f)
+            val bottomAlpha = topAlpha * 0.22f
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                colors = listOf(
+                    config.highlightColor.copy(alpha = topAlpha),
+                    config.highlightColor.copy(alpha = bottomAlpha)
+                )
+            )
+        }
+        return this
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { shape },
+                effects = {
+                    if (cardBlurPx > 0.5f) {
+                        blur(radius = cardBlurPx, edgeTreatment = TileMode.Clamp)
+                    }
+                },
+                highlight = null,
+                shadow = null,
+                onDrawSurface = {
+                    drawRect(color = surfaceColor, size = size)
+                },
+                backdropScale = cardScale,
+            )
+            .border(0.75.dp, cardBorderBrush, shape)
+    }
+
+    val exportedBackdrop = LocalNavGlassExport.current
     val mochyScale = mochyBackdropScale(clampedRawPx)
     val captureScale = if (isMenu) {
         config.menuBackdropResolution.coerceIn(0.25f, 1.0f).coerceAtMost(mochyScale)

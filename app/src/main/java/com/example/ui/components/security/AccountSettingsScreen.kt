@@ -238,10 +238,8 @@ fun AccountSettingsScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val scrollOffset by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex * 200f + listState.firstVisibleItemScrollOffset
-        }
+    val isHeaderScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
     }
     val headerShape = RoundedCornerShape(percent = 50)
 
@@ -487,8 +485,8 @@ fun AccountSettingsScreen(
 
         // Progressive top scroll blur scrim
         TopHeaderScrollScrim(
-            isScrolling = listState.canScrollBackward,
-            scrollOffset = scrollOffset,
+            isScrolling = isHeaderScrolled,
+            scrollOffset = 0f,
             hazeState = hazeState,
             isDark = isDark,
             isAmoled = isAmoled,

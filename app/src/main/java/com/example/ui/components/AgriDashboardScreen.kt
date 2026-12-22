@@ -153,10 +153,8 @@ fun AgriDashboardScreen(
     val dashboardHeaderBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val listState = rememberLazyListState()
-    val scrollOffset by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex * 240f + listState.firstVisibleItemScrollOffset
-        }
+    val isHeaderScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
     }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val headerShape = RoundedCornerShape(percent = 50)
@@ -343,8 +341,8 @@ fun AgriDashboardScreen(
 
         // Progressive scroll blur scrim beneath floating capsule header
         TopHeaderScrollScrim(
-            isScrolling = scrollOffset > 0f,
-            scrollOffset = scrollOffset,
+            isScrolling = isHeaderScrolled,
+            scrollOffset = 0f,
             hazeState = effectiveHazeState,
             isDark = isDark,
             isAmoled = isAmoled,

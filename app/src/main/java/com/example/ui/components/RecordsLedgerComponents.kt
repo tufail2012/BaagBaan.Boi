@@ -542,15 +542,36 @@ internal fun CompactFarmerRecordRow(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val rowShape = appSmallShape()
-    val statusColor = recordStatusColor(record, isDark)
-    val totalAmount = record.calculateTotalAmountMultiVariety()
-    val remBalance = if (record.isCancelled || record.paymentStatus.equals("Cancelled", ignoreCase = true)) {
-        0.0
-    } else {
-        record.calculateRemainingBalance()
+    val statusColor = remember(record.isCancelled, record.paymentStatus, record.isReceived, record.amountPaid, isDark) {
+        recordStatusColor(record, isDark)
     }
-    val initial = record.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
-    val village = record.farmerAddress.trim().split(",").firstOrNull()?.trim().orEmpty()
+    val totalAmount = remember(record) {
+        record.calculateTotalAmountMultiVariety()
+    }
+    val isCancelled = record.isCancelled || record.paymentStatus.equals("Cancelled", ignoreCase = true)
+    val remBalance = remember(totalAmount, record.amountPaid, isCancelled) {
+        if (isCancelled) 0.0 else record.calculateRemainingBalance()
+    }
+    val initial = remember(record.farmerName) {
+        record.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+    }
+    val village = remember(record.farmerAddress) {
+        record.farmerAddress.trim().split(",").firstOrNull()?.trim().orEmpty()
+    }
+    val formattedTotal = remember(totalAmount) { AppFormatter.formatMoneyWhole(totalAmount) }
+    val formattedDue = remember(remBalance) { AppFormatter.formatMoneyWhole(remBalance) }
+    val avatarBrush = remember(isSelected, paletteColor, isDark) {
+        if (isSelected) {
+            Brush.linearGradient(listOf(paletteColor, paletteColor.copy(alpha = 0.85f)))
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    paletteColor.copy(alpha = if (isDark) 0.30f else 0.18f),
+                    paletteColor.copy(alpha = if (isDark) 0.16f else 0.10f)
+                )
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -593,18 +614,7 @@ internal fun CompactFarmerRecordRow(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (isSelected) {
-                            Brush.linearGradient(listOf(paletteColor, paletteColor.copy(alpha = 0.85f)))
-                        } else {
-                            Brush.linearGradient(
-                                listOf(
-                                    paletteColor.copy(alpha = if (isDark) 0.30f else 0.18f),
-                                    paletteColor.copy(alpha = if (isDark) 0.16f else 0.10f)
-                                )
-                            )
-                        }
-                    )
+                    .background(avatarBrush)
                     .border(
                         1.dp,
                         paletteColor.copy(alpha = if (isSelected) 0.9f else 0.32f),
@@ -685,7 +695,7 @@ internal fun CompactFarmerRecordRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = AppFormatter.formatMoneyWhole(totalAmount),
+                    text = formattedTotal,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
@@ -697,7 +707,7 @@ internal fun CompactFarmerRecordRow(
                         color = Color(0xFFEF4444).copy(alpha = if (isDark) 0.22f else 0.12f)
                     ) {
                         Text(
-                            text = "Due ${AppFormatter.formatMoneyWhole(remBalance)}",
+                            text = "Due $formattedDue",
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),

@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.example.data.DeviceSessionManager
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -884,10 +885,8 @@ fun AgriCropMainScreen(
                     LocalDropdownGlassBackdrop provides profileMenuBackdrop
                 ) {
                     var isHeaderBlurActive by remember { mutableStateOf(false) }
-                    var activeHeaderScrollOffset by remember { mutableStateOf(0f) }
                     LaunchedEffect(pagerState.currentPage) {
                         isHeaderBlurActive = false
-                        activeHeaderScrollOffset = 0f
                     }
                     val isCurrentTabGarden = selectedService.equals("Garden Planning", ignoreCase = true)
                     val isNewEntryActive = !selectedService.equals("Bookings", ignoreCase = true) &&
@@ -924,7 +923,7 @@ fun AgriCropMainScreen(
                             AgriHeader(
                                 title = displayHeaderTitle,
                                 isScrolling = isHeaderBlurActive,
-                                scrollOffset = activeHeaderScrollOffset,
+                                scrollOffset = 0f,
                                 themeMode = themeMode,
                                 accentColor = sectionAccentColor,
                                 selectedColorHex = effectiveAccentHex,
@@ -1081,7 +1080,7 @@ fun AgriCropMainScreen(
                                         HorizontalPager(
                                             state = pagerState,
                                             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = pagerAlpha.value },
-                                            beyondViewportPageCount = 1,
+                                            beyondViewportPageCount = 0,
                                             key = { mainTabs.getOrElse(it) { "$it" } }
                                         ) { page ->
                                             val tabCategory = mainTabs.getOrElse(page) { "Local Plants" }
@@ -1101,21 +1100,14 @@ fun AgriCropMainScreen(
                                             LaunchedEffect(activeTabListState, isRecordsActive, pagerState.currentPage, page) {
                                                 if (pagerState.currentPage == page) {
                                                     androidx.compose.runtime.snapshotFlow {
-                                                        Triple(
-                                                            activeTabListState.canScrollBackward,
-                                                            activeTabListState.firstVisibleItemIndex,
-                                                            activeTabListState.firstVisibleItemScrollOffset
-                                                        )
-                                                    }.collect { (canScroll, index, offset) ->
-                                                        if (pagerState.currentPage == page) {
-                                                            isHeaderBlurActive = canScroll
-                                                            activeHeaderScrollOffset = if (canScroll) {
-                                                                index * 260f + offset
-                                                            } else {
-                                                                0f
+                                                        activeTabListState.canScrollBackward
+                                                    }
+                                                        .distinctUntilChanged()
+                                                        .collect { canScroll ->
+                                                            if (pagerState.currentPage == page) {
+                                                                isHeaderBlurActive = canScroll
                                                             }
                                                         }
-                                                    }
                                                 }
                                             }
 
@@ -1130,40 +1122,21 @@ fun AgriCropMainScreen(
                                                                 scaleX = 1f
                                                                 scaleY = 1f
                                                                 alpha = 1f
-                                                                rotationY = 0f
                                                                 translationX = 0f
                                                             } else {
                                                                 val pageOffset = pagerState.getOffsetDistanceInPages(page)
                                                                 val absOffset = pageOffset.absoluteValue.coerceIn(0f, 1f)
-                                                                when (DisplayPreferences.tabTransitionStyle) {
-                                                                    TabTransitionStyle.DEPTH_GLIDE -> {
-                                                                        val scale = lerp(1f, 0.92f, absOffset)
-                                                                        scaleX = scale
-                                                                        scaleY = scale
-                                                                        alpha = lerp(1f, 0.42f, absOffset)
-                                                                        cameraDistance = 16f * density
-                                                                        rotationY = -pageOffset.coerceIn(-1f, 1f) * 4.5f
-                                                                        translationX = pageOffset * size.width * 0.12f
-                                                                    }
-                                                                    TabTransitionStyle.CLEAN_SLIDE -> {
-                                                                        scaleX = 1f
-                                                                        scaleY = 1f
-                                                                        rotationY = 0f
-                                                                        alpha = lerp(1f, 0.55f, absOffset)
-                                                                        translationX = pageOffset * size.width * 0.08f
-                                                                    }
-                                                                    TabTransitionStyle.ZOOM_FADE -> {
-                                                                        val scale = if (pageOffset < 0f) {
-                                                                            lerp(1f, 0.90f, absOffset)
-                                                                        } else {
-                                                                            lerp(1f, 1.06f, absOffset)
-                                                                        }
-                                                                        scaleX = scale
-                                                                        scaleY = scale
-                                                                        rotationY = 0f
-                                                                        translationX = 0f
-                                                                        alpha = lerp(1f, 0f, (absOffset * 1.35f).coerceIn(0f, 1f))
-                                                                    }
+                                                                if (absOffset <= 0.001f) {
+                                                                    scaleX = 1f
+                                                                    scaleY = 1f
+                                                                    alpha = 1f
+                                                                    translationX = 0f
+                                                                } else {
+                                                                    val scale = lerp(1f, 0.97f, absOffset)
+                                                                    scaleX = scale
+                                                                    scaleY = scale
+                                                                    alpha = lerp(1f, 0.65f, absOffset)
+                                                                    translationX = pageOffset * size.width * 0.08f
                                                                 }
                                                             }
                                                         }
@@ -1220,19 +1193,15 @@ fun AgriCropMainScreen(
                                                                 if (pagerReducedMotion || !DisplayPreferences.animationsEnabled) {
                                                                     fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                                                                 } else if (targetState > initialState) {
-                                                                    (slideInHorizontally(IosMotion.navSlideSpec()) { it / 6 } +
-                                                                        fadeIn(IosMotion.navFadeSpec()) +
-                                                                        scaleIn(animationSpec = IosMotion.navFadeSpec(), initialScale = 0.96f)) togetherWith
-                                                                        (slideOutHorizontally(IosMotion.navSlideSpec()) { -it / 6 } +
-                                                                            fadeOut(IosMotion.navFadeSpec()) +
-                                                                            scaleOut(animationSpec = IosMotion.navFadeSpec(), targetScale = 0.96f))
+                                                                    (slideInHorizontally(IosMotion.navSlideSpec()) { it / 10 } +
+                                                                        fadeIn(IosMotion.navFadeSpec())) togetherWith
+                                                                        (slideOutHorizontally(IosMotion.navSlideSpec()) { -it / 10 } +
+                                                                            fadeOut(IosMotion.navFadeSpec()))
                                                                 } else {
-                                                                    (slideInHorizontally(IosMotion.navSlideSpec()) { -it / 6 } +
-                                                                        fadeIn(IosMotion.navFadeSpec()) +
-                                                                        scaleIn(animationSpec = IosMotion.navFadeSpec(), initialScale = 0.96f)) togetherWith
-                                                                        (slideOutHorizontally(IosMotion.navSlideSpec()) { it / 6 } +
-                                                                            fadeOut(IosMotion.navFadeSpec()) +
-                                                                            scaleOut(animationSpec = IosMotion.navFadeSpec(), targetScale = 0.96f))
+                                                                    (slideInHorizontally(IosMotion.navSlideSpec()) { -it / 10 } +
+                                                                        fadeIn(IosMotion.navFadeSpec())) togetherWith
+                                                                        (slideOutHorizontally(IosMotion.navSlideSpec()) { it / 10 } +
+                                                                            fadeOut(IosMotion.navFadeSpec()))
                                                                 }
                                                             },
                                                             modifier = Modifier.fillMaxSize(),
@@ -1292,17 +1261,13 @@ fun AgriCropMainScreen(
                                                 } else if (distance <= 1) {
                                                     pagerState.animateScrollToPage(page = targetIndex, animationSpec = IosMotion.tabPagerSpring())
                                                 } else {
-                                                    // Far tab: fade out, switch while hidden, fade back in.
-                                                    // No slide across the pages in between.
-                                                    try {
-                                                        pagerAlpha.animateTo(0f, tween(durationMillis = 120))
-                                                        navRiseTarget = targetIndex
-                                                        navRiseTick++
-                                                        pagerState.scrollToPage(targetIndex)
-                                                    } finally {
-                                                        withContext(NonCancellable) {
-                                                            pagerAlpha.animateTo(1f, IosMotion.tabPagerSpring())
-                                                        }
+                                                    // Far tab: instant snap with crisp 140ms alpha rise.
+                                                    pagerAlpha.snapTo(0.35f)
+                                                    navRiseTarget = targetIndex
+                                                    navRiseTick++
+                                                    pagerState.scrollToPage(targetIndex)
+                                                    withContext(NonCancellable) {
+                                                        pagerAlpha.animateTo(1f, tween(durationMillis = 140))
                                                     }
                                                 }
                                             } finally {

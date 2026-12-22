@@ -88,7 +88,11 @@ fun TopHeaderScrollScrim(
         }
     }
 
-    val effectiveIsScrolling = isScrolling || scrollOffset > 0f || ((scrollOffsetProvider?.invoke() ?: 0f) > 0f)
+    val effectiveIsScrolling by remember(isScrolling, scrollOffset, scrollOffsetProvider) {
+        androidx.compose.runtime.derivedStateOf {
+            isScrolling || scrollOffset > 0f || ((scrollOffsetProvider?.invoke() ?: 0f) > 0f)
+        }
+    }
     val scrimAlpha by animateFloatAsState(
         targetValue = if (effectiveIsScrolling) 1f else 0f,
         animationSpec = tween(durationMillis = 180, easing = EaseOutCubic),

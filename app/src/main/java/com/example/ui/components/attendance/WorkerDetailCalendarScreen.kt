@@ -150,10 +150,8 @@ fun WorkerDetailCalendarScreen(
         }
     val screenBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val headerScrollOffset by remember {
-        derivedStateOf {
-            if (scrollState.canScrollBackward) scrollState.value.toFloat() else 0f
-        }
+    val isHeaderScrolled by remember {
+        derivedStateOf { scrollState.canScrollBackward }
     }
 
     val sendWhatsAppSummary = {
@@ -936,8 +934,8 @@ fun WorkerDetailCalendarScreen(
                 .fillMaxWidth()
         ) {
             TopHeaderScrollScrim(
-                isScrolling = scrollState.canScrollBackward,
-                scrollOffset = headerScrollOffset,
+                isScrolling = isHeaderScrolled,
+                scrollOffset = 0f,
                 hazeState = hazeState,
                 isDark = palette.isDark,
                 isAmoled = palette.isAmoled

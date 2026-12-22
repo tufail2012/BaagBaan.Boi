@@ -250,10 +250,8 @@ fun GlobalSearchResultsScreen(
     LaunchedEffect(searchQuery, selectedCategory, selectedStatus, todayOnly, highValueOnly) {
         listState.scrollToItem(0)
     }
-    val scrollOffset by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex * 220f + listState.firstVisibleItemScrollOffset
-        }
+    val isHeaderScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
     }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val headerShape = RoundedCornerShape(percent = 50)
@@ -648,8 +646,8 @@ fun GlobalSearchResultsScreen(
 
         // Scroll blur scrim beneath the floating search pill
         TopHeaderScrollScrim(
-            isScrolling = scrollOffset > 0f,
-            scrollOffset = scrollOffset,
+            isScrolling = isHeaderScrolled,
+            scrollOffset = 0f,
             hazeState = searchHazeState,
             isDark = isDark,
             isAmoled = isAmoled,

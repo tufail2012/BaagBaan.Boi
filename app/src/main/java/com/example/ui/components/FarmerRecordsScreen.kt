@@ -94,6 +94,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -172,13 +173,13 @@ fun FarmerRecordsScreen(
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
     val recordsBackdrop = backdrop
-    val fabEffectiveBackdrop = contentBackdrop ?: recordsBackdrop
     val localRecordsScrollBackdrop = rememberLayerBackdrop()
     val floatingControlsBackdrop: Backdrop? = if (recordsBackdrop != null) {
         rememberCombinedBackdrop(recordsBackdrop, localRecordsScrollBackdrop)
     } else {
         localRecordsScrollBackdrop
     }
+    val fabEffectiveBackdrop = floatingControlsBackdrop
 
     val allRecords by viewModel.allRecords.collectAsState()
     val records by viewModel.filteredRecords.collectAsState()
@@ -411,18 +412,7 @@ fun FarmerRecordsScreen(
         }
     }
 
-    var isBackdropReady by remember { mutableStateOf(false) }
-    var contentVersion by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        if (!isBackdropReady) isBackdropReady = true
-    }
-
-    LaunchedEffect(displayedRecords, isInitialLoading) {
-        withFrameNanos { }
-        contentVersion++
-    }
+    // Single scroll backdrop layer records LazyColumn once; no contentVersion RenderNode churn.
 
     val toggleSelectRecord: (Long) -> Unit = { id ->
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
@@ -445,13 +435,7 @@ fun FarmerRecordsScreen(
         modifier = modifier.fillMaxSize()
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (rawHazeState != null) {
-                        Modifier.hazeSource(state = rawHazeState)
-                    } else Modifier
-                )
+            modifier = Modifier.fillMaxSize()
         ) {
             val subTabTransitionKey = when {
                 isPruning -> "pruning:$selectedPruningSubTab"
@@ -467,75 +451,59 @@ fun FarmerRecordsScreen(
             val isSubTabReducedMotion = IosMotion.isReducedMotion(context) ||
                 !DisplayPreferences.animationsEnabled ||
                 !DisplayPreferences.pageAnimationsEnabled
+            val headerTopPadding = rememberScrollUnderHeaderTopPadding()
+            val subTabDensity = LocalDensity.current
+            val subTabNudgePx = remember(subTabDensity) { with(subTabDensity) { 24.dp.toPx() } }
+            val subTabOffsetX = remember { androidx.compose.animation.core.Animatable(0f) }
+            val subTabAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+            var lastSubTabKey by remember { mutableStateOf(subTabTransitionKey) }
+            LaunchedEffect(subTabTransitionKey) {
+                if (lastSubTabKey != subTabTransitionKey) {
+                    val forward = subTabRank(subTabTransitionKey) >= subTabRank(lastSubTabKey)
+                    lastSubTabKey = subTabTransitionKey
+                    if (!isSubTabReducedMotion) {
+                        subTabOffsetX.snapTo(if (forward) subTabNudgePx else -subTabNudgePx)
+                        subTabAlpha.snapTo(0.72f)
+                        launch {
+                            subTabOffsetX.animateTo(0f, tween(durationMillis = 160, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                        }
+                        launch {
+                            subTabAlpha.animateTo(1f, tween(durationMillis = 160, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                        }
+                    } else {
+                        subTabOffsetX.snapTo(0f)
+                        subTabAlpha.snapTo(1f)
+                    }
+                }
+            }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (contentBackdrop != null) {
-                            Modifier.layerBackdrop(contentBackdrop)
-                        } else Modifier
-                    )
-                    .scrollGlassSource()
-                    .onGloballyPositioned {
-                        if (!isBackdropReady) isBackdropReady = true
-                    }
+                    .layerBackdrop(localRecordsScrollBackdrop)
             ) {
-                Box(
+                LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(localRecordsScrollBackdrop)
-                ) {
-                    AnimatedContent(
-                        targetState = subTabTransitionKey,
-                    transitionSpec = {
-                        if (isSubTabReducedMotion) {
-                            fadeIn(tween(120)) togetherWith fadeOut(tween(120))
-                        } else {
-                            val forward = subTabRank(targetState) >= subTabRank(initialState)
-                            val slideSpring = spring<IntOffset>(
-                                dampingRatio = IosMotion.MorphSpring.dampingRatio,
-                                stiffness = IosMotion.MorphSpring.stiffness
-                            )
-                            val fadeSpring = IosMotion.MorphSpring
-                            (slideInHorizontally(animationSpec = slideSpring) { width ->
-                                if (forward) width / 8 else -width / 8
-                            } + fadeIn(animationSpec = fadeSpring) + scaleIn(
-                                initialScale = 0.97f,
-                                animationSpec = fadeSpring
-                            )) togetherWith (slideOutHorizontally(animationSpec = slideSpring) { width ->
-                                if (forward) -width / 8 else width / 8
-                            } + fadeOut(animationSpec = fadeSpring))
+                        .graphicsLayer {
+                            translationX = subTabOffsetX.value
+                            alpha = subTabAlpha.value
                         }
-                    },
-                    label = "recordsSubTabContent"
-                ) { targetKey ->
-                    val exitingListState = remember(targetKey) {
-                        androidx.compose.foundation.lazy.LazyListState(
-                            firstVisibleItemIndex = listState.firstVisibleItemIndex,
-                            firstVisibleItemScrollOffset = listState.firstVisibleItemScrollOffset
-                        )
-                    }
-                    val effectiveListState = if (targetKey == subTabTransitionKey) listState else exitingListState
-
-                    LazyColumn(
-                        state = effectiveListState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
-                        contentPadding = PaddingValues(
-                            top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp,
-                            bottom = if (inSelectionMode) 168.dp else 110.dp
-                        )
-                    ) {
-                        // Unified Controls Header
-                        item(key = "records_header_controls") {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                RecordingBookHeader(
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
+                    contentPadding = PaddingValues(
+                        top = headerTopPadding + floatingControlsHeightDp,
+                        bottom = if (inSelectionMode) 168.dp else 110.dp
+                    )
+                ) {
+                    // Unified Controls Header
+                    item(key = "records_header_controls", contentType = "header_controls") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            RecordingBookHeader(
                                     title = bookTitle,
                                     count = displayedRecords.size,
                                     hazeState = effectiveHazeState,
@@ -656,11 +624,11 @@ fun FarmerRecordsScreen(
                         // Records List, Shimmer Skeleton Loading, or Empty State
                         if (displayedRecords.isEmpty()) {
                             if (isInitialLoading) {
-                                items(4) {
+                                items(4, key = { "skeleton_$it" }, contentType = { "skeleton" }) {
                                     SkeletonCard(isDark = isDark, lineCount = 4, hasActionRow = true)
                                 }
                             } else {
-                                item {
+                                item(key = "records_empty_state", contentType = "empty_state") {
                                     StaggeredEntranceWrapper(
                                         itemId = "empty_records_$bookTitle",
                                         index = 0,
@@ -717,7 +685,11 @@ fun FarmerRecordsScreen(
                                 }
                             }
                         } else {
-                            itemsIndexed(displayedRecords, key = { _, record -> record.id }) { index, record ->
+                            itemsIndexed(
+                                items = displayedRecords,
+                                key = { _, record -> record.id },
+                                contentType = { _, _ -> if (isCompactView) "compact_record_row" else "record_card" }
+                            ) { index, record ->
                                 val isSelected = record.id in selectedIds
                                 StaggeredEntranceWrapper(
                                     itemId = record.id,
@@ -767,9 +739,7 @@ fun FarmerRecordsScreen(
                                 }
                             }
                         }
-                    }
                 }
-            }
             }
 
             val viewMode by viewModel.viewMode.collectAsState()
@@ -778,7 +748,7 @@ fun FarmerRecordsScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = rememberScrollUnderHeaderTopPadding())
+                    .padding(start = 16.dp, end = 16.dp, top = headerTopPadding)
                     .onSizeChanged { floatingControlsHeightPx = it.height },
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -862,13 +832,10 @@ fun FarmerRecordsScreen(
                         .padding(bottom = 96.dp, end = 16.dp)
                         .zIndex(8f)
                 ) {
-                    key(isBackdropReady, contentVersion) {
-                        val fabShape = RoundedCornerShape(percent = 50)
-                        val isFabCollapsed by remember {
-                            derivedStateOf {
-                                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
-                            }
-                        }
+                    val fabShape = RoundedCornerShape(percent = 50)
+                    val isFabCollapsed by remember {
+                        derivedStateOf { listState.canScrollBackward }
+                    }
                         Surface(
                             onClick = { viewModel.setViewMode(0) },
                             shape = fabShape,
@@ -916,7 +883,6 @@ fun FarmerRecordsScreen(
                                 }
                             }
                         }
-                    }
                 }
             }
 
@@ -1096,27 +1062,49 @@ private fun FarmerRecordCard(
     val isAmoled = isAppInAmoledMode()
     var showCardWhatsAppConfirm by remember { mutableStateOf(false) }
 
-    val totalAmount = record.calculateTotalAmountMultiVariety()
-    val remBalance = if (record.isCancelled || record.paymentStatus.equals("Cancelled", ignoreCase = true)) {
-        0.0
-    } else {
-        record.calculateRemainingBalance()
+    val isDarkOrAmoled = isDark || isAmoled
+    val isCancelled = record.isCancelled || record.paymentStatus.equals("Cancelled", ignoreCase = true)
+    val totalAmount = remember(record) {
+        record.calculateTotalAmountMultiVariety()
     }
-    val paidRatio = if (totalAmount > 0.01) {
-        (record.amountPaid / totalAmount).toFloat().coerceIn(0f, 1f)
-    } else if (record.isPaymentCleared()) 1f else 0f
+    val remBalance = remember(totalAmount, record.amountPaid, isCancelled) {
+        if (isCancelled) 0.0 else record.calculateRemainingBalance()
+    }
+    val paidRatio = remember(totalAmount, record.amountPaid, record.paymentStatus, isCancelled) {
+        if (totalAmount > 0.01) {
+            (record.amountPaid / totalAmount).toFloat().coerceIn(0f, 1f)
+        } else if (record.isPaymentCleared()) 1f else 0f
+    }
     val animatedPaidRatio by animateFloatAsState(
         targetValue = paidRatio,
         animationSpec = tween(durationMillis = 420),
         label = "recordCardPaymentRatio_${record.id}"
     )
 
-    val initial = record.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+    val initial = remember(record.farmerName) {
+        record.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
+    }
     val cardShape = appCardShape()
-    val statusLabel = recordStatusKey(record)
-    val statusAccent = recordStatusColor(record, isDark || isAmoled)
-    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
-    val red = if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    val statusLabel = remember(record.isCancelled, record.paymentStatus, record.isReceived, record.amountPaid, totalAmount) {
+        recordStatusKey(record)
+    }
+    val statusAccent = remember(record.isCancelled, record.paymentStatus, record.isReceived, record.amountPaid, totalAmount, isDarkOrAmoled) {
+        recordStatusColor(record, isDarkOrAmoled)
+    }
+    val emerald = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val red = if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    val avatarBrush = remember(isSelected, paletteColor, statusAccent, isDarkOrAmoled) {
+        if (isSelected) {
+            Brush.linearGradient(listOf(paletteColor, paletteColor.copy(alpha = 0.85f)))
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    paletteColor.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
+                    statusAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)
+                )
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -1176,18 +1164,7 @@ private fun FarmerRecordCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (isSelected) {
-                                    Brush.linearGradient(listOf(paletteColor, paletteColor.copy(alpha = 0.85f)))
-                                } else {
-                                    Brush.linearGradient(
-                                        listOf(
-                                            paletteColor.copy(alpha = if (isDark || isAmoled) 0.34f else 0.22f),
-                                            statusAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)
-                                        )
-                                    )
-                                }
-                            )
+                            .background(avatarBrush)
                             .border(
                                 1.25.dp,
                                 if (isSelected) paletteColor else paletteColor.copy(alpha = if (isDark || isAmoled) 0.55f else 0.35f),
