@@ -66,12 +66,12 @@ fun PruningSubTabs(
     val activeTextColor = if (isDark || isAmoled) {
         Color.White
     } else {
-        lerp(accentColor, Color(0xFF0F172A), 0.15f)
+        Color(0xFF0F172A)
     }
     val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.68f)
+        Color.White.copy(alpha = 0.62f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.60f)
+        Color(0xFF0F172A).copy(alpha = 0.55f)
     }
 
     RealGlassPillBar(
@@ -112,7 +112,7 @@ fun PruningSubTabs(
                 Text(
                     text = tabName,
                     fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -161,12 +161,12 @@ fun RootstockSubTabs(
     val activeTextColor = if (isDark || isAmoled) {
         Color.White
     } else {
-        lerp(accentColor, Color(0xFF0F172A), 0.15f)
+        Color(0xFF0F172A)
     }
     val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.68f)
+        Color.White.copy(alpha = 0.62f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.60f)
+        Color(0xFF0F172A).copy(alpha = 0.55f)
     }
 
     RealGlassPillBar(
@@ -233,7 +233,7 @@ fun RootstockSubTabs(
                     Text(
                         text = activeGenevaLabel,
                         fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         color = textColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -250,7 +250,7 @@ fun RootstockSubTabs(
                 Text(
                     text = rootstockTitles[index],
                     fontSize = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

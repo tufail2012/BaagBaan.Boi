@@ -169,17 +169,18 @@ fun AgriBottomNav(
     val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
     val useFlatColors = isMaterialLook || isPureFlat || !navGlassEnabled
     val contentColor = if (useFlatColors) MaterialTheme.colorScheme.onSurface else glassContentColor()
-    val selectedTabColor = if (indicatorStyle != NavIndicatorStyle.PILL) {
+    val selectedTabColor = resolvedAccent
+    val selectedLabelColor = if (indicatorStyle != NavIndicatorStyle.PILL) {
         resolvedAccent
     } else if (isDark || isAmoled) {
-        lerp(resolvedAccent, Color.White, 0.72f)
+        Color.White
     } else {
-        lerp(resolvedAccent, Color(0xFF0F172A), 0.18f)
+        Color(0xFF0F172A)
     }
     val unselectedColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.68f)
+        Color.White.copy(alpha = 0.62f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.60f)
+        Color(0xFF0F172A).copy(alpha = 0.55f)
     }
     val indicatorColor = resolvedAccent
 
@@ -334,6 +335,7 @@ fun AgriBottomNav(
                     tabRow = tabRow,
                     tabShape = tabShape,
                     selectedColor = selectedTabColor,
+                    selectedLabelColor = selectedLabelColor,
                     unselectedColor = unselectedColor,
                     showLabels = showLabels,
                     indicatorStyle = indicatorStyle,
@@ -421,6 +423,7 @@ private fun NavTabRow(
     tabRow: com.example.ui.components.backdrop.backdrops.LayerBackdrop,
     tabShape: androidx.compose.ui.graphics.Shape,
     selectedColor: Color,
+    selectedLabelColor: Color = selectedColor,
     unselectedColor: Color,
     showLabels: Boolean,
     indicatorStyle: NavIndicatorStyle,
@@ -440,7 +443,8 @@ private fun NavTabRow(
     ) {
         navItems.forEachIndexed { index, item ->
             val isSelected = index == selectedIndex
-            val tint = if (isSelected) selectedColor else unselectedColor
+            val iconTint = if (isSelected) selectedColor else unselectedColor
+            val labelTint = if (isSelected) selectedLabelColor else unselectedColor
             val iconScale by animateFloatAsState(
                 targetValue = if (isSelected) 1.08f else 1f,
                 animationSpec = glassSpec,
@@ -472,7 +476,7 @@ private fun NavTabRow(
                     Icon(
                         imageVector = if (isSelected) item.selectedIcon else item.icon,
                         contentDescription = item.title,
-                        tint = tint,
+                        tint = iconTint,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -483,7 +487,7 @@ private fun NavTabRow(
                             fontSize = 10.sp,
                             letterSpacing = (-0.2).sp
                         ),
-                        color = tint,
+                        color = labelTint,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,

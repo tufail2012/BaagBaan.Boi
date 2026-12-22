@@ -18,20 +18,28 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -40,12 +48,15 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,8 +84,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.security.settingsGroupSurfaceColor
+import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.appCardShape
 
 private val InsetEmeraldDark = Color(0xFF34D399)
 private val InsetEmeraldLight = Color(0xFF047857)
@@ -118,57 +132,390 @@ fun insetDividerColor(isDark: Boolean, isAmoled: Boolean): Color = when {
 }
 
 /**
- * Procedural Aurora Mist ambient wash drawn purely via Modifier.drawBehind.
- * Zero bitmaps, zero RenderEffect shaders — zero frame drop at 120Hz.
+ * Exact SettingsScreen-matched solid page background for New Entry (zero wallpaper, zero gradient).
  */
 @Composable
-fun AuroraMistFormCanvas(
-    accentColor: Color,
+fun newEntrySettingsPageBg(isDark: Boolean, isAmoled: Boolean): Color =
+    settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+
+/**
+ * Settings-style inset grouped card matching SettingsScreen.kt surface, shape, and 0.5.dp border.
+ */
+@Composable
+fun NewEntrySettingsGroupCard(
+    title: String,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val cardShape = appCardShape()
+    val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isAmoled) 0.34f else 0.28f
+    )
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = title.uppercase(),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, bottom = 7.dp)
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(containerColor, cardShape)
+                .border(0.5.dp, borderColor, cardShape),
+            content = content
+        )
+    }
+}
+
+/**
+ * 0.5.dp inset hairline divider aligned with NewEntrySettingsRow text column.
+ */
+@Composable
+fun NewEntrySettingsDivider(
+    isAmoled: Boolean,
+    startInset: Dp = 64.dp
+) {
+    HorizontalDivider(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = startInset),
+        thickness = 0.5.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(
+            alpha = if (isAmoled) 0.34f else 0.28f
+        )
+    )
+}
+
+/**
+ * Settings-style tap-to-edit row with 34.dp soft-tinted icon container, title,
+ * live preview subtitle (up to 2 lines), green check indicator when filled, and ">" chevron.
+ */
+@Composable
+fun NewEntrySettingsRow(
+    title: String,
+    summary: String,
+    placeholder: String,
+    icon: ImageVector,
+    iconTint: Color,
+    isFilled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isDark: Boolean = isAppInDarkMode(),
+    isAmoled: Boolean = isAppInAmoledMode(),
+    testTag: String? = null
+) {
+    val haptics = rememberHaptics()
+    val checkColor = if (isDark || isAmoled) InsetEmeraldDark else Color(0xFF059669)
+    val iconBg = iconTint.copy(alpha = if (isDark || isAmoled) 0.18f else 0.14f)
+    val displaySubtitle = summary.ifBlank { placeholder }
+    val subtitleColor = if (summary.isNotBlank()) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clickable {
+                haptics.play(Haptic.Tick)
+                onClick()
+            }
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = displaySubtitle,
+                fontSize = 12.5.sp,
+                lineHeight = 16.sp,
+                color = subtitleColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFeatureSettings = "tnum")
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (isFilled) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Filled",
+                    tint = checkColor,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = "Edit $title",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Settings-style live summary card showing Total | Paid | Due in bold tabular numerals.
+ */
+@Composable
+fun NewEntrySettingsSummaryCard(
+    totalAmount: Double,
+    paidAmount: Double,
+    dueAmount: Double,
     isDark: Boolean,
     isAmoled: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val baseColor = auroraMistBaseColor(isDark = isDark, isAmoled = isAmoled)
-    val primaryAlpha = when {
-        isAmoled -> 0.14f
-        isDark -> 0.18f
-        else -> 0.13f
+    val cardShape = appCardShape()
+    val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isAmoled) 0.34f else 0.28f
+    )
+    val dueColor = when {
+        dueAmount > 0.0 -> if (isDark || isAmoled) InsetDueDark else InsetDueLight
+        totalAmount > 0.0 -> if (isDark || isAmoled) InsetEmeraldDark else InsetEmeraldLight
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val secondaryAlpha = 0.06f
-    val secondaryAccent = if (isDark || isAmoled) Color(0xFF60A5FA) else Color(0xFF38BDF8)
+    val paidColor = when {
+        paidAmount > 0.0 -> if (isDark || isAmoled) InsetEmeraldDark else InsetEmeraldLight
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
-    Box(
-        modifier = modifier.drawBehind {
-            drawRect(color = baseColor)
-            val w = size.width
-            val h = size.height
-            if (w <= 0f || h <= 0f) return@drawBehind
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(containerColor, cardShape)
+            .border(0.5.dp, borderColor, cardShape)
+            .padding(horizontal = 14.dp, vertical = 14.dp)
+            .testTag("new_entry_summary_card"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SummaryColumn(
+            label = "TOTAL",
+            amount = totalAmount,
+            valueColor = if (totalAmount > 0.0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            isDark = isDark,
+            modifier = Modifier.weight(1f)
+        )
+        Box(
+            modifier = Modifier
+                .width(0.5.dp)
+                .height(30.dp)
+                .background(borderColor)
+        )
+        SummaryColumn(
+            label = "PAID",
+            amount = paidAmount,
+            valueColor = paidColor,
+            isDark = isDark,
+            modifier = Modifier.weight(1f)
+        )
+        Box(
+            modifier = Modifier
+                .width(0.5.dp)
+                .height(30.dp)
+                .background(borderColor)
+        )
+        SummaryColumn(
+            label = "DUE",
+            amount = dueAmount,
+            valueColor = dueColor,
+            isDark = isDark,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
 
-            val primaryCenter = Offset(x = w * 0.75f, y = h * 0.06f)
-            val primaryRadius = w * 1.1f
-            drawRect(
-                brush = Brush.radialGradient(
-                    0.0f to accentColor.copy(alpha = primaryAlpha),
-                    0.48f to accentColor.copy(alpha = primaryAlpha * 0.35f),
-                    1.0f to Color.Transparent,
-                    center = primaryCenter,
-                    radius = primaryRadius
-                )
-            )
+/**
+ * Flush ModalBottomSheet editor container opened when tapping any NewEntrySettingsRow.
+ * Includes a crisp header with Title, optional Next button, and accent Done pill button.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NewEntryEditorSheet(
+    title: String,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onDismiss: () -> Unit,
+    subtitle: String? = null,
+    nextLabel: String? = null,
+    onNext: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetBg = if (isAmoled) Color(0xFF101012) else MaterialTheme.colorScheme.surface
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isAmoled) 0.34f else 0.28f
+    )
+    val haptics = rememberHaptics()
 
-            val secondaryCenter = Offset(x = w * 0.15f, y = h * 0.10f)
-            val secondaryRadius = w * 0.7f
-            drawRect(
-                brush = Brush.radialGradient(
-                    0.0f to secondaryAccent.copy(alpha = secondaryAlpha),
-                    0.55f to secondaryAccent.copy(alpha = secondaryAlpha * 0.3f),
-                    1.0f to Color.Transparent,
-                    center = secondaryCenter,
-                    radius = secondaryRadius
-                )
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = sheetBg,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 6.dp)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f))
             )
         }
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(sheetBg)
+                .imePadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 14.dp, top = 4.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (onNext != null && !nextLabel.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(accentColor.copy(alpha = if (isDark || isAmoled) 0.16f else 0.11f))
+                                .clickable {
+                                    haptics.play(Haptic.Tick)
+                                    onNext()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("sheet_next_button"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = nextLabel,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .background(accentColor)
+                            .clickable {
+                                haptics.play(Haptic.Select)
+                                onDismiss()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .testTag("sheet_done_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Done",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                thickness = 0.5.dp,
+                color = dividerColor
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                content = content
+            )
+        }
+    }
 }
 
 /**

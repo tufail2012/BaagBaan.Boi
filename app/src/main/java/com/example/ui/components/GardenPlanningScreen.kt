@@ -1081,15 +1081,18 @@ fun GardenPlanningFormTab(
 
     lazyListState.rememberScrollHapticFeedback()
 
-    val auroraBaseBg = auroraMistBaseColor(isDark = isDark, isAmoled = isAmoled)
+    val settingsPageBg = newEntrySettingsPageBg(isDark = isDark, isAmoled = isAmoled)
     val newEntryPageBackdrop = rememberLayerBackdrop(
         onDraw = {
-            drawRect(auroraBaseBg)
+            drawRect(settingsPageBg)
             drawContent()
         }
     )
     var additionalDetailsExpanded by remember(editingEntryId) {
         mutableStateOf(false)
+    }
+    var activeEditorSheet by remember(editingEntryId) {
+        mutableStateOf<String?>(null)
     }
 
     Box(
@@ -1100,11 +1103,10 @@ fun GardenPlanningFormTab(
                 .fillMaxSize()
                 .layerBackdrop(newEntryPageBackdrop)
         ) {
-            AuroraMistFormCanvas(
-                accentColor = gardenAccent,
-                isDark = isDark,
-                isAmoled = isAmoled,
-                modifier = Modifier.fillMaxSize()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(settingsPageBg)
             )
             CompositionLocalProvider(
                 LocalMatteStudioForm provides true,
@@ -1136,166 +1138,592 @@ fun GardenPlanningFormTab(
                         }
                     }
 
-                    // Group 1: FARMER DETAILS
-                    item(key = "section_farmer_details") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            InsetFormGroup(
+                    val gardenFarmerSummary = buildList {
+                        if (farmerName.isNotBlank()) add(farmerName.trim())
+                        val cleanPhone = contactNumber.trim()
+                        if (cleanPhone.any { it.isDigit() } && cleanPhone.filter { it.isDigit() }.removePrefix("91").isNotEmpty()) {
+                            add(cleanPhone)
+                        }
+                        if (farmerAddress.isNotBlank()) add(farmerAddress.trim())
+                        if (serialNumber.isNotBlank()) add("#${serialNumber.trim()}")
+                    }.joinToString(" • ")
+
+                    val gardenOrderSummary = buildList {
+                        if (isMultiVarietyEnabled && varietyLines.isNotEmpty()) {
+                            val totalMultiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
+                            add("${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}")
+                            if (totalMultiPlants > 0) add("$totalMultiPlants plants")
+                        } else {
+                            if (plantVariety.isNotBlank()) add(plantVariety.trim())
+                            if (rootStock.isNotBlank()) add(rootStock.trim())
+                            if (scaleDisplayText != "—") add(scaleDisplayText)
+                        }
+                        if (calculatedCost > 0.0) {
+                            add(AppFormatter.formatMoneyWhole(calculatedCost))
+                        }
+                    }.joinToString(" • ")
+
+                    val gardenPaymentSummary = buildList {
+                        if (calculatedCost > 0.0 || amountPaidDouble > 0.0) {
+                            add("Paid ${AppFormatter.formatMoneyWhole(amountPaidDouble)}")
+                            add("Due ${AppFormatter.formatMoneyWhole(remainingBalance)}")
+                        } else if (paymentStatus.isNotBlank() && !paymentStatus.equals("Unpaid", ignoreCase = true)) {
+                            add(paymentStatus.trim())
+                        }
+                        if (selectedPaymentMode.isNotBlank()) add(selectedPaymentMode.trim())
+                    }.joinToString(" • ")
+
+                    val gardenDatesSummary = buildList {
+                        if (bookingDate.isNotBlank()) add("Booked: ${bookingDate.trim()}")
+                        if (expectedDelivery.isNotBlank()) add("Delivery: ${expectedDelivery.trim()}")
+                    }.joinToString(" • ")
+
+                    val gardenCleanNotes = notes.replace(Regex("""\[Payment Mode:\s*[^\]]+\]"""), "").trim()
+                    val gardenDetailsFilled = gardenCleanNotes.isNotBlank()
+
+                    // Group 1: BOOKING DETAILS
+                    item(key = "group_garden_booking_details") {
+                        NewEntrySettingsGroupCard(
+                            title = "Booking Details",
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        ) {
+                            NewEntrySettingsRow(
                                 title = "Farmer Details",
+                                summary = gardenFarmerSummary,
+                                placeholder = "Name, phone, village & serial",
+                                icon = Icons.Default.Person,
+                                iconTint = gardenAccent,
+                                isFilled = farmerComplete,
+                                onClick = { activeEditorSheet = "farmer" },
                                 isDark = isDark,
                                 isAmoled = isAmoled,
-                                icon = Icons.Default.Person
+                                testTag = "garden_row_farmer_details"
+                            )
+                            NewEntrySettingsDivider(isAmoled = isAmoled)
+                            NewEntrySettingsRow(
+                                title = "Garden Specs & Varieties",
+                                summary = gardenOrderSummary,
+                                placeholder = "Variety, rootstock, kanal area, plants & cost",
+                                icon = Icons.Default.Park,
+                                iconTint = gardenAccent,
+                                isFilled = specsComplete && orchardComplete,
+                                onClick = { activeEditorSheet = "order" },
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                testTag = "garden_row_order_varieties"
+                            )
+                        }
+                    }
+
+                    // Group 2: BILLING & SCHEDULE
+                    item(key = "group_garden_billing_schedule") {
+                        NewEntrySettingsGroupCard(
+                            title = "Billing & Schedule",
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        ) {
+                            NewEntrySettingsRow(
+                                title = "Payment & Billing",
+                                summary = gardenPaymentSummary,
+                                placeholder = "Advance paid, balance & payment mode",
+                                icon = Icons.Default.Payments,
+                                iconTint = gardenAccent,
+                                isFilled = amountPaidDouble > 0.0 || calculatedCost > 0.0 || selectedPaymentMode.isNotBlank(),
+                                onClick = { activeEditorSheet = "payment" },
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                testTag = "garden_row_payment_billing"
+                            )
+                            NewEntrySettingsDivider(isAmoled = isAmoled)
+                            NewEntrySettingsRow(
+                                title = "Delivery & Dates",
+                                summary = gardenDatesSummary,
+                                placeholder = "Booking date & expected delivery",
+                                icon = Icons.Default.CalendarMonth,
+                                iconTint = gardenAccent,
+                                isFilled = datesComplete,
+                                onClick = { activeEditorSheet = "dates" },
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                testTag = "garden_row_delivery_dates"
+                            )
+                            NewEntrySettingsDivider(isAmoled = isAmoled)
+                            NewEntrySettingsRow(
+                                title = "Additional Details & Notes",
+                                summary = gardenCleanNotes,
+                                placeholder = "Inspection notes & message preview",
+                                icon = Icons.Default.Description,
+                                iconTint = gardenAccent,
+                                isFilled = gardenDetailsFilled,
+                                onClick = { activeEditorSheet = "details" },
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                testTag = "garden_row_additional_details"
+                            )
+                        }
+                    }
+
+                    // Inline Summary + Primary Save Pill + Secondary Actions
+                    item(key = "section_actions") {
+                        val gardenSaveHaptics = com.example.ui.haptics.rememberHaptics()
+                        val saveLabel = remember(editingEntryId, calculatedCost) {
+                            val prefixText = if (editingEntryId != null) "Update Booking" else "Save Booking"
+                            if (calculatedCost > 0.0) {
+                                "$prefixText • ${AppFormatter.formatMoneyWhole(calculatedCost)}"
+                            } else {
+                                prefixText
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            NewEntrySettingsSummaryCard(
+                                totalAmount = calculatedCost,
+                                paidAmount = amountPaidDouble,
+                                dueAmount = remainingBalance,
+                                isDark = isDark,
+                                isAmoled = isAmoled
+                            )
+
+                            Button(
+                                onClick = {
+                                    if (!isSaving) {
+                                        gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                                        isSaving = true
+                                        scope.launch {
+                                            val success = viewModel.saveEntrySync()
+                                            isSaving = false
+                                            if (success) {
+                                                gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+                                                onSaved()
+                                            } else {
+                                                gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Error, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+                                            }
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                enabled = !isSaving,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = gardenAccent,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .testTag("garden_save_button")
                             ) {
-                                InsetSerialRow(
-                                    serialNumber = serialNumber,
-                                    onSerialNumberChange = { viewModel.updateSerialNumber(it) },
-                                    isSerialLocked = isSerialLocked,
-                                    onSaveSerial = { viewModel.lockSerialNumber() },
-                                    onNewSerial = { viewModel.resetSerialNumber() },
-                                    accentColor = gardenAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    placeholderText = "e.g. GP-1001",
-                                    inputTestTag = "garden_serial_number_input"
+                                ThemedIcon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
                                 )
-
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                                InsetTextInputRow(
-                                    label = "Farmer Name *",
-                                    value = farmerName,
-                                    onValueChange = { viewModel.farmerName.value = capitalizeWordsNaturally(it) },
-                                    placeholder = "e.g. Mohammad Abdullah",
-                                    icon = Icons.Default.Person,
-                                    accentColor = gardenAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    keyboardOptions = AppDefaultWordKeyboardOptions,
-                                    inputTestTag = "garden_farmer_name_input",
-                                    belowRowContent = if (farmerName.isBlank() && !isEditingGarden && repeatFarmers.isNotEmpty()) {
-                                        {
-                                            RepeatFarmerQuickFillRow(
-                                                farmers = repeatFarmers,
-                                                accentColor = gardenAccent,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                onSelect = { farmer ->
-                                                    viewModel.farmerName.value = farmer.name
-                                                    if (farmer.phone.isNotBlank()) {
-                                                        val cleanDigits = farmer.phone.replace("[^0-9]".toRegex(), "")
-                                                        val tenDigits = if (cleanDigits.length > 10) cleanDigits.takeLast(10) else cleanDigits
-                                                        val updatedPhone = prefix + tenDigits
-                                                        viewModel.contactNumber.value = updatedPhone
-                                                        contactTextFieldValue = TextFieldValue(
-                                                            text = updatedPhone,
-                                                            selection = TextRange(updatedPhone.length)
-                                                        )
-                                                    }
-                                                    if (farmer.address.isNotBlank()) {
-                                                        viewModel.farmerAddress.value = farmer.address
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    }
-                                )
-
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                                InsetTextInputRow(
-                                    label = "Phone Number *",
-                                    value = contactTextFieldValue,
-                                    onValueChange = { newValue ->
-                                        val rawText = newValue.text
-                                        var cleanDigits = if (rawText.startsWith(prefix)) {
-                                            rawText.substring(prefix.length).filter { it.isDigit() }
-                                        } else {
-                                            rawText.removePrefix("+91").removePrefix("+").filter { it.isDigit() }
-                                        }
-                                        if (cleanDigits.length > 10) {
-                                            cleanDigits = cleanDigits.take(10)
-                                        }
-                                        val formattedText = prefix + cleanDigits
-                                        val targetSelStart = maxOf(prefix.length, minOf(newValue.selection.start, formattedText.length))
-                                        val targetSelEnd = maxOf(prefix.length, minOf(newValue.selection.end, formattedText.length))
-                                        val updatedValue = TextFieldValue(
-                                            text = formattedText,
-                                            selection = TextRange(targetSelStart, targetSelEnd)
-                                        )
-                                        contactTextFieldValue = updatedValue
-                                        viewModel.contactNumber.value = formattedText
-                                    },
-                                    placeholder = "9876543210",
-                                    icon = Icons.Default.Phone,
-                                    accentColor = gardenAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                    tabularNumerals = true,
-                                    inputTestTag = "garden_contact_number_input",
-                                    onFocusChangedExtra = { isFocused ->
-                                        if (isFocused && (contactNumber.isEmpty() || !contactNumber.startsWith(prefix))) {
-                                            viewModel.contactNumber.value = prefix
-                                            contactTextFieldValue = TextFieldValue(
-                                                text = prefix,
-                                                selection = TextRange(prefix.length)
-                                            )
-                                        }
-                                    },
-                                    trailingContent = {
-                                        IconButton(
-                                            onClick = { launchContactPicker() },
-                                            modifier = Modifier.testTag("contacts_picker_button")
-                                        ) {
-                                            ThemedIcon(
-                                                imageVector = Icons.Default.ContactPhone,
-                                                contentDescription = "Pick from contacts",
-                                                tint = gardenAccent,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                )
-
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                                InsetTextInputRow(
-                                    label = "Village / Address *",
-                                    value = farmerAddress,
-                                    onValueChange = { viewModel.farmerAddress.value = capitalizeWordsNaturally(it) },
-                                    placeholder = "e.g. Village Green Valley, Sector 4",
-                                    icon = Icons.Default.LocationOn,
-                                    accentColor = gardenAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    keyboardOptions = AppDefaultWordKeyboardOptions,
-                                    inputTestTag = "garden_farmer_address_input",
-                                    belowRowContent = if (farmerAddress.isBlank() && frequentVillages.isNotEmpty()) {
-                                        {
-                                            FrequentVillageQuickChipsRow(
-                                                villages = frequentVillages,
-                                                accentColor = gardenAccent,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                onSelect = { village -> viewModel.farmerAddress.value = village }
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = saveLabel,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.5.sp,
+                                    color = Color.White,
+                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        if (contactNumber.isBlank()) {
+                                            Toast.makeText(context, "Please enter farmer's contact phone number first", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            val cleanPhone = contactNumber.replace("[^0-9]".toRegex(), "")
+                                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                                data = Uri.parse("https://api.whatsapp.com/send?phone=$cleanPhone&text=${Uri.encode(previewMsg)}")
+                                            }
+                                            try {
+                                                context.startActivity(intent)
+                                            } catch (e: Exception) {
+                                                Toast.makeText(context, "WhatsApp not installed", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF25D366).copy(alpha = if (isDark || isAmoled) 0.18f else 0.13f),
+                                        contentColor = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("send_text_via_whatsapp_button")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Send,
+                                        contentDescription = null,
+                                        tint = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF15803D),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text("WhatsApp", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+
+                                Button(
+                                    onClick = {
+                                        if (contactNumber.isBlank()) {
+                                            Toast.makeText(context, "Please enter farmer's contact phone number first", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                                data = Uri.parse("smsto:${contactNumber}")
+                                                putExtra("sms_body", previewMsg)
+                                            }
+                                            try {
+                                                context.startActivity(intent)
+                                            } catch (e: Exception) {
+                                                Toast.makeText(context, "Messaging app not found", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF0288D1).copy(alpha = if (isDark || isAmoled) 0.20f else 0.12f),
+                                        contentColor = if (isDark || isAmoled) Color(0xFF38BDF8) else Color(0xFF0369A1)
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("send_text_via_sms_button")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Message,
+                                        contentDescription = null,
+                                        tint = if (isDark || isAmoled) Color(0xFF38BDF8) else Color(0xFF0369A1),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text("SMS", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+
+                                Button(
+                                    onClick = {
+                                        val area = totalKanalArea.toDoubleOrNull() ?: 0.0
+                                        val plants = plantsPerKanal.toDoubleOrNull()?.toInt() ?: plantsPerKanal.toIntOrNull() ?: 0
+                                        val isMulti = isMultiVarietyEnabled && varietyLines.isNotEmpty()
+                                        val totalPlantsCount = if (isMulti) varietyLines.sumOf { it.quantity } else Math.round(area * plants).toInt()
+                                        val totalAmount = calculatedCost
+                                        val vLinesJson = if (isMulti) serializeVarietyLines(varietyLines.filter { it.variety.isNotBlank() || it.quantity > 0 }) else ""
+                                        val cost = costPerPlant.toDoubleOrNull() ?: 0.0
+                                        val receiptData = ReceiptData(
+                                            serialNumber = serialNumber,
+                                            bookingDate = bookingDate,
+                                            farmerName = farmerName,
+                                            contactNumber = contactNumber,
+                                            address = farmerAddress,
+                                            orchardLocation = farmerAddress,
+                                            serviceCategory = "Garden Planning",
+                                            plantVariety = plantVariety.ifBlank { "Apple Plants" },
+                                            quantity = totalPlantsCount.toString(),
+                                            totalAmount = totalAmount,
+                                            amountPaid = amountPaidDouble,
+                                            remainingBalance = remainingBalance,
+                                            paymentStatus = paymentStatus,
+                                            expectedDelivery = expectedDelivery,
+                                            plantOrigin = plantOrigin.ifBlank { "Local Plants" },
+                                            feathers = feathers,
+                                            rootstock = rootStock,
+                                            recordType = "gardenplanning",
+                                            totalKanalArea = area,
+                                            costPerPlant = cost,
+                                            varietyLinesJson = vLinesJson
+                                        )
+                                        val uri = try {
+                                            val bmp = ReceiptGenerator.generateReceiptBitmap(receiptData, context)
+                                            ReceiptGenerator.saveReceiptImageAndGetUri(context, bmp, serialNumber)
+                                        } catch (_: Exception) {
+                                            null
+                                        }
+                                        if (uri != null) {
+                                            com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                                context = context,
+                                                rawPhone = contactNumber,
+                                                mediaUri = uri,
+                                                messageText = "Dear ${farmerName.ifBlank { "Farmer" }}, here is your official digital receipt for Garden Planning ($serialNumber)."
+                                            )
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                "Unable to generate the digital receipt. Please try again.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = gardenAccent.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f),
+                                        contentColor = gardenAccent
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("send_digital_receipt_button")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = gardenAccent,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text("Receipt", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                TextButton(
+                                    onClick = { viewModel.clearForm() },
+                                    modifier = Modifier.testTag("garden_clear_form_button")
+                                ) {
+                                    Text(
+                                        text = "Clear Form",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = insetSecondaryTextColor(isDark)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "bottom_spacer") {
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                }
+            }
+        }
+
+    Column(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp
+            )
+            .onSizeChanged { floatingControlsHeightPx = it.height }
+    ) {
+        val isEditing = editingEntryId != null
+        val allEntriesList by viewModel.allEntries.collectAsState(initial = emptyList())
+        AgriSegmentedControl(
+            selectedMode = 0,
+            onModeSelected = { viewModel.selectedTabIndex.value = it },
+            hazeState = effectiveHaze,
+            newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
+            recordsLabel = "Records (${allEntriesList.size})",
+            accentColor = gardenAccent,
+            backdrop = newEntryPageBackdrop,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+    if (activeEditorSheet != null) {
+        CompositionLocalProvider(
+            LocalMatteStudioForm provides true,
+            LocalNewEntryGlassBackdrop provides null
+        ) {
+            when (activeEditorSheet) {
+                "farmer" -> {
+                    NewEntryEditorSheet(
+                        title = "Farmer Details",
+                        subtitle = if (serialNumber.isNotBlank()) "Serial #${serialNumber.trim()}" else null,
+                        accentColor = gardenAccent,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onDismiss = { activeEditorSheet = null },
+                        nextLabel = "Next",
+                        onNext = { activeEditorSheet = "order" }
+                    ) {
+                        InsetFormGroup(
+                            title = "Identity & Contact",
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            icon = Icons.Default.Person
+                        ) {
+                            InsetSerialRow(
+                                serialNumber = serialNumber,
+                                onSerialNumberChange = { viewModel.updateSerialNumber(it) },
+                                isSerialLocked = isSerialLocked,
+                                onSaveSerial = { viewModel.lockSerialNumber() },
+                                onNewSerial = { viewModel.resetSerialNumber() },
+                                accentColor = gardenAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                placeholderText = "e.g. GP-1001",
+                                inputTestTag = "garden_serial_number_input"
+                            )
+
+                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                            InsetTextInputRow(
+                                label = "Farmer Name *",
+                                value = farmerName,
+                                onValueChange = { viewModel.farmerName.value = capitalizeWordsNaturally(it) },
+                                placeholder = "e.g. Mohammad Abdullah",
+                                icon = Icons.Default.Person,
+                                accentColor = gardenAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                keyboardOptions = AppDefaultWordKeyboardOptions,
+                                inputTestTag = "garden_farmer_name_input",
+                                belowRowContent = if (farmerName.isBlank() && !isEditingGarden && repeatFarmers.isNotEmpty()) {
+                                    {
+                                        RepeatFarmerQuickFillRow(
+                                            farmers = repeatFarmers,
+                                            accentColor = gardenAccent,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            onSelect = { farmer ->
+                                                viewModel.farmerName.value = farmer.name
+                                                if (farmer.phone.isNotBlank()) {
+                                                    val cleanDigits = farmer.phone.replace("[^0-9]".toRegex(), "")
+                                                    val tenDigits = if (cleanDigits.length > 10) cleanDigits.takeLast(10) else cleanDigits
+                                                    val updatedPhone = prefix + tenDigits
+                                                    viewModel.contactNumber.value = updatedPhone
+                                                    contactTextFieldValue = TextFieldValue(
+                                                        text = updatedPhone,
+                                                        selection = TextRange(updatedPhone.length)
+                                                    )
+                                                }
+                                                if (farmer.address.isNotBlank()) {
+                                                    viewModel.farmerAddress.value = farmer.address
+                                                }
+                                            }
+                                        )
+                                    }
+                                } else {
+                                    null
+                                }
+                            )
+
+                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                            InsetTextInputRow(
+                                label = "Phone Number *",
+                                value = contactTextFieldValue,
+                                onValueChange = { newValue ->
+                                    val rawText = newValue.text
+                                    var cleanDigits = if (rawText.startsWith(prefix)) {
+                                        rawText.substring(prefix.length).filter { it.isDigit() }
+                                    } else {
+                                        rawText.removePrefix("+91").removePrefix("+").filter { it.isDigit() }
+                                    }
+                                    if (cleanDigits.length > 10) {
+                                        cleanDigits = cleanDigits.take(10)
+                                    }
+                                    val formattedText = prefix + cleanDigits
+                                    val targetSelStart = maxOf(prefix.length, minOf(newValue.selection.start, formattedText.length))
+                                    val targetSelEnd = maxOf(prefix.length, minOf(newValue.selection.end, formattedText.length))
+                                    val updatedValue = TextFieldValue(
+                                        text = formattedText,
+                                        selection = TextRange(targetSelStart, targetSelEnd)
+                                    )
+                                    contactTextFieldValue = updatedValue
+                                    viewModel.contactNumber.value = formattedText
+                                },
+                                placeholder = "9876543210",
+                                icon = Icons.Default.Phone,
+                                accentColor = gardenAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                tabularNumerals = true,
+                                inputTestTag = "garden_contact_number_input",
+                                onFocusChangedExtra = { isFocused ->
+                                    if (isFocused && (contactNumber.isEmpty() || !contactNumber.startsWith(prefix))) {
+                                        viewModel.contactNumber.value = prefix
+                                        contactTextFieldValue = TextFieldValue(
+                                            text = prefix,
+                                            selection = TextRange(prefix.length)
+                                        )
+                                    }
+                                },
+                                trailingContent = {
+                                    IconButton(
+                                        onClick = { launchContactPicker() },
+                                        modifier = Modifier.testTag("contacts_picker_button")
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.ContactPhone,
+                                            contentDescription = "Pick from contacts",
+                                            tint = gardenAccent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            )
+
+                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                            InsetTextInputRow(
+                                label = "Village / Address *",
+                                value = farmerAddress,
+                                onValueChange = { viewModel.farmerAddress.value = capitalizeWordsNaturally(it) },
+                                placeholder = "e.g. Village Green Valley, Sector 4",
+                                icon = Icons.Default.LocationOn,
+                                accentColor = gardenAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                keyboardOptions = AppDefaultWordKeyboardOptions,
+                                inputTestTag = "garden_farmer_address_input",
+                                belowRowContent = if (farmerAddress.isBlank() && frequentVillages.isNotEmpty()) {
+                                    {
+                                        FrequentVillageQuickChipsRow(
+                                            villages = frequentVillages,
+                                            accentColor = gardenAccent,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            onSelect = { village -> viewModel.farmerAddress.value = village }
+                                        )
+                                    }
+                                } else {
+                                    null
+                                }
+                            )
+                        }
+
+                        if (matchingPreviousBookings.isNotEmpty()) {
                             ExistingBookingsLookupSection(
                                 matchingBookings = matchingPreviousBookings,
                                 isDark = isDark
                             )
                         }
                     }
+                }
 
-                    // Group 2: ORCHARD & ORDER
-                    item(key = "section_garden_planning_specification") {
+                "order" -> {
+                    NewEntryEditorSheet(
+                        title = "Garden Specs & Varieties",
+                        subtitle = if (calculatedCost > 0.0) "Total ${AppFormatter.formatMoneyWhole(calculatedCost)}" else null,
+                        accentColor = gardenAccent,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onDismiss = { activeEditorSheet = null },
+                        nextLabel = "Next",
+                        onNext = { activeEditorSheet = "payment" }
+                    ) {
                         InsetFormGroup(
                             title = "Orchard & Order",
                             isDark = isDark,
@@ -1770,11 +2198,21 @@ fun GardenPlanningFormTab(
                             }
                         }
                     }
+                }
 
-                    // Group 3: PAYMENT & DELIVERY
-                    item(key = "section_payment_status") {
+                "payment" -> {
+                    NewEntryEditorSheet(
+                        title = "Payment & Billing",
+                        subtitle = if (calculatedCost > 0.0) "Total ${AppFormatter.formatMoneyWhole(calculatedCost)} • Due ${AppFormatter.formatMoneyWhole(remainingBalance)}" else null,
+                        accentColor = gardenAccent,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onDismiss = { activeEditorSheet = null },
+                        nextLabel = "Next",
+                        onNext = { activeEditorSheet = "dates" }
+                    ) {
                         InsetFormGroup(
-                            title = "Payment & Delivery",
+                            title = "Advance & Payment Mode",
                             isDark = isDark,
                             isAmoled = isAmoled,
                             icon = Icons.Default.Payments
@@ -1873,9 +2311,34 @@ fun GardenPlanningFormTab(
                                     }
                                 }
                             }
+                        }
 
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        NewEntrySettingsSummaryCard(
+                            totalAmount = calculatedCost,
+                            paidAmount = amountPaidDouble,
+                            dueAmount = remainingBalance,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        )
+                    }
+                }
 
+                "dates" -> {
+                    NewEntryEditorSheet(
+                        title = "Delivery & Dates",
+                        accentColor = gardenAccent,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onDismiss = { activeEditorSheet = null },
+                        nextLabel = "Next",
+                        onNext = { activeEditorSheet = "details" }
+                    ) {
+                        InsetFormGroup(
+                            title = "Booking & Expected Delivery",
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            icon = Icons.Default.CalendarMonth
+                        ) {
                             InsetTextInputRow(
                                 label = "Booking Date",
                                 value = bookingDateTFV,
@@ -1967,23 +2430,21 @@ fun GardenPlanningFormTab(
                             )
                         }
                     }
+                }
 
-                    // Group 4: ADDITIONAL DETAILS (Collapsible, collapsed by default)
-                    item(key = "section_special_instructions_notes") {
-                        val cleanedNotesPreview = remember(notes) {
-                            notes.replace(Regex("""\[Payment Mode:\s*[^\]]+\]"""), "").trim()
-                        }
-                        InsetCollapsibleSectionHeader(
-                            title = "Additional Details",
-                            subtitle = "Notes & message preview",
-                            badgeLabel = if (cleanedNotesPreview.isNotBlank()) "Added" else null,
-                            icon = Icons.Default.Description,
-                            accentColor = gardenAccent,
-                            expanded = additionalDetailsExpanded,
-                            onToggle = { additionalDetailsExpanded = !additionalDetailsExpanded },
+                "details" -> {
+                    NewEntryEditorSheet(
+                        title = "Additional Details & Notes",
+                        accentColor = gardenAccent,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onDismiss = { activeEditorSheet = null }
+                    ) {
+                        InsetFormGroup(
+                            title = "Notes & Message Preview",
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            headerTestTag = "garden_additional_details_toggle"
+                            icon = Icons.Default.Description
                         ) {
                             InsetTextInputRow(
                                 label = "Notes / Inspection Remarks",
@@ -2034,282 +2495,10 @@ fun GardenPlanningFormTab(
                             }
                         }
                     }
-
-                    // Inline Summary + Primary Save Pill + Secondary Actions
-                    item(key = "section_actions") {
-                        val gardenSaveHaptics = com.example.ui.haptics.rememberHaptics()
-                        val saveLabel = remember(editingEntryId, calculatedCost) {
-                            val prefixText = if (editingEntryId != null) "Update Booking" else "Save Booking"
-                            if (calculatedCost > 0.0) {
-                                "$prefixText • ${AppFormatter.formatMoneyWhole(calculatedCost)}"
-                            } else {
-                                prefixText
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            InsetInlineSummaryBar(
-                                totalAmount = calculatedCost,
-                                paidAmount = amountPaidDouble,
-                                dueAmount = remainingBalance,
-                                accentColor = gardenAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled
-                            )
-
-                            Button(
-                                onClick = {
-                                    if (!isSaving) {
-                                        gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
-                                        isSaving = true
-                                        scope.launch {
-                                            val success = viewModel.saveEntrySync()
-                                            isSaving = false
-                                            if (success) {
-                                                gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
-                                                onSaved()
-                                            } else {
-                                                gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Error, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
-                                            }
-                                        }
-                                    }
-                                },
-                                shape = CircleShape,
-                                enabled = !isSaving,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = gardenAccent,
-                                    contentColor = Color.White
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(54.dp)
-                                    .testTag("garden_save_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = saveLabel,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.5.sp,
-                                    color = Color.White,
-                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = {
-                                        if (contactNumber.isBlank()) {
-                                            Toast.makeText(context, "Please enter farmer's contact phone number first", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            val cleanPhone = contactNumber.replace("[^0-9]".toRegex(), "")
-                                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                                data = Uri.parse("https://api.whatsapp.com/send?phone=$cleanPhone&text=${Uri.encode(previewMsg)}")
-                                            }
-                                            try {
-                                                context.startActivity(intent)
-                                            } catch (e: Exception) {
-                                                Toast.makeText(context, "WhatsApp not installed", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    },
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF25D366).copy(alpha = if (isDark || isAmoled) 0.18f else 0.13f),
-                                        contentColor = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("send_text_via_whatsapp_button")
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Send,
-                                        contentDescription = null,
-                                        tint = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF15803D),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text("WhatsApp", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-
-                                Button(
-                                    onClick = {
-                                        if (contactNumber.isBlank()) {
-                                            Toast.makeText(context, "Please enter farmer's contact phone number first", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                                data = Uri.parse("smsto:${contactNumber}")
-                                                putExtra("sms_body", previewMsg)
-                                            }
-                                            try {
-                                                context.startActivity(intent)
-                                            } catch (e: Exception) {
-                                                Toast.makeText(context, "Messaging app not found", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    },
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF0288D1).copy(alpha = if (isDark || isAmoled) 0.20f else 0.12f),
-                                        contentColor = if (isDark || isAmoled) Color(0xFF38BDF8) else Color(0xFF0369A1)
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("send_text_via_sms_button")
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Message,
-                                        contentDescription = null,
-                                        tint = if (isDark || isAmoled) Color(0xFF38BDF8) else Color(0xFF0369A1),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text("SMS", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-
-                                Button(
-                                    onClick = {
-                                        val area = totalKanalArea.toDoubleOrNull() ?: 0.0
-                                        val plants = plantsPerKanal.toDoubleOrNull()?.toInt() ?: plantsPerKanal.toIntOrNull() ?: 0
-                                        val isMulti = isMultiVarietyEnabled && varietyLines.isNotEmpty()
-                                        val totalPlantsCount = if (isMulti) varietyLines.sumOf { it.quantity } else Math.round(area * plants).toInt()
-                                        val totalAmount = calculatedCost
-                                        val vLinesJson = if (isMulti) serializeVarietyLines(varietyLines.filter { it.variety.isNotBlank() || it.quantity > 0 }) else ""
-                                        val cost = costPerPlant.toDoubleOrNull() ?: 0.0
-                                        val receiptData = ReceiptData(
-                                            serialNumber = serialNumber,
-                                            bookingDate = bookingDate,
-                                            farmerName = farmerName,
-                                            contactNumber = contactNumber,
-                                            address = farmerAddress,
-                                            orchardLocation = farmerAddress,
-                                            serviceCategory = "Garden Planning",
-                                            plantVariety = plantVariety.ifBlank { "Apple Plants" },
-                                            quantity = totalPlantsCount.toString(),
-                                            totalAmount = totalAmount,
-                                            amountPaid = amountPaidDouble,
-                                            remainingBalance = remainingBalance,
-                                            paymentStatus = paymentStatus,
-                                            expectedDelivery = expectedDelivery,
-                                            plantOrigin = plantOrigin.ifBlank { "Local Plants" },
-                                            feathers = feathers,
-                                            rootstock = rootStock,
-                                            recordType = "gardenplanning",
-                                            totalKanalArea = area,
-                                            costPerPlant = cost,
-                                            varietyLinesJson = vLinesJson
-                                        )
-                                        val uri = try {
-                                            val bmp = ReceiptGenerator.generateReceiptBitmap(receiptData, context)
-                                            ReceiptGenerator.saveReceiptImageAndGetUri(context, bmp, serialNumber)
-                                        } catch (_: Exception) {
-                                            null
-                                        }
-                                        if (uri != null) {
-                                            com.example.util.WhatsAppHelper.sendWhatsAppMedia(
-                                                context = context,
-                                                rawPhone = contactNumber,
-                                                mediaUri = uri,
-                                                messageText = "Dear ${farmerName.ifBlank { "Farmer" }}, here is your official digital receipt for Garden Planning ($serialNumber)."
-                                            )
-                                        } else {
-                                            Toast.makeText(
-                                                context,
-                                                "Unable to generate the digital receipt. Please try again.",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    },
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = gardenAccent.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f),
-                                        contentColor = gardenAccent
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("send_digital_receipt_button")
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.ReceiptLong,
-                                        contentDescription = null,
-                                        tint = gardenAccent,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text("Receipt", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                TextButton(
-                                    onClick = { viewModel.clearForm() },
-                                    modifier = Modifier.testTag("garden_clear_form_button")
-                                ) {
-                                    Text(
-                                        text = "Clear Form",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = insetSecondaryTextColor(isDark)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    item(key = "bottom_spacer") {
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
                 }
             }
         }
-
-    Column(
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .fillMaxWidth()
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp
-            )
-            .onSizeChanged { floatingControlsHeightPx = it.height }
-    ) {
-        val isEditing = editingEntryId != null
-        val allEntriesList by viewModel.allEntries.collectAsState(initial = emptyList())
-        AgriSegmentedControl(
-            selectedMode = 0,
-            onModeSelected = { viewModel.selectedTabIndex.value = it },
-            hazeState = effectiveHaze,
-            newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
-            recordsLabel = "Records (${allEntriesList.size})",
-            accentColor = gardenAccent,
-            backdrop = newEntryPageBackdrop,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
-}
 
     if (showDatePickerDialog) {
         AppDatePickerDialog(

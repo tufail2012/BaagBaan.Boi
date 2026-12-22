@@ -126,12 +126,12 @@ fun LiquidGlassSegmentedSwitcher(
     val activeTextColor = if (isDark || isAmoled) {
         Color.White
     } else {
-        lerp(accentColor, Color(0xFF0F172A), 0.15f)
+        Color(0xFF0F172A)
     }
     val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.68f)
+        Color.White.copy(alpha = 0.62f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.60f)
+        Color(0xFF0F172A).copy(alpha = 0.55f)
     }
 
     RealGlassPillBar(
@@ -155,7 +155,7 @@ fun LiquidGlassSegmentedSwitcher(
             Text(
                 text = items[index].title,
                 fontSize = 13.5.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -258,16 +258,11 @@ internal fun RealGlassPillBar(
 
     val flatTrackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
     val flatTrackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    val animatedAccentColor by animateColorAsState(
-        targetValue = accentColor,
-        animationSpec = tween(durationMillis = 220),
-        label = "RestPillAccentColor"
-    )
-    val flatThumbColor = animatedAccentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.15f)
+    val iosRestFillColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.16f) else Color.White
     val indicatorColor = if (useGlass) {
         config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
     } else {
-        flatThumbColor
+        iosRestFillColor
     }
 
     // Outer unclipped Box allows lifted GlassSelectionPill to stretch past track edges.
@@ -305,39 +300,15 @@ internal fun RealGlassPillBar(
                     .padding(padDp)
             ) {
                 if (showPill && (!useGlass || motion.isFlat)) {
-                    if (useGlass) {
-                        FlatSelectionPill(
-                            color = accentColor,
-                            modifier = Modifier
-                                .matchParentSize()
-                                .pillPlacement(
-                                    center = { pillCenterInRow(motion.position) },
-                                    size = { motion.liveSize(restSize, liftedSize) },
-                                ),
-                        )
-                    } else {
-                        val thumbBorder = animatedAccentColor.copy(alpha = 0.35f)
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .pillPlacement(
-                                    center = { pillCenterInRow(motion.position) },
-                                    size = { motion.liveSize(restSize, liftedSize) },
-                                )
-                                .then(
-                                    if (!isPureFlat) {
-                                        Modifier.shadow(
-                                            elevation = if (motion.isFlat) 2.dp else 5.dp,
-                                            shape = pillShape,
-                                            spotColor = animatedAccentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f),
-                                            ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.16f else 0.05f)
-                                        )
-                                    } else Modifier
-                                )
-                                .background(flatThumbColor, pillShape)
-                                .border(0.75.dp, thumbBorder, pillShape)
-                        )
-                    }
+                    FlatSelectionPill(
+                        color = accentColor,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .pillPlacement(
+                                center = { pillCenterInRow(motion.position) },
+                                size = { motion.liveSize(restSize, liftedSize) },
+                            ),
+                    )
                 }
 
                 Row(

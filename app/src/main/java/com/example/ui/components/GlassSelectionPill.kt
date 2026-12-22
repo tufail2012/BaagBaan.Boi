@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -60,7 +61,7 @@ internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Mod
         }
     }
 
-/** The resting active pill: luminous frosted accent tint fill with a top-lit accent hairline rim. */
+/** The resting active pill: true Apple iOS frosted white glass (Dark/AMOLED) or crisp floating white (Light). */
 @Composable
 internal fun FlatSelectionPill(
     color: Color,
@@ -69,51 +70,35 @@ internal fun FlatSelectionPill(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || isAmoled
-    val animatedColor by animateColorAsState(
-        targetValue = color,
-        animationSpec = tween(durationMillis = 220),
-        label = "FlatSelectionPillAccent"
-    )
     val shape = remember { RoundedCornerShape(percent = 50) }
-    val fillBrush = remember(animatedColor, isDarkOrAmoled) {
-        if (isDarkOrAmoled) {
+
+    if (isDarkOrAmoled) {
+        val rimBrush = remember {
             Brush.verticalGradient(
                 listOf(
-                    animatedColor.copy(alpha = 0.24f),
-                    animatedColor.copy(alpha = 0.14f)
-                )
-            )
-        } else {
-            Brush.verticalGradient(
-                listOf(
-                    animatedColor.copy(alpha = 0.18f),
-                    animatedColor.copy(alpha = 0.11f)
+                    Color.White.copy(alpha = 0.28f),
+                    Color.White.copy(alpha = 0.08f)
                 )
             )
         }
-    }
-    val rimBrush = remember(animatedColor, isDarkOrAmoled) {
-        if (isDarkOrAmoled) {
-            Brush.verticalGradient(
-                listOf(
-                    animatedColor.copy(alpha = 0.55f),
-                    animatedColor.copy(alpha = 0.18f)
+        Box(
+            modifier
+                .background(color = Color.White.copy(alpha = 0.16f), shape = shape)
+                .border(width = 0.5.dp, brush = rimBrush, shape = shape)
+        )
+    } else {
+        Box(
+            modifier
+                .shadow(
+                    elevation = 2.dp,
+                    shape = shape,
+                    spotColor = Color.Black.copy(alpha = 0.10f),
+                    ambientColor = Color.Black.copy(alpha = 0.05f)
                 )
-            )
-        } else {
-            Brush.verticalGradient(
-                listOf(
-                    animatedColor.copy(alpha = 0.42f),
-                    animatedColor.copy(alpha = 0.16f)
-                )
-            )
-        }
+                .background(color = Color.White, shape = shape)
+                .border(width = 0.5.dp, color = Color.Black.copy(alpha = 0.08f), shape = shape)
+        )
     }
-    Box(
-        modifier
-            .background(brush = fillBrush, shape = shape)
-            .border(width = 0.75.dp, brush = rimBrush, shape = shape)
-    )
 }
 
 /**

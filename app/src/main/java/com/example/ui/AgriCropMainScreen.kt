@@ -1061,11 +1061,15 @@ fun AgriCropMainScreen(
                                                 .layerBackdrop(recordsBackdrop)
                                         ) {
                                             if (isNewEntryActive) {
-                                                com.example.ui.components.AuroraMistFormCanvas(
-                                                    accentColor = sectionAccentColor ?: Color(0xFF4CAF50),
-                                                    isDark = isDark,
-                                                    isAmoled = isAmoled,
-                                                    modifier = Modifier.fillMaxSize()
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .background(
+                                                            com.example.ui.components.newEntrySettingsPageBg(
+                                                                isDark = isDark,
+                                                                isAmoled = isAmoled
+                                                            )
+                                                        )
                                                 )
                                             } else {
                                                 // Ambient background canvas: provides rich texture, ambient lighting, and depth
