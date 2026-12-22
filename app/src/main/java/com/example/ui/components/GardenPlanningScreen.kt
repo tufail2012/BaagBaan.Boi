@@ -163,7 +163,10 @@ import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Image
@@ -1090,8 +1093,8 @@ fun GardenPlanningFormTab(
     var additionalDetailsExpanded by remember(editingEntryId) {
         mutableStateOf(false)
     }
-    var expandedSection by rememberSaveable {
-        mutableStateOf("farmer")
+    var expandedFieldKey by rememberSaveable {
+        mutableStateOf("serial")
     }
 
     Box(
@@ -1106,6 +1109,10 @@ fun GardenPlanningFormTab(
                 LocalMatteStudioForm provides true,
                 LocalNewEntryGlassBackdrop provides null
             ) {
+                val innerShape = RoundedCornerShape(14.dp)
+                val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+                val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
+
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier
@@ -1118,7 +1125,7 @@ fun GardenPlanningFormTab(
                         top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp) + floatingControlsHeightDp + 10.dp,
                         bottom = 116.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (isEditingGarden) {
                         item(key = "section_edit_banner") {
@@ -1132,70 +1139,38 @@ fun GardenPlanningFormTab(
                         }
                     }
 
-                    val gardenFarmerSummary = buildList {
-                        if (farmerName.isNotBlank()) add(farmerName.trim())
-                        val cleanPhone = contactNumber.trim()
-                        if (cleanPhone.any { it.isDigit() } && cleanPhone.filter { it.isDigit() }.removePrefix("91").isNotEmpty()) {
-                            add(cleanPhone)
-                        }
-                        if (farmerAddress.isNotBlank()) add(farmerAddress.trim())
-                        if (serialNumber.isNotBlank()) add("#${serialNumber.trim()}")
-                    }.joinToString(" • ")
-
-                    val gardenOrderSummary = buildList {
-                        if (isMultiVarietyEnabled && varietyLines.isNotEmpty()) {
-                            val totalMultiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
-                            add("${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}")
-                            if (totalMultiPlants > 0) add("$totalMultiPlants plants")
-                        } else {
-                            if (plantVariety.isNotBlank()) add(plantVariety.trim())
-                            if (rootStock.isNotBlank()) add(rootStock.trim())
-                            if (scaleDisplayText != "—") add(scaleDisplayText)
-                        }
-                        if (calculatedCost > 0.0) {
-                            add(AppFormatter.formatMoneyWhole(calculatedCost))
-                        }
-                    }.joinToString(" • ")
-
-                    val gardenPaymentSummary = buildList {
-                        if (calculatedCost > 0.0 || amountPaidDouble > 0.0) {
-                            add("Paid ${AppFormatter.formatMoneyWhole(amountPaidDouble)}")
-                            add("Due ${AppFormatter.formatMoneyWhole(remainingBalance)}")
-                        } else if (paymentStatus.isNotBlank() && !paymentStatus.equals("Unpaid", ignoreCase = true)) {
-                            add(paymentStatus.trim())
-                        }
-                        if (selectedPaymentMode.isNotBlank()) add(selectedPaymentMode.trim())
-                    }.joinToString(" • ")
-
-                    val gardenDatesSummary = buildList {
-                        if (bookingDate.isNotBlank()) add("Booked: ${bookingDate.trim()}")
-                        if (expectedDelivery.isNotBlank()) add("Delivery: ${expectedDelivery.trim()}")
-                    }.joinToString(" • ")
-
+                    val cleanPhoneText = contactNumber.trim()
+                    val cleanPhoneDigits = cleanPhoneText.filter { it.isDigit() }.removePrefix("91")
+                    val phoneSummary = if (cleanPhoneDigits.isNotEmpty()) cleanPhoneText else ""
                     val gardenCleanNotes = notes.replace(Regex("""\[Payment Mode:\s*[^\]]+\]"""), "").trim()
-                    val gardenDetailsFilled = gardenCleanNotes.isNotBlank()
+                    val orderAccent = NewEntryFieldAccordionColors.Variety
+                    val payAccent = NewEntryFieldAccordionColors.Paid
+                    val payModeAccent = NewEntryFieldAccordionColors.PaymentMode
+                    val bookingDateAccent = NewEntryFieldAccordionColors.BookingDate
+                    val deliveryDateAccent = NewEntryFieldAccordionColors.DeliveryDate
+                    val notesAccent = NewEntryFieldAccordionColors.Notes
+                    val msgPreviewAccent = NewEntryFieldAccordionColors.MessagePreview
 
-                    // 1. Farmer Details (iOS Blue)
-                    item(key = "accordion_farmer") {
-                        NewEntryAccordionCard(
-                            title = "Farmer Details",
-                            summary = gardenFarmerSummary,
-                            placeholder = "Name, phone, village & serial",
-                            icon = Icons.Default.Person,
-                            iconBgColor = NewEntryAccordionColors.Farmer,
-                            isExpanded = expandedSection == "farmer",
-                            isFilled = farmerComplete,
+                    // ── BOOKING ──────────────────────────────────────────────
+                    item(key = "heading_booking") {
+                        NewEntrySectionHeading(title = "Booking", isDark = isDark, isAmoled = isAmoled)
+                    }
+
+                    item(key = "field_serial") {
+                        FieldAccordionCard(
+                            title = "Serial Number",
+                            summary = if (serialNumber.isNotBlank()) "#${serialNumber.trim()}" else "",
+                            placeholder = "Auto or custom serial",
+                            icon = Icons.Default.Tag,
+                            iconBgColor = NewEntryFieldAccordionColors.Serial,
+                            isExpanded = expandedFieldKey == "serial",
+                            isFilled = serialNumber.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = {
-                                expandedSection = if (expandedSection == "farmer") "" else "farmer"
-                            },
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "serial") "" else "serial" },
                             backdrop = backdrop,
-                            testTag = "garden_row_farmer_details"
+                            testTag = "garden_row_serial_number"
                         ) {
-                            val innerShape = RoundedCornerShape(14.dp)
-                            val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1209,22 +1184,50 @@ fun GardenPlanningFormTab(
                                     isSerialLocked = isSerialLocked,
                                     onSaveSerial = { viewModel.lockSerialNumber() },
                                     onNewSerial = { viewModel.resetSerialNumber() },
-                                    accentColor = NewEntryAccordionColors.Farmer,
+                                    accentColor = NewEntryFieldAccordionColors.Serial,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     placeholderText = "e.g. GP-1001",
                                     inputTestTag = "garden_serial_number_input"
                                 )
+                            }
+                        }
+                    }
 
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                    // ── FARMER DETAILS ───────────────────────────────────────
+                    item(key = "heading_farmer") {
+                        NewEntrySectionHeading(title = "Farmer Details", isDark = isDark, isAmoled = isAmoled)
+                    }
 
+                    item(key = "field_farmer_name") {
+                        FieldAccordionCard(
+                            title = "Farmer Name",
+                            summary = farmerName.trim(),
+                            placeholder = "Tap to enter farmer name",
+                            icon = Icons.Default.Person,
+                            iconBgColor = NewEntryFieldAccordionColors.FarmerName,
+                            isExpanded = expandedFieldKey == "farmer_name",
+                            isFilled = farmerName.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "farmer_name") "" else "farmer_name" },
+                            backdrop = backdrop,
+                            testTag = "garden_row_farmer_name"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
                                 InsetTextInputRow(
                                     label = "Farmer Name *",
                                     value = farmerName,
                                     onValueChange = { viewModel.farmerName.value = capitalizeWordsNaturally(it) },
                                     placeholder = "e.g. Mohammad Abdullah",
                                     icon = Icons.Default.Person,
-                                    accentColor = NewEntryAccordionColors.Farmer,
+                                    accentColor = NewEntryFieldAccordionColors.FarmerName,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = AppDefaultWordKeyboardOptions,
@@ -1233,7 +1236,7 @@ fun GardenPlanningFormTab(
                                         {
                                             RepeatFarmerQuickFillRow(
                                                 farmers = repeatFarmers,
-                                                accentColor = NewEntryAccordionColors.Farmer,
+                                                accentColor = NewEntryFieldAccordionColors.FarmerName,
                                                 isDark = isDark,
                                                 isAmoled = isAmoled,
                                                 onSelect = { farmer ->
@@ -1258,9 +1261,39 @@ fun GardenPlanningFormTab(
                                         null
                                     }
                                 )
+                            }
 
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                            if (matchingPreviousBookings.isNotEmpty()) {
+                                ExistingBookingsLookupSection(
+                                    matchingBookings = matchingPreviousBookings,
+                                    isDark = isDark
+                                )
+                            }
+                        }
+                    }
 
+                    item(key = "field_phone") {
+                        FieldAccordionCard(
+                            title = "Phone Number",
+                            summary = phoneSummary,
+                            placeholder = "Tap to enter or pick contact",
+                            icon = Icons.Default.Phone,
+                            iconBgColor = NewEntryFieldAccordionColors.Phone,
+                            isExpanded = expandedFieldKey == "phone",
+                            isFilled = cleanPhoneDigits.length >= 10,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "phone") "" else "phone" },
+                            backdrop = backdrop,
+                            testTag = "garden_row_phone"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
                                 InsetTextInputRow(
                                     label = "Phone Number *",
                                     value = contactTextFieldValue,
@@ -1286,7 +1319,7 @@ fun GardenPlanningFormTab(
                                     },
                                     placeholder = "9876543210",
                                     icon = Icons.Default.Phone,
-                                    accentColor = NewEntryAccordionColors.Farmer,
+                                    accentColor = NewEntryFieldAccordionColors.Phone,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -1309,22 +1342,45 @@ fun GardenPlanningFormTab(
                                             ThemedIcon(
                                                 imageVector = Icons.Default.ContactPhone,
                                                 contentDescription = "Pick from contacts",
-                                                tint = NewEntryAccordionColors.Farmer,
+                                                tint = NewEntryFieldAccordionColors.Phone,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
                                     }
                                 )
+                            }
+                        }
+                    }
 
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
+                    item(key = "field_address") {
+                        FieldAccordionCard(
+                            title = "Village / Address",
+                            summary = farmerAddress.trim(),
+                            placeholder = "Tap to enter village or address",
+                            icon = Icons.Default.LocationOn,
+                            iconBgColor = NewEntryFieldAccordionColors.Address,
+                            isExpanded = expandedFieldKey == "address",
+                            isFilled = farmerAddress.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "address") "" else "address" },
+                            backdrop = backdrop,
+                            testTag = "garden_row_address"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
                                 InsetTextInputRow(
                                     label = "Village / Address *",
                                     value = farmerAddress,
                                     onValueChange = { viewModel.farmerAddress.value = capitalizeWordsNaturally(it) },
                                     placeholder = "e.g. Village Green Valley, Sector 4",
                                     icon = Icons.Default.LocationOn,
-                                    accentColor = NewEntryAccordionColors.Farmer,
+                                    accentColor = NewEntryFieldAccordionColors.Address,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = AppDefaultWordKeyboardOptions,
@@ -1333,7 +1389,7 @@ fun GardenPlanningFormTab(
                                         {
                                             FrequentVillageQuickChipsRow(
                                                 villages = frequentVillages,
-                                                accentColor = NewEntryAccordionColors.Farmer,
+                                                accentColor = NewEntryFieldAccordionColors.Address,
                                                 isDark = isDark,
                                                 isAmoled = isAmoled,
                                                 onSelect = { village -> viewModel.farmerAddress.value = village }
@@ -1344,40 +1400,37 @@ fun GardenPlanningFormTab(
                                     }
                                 )
                             }
-
-                            if (matchingPreviousBookings.isNotEmpty()) {
-                                ExistingBookingsLookupSection(
-                                    matchingBookings = matchingPreviousBookings,
-                                    isDark = isDark
-                                )
-                            }
                         }
                     }
 
-                    // 2. Garden Specs & Varieties (iOS Green)
-                    item(key = "accordion_order") {
-                        NewEntryAccordionCard(
-                            title = "Garden Specs & Varieties",
-                            summary = gardenOrderSummary,
-                            placeholder = "Variety, rootstock, kanal area, plants & cost",
-                            icon = Icons.Default.Park,
-                            iconBgColor = NewEntryAccordionColors.Order,
-                            isExpanded = expandedSection == "order",
-                            isFilled = specsComplete && orchardComplete,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = {
-                                expandedSection = if (expandedSection == "order") "" else "order"
-                            },
-                            backdrop = backdrop,
-                            testTag = "garden_row_order_varieties"
-                        ) {
-                            val orderAccent = NewEntryAccordionColors.Order
-                            val innerShape = RoundedCornerShape(14.dp)
-                            val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    // ── GARDEN SPECS & VARIETIES ─────────────────────────────
+                    item(key = "heading_garden_specs") {
+                        NewEntrySectionHeading(title = "Garden Specs & Varieties", isDark = isDark, isAmoled = isAmoled)
+                    }
 
-                            if (isMultiVarietyEnabled) {
+                    if (isMultiVarietyEnabled) {
+                        item(key = "field_multi_variety") {
+                            val totalMultiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
+                            val multiSummary = buildList {
+                                add("${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}")
+                                if (totalMultiPlants > 0) add("$totalMultiPlants plants")
+                                if (calculatedCost > 0.0) add(AppFormatter.formatMoneyWhole(calculatedCost))
+                            }.joinToString(" • ")
+
+                            FieldAccordionCard(
+                                title = "Varieties (${varietyLines.size})",
+                                summary = multiSummary,
+                                placeholder = "Add plant varieties",
+                                icon = Icons.Default.Eco,
+                                iconBgColor = orderAccent,
+                                isExpanded = expandedFieldKey == "variety",
+                                isFilled = varietyLines.isNotEmpty(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_multi_variety"
+                            ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1414,16 +1467,14 @@ fun GardenPlanningFormTab(
                                             .padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
-                            }
 
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(innerShape)
-                                    .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
-                            ) {
-                                if (isMultiVarietyEnabled) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1449,7 +1500,6 @@ fun GardenPlanningFormTab(
                                         }
 
                                         if (varietyLines.isNotEmpty()) {
-                                            val totalMultiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
                                             val totalMultiPrice = calculateTotalAmountMultiVariety(varietyLines)
                                             Row(
                                                 modifier = Modifier
@@ -1522,45 +1572,139 @@ fun GardenPlanningFormTab(
                                             color = orderAccent
                                         )
                                     }
-                                } else {
-                                    var ageDropdownExpanded by remember { mutableStateOf(false) }
-                                    val saplingAgeOptions = listOf("1 Year", "2 Years", "3 Years", "4 Years", "Grafted / Budded")
-                                    var ageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-
-                                    var originDropdownExpanded by remember { mutableStateOf(false) }
-                                    val plantOriginOptions = listOf("Local Plants", "Imported Plants")
-                                    var originAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "field_variety") {
+                            FieldAccordionCard(
+                                title = "Plant Variety",
+                                summary = plantVariety.trim(),
+                                placeholder = "Tap to enter plant variety",
+                                icon = Icons.Default.Eco,
+                                iconBgColor = NewEntryFieldAccordionColors.Variety,
+                                isExpanded = expandedFieldKey == "variety",
+                                isFilled = plantVariety.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_plant_variety"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetTextInputRow(
                                         label = "Plant Variety",
                                         value = plantVariety,
                                         onValueChange = { viewModel.plantVariety.value = capitalizeWordsNaturally(it) },
                                         placeholder = "e.g. Gala",
                                         icon = Icons.Outlined.LocalFlorist,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Variety,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = AppDefaultWordKeyboardOptions,
                                         inputTestTag = "garden_plant_variety_input"
                                     )
 
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
 
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 50.dp)
+                                            .clickable { viewModel.enableMultiVariety() }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                                            .testTag("add_multiple_varieties_button"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.Layers,
+                                            contentDescription = null,
+                                            tint = NewEntryFieldAccordionColors.Variety,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Add Multiple Varieties",
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = NewEntryFieldAccordionColors.Variety
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "field_rootstock") {
+                            FieldAccordionCard(
+                                title = "Rootstock",
+                                summary = rootStock.trim(),
+                                placeholder = "Tap to enter rootstock",
+                                icon = Icons.Default.Spa,
+                                iconBgColor = NewEntryFieldAccordionColors.Rootstock,
+                                isExpanded = expandedFieldKey == "rootstock",
+                                isFilled = rootStock.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "rootstock") "" else "rootstock" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_rootstock"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetTextInputRow(
                                         label = "Rootstock",
                                         value = rootStock,
                                         onValueChange = { viewModel.rootStock.value = capitalizeWordsNaturally(it) },
                                         placeholder = "e.g. M9",
                                         icon = Icons.Default.Spa,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Rootstock,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = AppDefaultWordKeyboardOptions,
                                         inputTestTag = "garden_root_stock_input"
                                     )
+                                }
+                            }
+                        }
 
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        item(key = "field_sapling_age") {
+                            FieldAccordionCard(
+                                title = "Sapling Age",
+                                summary = saplingAge.trim(),
+                                placeholder = "Tap to select age",
+                                icon = Icons.Default.HourglassTop,
+                                iconBgColor = NewEntryFieldAccordionColors.SaplingAge,
+                                isExpanded = expandedFieldKey == "sapling_age",
+                                isFilled = saplingAge.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "sapling_age") "" else "sapling_age" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_sapling_age"
+                            ) {
+                                var ageDropdownExpanded by remember { mutableStateOf(false) }
+                                val saplingAgeOptions = listOf("1 Year", "2 Years", "3 Years", "4 Years", "Grafted / Budded")
+                                var ageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
 
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1571,7 +1715,7 @@ fun GardenPlanningFormTab(
                                             value = saplingAge,
                                             placeholder = "Select Age",
                                             icon = Icons.Default.HourglassTop,
-                                            accentColor = orderAccent,
+                                            accentColor = NewEntryFieldAccordionColors.SaplingAge,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             onClick = { ageDropdownExpanded = true },
@@ -1593,9 +1737,36 @@ fun GardenPlanningFormTab(
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
 
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        item(key = "field_plant_origin") {
+                            FieldAccordionCard(
+                                title = "Plant Origin",
+                                summary = plantOrigin.trim(),
+                                placeholder = "Tap to select origin",
+                                icon = Icons.Default.Yard,
+                                iconBgColor = NewEntryFieldAccordionColors.PlantOrigin,
+                                isExpanded = expandedFieldKey == "plant_origin",
+                                isFilled = plantOrigin.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "plant_origin") "" else "plant_origin" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_plant_origin"
+                            ) {
+                                var originDropdownExpanded by remember { mutableStateOf(false) }
+                                val plantOriginOptions = listOf("Local Plants", "Imported Plants")
+                                var originAnchorBounds by remember { mutableStateOf(Rect.Zero) }
 
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1606,7 +1777,7 @@ fun GardenPlanningFormTab(
                                             value = plantOrigin,
                                             placeholder = "Select Origin",
                                             icon = Icons.Default.Yard,
-                                            accentColor = orderAccent,
+                                            accentColor = NewEntryFieldAccordionColors.PlantOrigin,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             onClick = { originDropdownExpanded = true },
@@ -1628,16 +1799,39 @@ fun GardenPlanningFormTab(
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
 
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
+                        item(key = "field_feathers") {
+                            FieldAccordionCard(
+                                title = "Feathers",
+                                summary = feathers.trim(),
+                                placeholder = "Tap to enter feathers",
+                                icon = Icons.Default.Nature,
+                                iconBgColor = NewEntryFieldAccordionColors.Feathers,
+                                isExpanded = expandedFieldKey == "feathers",
+                                isFilled = feathers.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "feathers") "" else "feathers" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_feathers"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetTextInputRow(
                                         label = "Feathers",
                                         value = feathers,
                                         onValueChange = { viewModel.feathers.value = it },
                                         placeholder = "e.g. 3, 3F, 5A, 2-3, 3+",
                                         icon = Icons.Default.Nature,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Feathers,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(
@@ -1646,9 +1840,32 @@ fun GardenPlanningFormTab(
                                         ),
                                         inputTestTag = "garden_feathers_input"
                                     )
+                                }
+                            }
+                        }
 
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
+                        item(key = "field_kanal_area") {
+                            FieldAccordionCard(
+                                title = "Kanal Area",
+                                summary = if (totalKanalArea.isNotBlank() && totalKanalArea != "—") "${totalKanalArea.trim()} Kanal" else "",
+                                placeholder = "Tap to enter area in kanal",
+                                icon = Icons.Default.Straighten,
+                                iconBgColor = NewEntryFieldAccordionColors.Area,
+                                isExpanded = expandedFieldKey == "kanal_area",
+                                isFilled = totalKanalArea.toDoubleOrNull()?.let { it > 0.0 } == true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "kanal_area") "" else "kanal_area" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_kanal_area"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetNumericValueRow(
                                         label = "Kanal Area *",
                                         value = totalKanalArea,
@@ -1672,15 +1889,38 @@ fun GardenPlanningFormTab(
                                         placeholder = "0.0",
                                         unitSuffix = "Kanal",
                                         icon = Icons.Default.Straighten,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Area,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         inputTestTag = "garden_kanal_area_input"
                                     )
+                                }
+                            }
+                        }
 
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
+                        item(key = "field_density") {
+                            FieldAccordionCard(
+                                title = "Plants / Kanal",
+                                summary = if (plantsPerKanal.isNotBlank()) "${plantsPerKanal.trim()} / Kanal" else "",
+                                placeholder = "Tap to enter density",
+                                icon = Icons.Default.GridView,
+                                iconBgColor = NewEntryFieldAccordionColors.Density,
+                                isExpanded = expandedFieldKey == "density",
+                                isFilled = plantsPerKanal.toDoubleOrNull()?.let { it > 0.0 } == true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "density") "" else "density" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_plants_per_kanal"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetNumericValueRow(
                                         label = "Plants / Kanal *",
                                         value = plantsPerKanal,
@@ -1721,16 +1961,39 @@ fun GardenPlanningFormTab(
                                         },
                                         placeholder = "100",
                                         icon = Icons.Default.GridView,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Density,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         inputTestTag = "garden_plants_per_kanal_input"
                                     )
+                                }
+                            }
+                        }
 
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                                    val plantChipValues = listOf(50, 100, 200, 500, 1000)
+                        item(key = "field_total_plants") {
+                            val plantChipValues = listOf(50, 100, 200, 500, 1000)
+                            FieldAccordionCard(
+                                title = "Total Plants",
+                                summary = if (totalPlants.isNotBlank() && totalPlants != "—") "${totalPlants.trim()} plants" else "",
+                                placeholder = "Tap to enter or pick count",
+                                icon = Icons.Default.Inventory2,
+                                iconBgColor = NewEntryFieldAccordionColors.Quantity,
+                                isExpanded = expandedFieldKey == "total_plants",
+                                isFilled = totalPlants.toDoubleOrNull()?.let { it > 0.0 } == true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "total_plants") "" else "total_plants" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_total_plants"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetNumericValueRow(
                                         label = "Total Plants *",
                                         value = totalPlants,
@@ -1757,8 +2020,8 @@ fun GardenPlanningFormTab(
                                             viewModel.recalculatePaymentStatus()
                                         },
                                         placeholder = "0",
-                                        icon = Icons.Default.Park,
-                                        accentColor = orderAccent,
+                                        icon = Icons.Default.Inventory2,
+                                        accentColor = NewEntryFieldAccordionColors.Quantity,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1782,16 +2045,39 @@ fun GardenPlanningFormTab(
                                             }
                                         }
                                     )
+                                }
+                            }
+                        }
 
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        item(key = "field_rate") {
+                            val areaVal = totalKanalArea.toDoubleOrNull()
+                            val plantsVal = plantsPerKanal.toDoubleOrNull()
+                            val totalPVal = totalPlants.toDoubleOrNull()
+                                ?: (if (areaVal != null && plantsVal != null) areaVal * plantsVal else null)
+                            val costVal = costPerPlant.toDoubleOrNull()
+                            val isAllCostFieldsFilled = totalPVal != null && totalPVal > 0 && costVal != null && costVal > 0
 
-                                    val areaVal = totalKanalArea.toDoubleOrNull()
-                                    val plantsVal = plantsPerKanal.toDoubleOrNull()
-                                    val totalPVal = totalPlants.toDoubleOrNull()
-                                        ?: (if (areaVal != null && plantsVal != null) areaVal * plantsVal else null)
-                                    val costVal = costPerPlant.toDoubleOrNull()
-                                    val isAllCostFieldsFilled = totalPVal != null && totalPVal > 0 && costVal != null && costVal > 0
-
+                            FieldAccordionCard(
+                                title = "Cost / Plant",
+                                summary = if (costPerPlant.isNotBlank()) "₹${costPerPlant.trim()} / plant" else "",
+                                placeholder = "Tap to enter unit cost",
+                                icon = Icons.Default.CurrencyRupee,
+                                iconBgColor = NewEntryFieldAccordionColors.Rate,
+                                isExpanded = expandedFieldKey == "rate",
+                                isFilled = costVal?.let { it > 0.0 } == true,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "rate") "" else "rate" },
+                                backdrop = backdrop,
+                                testTag = "garden_row_cost_per_plant"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetNumericValueRow(
                                         label = "Cost / Plant *",
                                         value = costPerPlant,
@@ -1802,7 +2088,7 @@ fun GardenPlanningFormTab(
                                         placeholder = "0",
                                         unitPrefix = "₹",
                                         icon = Icons.Default.CurrencyRupee,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Rate,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -1817,7 +2103,7 @@ fun GardenPlanningFormTab(
                                                     text = "$areaDisplay Kanal × $plantsDisplay/Kanal = ${AppFormatter.formatNumber(calculatedTotalPlants)} plants • ${AppFormatter.formatMoneyWhole(calcTotalCost)}",
                                                     fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.Medium,
-                                                    color = orderAccent,
+                                                    color = NewEntryFieldAccordionColors.Rate,
                                                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                                                     modifier = Modifier.testTag("garden_total_cost_card")
                                                 )
@@ -1826,60 +2112,36 @@ fun GardenPlanningFormTab(
                                             null
                                         }
                                     )
-
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 50.dp)
-                                            .clickable { viewModel.enableMultiVariety() }
-                                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                                            .testTag("add_multiple_varieties_button"),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Layers,
-                                            contentDescription = null,
-                                            tint = orderAccent,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "Add Multiple Varieties",
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = orderAccent
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
 
-                    // 3. Payment & Billing (iOS Amber)
-                    item(key = "accordion_payment") {
-                        NewEntryAccordionCard(
-                            title = "Payment & Billing",
-                            summary = gardenPaymentSummary,
-                            placeholder = "Advance paid, balance & payment mode",
+                    // ── PAYMENT & BILLING ────────────────────────────────────
+                    item(key = "heading_payment") {
+                        NewEntrySectionHeading(title = "Payment & Billing", isDark = isDark, isAmoled = isAmoled)
+                    }
+
+                    item(key = "field_paid") {
+                        val paidSummary = when {
+                            calculatedCost > 0.0 -> "Paid ${AppFormatter.formatMoneyWhole(amountPaidDouble)} • Due ${AppFormatter.formatMoneyWhole(remainingBalance)}"
+                            amountPaidDouble > 0.0 -> AppFormatter.formatMoneyWhole(amountPaidDouble)
+                            else -> ""
+                        }
+                        FieldAccordionCard(
+                            title = "Advance / Paid",
+                            summary = paidSummary,
+                            placeholder = "Tap to enter advance paid",
                             icon = Icons.Default.AccountBalanceWallet,
-                            iconBgColor = NewEntryAccordionColors.Payment,
-                            isExpanded = expandedSection == "payment",
-                            isFilled = amountPaidDouble > 0.0 || calculatedCost > 0.0 || selectedPaymentMode.isNotBlank(),
+                            iconBgColor = payAccent,
+                            isExpanded = expandedFieldKey == "paid",
+                            isFilled = amountPaidDouble > 0.0,
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = {
-                                expandedSection = if (expandedSection == "payment") "" else "payment"
-                            },
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "paid") "" else "paid" },
                             backdrop = backdrop,
-                            testTag = "garden_row_payment_billing"
+                            testTag = "garden_row_amount_paid"
                         ) {
-                            val payAccent = NewEntryAccordionColors.Payment
-                            val innerShape = RoundedCornerShape(14.dp)
-                            val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1901,7 +2163,7 @@ fun GardenPlanningFormTab(
                                     onValueChange = { viewModel.onAmountPaidChanged(it) },
                                     placeholder = "0",
                                     unitPrefix = "₹",
-                                    icon = Icons.Default.Payments,
+                                    icon = Icons.Default.AccountBalanceWallet,
                                     accentColor = payAccent,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
@@ -1929,55 +2191,73 @@ fun GardenPlanningFormTab(
                                         }
                                     )
                                 )
+                            }
+                        }
+                    }
 
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
-
-                                val paymentModes = listOf("Cash", "mPay", "GPay", "Bank", "Cheque")
-                                val modeHaptics = com.example.ui.haptics.rememberHaptics()
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = "Payment Mode",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = insetSecondaryTextColor(isDark)
-                                    )
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        items(paymentModes, key = { it }) { mode ->
-                                            val isModeSelected = selectedPaymentMode.equals(mode, ignoreCase = true)
-                                            val chipBg = if (isModeSelected) {
-                                                payAccent
-                                            } else {
-                                                payAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
-                                            }
-                                            val chipFg = if (isModeSelected) {
-                                                Color.White
-                                            } else {
-                                                if (isDark) Color(0xFFE2E8F0) else payAccent
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .clip(CircleShape)
-                                                    .background(chipBg, CircleShape)
-                                                    .clickable {
-                                                        modeHaptics.play(com.example.ui.haptics.Haptic.Tick)
-                                                        viewModel.notes.value = applyPaymentModeToNotes(notes, mode)
-                                                    }
-                                                    .padding(horizontal = 13.dp, vertical = 7.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = mode,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = chipFg
-                                                )
-                                            }
+                    item(key = "field_payment_mode") {
+                        FieldAccordionCard(
+                            title = "Payment Mode",
+                            summary = selectedPaymentMode.trim(),
+                            placeholder = "Cash, mPay, GPay, Bank or Cheque",
+                            icon = Icons.Default.Payments,
+                            iconBgColor = payModeAccent,
+                            isExpanded = expandedFieldKey == "payment_mode",
+                            isFilled = selectedPaymentMode.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "payment_mode") "" else "payment_mode" },
+                            backdrop = backdrop,
+                            testTag = "garden_row_payment_mode"
+                        ) {
+                            val paymentModes = listOf("Cash", "mPay", "GPay", "Bank", "Cheque")
+                            val modeHaptics = com.example.ui.haptics.rememberHaptics()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Select Payment Mode",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = insetSecondaryTextColor(isDark)
+                                )
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    items(paymentModes, key = { it }) { mode ->
+                                        val isModeSelected = selectedPaymentMode.equals(mode, ignoreCase = true)
+                                        val chipBg = if (isModeSelected) {
+                                            payModeAccent
+                                        } else {
+                                            payModeAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
+                                        }
+                                        val chipFg = if (isModeSelected) {
+                                            Color.White
+                                        } else {
+                                            if (isDark) Color(0xFFE2E8F0) else payModeAccent
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(CircleShape)
+                                                .background(chipBg, CircleShape)
+                                                .clickable {
+                                                    modeHaptics.play(com.example.ui.haptics.Haptic.Tick)
+                                                    viewModel.notes.value = applyPaymentModeToNotes(notes, mode)
+                                                }
+                                                .padding(horizontal = 13.dp, vertical = 7.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = mode,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = chipFg
+                                            )
                                         }
                                     }
                                 }
@@ -1985,28 +2265,26 @@ fun GardenPlanningFormTab(
                         }
                     }
 
-                    // 4. Delivery & Dates (iOS Purple/Indigo)
-                    item(key = "accordion_delivery") {
-                        NewEntryAccordionCard(
-                            title = "Delivery & Dates",
-                            summary = gardenDatesSummary,
-                            placeholder = "Booking date & expected delivery",
-                            icon = Icons.Default.CalendarMonth,
-                            iconBgColor = NewEntryAccordionColors.Delivery,
-                            isExpanded = expandedSection == "delivery",
-                            isFilled = datesComplete,
+                    // ── DELIVERY & DATES ─────────────────────────────────────
+                    item(key = "heading_dates") {
+                        NewEntrySectionHeading(title = "Delivery & Dates", isDark = isDark, isAmoled = isAmoled)
+                    }
+
+                    item(key = "field_booking_date") {
+                        FieldAccordionCard(
+                            title = "Booking Date",
+                            summary = bookingDate.trim(),
+                            placeholder = "DD/MM/YYYY",
+                            icon = Icons.Default.Event,
+                            iconBgColor = bookingDateAccent,
+                            isExpanded = expandedFieldKey == "booking_date",
+                            isFilled = bookingDate.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = {
-                                expandedSection = if (expandedSection == "delivery") "" else "delivery"
-                            },
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "booking_date") "" else "booking_date" },
                             backdrop = backdrop,
-                            testTag = "garden_row_delivery_dates"
+                            testTag = "garden_row_booking_date"
                         ) {
-                            val dateAccent = NewEntryAccordionColors.Delivery
-                            val innerShape = RoundedCornerShape(14.dp)
-                            val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2031,7 +2309,7 @@ fun GardenPlanningFormTab(
                                     },
                                     placeholder = "DD/MM/YYYY",
                                     icon = Icons.Default.CalendarMonth,
-                                    accentColor = dateAccent,
+                                    accentColor = bookingDateAccent,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -2045,15 +2323,38 @@ fun GardenPlanningFormTab(
                                             ThemedIcon(
                                                 imageVector = Icons.Default.CalendarMonth,
                                                 contentDescription = "Select Booking Date",
-                                                tint = dateAccent,
+                                                tint = bookingDateAccent,
                                                 modifier = Modifier.size(19.dp)
                                             )
                                         }
                                     }
                                 )
+                            }
+                        }
+                    }
 
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
+                    item(key = "field_delivery_date") {
+                        FieldAccordionCard(
+                            title = "Expected Delivery",
+                            summary = expectedDelivery.trim(),
+                            placeholder = "DD/MM/YYYY",
+                            icon = Icons.Default.LocalShipping,
+                            iconBgColor = deliveryDateAccent,
+                            isExpanded = expandedFieldKey == "delivery_date",
+                            isFilled = expectedDelivery.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "delivery_date") "" else "delivery_date" },
+                            backdrop = backdrop,
+                            testTag = "garden_row_delivery_date"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
                                 InsetTextInputRow(
                                     label = "Expected Delivery",
                                     value = expectedDeliveryTFV,
@@ -2071,7 +2372,7 @@ fun GardenPlanningFormTab(
                                     },
                                     placeholder = "DD/MM/YYYY",
                                     icon = Icons.Default.LocalShipping,
-                                    accentColor = dateAccent,
+                                    accentColor = deliveryDateAccent,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -2085,7 +2386,7 @@ fun GardenPlanningFormTab(
                                             ThemedIcon(
                                                 imageVector = Icons.Default.LocalShipping,
                                                 contentDescription = "Select Expected Delivery Date",
-                                                tint = dateAccent,
+                                                tint = deliveryDateAccent,
                                                 modifier = Modifier.size(19.dp)
                                             )
                                         }
@@ -2093,7 +2394,7 @@ fun GardenPlanningFormTab(
                                     belowRowContent = {
                                         DeliveryQuickDateChipsRow(
                                             currentDate = expectedDelivery,
-                                            accentColor = dateAccent,
+                                            accentColor = deliveryDateAccent,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             onSelectDate = { formatted ->
@@ -2107,28 +2408,26 @@ fun GardenPlanningFormTab(
                         }
                     }
 
-                    // 5. Additional Notes (iOS Teal/Cyan)
-                    item(key = "accordion_notes") {
-                        NewEntryAccordionCard(
-                            title = "Additional Notes",
+                    // ── ADDITIONAL DETAILS ───────────────────────────────────
+                    item(key = "heading_additional") {
+                        NewEntrySectionHeading(title = "Additional Details", isDark = isDark, isAmoled = isAmoled)
+                    }
+
+                    item(key = "field_notes") {
+                        FieldAccordionCard(
+                            title = "Notes / Inspection Remarks",
                             summary = gardenCleanNotes,
-                            placeholder = "Inspection notes & message preview",
+                            placeholder = "Special instructions or land conditions",
                             icon = Icons.Default.Description,
-                            iconBgColor = NewEntryAccordionColors.Notes,
-                            isExpanded = expandedSection == "notes",
-                            isFilled = gardenDetailsFilled,
+                            iconBgColor = notesAccent,
+                            isExpanded = expandedFieldKey == "notes",
+                            isFilled = gardenCleanNotes.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = {
-                                expandedSection = if (expandedSection == "notes") "" else "notes"
-                            },
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "notes") "" else "notes" },
                             backdrop = backdrop,
-                            testTag = "garden_row_additional_details"
+                            testTag = "garden_row_additional_notes"
                         ) {
-                            val notesAccent = NewEntryAccordionColors.Notes
-                            val innerShape = RoundedCornerShape(14.dp)
-                            val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2170,19 +2469,41 @@ fun GardenPlanningFormTab(
                                         }
                                     }
                                 )
+                            }
+                        }
+                    }
 
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
-
-                                Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                    MessagePreviewComponent(
-                                        selectedTemplate = selectedTemplate,
-                                        onSelectTemplate = { viewModel.selectedTemplate.value = it },
-                                        generatedMessage = previewMsg,
-                                        isDark = isDark,
-                                        backdrop = backdrop,
-                                        hazeState = effectiveHaze
-                                    )
-                                }
+                    item(key = "field_message_preview") {
+                        FieldAccordionCard(
+                            title = "Message Preview",
+                            summary = selectedTemplate.trim(),
+                            placeholder = "Preview & share booking message",
+                            icon = Icons.Default.Message,
+                            iconBgColor = msgPreviewAccent,
+                            isExpanded = expandedFieldKey == "message_preview",
+                            isFilled = previewMsg.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "message_preview") "" else "message_preview" },
+                            backdrop = backdrop,
+                            testTag = "garden_row_message_preview"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                MessagePreviewComponent(
+                                    selectedTemplate = selectedTemplate,
+                                    onSelectTemplate = { viewModel.selectedTemplate.value = it },
+                                    generatedMessage = previewMsg,
+                                    isDark = isDark,
+                                    backdrop = backdrop,
+                                    hazeState = effectiveHaze
+                                )
                             }
                         }
                     }

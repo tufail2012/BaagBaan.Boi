@@ -63,7 +63,10 @@ fun PruningSubTabs(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
 
-    val activeTextColor = Color(0xFF0F172A)
+    val activeTextColor = adaptiveGlassPillAccent(
+        accent = accentColor,
+        isDarkOrAmoled = isDark || isAmoled
+    )
     val inactiveTextColor = if (isDark || isAmoled) {
         Color.White.copy(alpha = 0.65f)
     } else {
@@ -154,7 +157,10 @@ fun RootstockSubTabs(
     }
     val rootstockTitles = listOf("M9-T337", "MM111", activeGenevaLabel)
 
-    val activeTextColor = Color(0xFF0F172A)
+    val activeTextColor = adaptiveGlassPillAccent(
+        accent = accentColor,
+        isDarkOrAmoled = isDark || isAmoled
+    )
     val inactiveTextColor = if (isDark || isAmoled) {
         Color.White.copy(alpha = 0.65f)
     } else {

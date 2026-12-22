@@ -91,7 +91,10 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Grass
 import androidx.compose.material.icons.filled.Inventory
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -258,7 +261,7 @@ fun FarmerFormScreen(
 
     var multiplePhoneNumbers by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var selectedContactNameForDialog by remember { mutableStateOf<String?>(null) }
-    var expandedSection by rememberSaveable { mutableStateOf("farmer") }
+    var expandedFieldKey by rememberSaveable { mutableStateOf("serial") }
 
     val formatPhoneNumber = { rawInput: String ->
         val pfx = "+91 "
@@ -1189,6 +1192,9 @@ fun FarmerFormScreen(
                         )
                     }
                     val effectiveListState = if (targetKey == subTabTransitionKey) lazyListState else exitingListState
+                    val innerShape = RoundedCornerShape(14.dp)
+                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
 
                     LazyColumn(
                         state = effectiveListState,
@@ -1201,7 +1207,7 @@ fun FarmerFormScreen(
                             top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 10.dp,
                             bottom = 116.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
 
             // Slim Edit Mode Banner (shown only when editing an existing booking)
@@ -1284,28 +1290,33 @@ fun FarmerFormScreen(
             }.joinToString(" • ")
             val detailsFilled = detailsSummary.isNotBlank()
 
-            // 1. Farmer Details (iOS Blue)
-            item(key = "accordion_farmer") {
-                NewEntryAccordionCard(
-                    title = "Farmer Details",
-                    summary = farmerSummary,
-                    placeholder = "Name, phone, village & serial",
-                    icon = Icons.Default.Person,
-                    iconBgColor = NewEntryAccordionColors.Farmer,
-                    isExpanded = expandedSection == "farmer",
-                    isFilled = farmerComplete,
+            val orderSectionHeading = when {
+                isImportedRootstocks -> "Rootstock & Grafting"
+                isPruning -> "Pruning Details"
+                isSiteVisit -> "Site Visit Details"
+                isImportedPlants -> "Order & Imported Varieties"
+                else -> "Order & Varieties"
+            }
+
+            // ── BOOKING ──────────────────────────────────────────────────────────
+            item(key = "heading_booking") {
+                NewEntrySectionHeading(title = "Booking", isDark = isDark, isAmoled = isAmoled)
+            }
+            item(key = "field_serial") {
+                FieldAccordionCard(
+                    title = "Serial Number",
+                    summary = serialNumber.trim(),
+                    placeholder = "Tap to enter",
+                    icon = Icons.Default.Tag,
+                    iconBgColor = NewEntryFieldAccordionColors.Serial,
+                    isExpanded = expandedFieldKey == "serial",
+                    isFilled = serialNumber.isNotBlank(),
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = {
-                        expandedSection = if (expandedSection == "farmer") "" else "farmer"
-                    },
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "serial") "" else "serial" },
                     backdrop = backdrop,
-                    testTag = "row_farmer_details"
+                    testTag = "field_accordion_serial"
                 ) {
-                    val farmerAccent = NewEntryAccordionColors.Farmer
-                    val innerShape = RoundedCornerShape(14.dp)
-                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1330,22 +1341,49 @@ fun FarmerFormScreen(
                                 viewModel.lockSerialNumber()
                             },
                             onNewSerial = { viewModel.generateNewSerialNumber() },
-                            accentColor = farmerAccent,
+                            accentColor = NewEntryFieldAccordionColors.Serial,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             placeholderText = "e.g. LP-1001",
                             inputTestTag = "serial_number_input"
                         )
+                    }
+                }
+            }
 
-                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
+            // ── FARMER DETAILS ───────────────────────────────────────────────────
+            item(key = "heading_farmer") {
+                NewEntrySectionHeading(title = "Farmer Details", isDark = isDark, isAmoled = isAmoled)
+            }
+            item(key = "field_farmer_name") {
+                FieldAccordionCard(
+                    title = "Farmer Name",
+                    summary = farmerName.trim(),
+                    placeholder = "Tap to enter",
+                    icon = Icons.Default.Person,
+                    iconBgColor = NewEntryFieldAccordionColors.FarmerName,
+                    isExpanded = expandedFieldKey == "farmer_name",
+                    isFilled = farmerName.isNotBlank(),
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "farmer_name") "" else "farmer_name" },
+                    backdrop = backdrop,
+                    testTag = "field_accordion_farmer_name"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                    ) {
                         InsetTextInputRow(
                             label = "Farmer Name *",
                             value = farmerName,
                             onValueChange = { viewModel.farmerName.value = capitalizeWordsNaturally(it) },
                             placeholder = "e.g. Mohammad Abdullah",
                             icon = Icons.Default.Person,
-                            accentColor = farmerAccent,
+                            accentColor = NewEntryFieldAccordionColors.FarmerName,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             keyboardOptions = AppDefaultWordKeyboardOptions,
@@ -1354,7 +1392,7 @@ fun FarmerFormScreen(
                                 {
                                     RepeatFarmerQuickFillRow(
                                         farmers = repeatFarmers,
-                                        accentColor = farmerAccent,
+                                        accentColor = NewEntryFieldAccordionColors.FarmerName,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         onSelect = { farmer ->
@@ -1373,9 +1411,38 @@ fun FarmerFormScreen(
                                 }
                             } else null
                         )
-
-                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
+                    }
+                    if (matchingPreviousBookings.isNotEmpty()) {
+                        ExistingBookingsLookupSection(
+                            matchingBookings = matchingPreviousBookings,
+                            isDark = isDark
+                        )
+                    }
+                }
+            }
+            item(key = "field_phone") {
+                val phoneDigits = contactNumber.filter { it.isDigit() }.removePrefix("91")
+                FieldAccordionCard(
+                    title = "Phone Number",
+                    summary = if (phoneDigits.isNotEmpty()) contactNumber.trim() else "",
+                    placeholder = "Tap to enter",
+                    icon = Icons.Default.Phone,
+                    iconBgColor = NewEntryFieldAccordionColors.Phone,
+                    isExpanded = expandedFieldKey == "phone",
+                    isFilled = phoneDigits.length >= 10,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "phone") "" else "phone" },
+                    backdrop = backdrop,
+                    testTag = "field_accordion_phone"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                    ) {
                         InsetTextInputRow(
                             label = "Phone Number *",
                             value = contactTextFieldValue,
@@ -1399,7 +1466,7 @@ fun FarmerFormScreen(
                             },
                             placeholder = "+91 9876543210",
                             icon = Icons.Default.Phone,
-                            accentColor = farmerAccent,
+                            accentColor = NewEntryFieldAccordionColors.Phone,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -1437,22 +1504,44 @@ fun FarmerFormScreen(
                                     ThemedIcon(
                                         imageVector = Icons.Default.ContactPhone,
                                         contentDescription = "Pick from Contacts",
-                                        tint = farmerAccent,
+                                        tint = NewEntryFieldAccordionColors.Phone,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
                         )
-
-                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
+                    }
+                }
+            }
+            item(key = "field_address") {
+                FieldAccordionCard(
+                    title = "Village / Address",
+                    summary = farmerAddress.trim(),
+                    placeholder = "Tap to enter",
+                    icon = Icons.Default.LocationOn,
+                    iconBgColor = NewEntryFieldAccordionColors.Address,
+                    isExpanded = expandedFieldKey == "address",
+                    isFilled = farmerAddress.isNotBlank(),
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "address") "" else "address" },
+                    backdrop = backdrop,
+                    testTag = "field_accordion_address"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                    ) {
                         InsetTextInputRow(
                             label = "Village / Address *",
                             value = farmerAddress,
                             onValueChange = { viewModel.farmerAddress.value = capitalizeWordsNaturally(it) },
                             placeholder = "e.g. Ramnagri, Shopian",
                             icon = Icons.Default.LocationOn,
-                            accentColor = farmerAccent,
+                            accentColor = NewEntryFieldAccordionColors.Address,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             keyboardOptions = AppDefaultWordKeyboardOptions,
@@ -1461,7 +1550,7 @@ fun FarmerFormScreen(
                                 {
                                     FrequentVillageQuickChipsRow(
                                         villages = frequentVillages,
-                                        accentColor = farmerAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Address,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         onSelect = { village -> viewModel.farmerAddress.value = village }
@@ -1470,45 +1559,37 @@ fun FarmerFormScreen(
                             } else null
                         )
                     }
-
-                    if (matchingPreviousBookings.isNotEmpty()) {
-                        ExistingBookingsLookupSection(
-                            matchingBookings = matchingPreviousBookings,
-                            isDark = isDark
-                        )
-                    }
                 }
             }
 
-            // 2. Order & Varieties / Rootstock & Grafting / Pruning / Site Visit (iOS Green)
-            item(key = "accordion_order") {
-                NewEntryAccordionCard(
-                    title = orderRowTitle,
-                    summary = orderSummary,
-                    placeholder = when {
-                        isSiteVisit -> "Visit date, site location, visits & fee"
-                        isPruning -> "Orchard location, quantity & fee"
-                        isImportedRootstocks -> "Rootstock, diameter, grafting, qty & rate"
-                        else -> "Variety, rootstock, qty & rate per unit"
-                    },
-                    icon = Icons.Default.Eco,
-                    iconBgColor = NewEntryAccordionColors.Order,
-                    isExpanded = expandedSection == "order",
-                    isFilled = specsComplete && pricingComplete,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    onToggle = {
-                        expandedSection = if (expandedSection == "order") "" else "order"
-                    },
-                    backdrop = backdrop,
-                    testTag = "row_order_varieties"
-                ) {
-                    val orderAccent = NewEntryAccordionColors.Order
-                    val innerShape = RoundedCornerShape(14.dp)
-                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
+            // ── ORDER / TAB-SPECIFIC DETAILS ─────────────────────────────────────
+            item(key = "heading_order") {
+                NewEntrySectionHeading(title = orderSectionHeading, isDark = isDark, isAmoled = isAmoled)
+            }
 
-                    if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
+            if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
+                item(key = "field_multi_varieties") {
+                    val totalMultiQty = varietyLines.sumOf { if (it.quantity > 0) it.quantity else it.totalPlants }
+                    val multiSummary = buildList {
+                        add("${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}")
+                        if (totalMultiQty > 0) add("$totalMultiQty units")
+                        if (totalPayment > 0.0) add(AppFormatter.formatMoneyWhole(totalPayment))
+                    }.joinToString(" • ")
+                    FieldAccordionCard(
+                        title = "Varieties (${varietyLines.size})",
+                        summary = multiSummary,
+                        placeholder = "Tap to manage varieties",
+                        icon = Icons.Default.Eco,
+                        iconBgColor = NewEntryFieldAccordionColors.Variety,
+                        isExpanded = expandedFieldKey == "variety",
+                        isFilled = varietyLines.any { it.variety.isNotBlank() && (it.quantity > 0 || it.totalPlants > 0) },
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                        backdrop = backdrop,
+                        testTag = "field_accordion_varieties"
+                    ) {
+                        val orderAccent = NewEntryFieldAccordionColors.Variety
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1534,66 +1615,14 @@ fun FarmerFormScreen(
                                 )
                             }
                         }
-                    }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(innerShape)
-                            .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
-                    ) {
-                        if (isStockApplicable && matchedInventoryItem != null) {
-                            val stockBg = if (isInsufficientStock) {
-                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
-                            } else {
-                                orderAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
-                            }
-                            val stockFg = if (isInsufficientStock) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                if (isDark) Color(0xFFE2E8F0) else orderAccent
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(stockBg)
-                                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Inventory,
-                                        contentDescription = null,
-                                        tint = stockFg,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = "Stock: ${matchedInventoryItem!!.currentQuantity} avail (Init ${matchedInventoryItem!!.initialQuantity})",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = stockFg,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                if (matchedInventoryItem!!.sku.isNotBlank()) {
-                                    Text(
-                                        text = "SKU ${matchedInventoryItem!!.sku}",
-                                        fontSize = 11.sp,
-                                        color = insetSecondaryTextColor(isDark)
-                                    )
-                                }
-                            }
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 0.dp)
-                        }
-
-                        if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(innerShape)
+                                .background(innerBg, innerShape)
+                                .border(0.5.dp, innerBorder, innerShape)
+                        ) {
                             varietyLines.forEachIndexed { index, line ->
                                 if (index > 0) {
                                     InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
@@ -1622,9 +1651,7 @@ fun FarmerFormScreen(
                                             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
                                         )
                                         if (varietyLines.size > 1) {
-                                            IconButton(
-                                                onClick = { viewModel.removeVarietyLine(index) }
-                                            ) {
+                                            IconButton(onClick = { viewModel.removeVarietyLine(index) }) {
                                                 ThemedIcon(
                                                     imageVector = Icons.Default.DeleteOutline,
                                                     contentDescription = "Remove Item",
@@ -1642,10 +1669,7 @@ fun FarmerFormScreen(
                                     label = if (isImportedRootstocks) "Rootstock *" else "Variety Name *",
                                     value = line.variety,
                                     onValueChange = { newName ->
-                                        viewModel.updateVarietyLine(
-                                            index,
-                                            line.copy(variety = capitalizeWordsNaturally(newName))
-                                        )
+                                        viewModel.updateVarietyLine(index, line.copy(variety = capitalizeWordsNaturally(newName)))
                                     },
                                     placeholder = if (isImportedRootstocks) "e.g. M9, MM106" else "e.g. Gala Apple",
                                     icon = if (isImportedRootstocks) Icons.Default.Spa else Icons.Outlined.LocalFlorist,
@@ -1662,14 +1686,11 @@ fun FarmerFormScreen(
                                         label = "Rootstock",
                                         value = line.rootstock,
                                         onValueChange = { newRoot ->
-                                            viewModel.updateVarietyLine(
-                                                index,
-                                                line.copy(rootstock = capitalizeWordsNaturally(newRoot))
-                                            )
+                                            viewModel.updateVarietyLine(index, line.copy(rootstock = capitalizeWordsNaturally(newRoot)))
                                         },
                                         placeholder = "e.g. M9, MM106",
                                         icon = Icons.Default.Spa,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Rootstock,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = AppDefaultWordKeyboardOptions,
@@ -1684,7 +1705,7 @@ fun FarmerFormScreen(
                                         },
                                         placeholder = "e.g. 3, 3F, 5A",
                                         icon = Icons.Default.Nature,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Feathers,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(
@@ -1713,7 +1734,7 @@ fun FarmerFormScreen(
                                     },
                                     placeholder = "0",
                                     icon = Icons.Default.FormatListNumbered,
-                                    accentColor = orderAccent,
+                                    accentColor = NewEntryFieldAccordionColors.Quantity,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1738,31 +1759,11 @@ fun FarmerFormScreen(
                                     unitPrefix = "₹",
                                     placeholder = "0",
                                     icon = Icons.Default.CurrencyRupee,
-                                    accentColor = orderAccent,
+                                    accentColor = NewEntryFieldAccordionColors.Rate,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     inputTestTag = "variety_line_price_${index}"
-                                )
-                            }
-
-                            if (isImportedRootstocks) {
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                InsetNumericValueRow(
-                                    label = "Graft Charge / Unit",
-                                    value = perUnitGraftingCharge,
-                                    onValueChange = {
-                                        viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
-                                        viewModel.updateQuantityOrPrice()
-                                    },
-                                    unitPrefix = "₹",
-                                    placeholder = "0",
-                                    icon = Icons.Default.ContentCut,
-                                    accentColor = orderAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    inputTestTag = "grafting_charges_input"
                                 )
                             }
 
@@ -1791,8 +1792,79 @@ fun FarmerFormScreen(
                                     color = orderAccent
                                 )
                             }
-                        } else {
-                            if (isSiteVisit) {
+                        }
+                    }
+                }
+                if (isImportedRootstocks) {
+                    item(key = "field_graft_charge_multi") {
+                        val isGraftChargeError = perUnitGraftingCharge.isNotBlank() && (perUnitGraftingCharge.toDoubleOrNull() ?: -1.0) < 0.0
+                        FieldAccordionCard(
+                            title = "Graft Charge / Unit",
+                            summary = if (perUnitGraftingCharge.isNotBlank()) "₹${perUnitGraftingCharge.trim()}" else "",
+                            placeholder = "Tap to enter",
+                            icon = Icons.Default.ContentCut,
+                            iconBgColor = NewEntryFieldAccordionColors.GraftCharge,
+                            isExpanded = expandedFieldKey == "graft_charge",
+                            isFilled = perUnitGraftingCharge.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_charge") "" else "graft_charge" },
+                            backdrop = backdrop,
+                            testTag = "field_accordion_graft_charge"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
+                                InsetNumericValueRow(
+                                    label = "Graft Charge / Unit",
+                                    value = perUnitGraftingCharge,
+                                    onValueChange = {
+                                        viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
+                                        viewModel.updateQuantityOrPrice()
+                                    },
+                                    unitPrefix = "₹",
+                                    placeholder = "0",
+                                    icon = Icons.Default.ContentCut,
+                                    accentColor = NewEntryFieldAccordionColors.GraftCharge,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    isError = isGraftChargeError,
+                                    supportingError = if (isGraftChargeError) "Must be ≥ 0" else null,
+                                    inputTestTag = "grafting_charges_input"
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (isSiteVisit) {
+                    item(key = "field_visit_date") {
+                        FieldAccordionCard(
+                            title = "Visit Date",
+                            summary = visitDate.trim(),
+                            placeholder = "Tap to select",
+                            icon = Icons.Default.CalendarToday,
+                            iconBgColor = NewEntryFieldAccordionColors.VisitDate,
+                            isExpanded = expandedFieldKey == "visit_date",
+                            isFilled = visitDate.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "visit_date") "" else "visit_date" },
+                            backdrop = backdrop,
+                            testTag = "field_accordion_visit_date"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
                                 InsetTextInputRow(
                                     label = "Visit Date *",
                                     value = visitDateTFV,
@@ -1810,7 +1882,7 @@ fun FarmerFormScreen(
                                     },
                                     placeholder = "DD/MM/YYYY",
                                     icon = Icons.Default.CalendarToday,
-                                    accentColor = orderAccent,
+                                    accentColor = NewEntryFieldAccordionColors.VisitDate,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1829,13 +1901,37 @@ fun FarmerFormScreen(
                                             ThemedIcon(
                                                 imageVector = Icons.Default.CalendarToday,
                                                 contentDescription = "Select Visit Date",
-                                                tint = orderAccent,
+                                                tint = NewEntryFieldAccordionColors.VisitDate,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
                                     }
                                 )
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                            }
+                        }
+                    }
+                    item(key = "field_site_location") {
+                        FieldAccordionCard(
+                            title = "Orchard / Site Location",
+                            summary = location.trim(),
+                            placeholder = "Tap to enter",
+                            icon = Icons.Default.Place,
+                            iconBgColor = NewEntryFieldAccordionColors.SiteLocation,
+                            isExpanded = expandedFieldKey == "site_location",
+                            isFilled = location.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "site_location") "" else "site_location" },
+                            backdrop = backdrop,
+                            testTag = "field_accordion_site_location"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
                                 InsetTextInputRow(
                                     label = "Orchard / Site Location *",
                                     value = location,
@@ -1853,7 +1949,7 @@ fun FarmerFormScreen(
                                     },
                                     placeholder = "e.g. Block A or Maps link",
                                     icon = Icons.Default.Place,
-                                    accentColor = orderAccent,
+                                    accentColor = NewEntryFieldAccordionColors.SiteLocation,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = KeyboardOptions(
@@ -1868,13 +1964,38 @@ fun FarmerFormScreen(
                                                 ThemedIcon(
                                                     imageVector = Icons.Default.OpenInNew,
                                                     contentDescription = "Open in Google Maps",
-                                                    tint = orderAccent
+                                                    tint = NewEntryFieldAccordionColors.SiteLocation
                                                 )
                                             }
                                         }
                                     } else null
                                 )
-                            } else if (isPruning) {
+                            }
+                        }
+                    }
+                } else if (isPruning) {
+                    item(key = "field_orchard_location") {
+                        FieldAccordionCard(
+                            title = "Orchard Location",
+                            summary = location.trim(),
+                            placeholder = "Tap to enter",
+                            icon = Icons.Default.Place,
+                            iconBgColor = NewEntryFieldAccordionColors.SiteLocation,
+                            isExpanded = expandedFieldKey == "site_location",
+                            isFilled = location.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "site_location") "" else "site_location" },
+                            backdrop = backdrop,
+                            testTag = "field_accordion_orchard_location"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
                                 InsetTextInputRow(
                                     label = "Orchard Location *",
                                     value = location,
@@ -1892,7 +2013,7 @@ fun FarmerFormScreen(
                                     },
                                     placeholder = "e.g. Block A or Maps link",
                                     icon = Icons.Default.Place,
-                                    accentColor = orderAccent,
+                                    accentColor = NewEntryFieldAccordionColors.SiteLocation,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = KeyboardOptions(
@@ -1907,29 +2028,154 @@ fun FarmerFormScreen(
                                                 ThemedIcon(
                                                     imageVector = Icons.Default.OpenInNew,
                                                     contentDescription = "Open in Google Maps",
-                                                    tint = orderAccent
+                                                    tint = NewEntryFieldAccordionColors.SiteLocation
                                                 )
                                             }
                                         }
                                     } else null
                                 )
-                            } else {
-                                if (!isImportedRootstocks) {
+                            }
+                        }
+                    }
+                } else {
+                    if (!isImportedRootstocks) {
+                        item(key = "field_variety") {
+                            FieldAccordionCard(
+                                title = "Plant Variety",
+                                summary = plantVariety.trim(),
+                                placeholder = "Tap to enter",
+                                icon = Icons.Default.Eco,
+                                iconBgColor = NewEntryFieldAccordionColors.Variety,
+                                isExpanded = expandedFieldKey == "variety",
+                                isFilled = plantVariety.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                                backdrop = backdrop,
+                                testTag = "field_accordion_variety"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
+                                    if (isStockApplicable && matchedInventoryItem != null) {
+                                        val stockBg = if (isInsufficientStock) {
+                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                                        } else {
+                                            NewEntryFieldAccordionColors.Variety.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
+                                        }
+                                        val stockFg = if (isInsufficientStock) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            if (isDark) Color(0xFFE2E8F0) else NewEntryFieldAccordionColors.Variety
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(stockBg)
+                                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.Inventory,
+                                                    contentDescription = null,
+                                                    tint = stockFg,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Text(
+                                                    text = "Stock: ${matchedInventoryItem!!.currentQuantity} avail (Init ${matchedInventoryItem!!.initialQuantity})",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = stockFg,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            if (matchedInventoryItem!!.sku.isNotBlank()) {
+                                                Text(
+                                                    text = "SKU ${matchedInventoryItem!!.sku}",
+                                                    fontSize = 11.sp,
+                                                    color = insetSecondaryTextColor(isDark)
+                                                )
+                                            }
+                                        }
+                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 0.dp)
+                                    }
                                     InsetTextInputRow(
                                         label = "Plant Variety *",
                                         value = plantVariety,
                                         onValueChange = { viewModel.plantVariety.value = capitalizeWordsNaturally(it) },
                                         placeholder = "e.g. Gala Apple, Cherry",
                                         icon = Icons.Outlined.LocalFlorist,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Variety,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = AppDefaultWordKeyboardOptions,
                                         inputTestTag = "plant_variety_input"
                                     )
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    if (isMultiVarietyApplicable) {
+                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .clickable { viewModel.enableMultiVarietyForCurrentTab() }
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                                .testTag("add_multiple_varieties_button"),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.Layers,
+                                                contentDescription = null,
+                                                tint = NewEntryFieldAccordionColors.Variety,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Add Multiple Varieties",
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = NewEntryFieldAccordionColors.Variety
+                                            )
+                                        }
+                                    }
                                 }
+                            }
+                        }
+                    }
 
+                    item(key = "field_rootstock") {
+                        FieldAccordionCard(
+                            title = "Rootstock",
+                            summary = rootstock.trim(),
+                            placeholder = "Tap to enter",
+                            icon = Icons.Default.Spa,
+                            iconBgColor = NewEntryFieldAccordionColors.Rootstock,
+                            isExpanded = expandedFieldKey == "rootstock",
+                            isFilled = rootstock.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "rootstock") "" else "rootstock" },
+                            backdrop = backdrop,
+                            testTag = "field_accordion_rootstock"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
                                 InsetTextInputRow(
                                     label = "Rootstock *",
                                     value = rootstock,
@@ -1938,22 +2184,73 @@ fun FarmerFormScreen(
                                     },
                                     placeholder = if (isImportedRootstocks) "e.g. M9, MM106, Seedling" else "e.g. M9, MM106",
                                     icon = Icons.Default.Spa,
-                                    accentColor = orderAccent,
+                                    accentColor = NewEntryFieldAccordionColors.Rootstock,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = if (isImportedPlants || isImportedRootstocks) KeyboardOptions(capitalization = KeyboardCapitalization.Words) else AppDefaultWordKeyboardOptions,
                                     inputTestTag = "rootstock_input"
                                 )
+                                if (isImportedRootstocks && isMultiVarietyApplicable) {
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clickable { viewModel.enableMultiVarietyForCurrentTab() }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                                            .testTag("add_multiple_varieties_button"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.Layers,
+                                            contentDescription = null,
+                                            tint = NewEntryFieldAccordionColors.Rootstock,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Add Multiple Varieties",
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = NewEntryFieldAccordionColors.Rootstock
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
 
-                                if (!isImportedRootstocks) {
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                    if (!isImportedRootstocks) {
+                        item(key = "field_feathers") {
+                            FieldAccordionCard(
+                                title = "Feathers",
+                                summary = feathers.trim(),
+                                placeholder = "Tap to enter",
+                                icon = Icons.Default.Nature,
+                                iconBgColor = NewEntryFieldAccordionColors.Feathers,
+                                isExpanded = expandedFieldKey == "feathers",
+                                isFilled = feathers.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "feathers") "" else "feathers" },
+                                backdrop = backdrop,
+                                testTag = "field_accordion_feathers"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetTextInputRow(
                                         label = "Feathers",
                                         value = feathers,
                                         onValueChange = { viewModel.feathers.value = it },
                                         placeholder = "e.g. 3, 3F, 5A, 2-3",
                                         icon = Icons.Default.Nature,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Feathers,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(
@@ -1963,53 +2260,149 @@ fun FarmerFormScreen(
                                         inputTestTag = "feathers_input"
                                     )
                                 }
+                            }
+                        }
+                    }
 
-                                if (isImportedPlants || isImportedRootstocks) {
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                    if (isImportedPlants || isImportedRootstocks) {
+                        item(key = "field_country") {
+                            FieldAccordionCard(
+                                title = "Country / Source",
+                                summary = importCountry.trim(),
+                                placeholder = "Tap to enter",
+                                icon = Icons.Default.Public,
+                                iconBgColor = NewEntryFieldAccordionColors.Country,
+                                isExpanded = expandedFieldKey == "country",
+                                isFilled = importCountry.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "country") "" else "country" },
+                                backdrop = backdrop,
+                                testTag = "field_accordion_country"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetTextInputRow(
                                         label = "Country / Source *",
                                         value = importCountry,
                                         onValueChange = { viewModel.importCountry.value = it },
                                         placeholder = "e.g. Italy, Netherlands",
                                         icon = Icons.Default.Public,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Country,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                                         inputTestTag = "import_country_input"
                                     )
                                 }
+                            }
+                        }
+                    }
 
-                                if (isImportedRootstocks) {
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                    if (isImportedRootstocks) {
+                        item(key = "field_root_diameter") {
+                            FieldAccordionCard(
+                                title = "Rootstock & Diameter",
+                                summary = rootDiameter.trim(),
+                                placeholder = "Tap to enter",
+                                icon = Icons.Default.Straighten,
+                                iconBgColor = NewEntryFieldAccordionColors.Diameter,
+                                isExpanded = expandedFieldKey == "root_diameter",
+                                isFilled = rootDiameter.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "root_diameter") "" else "root_diameter" },
+                                backdrop = backdrop,
+                                testTag = "field_accordion_root_diameter"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetTextInputRow(
                                         label = "Root Dia (mm) *",
                                         value = rootDiameter,
                                         onValueChange = { viewModel.rootDiameter.value = it },
                                         placeholder = "e.g. 9-12 mm",
                                         icon = Icons.Default.Straighten,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Diameter,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         inputTestTag = "root_diameter_input"
                                     )
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                }
+                            }
+                        }
+                        item(key = "field_scion") {
+                            FieldAccordionCard(
+                                title = "Scion Variety",
+                                summary = scionVariety.trim(),
+                                placeholder = "Tap to enter",
+                                icon = Icons.Default.Nature,
+                                iconBgColor = NewEntryFieldAccordionColors.Scion,
+                                isExpanded = expandedFieldKey == "scion",
+                                isFilled = scionVariety.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "scion") "" else "scion" },
+                                backdrop = backdrop,
+                                testTag = "field_accordion_scion"
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     InsetTextInputRow(
                                         label = "Scion Variety",
                                         value = scionVariety,
                                         onValueChange = { viewModel.scionVariety.value = capitalizeWordsNaturally(it) },
                                         placeholder = "e.g. Honeycrisp, Gala",
                                         icon = Icons.Default.Nature,
-                                        accentColor = orderAccent,
+                                        accentColor = NewEntryFieldAccordionColors.Scion,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = AppDefaultWordKeyboardOptions,
                                         inputTestTag = "scion_variety_input"
                                     )
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                    var graftTypeMenuExpanded by remember { mutableStateOf(false) }
-                                    var graftTypeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                                    val graftTypeOptions = listOf("Bench Grafting", "Tongue Grafting", "T-Budding", "Chip Budding", "Cleft Grafting", "Whip & Tongue", "Bark Grafting")
+                                }
+                            }
+                        }
+                        item(key = "field_graft_type") {
+                            FieldAccordionCard(
+                                title = "Graft Type",
+                                summary = graftType.trim(),
+                                placeholder = "Tap to select",
+                                icon = Icons.Default.ContentCut,
+                                iconBgColor = NewEntryFieldAccordionColors.GraftType,
+                                isExpanded = expandedFieldKey == "graft_type",
+                                isFilled = graftType.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_type") "" else "graft_type" },
+                                backdrop = backdrop,
+                                testTag = "field_accordion_graft_type"
+                            ) {
+                                var graftTypeMenuExpanded by remember { mutableStateOf(false) }
+                                var graftTypeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                                val graftTypeOptions = listOf("Bench Grafting", "Tongue Grafting", "T-Budding", "Chip Budding", "Cleft Grafting", "Whip & Tongue", "Bark Grafting")
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(0.5.dp, innerBorder, innerShape)
+                                ) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2021,7 +2414,7 @@ fun FarmerFormScreen(
                                             onValueChange = { viewModel.graftType.value = capitalizeWordsNaturally(it) },
                                             placeholder = "e.g. Bench Grafting",
                                             icon = Icons.Default.ContentCut,
-                                            accentColor = orderAccent,
+                                            accentColor = NewEntryFieldAccordionColors.GraftType,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             keyboardOptions = AppDefaultWordKeyboardOptions,
@@ -2052,69 +2445,63 @@ fun FarmerFormScreen(
                                             }
                                         }
                                     }
-                                } else {
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                    var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .onGloballyPositioned { saplingAgeAnchorBounds = it.boundsInWindow() }
-                                    ) {
-                                        InsetSelectorRow(
-                                            label = "Sapling Age *",
-                                            value = healthStage.ifBlank { "1 Year" },
-                                            placeholder = "Select age",
-                                            icon = Icons.Default.HourglassTop,
-                                            accentColor = orderAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            onClick = { saplingAgeMenuExpanded = true },
-                                            testTag = "sapling_age_dropdown"
-                                        )
-                                        MorphPopupMenu(
-                                            expanded = saplingAgeMenuExpanded,
-                                            anchorBounds = saplingAgeAnchorBounds,
-                                            onDismissRequest = { saplingAgeMenuExpanded = false }
-                                        ) {
-                                            saplingAgeOptions.forEach { age ->
-                                                DropdownMenuItem(
-                                                    text = { Text(age) },
-                                                    onClick = {
-                                                        viewModel.healthStage.value = age
-                                                        saplingAgeMenuExpanded = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
                             }
+                        }
+                    }
+                }
 
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                            val qtyChips = remember(isSiteVisit, quantity) {
-                                if (isSiteVisit) {
-                                    listOf(1, 2, 3, 5).map { v ->
-                                        v.toString() to {
-                                            viewModel.quantity.value = v.toString()
-                                            viewModel.updateQuantityOrPrice()
-                                        }
-                                    }
-                                } else {
-                                    listOf(50, 100, 500).map { delta ->
-                                        "+$delta" to {
-                                            val current = quantity.filter { it.isDigit() }.toIntOrNull() ?: 0
-                                            viewModel.quantity.value = (current + delta).toString()
-                                            viewModel.updateQuantityOrPrice()
-                                        }
-                                    }
+                // Individual Quantity Accordion
+                item(key = "field_quantity") {
+                    val qtyLabel = when {
+                        isSiteVisit -> "No. of Visits"
+                        isImportedRootstocks -> "Quantity (Roots)"
+                        else -> "Quantity"
+                    }
+                    val qtySummary = if (quantity.isNotBlank() && (quantity.toIntOrNull() ?: 0) > 0) {
+                        "${quantity.trim()} ${if (isSiteVisit) "visit(s)" else "units"}"
+                    } else ""
+                    val qtyChips = remember(isSiteVisit, quantity) {
+                        if (isSiteVisit) {
+                            listOf(1, 2, 3, 5).map { v ->
+                                v.toString() to {
+                                    viewModel.quantity.value = v.toString()
+                                    viewModel.updateQuantityOrPrice()
                                 }
                             }
+                        } else {
+                            listOf(50, 100, 500).map { delta ->
+                                "+$delta" to {
+                                    val current = quantity.filter { it.isDigit() }.toIntOrNull() ?: 0
+                                    viewModel.quantity.value = (current + delta).toString()
+                                    viewModel.updateQuantityOrPrice()
+                                }
+                            }
+                        }
+                    }
+                    FieldAccordionCard(
+                        title = qtyLabel,
+                        summary = qtySummary,
+                        placeholder = "Tap to enter",
+                        icon = Icons.Default.Inventory2,
+                        iconBgColor = NewEntryFieldAccordionColors.Quantity,
+                        isExpanded = expandedFieldKey == "quantity",
+                        isFilled = (quantity.toIntOrNull() ?: 0) > 0,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "quantity") "" else "quantity" },
+                        backdrop = backdrop,
+                        testTag = "field_accordion_quantity"
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(innerShape)
+                                .background(innerBg, innerShape)
+                                .border(0.5.dp, innerBorder, innerShape)
+                        ) {
                             InsetNumericValueRow(
-                                label = when {
-                                    isSiteVisit -> "No. of Visits *"
-                                    isImportedRootstocks -> "Quantity (Roots) *"
-                                    else -> "Quantity *"
-                                },
+                                label = "$qtyLabel *",
                                 value = quantity,
                                 onValueChange = {
                                     viewModel.quantity.value = it
@@ -2122,7 +2509,7 @@ fun FarmerFormScreen(
                                 },
                                 placeholder = "0",
                                 icon = Icons.Default.FormatListNumbered,
-                                accentColor = orderAccent,
+                                accentColor = NewEntryFieldAccordionColors.Quantity,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -2134,9 +2521,35 @@ fun FarmerFormScreen(
                                 quickChips = qtyChips,
                                 selectedChipLabel = if (isSiteVisit) quantity.trim() else null
                             )
+                        }
+                    }
+                }
 
-                            val isUnitPriceError = isImportedRootstocks && landAreaAcres.isNotBlank() && (landAreaAcres.toDoubleOrNull() ?: 0.0) <= 0.0
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                // Individual Rate per Unit Accordion
+                item(key = "field_rate") {
+                    val rateLabel = if (isSiteVisit) "Visit Fee" else "Rate per Unit"
+                    val isUnitPriceError = isImportedRootstocks && landAreaAcres.isNotBlank() && (landAreaAcres.toDoubleOrNull() ?: 0.0) <= 0.0
+                    FieldAccordionCard(
+                        title = rateLabel,
+                        summary = if (landAreaAcres.isNotBlank()) "₹${landAreaAcres.trim()}" else "",
+                        placeholder = "Tap to enter",
+                        icon = Icons.Default.CurrencyRupee,
+                        iconBgColor = NewEntryFieldAccordionColors.Rate,
+                        isExpanded = expandedFieldKey == "rate",
+                        isFilled = (landAreaAcres.toDoubleOrNull() ?: 0.0) > 0.0,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "rate") "" else "rate" },
+                        backdrop = backdrop,
+                        testTag = "field_accordion_rate"
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(innerShape)
+                                .background(innerBg, innerShape)
+                                .border(0.5.dp, innerBorder, innerShape)
+                        ) {
                             InsetNumericValueRow(
                                 label = if (isSiteVisit) "Visit Fee *" else "Rate / Unit *",
                                 value = landAreaAcres,
@@ -2147,7 +2560,7 @@ fun FarmerFormScreen(
                                 unitPrefix = "₹",
                                 placeholder = "0",
                                 icon = Icons.Default.CurrencyRupee,
-                                accentColor = orderAccent,
+                                accentColor = NewEntryFieldAccordionColors.Rate,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 keyboardOptions = KeyboardOptions(keyboardType = if (isImportedRootstocks) KeyboardType.Decimal else KeyboardType.Number),
@@ -2155,10 +2568,34 @@ fun FarmerFormScreen(
                                 supportingError = if (isUnitPriceError) "Must be > 0" else null,
                                 inputTestTag = "unit_price_input"
                             )
+                        }
+                    }
+                }
 
-                            if (isImportedRootstocks) {
-                                val isGraftChargeError = perUnitGraftingCharge.isNotBlank() && (perUnitGraftingCharge.toDoubleOrNull() ?: -1.0) < 0.0
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                if (isImportedRootstocks) {
+                    item(key = "field_graft_charge") {
+                        val isGraftChargeError = perUnitGraftingCharge.isNotBlank() && (perUnitGraftingCharge.toDoubleOrNull() ?: -1.0) < 0.0
+                        FieldAccordionCard(
+                            title = "Graft Charge / Unit",
+                            summary = if (perUnitGraftingCharge.isNotBlank()) "₹${perUnitGraftingCharge.trim()}" else "",
+                            placeholder = "Tap to enter",
+                            icon = Icons.Default.ContentCut,
+                            iconBgColor = NewEntryFieldAccordionColors.GraftCharge,
+                            isExpanded = expandedFieldKey == "graft_charge",
+                            isFilled = perUnitGraftingCharge.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_charge") "" else "graft_charge" },
+                            backdrop = backdrop,
+                            testTag = "field_accordion_graft_charge"
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(innerShape)
+                                    .background(innerBg, innerShape)
+                                    .border(0.5.dp, innerBorder, innerShape)
+                            ) {
                                 InsetNumericValueRow(
                                     label = "Graft Charge / Unit",
                                     value = perUnitGraftingCharge,
@@ -2169,7 +2606,7 @@ fun FarmerFormScreen(
                                     unitPrefix = "₹",
                                     placeholder = "0",
                                     icon = Icons.Default.ContentCut,
-                                    accentColor = orderAccent,
+                                    accentColor = NewEntryFieldAccordionColors.GraftCharge,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -2178,61 +2615,65 @@ fun FarmerFormScreen(
                                     inputTestTag = "grafting_charges_input"
                                 )
                             }
-
-                            if (isMultiVarietyApplicable) {
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .clickable { viewModel.enableMultiVarietyForCurrentTab() }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                                        .testTag("add_multiple_varieties_button"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Layers,
-                                        contentDescription = null,
-                                        tint = orderAccent,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Add Multiple Varieties",
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = orderAccent
-                                    )
-                                }
-                            }
                         }
                     }
                 }
             }
 
-            // 3. Payment & Billing (iOS Amber)
-            item(key = "accordion_payment") {
-                NewEntryAccordionCard(
-                    title = "Payment & Billing",
-                    summary = paymentSummary,
-                    placeholder = "Advance paid, balance & payment mode",
+            // ── PAYMENT & BILLING ────────────────────────────────────────────────
+            item(key = "heading_payment") {
+                NewEntrySectionHeading(title = "Payment & Billing", isDark = isDark, isAmoled = isAmoled)
+            }
+            item(key = "field_paid") {
+                val paidSummary = when {
+                    paidAmountNum > 0.0 -> "Paid ${AppFormatter.formatMoneyWhole(paidAmountNum)}" +
+                        if (remainingBalance > 0.0) " • Due ${AppFormatter.formatMoneyWhole(remainingBalance)}" else ""
+                    else -> ""
+                }
+                val paidChips = remember(totalPayment, paidAmountNum) {
+                    if (totalPayment > 0.0) {
+                        listOf(
+                            "0%" to 0.0,
+                            "25%" to totalPayment * 0.25,
+                            "50%" to totalPayment * 0.50,
+                            "Full" to totalPayment
+                        ).map { (label, target) ->
+                            val status = when (label) {
+                                "0%" -> "Pending"
+                                "Full" -> "Fully Paid"
+                                else -> "Advance Paid"
+                            }
+                            label to {
+                                viewModel.updateAmountPaid(formatRoundedRupeeInput(target))
+                                viewModel.paymentStatus.value = status
+                            }
+                        }
+                    } else emptyList()
+                }
+                val activeSplitLabel = remember(totalPayment, paidAmountNum) {
+                    when {
+                        totalPayment <= 0.0 -> null
+                        kotlin.math.abs(paidAmountNum - totalPayment) < 1.0 -> "Full"
+                        kotlin.math.abs(paidAmountNum - totalPayment * 0.50) < 1.0 -> "50%"
+                        kotlin.math.abs(paidAmountNum - totalPayment * 0.25) < 1.0 -> "25%"
+                        paidAmountNum <= 0.5 -> "0%"
+                        else -> null
+                    }
+                }
+                FieldAccordionCard(
+                    title = "Advance / Paid",
+                    summary = paidSummary,
+                    placeholder = "Tap to enter",
                     icon = Icons.Default.AccountBalanceWallet,
-                    iconBgColor = NewEntryAccordionColors.Payment,
-                    isExpanded = expandedSection == "payment",
-                    isFilled = paidAmountNum > 0.0 || totalPayment > 0.0 || selectedPaymentMode.isNotBlank(),
+                    iconBgColor = NewEntryFieldAccordionColors.Paid,
+                    isExpanded = expandedFieldKey == "paid",
+                    isFilled = paidAmountNum > 0.0,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = {
-                        expandedSection = if (expandedSection == "payment") "" else "payment"
-                    },
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "paid") "" else "paid" },
                     backdrop = backdrop,
-                    testTag = "row_payment_billing"
+                    testTag = "field_accordion_paid"
                 ) {
-                    val payAccent = NewEntryAccordionColors.Payment
-                    val innerShape = RoundedCornerShape(14.dp)
-                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2240,45 +2681,14 @@ fun FarmerFormScreen(
                             .background(innerBg, innerShape)
                             .border(0.5.dp, innerBorder, innerShape)
                     ) {
-                        val paidChips = remember(totalPayment, paidAmountNum) {
-                            if (totalPayment > 0.0) {
-                                listOf(
-                                    "0%" to 0.0,
-                                    "25%" to totalPayment * 0.25,
-                                    "50%" to totalPayment * 0.50,
-                                    "Full" to totalPayment
-                                ).map { (label, target) ->
-                                    val status = when (label) {
-                                        "0%" -> "Pending"
-                                        "Full" -> "Fully Paid"
-                                        else -> "Advance Paid"
-                                    }
-                                    label to {
-                                        viewModel.updateAmountPaid(formatRoundedRupeeInput(target))
-                                        viewModel.paymentStatus.value = status
-                                    }
-                                }
-                            } else emptyList()
-                        }
-                        val activeSplitLabel = remember(totalPayment, paidAmountNum) {
-                            when {
-                                totalPayment <= 0.0 -> null
-                                kotlin.math.abs(paidAmountNum - totalPayment) < 1.0 -> "Full"
-                                kotlin.math.abs(paidAmountNum - totalPayment * 0.50) < 1.0 -> "50%"
-                                kotlin.math.abs(paidAmountNum - totalPayment * 0.25) < 1.0 -> "25%"
-                                paidAmountNum <= 0.5 -> "0%"
-                                else -> null
-                            }
-                        }
-
                         InsetNumericValueRow(
                             label = "Advance / Paid",
                             value = amountPaid,
                             onValueChange = { viewModel.updateAmountPaid(it) },
                             unitPrefix = "₹",
                             placeholder = "0",
-                            icon = Icons.Default.Payments,
-                            accentColor = payAccent,
+                            icon = Icons.Default.AccountBalanceWallet,
+                            accentColor = NewEntryFieldAccordionColors.Paid,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -2286,52 +2696,63 @@ fun FarmerFormScreen(
                             quickChips = paidChips,
                             selectedChipLabel = activeSplitLabel
                         )
-
-                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                        val modeOptions = remember { listOf("Cash", "mPay", "GPay", "Bank", "Cheque") }
-                        val modeHaptics = com.example.ui.haptics.rememberHaptics()
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                    }
+                }
+            }
+            item(key = "field_payment_mode") {
+                val modeOptions = remember { listOf("Cash", "mPay", "GPay", "Bank", "Cheque") }
+                val modeHaptics = com.example.ui.haptics.rememberHaptics()
+                FieldAccordionCard(
+                    title = "Payment Mode",
+                    summary = selectedPaymentMode.trim(),
+                    placeholder = "Tap to select",
+                    icon = Icons.Default.Payments,
+                    iconBgColor = NewEntryFieldAccordionColors.PaymentMode,
+                    isExpanded = expandedFieldKey == "payment_mode",
+                    isFilled = selectedPaymentMode.isNotBlank(),
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "payment_mode") "" else "payment_mode" },
+                    backdrop = backdrop,
+                    testTag = "field_accordion_payment_mode"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        androidx.compose.foundation.lazy.LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            modifier = Modifier.testTag("payment_mode_chips_row")
                         ) {
-                            Text(
-                                text = "Payment Mode",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = insetSecondaryTextColor(isDark)
-                            )
-                            androidx.compose.foundation.lazy.LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                modifier = Modifier.testTag("payment_mode_chips_row")
-                            ) {
-                                items(modeOptions.size) { i ->
-                                    val mode = modeOptions[i]
-                                    val selected = selectedPaymentMode.equals(mode, ignoreCase = true)
-                                    val chipBg = if (selected) payAccent else payAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
-                                    val chipFg = if (selected) Color.White else insetPrimaryTextColor(isDark)
-                                    Box(
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .clip(CircleShape)
-                                            .background(chipBg, CircleShape)
-                                            .clickable {
-                                                modeHaptics.play(com.example.ui.haptics.Haptic.Tick)
-                                                viewModel.notes.value = applyPaymentModeToNotes(notes, mode)
-                                            }
-                                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = mode,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = chipFg,
-                                            maxLines = 1
-                                        )
-                                    }
+                            items(modeOptions.size) { i ->
+                                val mode = modeOptions[i]
+                                val selected = selectedPaymentMode.equals(mode, ignoreCase = true)
+                                val chipBg = if (selected) NewEntryFieldAccordionColors.PaymentMode else NewEntryFieldAccordionColors.PaymentMode.copy(alpha = if (isDark || isAmoled) 0.16f else 0.10f)
+                                val chipFg = if (selected) Color.White else insetPrimaryTextColor(isDark)
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(CircleShape)
+                                        .background(chipBg, CircleShape)
+                                        .clickable {
+                                            modeHaptics.play(com.example.ui.haptics.Haptic.Tick)
+                                            viewModel.notes.value = applyPaymentModeToNotes(notes, mode)
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = chipFg,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
@@ -2339,28 +2760,25 @@ fun FarmerFormScreen(
                 }
             }
 
-            // 4. Delivery & Dates (iOS Purple/Indigo)
-            item(key = "accordion_delivery") {
-                NewEntryAccordionCard(
-                    title = "Delivery & Dates",
-                    summary = datesSummary,
-                    placeholder = "Booking date & expected delivery",
-                    icon = Icons.Default.CalendarMonth,
-                    iconBgColor = NewEntryAccordionColors.Delivery,
-                    isExpanded = expandedSection == "delivery",
-                    isFilled = datesComplete,
+            // ── DELIVERY & DATES ─────────────────────────────────────────────────
+            item(key = "heading_delivery") {
+                NewEntrySectionHeading(title = "Delivery & Dates", isDark = isDark, isAmoled = isAmoled)
+            }
+            item(key = "field_booking_date") {
+                FieldAccordionCard(
+                    title = "Booking Date",
+                    summary = bookingDate.trim(),
+                    placeholder = "Tap to select",
+                    icon = Icons.Default.Event,
+                    iconBgColor = NewEntryFieldAccordionColors.BookingDate,
+                    isExpanded = expandedFieldKey == "booking_date",
+                    isFilled = bookingDate.isNotBlank(),
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = {
-                        expandedSection = if (expandedSection == "delivery") "" else "delivery"
-                    },
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "booking_date") "" else "booking_date" },
                     backdrop = backdrop,
-                    testTag = "row_delivery_dates"
+                    testTag = "field_accordion_booking_date"
                 ) {
-                    val dateAccent = NewEntryAccordionColors.Delivery
-                    val innerShape = RoundedCornerShape(14.dp)
-                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2384,8 +2802,8 @@ fun FarmerFormScreen(
                                 viewModel.bookingDate.value = formatted
                             },
                             placeholder = "DD/MM/YYYY",
-                            icon = Icons.Default.CalendarMonth,
-                            accentColor = dateAccent,
+                            icon = Icons.Default.Event,
+                            accentColor = NewEntryFieldAccordionColors.BookingDate,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -2404,15 +2822,37 @@ fun FarmerFormScreen(
                                     ThemedIcon(
                                         imageVector = Icons.Default.CalendarMonth,
                                         contentDescription = "Select Booking Date",
-                                        tint = dateAccent,
+                                        tint = NewEntryFieldAccordionColors.BookingDate,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
                         )
-
-                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
+                    }
+                }
+            }
+            item(key = "field_delivery_date") {
+                FieldAccordionCard(
+                    title = "Expected Delivery",
+                    summary = expectedDelivery.trim(),
+                    placeholder = "Tap to select",
+                    icon = Icons.Default.LocalShipping,
+                    iconBgColor = NewEntryFieldAccordionColors.DeliveryDate,
+                    isExpanded = expandedFieldKey == "delivery_date",
+                    isFilled = expectedDelivery.isNotBlank(),
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "delivery_date") "" else "delivery_date" },
+                    backdrop = backdrop,
+                    testTag = "field_accordion_delivery_date"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                    ) {
                         InsetTextInputRow(
                             label = "Expected Delivery",
                             value = expectedDeliveryTFV,
@@ -2430,7 +2870,7 @@ fun FarmerFormScreen(
                             },
                             placeholder = "DD/MM/YYYY",
                             icon = Icons.Default.LocalShipping,
-                            accentColor = dateAccent,
+                            accentColor = NewEntryFieldAccordionColors.DeliveryDate,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -2449,7 +2889,7 @@ fun FarmerFormScreen(
                                     ThemedIcon(
                                         imageVector = Icons.Default.LocalShipping,
                                         contentDescription = "Select Expected Delivery Date",
-                                        tint = dateAccent,
+                                        tint = NewEntryFieldAccordionColors.DeliveryDate,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -2457,7 +2897,7 @@ fun FarmerFormScreen(
                             belowRowContent = {
                                 DeliveryQuickDateChipsRow(
                                     currentDate = expectedDelivery,
-                                    accentColor = dateAccent,
+                                    accentColor = NewEntryFieldAccordionColors.DeliveryDate,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     onSelectDate = { formatted ->
@@ -2471,28 +2911,163 @@ fun FarmerFormScreen(
                 }
             }
 
-            // 5. Additional Notes (iOS Teal/Cyan)
-            item(key = "accordion_notes") {
-                NewEntryAccordionCard(
-                    title = "Additional Notes",
-                    summary = detailsSummary,
-                    placeholder = "Notes, payment proof & message preview",
+            // ── ADDITIONAL DETAILS ───────────────────────────────────────────────
+            item(key = "heading_additional") {
+                NewEntrySectionHeading(title = "Additional Details", isDark = isDark, isAmoled = isAmoled)
+            }
+            if (!isSiteVisit && !isPruning && !isImportedRootstocks && !(isMultiVarietyApplicable && varietyLines.isNotEmpty())) {
+                item(key = "field_sapling_age") {
+                    FieldAccordionCard(
+                        title = "Sapling Age",
+                        summary = healthStage.ifBlank { "1 Year" },
+                        placeholder = "Tap to select",
+                        icon = Icons.Default.Grass,
+                        iconBgColor = NewEntryFieldAccordionColors.SaplingAge,
+                        isExpanded = expandedFieldKey == "sapling_age",
+                        isFilled = healthStage.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "sapling_age") "" else "sapling_age" },
+                        backdrop = backdrop,
+                        testTag = "field_accordion_sapling_age"
+                    ) {
+                        var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(innerShape)
+                                .background(innerBg, innerShape)
+                                .border(0.5.dp, innerBorder, innerShape)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { saplingAgeAnchorBounds = it.boundsInWindow() }
+                            ) {
+                                InsetSelectorRow(
+                                    label = "Sapling Age *",
+                                    value = healthStage.ifBlank { "1 Year" },
+                                    placeholder = "Select age",
+                                    icon = Icons.Default.HourglassTop,
+                                    accentColor = NewEntryFieldAccordionColors.SaplingAge,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onClick = { saplingAgeMenuExpanded = true },
+                                    testTag = "sapling_age_dropdown"
+                                )
+                                MorphPopupMenu(
+                                    expanded = saplingAgeMenuExpanded,
+                                    anchorBounds = saplingAgeAnchorBounds,
+                                    onDismissRequest = { saplingAgeMenuExpanded = false }
+                                ) {
+                                    saplingAgeOptions.forEach { age ->
+                                        DropdownMenuItem(
+                                            text = { Text(age) },
+                                            onClick = {
+                                                viewModel.healthStage.value = age
+                                                saplingAgeMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (isSiteVisit) {
+                item(key = "field_soil_obs") {
+                    FieldAccordionCard(
+                        title = "Soil Health Observations",
+                        summary = soilHealthObservations.trim(),
+                        placeholder = "Tap to enter",
+                        icon = Icons.Default.Landscape,
+                        iconBgColor = NewEntryFieldAccordionColors.SoilObs,
+                        isExpanded = expandedFieldKey == "soil_obs",
+                        isFilled = soilHealthObservations.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "soil_obs") "" else "soil_obs" },
+                        backdrop = backdrop,
+                        testTag = "field_accordion_soil_obs"
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(innerShape)
+                                .background(innerBg, innerShape)
+                                .border(0.5.dp, innerBorder, innerShape)
+                        ) {
+                            InsetTextInputRow(
+                                label = "Soil Health Observations",
+                                value = soilHealthObservations,
+                                onValueChange = { viewModel.soilHealthObservations.value = it },
+                                placeholder = "Moisture, pH, texture...",
+                                icon = Icons.Default.Landscape,
+                                accentColor = NewEntryFieldAccordionColors.SoilObs,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                singleLine = false,
+                                maxLines = 3,
+                                inputTestTag = "soil_health_observations_input"
+                            )
+                        }
+                    }
+                }
+                item(key = "field_plant_obs") {
+                    FieldAccordionCard(
+                        title = "Plant Health Observations",
+                        summary = plantHealthObservations.trim(),
+                        placeholder = "Tap to enter",
+                        icon = Icons.Default.HealthAndSafety,
+                        iconBgColor = NewEntryFieldAccordionColors.PlantObs,
+                        isExpanded = expandedFieldKey == "plant_obs",
+                        isFilled = plantHealthObservations.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "plant_obs") "" else "plant_obs" },
+                        backdrop = backdrop,
+                        testTag = "field_accordion_plant_obs"
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(innerShape)
+                                .background(innerBg, innerShape)
+                                .border(0.5.dp, innerBorder, innerShape)
+                        ) {
+                            InsetTextInputRow(
+                                label = "Plant Health Observations",
+                                value = plantHealthObservations,
+                                onValueChange = { viewModel.plantHealthObservations.value = it },
+                                placeholder = "Pests, diseases, growth...",
+                                icon = Icons.Default.HealthAndSafety,
+                                accentColor = NewEntryFieldAccordionColors.PlantObs,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                singleLine = false,
+                                maxLines = 3,
+                                inputTestTag = "plant_health_observations_input"
+                            )
+                        }
+                    }
+                }
+            }
+            item(key = "field_notes") {
+                FieldAccordionCard(
+                    title = "Notes / Remarks",
+                    summary = cleanNotesText,
+                    placeholder = "Tap to enter",
                     icon = Icons.Default.Description,
-                    iconBgColor = NewEntryAccordionColors.Notes,
-                    isExpanded = expandedSection == "notes",
-                    isFilled = detailsFilled,
+                    iconBgColor = NewEntryFieldAccordionColors.Notes,
+                    isExpanded = expandedFieldKey == "notes",
+                    isFilled = cleanNotesText.isNotBlank(),
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = {
-                        expandedSection = if (expandedSection == "notes") "" else "notes"
-                    },
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "notes") "" else "notes" },
                     backdrop = backdrop,
-                    testTag = "row_additional_details"
+                    testTag = "field_accordion_notes"
                 ) {
-                    val notesAccent = NewEntryAccordionColors.Notes
-                    val innerShape = RoundedCornerShape(14.dp)
-                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2500,44 +3075,13 @@ fun FarmerFormScreen(
                             .background(innerBg, innerShape)
                             .border(0.5.dp, innerBorder, innerShape)
                     ) {
-                        if (isSiteVisit) {
-                            InsetTextInputRow(
-                                label = "Soil Health Observations",
-                                value = soilHealthObservations,
-                                onValueChange = { viewModel.soilHealthObservations.value = it },
-                                placeholder = "Moisture, pH, texture...",
-                                icon = Icons.Default.Landscape,
-                                accentColor = notesAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                singleLine = false,
-                                maxLines = 3,
-                                inputTestTag = "soil_health_observations_input"
-                            )
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                            InsetTextInputRow(
-                                label = "Plant Health Observations",
-                                value = plantHealthObservations,
-                                onValueChange = { viewModel.plantHealthObservations.value = it },
-                                placeholder = "Pests, diseases, growth...",
-                                icon = Icons.Default.HealthAndSafety,
-                                accentColor = notesAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                singleLine = false,
-                                maxLines = 3,
-                                inputTestTag = "plant_health_observations_input"
-                            )
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                        }
-
                         InsetTextInputRow(
                             label = "Notes / Remarks",
                             value = notes,
                             onValueChange = { viewModel.notes.value = capitalizeWordsNaturally(it) },
                             placeholder = "Pruning history, soil treatment, requests...",
                             icon = Icons.Default.Description,
-                            accentColor = notesAccent,
+                            accentColor = NewEntryFieldAccordionColors.Notes,
                             isDark = isDark,
                             isAmoled = isAmoled,
                             keyboardOptions = AppDefaultWordKeyboardOptions,
@@ -2559,199 +3103,185 @@ fun FarmerFormScreen(
                                     ThemedIcon(
                                         imageVector = Icons.Default.Mic,
                                         contentDescription = "Voice Input",
-                                        tint = notesAccent
+                                        tint = NewEntryFieldAccordionColors.Notes
                                     )
                                 }
                             }
                         )
-
-                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                        Row(
+                    }
+                }
+            }
+            item(key = "field_proof") {
+                FieldAccordionCard(
+                    title = "Payment Proof",
+                    summary = if (paymentProofUri.isNotBlank()) "Attached: ${paymentProofName.ifBlank { "UPI_Proof.jpg" }}" else "",
+                    placeholder = "Optional screenshot / PDF",
+                    icon = Icons.Default.FileUpload,
+                    iconBgColor = NewEntryFieldAccordionColors.Proof,
+                    isExpanded = expandedFieldKey == "proof",
+                    isFilled = paymentProofUri.isNotBlank(),
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "proof") "" else "proof" },
+                    backdrop = backdrop,
+                    testTag = "field_accordion_proof"
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Payment Proof / Screenshot",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = insetPrimaryTextColor(isDark)
+                            )
+                            Text(
+                                text = if (paymentProofUri.isNotBlank()) "Attached: ${paymentProofName.ifBlank { "UPI_Proof.jpg" }}" else "Images / PDF (optional)",
+                                fontSize = 11.5.sp,
+                                color = if (paymentProofUri.isNotBlank()) (if (isDark) Color(0xFF34D399) else Color(0xFF047857)) else insetSecondaryTextColor(isDark)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = { requestStoragePermissionAndUpload() },
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NewEntryFieldAccordionColors.Proof.copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f),
+                                contentColor = if (isDark || isAmoled) Color.White else NewEntryFieldAccordionColors.Proof
+                            ),
+                            modifier = Modifier.testTag("upload_proof_button")
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.FileUpload,
+                                contentDescription = null,
+                                tint = if (isDark || isAmoled) Color.White else NewEntryFieldAccordionColors.Proof,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (paymentProofUri.isNotBlank()) "Change" else "Upload",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+            item(key = "field_message_preview") {
+                FieldAccordionCard(
+                    title = "Message Preview",
+                    summary = selectedTemplate,
+                    placeholder = "Tap to preview",
+                    icon = Icons.Default.Message,
+                    iconBgColor = NewEntryFieldAccordionColors.MessagePreview,
+                    isExpanded = expandedFieldKey == "message_preview",
+                    isFilled = false,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "message_preview") "" else "message_preview" },
+                    backdrop = backdrop,
+                    testTag = "new_entry_message_preview_card"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        var templateAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .onGloballyPositioned { templateAnchorBounds = it.boundsInWindow() }
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Payment Proof / Screenshot",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = insetPrimaryTextColor(isDark)
-                                )
-                                Text(
-                                    text = if (paymentProofUri.isNotBlank()) "Attached: ${paymentProofName.ifBlank { "UPI_Proof.jpg" }}" else "Images / PDF (optional)",
-                                    fontSize = 11.5.sp,
-                                    color = if (paymentProofUri.isNotBlank()) (if (isDark) Color(0xFF34D399) else Color(0xFF047857)) else insetSecondaryTextColor(isDark)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Button(
-                                onClick = { requestStoragePermissionAndUpload() },
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = notesAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f),
-                                    contentColor = notesAccent
-                                ),
-                                modifier = Modifier.testTag("upload_proof_button")
+                            InsetSelectorRow(
+                                label = "Template",
+                                value = selectedTemplate,
+                                placeholder = "Choose template",
+                                icon = Icons.Default.Message,
+                                accentColor = NewEntryFieldAccordionColors.MessagePreview,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onClick = { templateMenuExpanded = true },
+                                testTag = "select_template_dropdown"
+                            )
+                            MorphPopupMenu(
+                                expanded = templateMenuExpanded,
+                                anchorBounds = templateAnchorBounds,
+                                onDismissRequest = { templateMenuExpanded = false }
                             ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.FileUpload,
-                                    contentDescription = null,
-                                    tint = notesAccent,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = if (paymentProofUri.isNotBlank()) "Change" else "Upload",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = notesAccent
-                                )
+                                templateOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = option,
+                                                fontWeight = if (option == selectedTemplate) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (option == selectedTemplate) NewEntryFieldAccordionColors.MessagePreview else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        },
+                                        onClick = {
+                                            selectedTemplate = option
+                                            templateMenuExpanded = false
+                                        }
+                                    )
+                                }
                             }
                         }
 
-                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                        Column(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("new_entry_message_preview_card")
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isDark || isAmoled) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f))
+                                .padding(12.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clickable { messagePreviewExpanded = !messagePreviewExpanded }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                                    .testTag("new_entry_message_preview_header"),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Message,
-                                        contentDescription = null,
-                                        tint = notesAccent,
-                                        modifier = Modifier.size(17.dp)
-                                    )
                                     Text(
-                                        text = "Message Preview ($selectedTemplate)",
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = insetPrimaryTextColor(isDark)
+                                        text = "Preview",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = NewEntryFieldAccordionColors.MessagePreview
                                     )
+                                    IconButton(
+                                        onClick = {
+                                            clipboardManager.setText(AnnotatedString(generatedMessage))
+                                            Toast.makeText(context, "Preview text copied!", Toast.LENGTH_SHORT).show()
+                                        }
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.ContentCopy,
+                                            contentDescription = "Copy Preview",
+                                            tint = NewEntryFieldAccordionColors.MessagePreview,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
-                                ThemedIcon(
-                                    imageVector = if (messagePreviewExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                    contentDescription = if (messagePreviewExpanded) "Collapse Message Preview" else "Expand Message Preview",
-                                    tint = insetSecondaryTextColor(isDark),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            AnimatedVisibility(
-                                visible = messagePreviewExpanded,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut()
-                            ) {
-                                Column(
+                                Text(
+                                    text = generatedMessage,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp,
+                                    color = insetPrimaryTextColor(isDark),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    var templateAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .onGloballyPositioned { templateAnchorBounds = it.boundsInWindow() }
-                                    ) {
-                                        InsetSelectorRow(
-                                            label = "Template",
-                                            value = selectedTemplate,
-                                            placeholder = "Choose template",
-                                            icon = Icons.Default.Message,
-                                            accentColor = notesAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            onClick = { templateMenuExpanded = true },
-                                            testTag = "select_template_dropdown"
-                                        )
-                                        MorphPopupMenu(
-                                            expanded = templateMenuExpanded,
-                                            anchorBounds = templateAnchorBounds,
-                                            onDismissRequest = { templateMenuExpanded = false }
-                                        ) {
-                                            templateOptions.forEach { option ->
-                                                DropdownMenuItem(
-                                                    text = {
-                                                        Text(
-                                                            text = option,
-                                                            fontWeight = if (option == selectedTemplate) FontWeight.Bold else FontWeight.Normal,
-                                                            color = if (option == selectedTemplate) notesAccent else MaterialTheme.colorScheme.onSurface
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        selectedTemplate = option
-                                                        templateMenuExpanded = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(if (isDark || isAmoled) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f))
-                                            .padding(12.dp)
-                                    ) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "Preview",
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = notesAccent
-                                                )
-                                                IconButton(
-                                                    onClick = {
-                                                        clipboardManager.setText(AnnotatedString(generatedMessage))
-                                                        Toast.makeText(context, "Preview text copied!", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                ) {
-                                                    ThemedIcon(
-                                                        imageVector = Icons.Default.ContentCopy,
-                                                        contentDescription = "Copy Preview",
-                                                        tint = notesAccent,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                text = generatedMessage,
-                                                fontSize = 12.sp,
-                                                lineHeight = 18.sp,
-                                                color = insetPrimaryTextColor(isDark),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .testTag("preview_message_text")
-                                            )
-                                        }
-                                    }
-                                }
+                                        .testTag("preview_message_text")
+                                )
                             }
                         }
                     }

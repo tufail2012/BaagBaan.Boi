@@ -169,15 +169,19 @@ fun AgriBottomNav(
     val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
     val useFlatColors = isMaterialLook || isPureFlat || !navGlassEnabled
     val contentColor = if (useFlatColors) MaterialTheme.colorScheme.onSurface else glassContentColor()
+    val pillActiveAccent = adaptiveGlassPillAccent(
+        accent = resolvedAccent,
+        isDarkOrAmoled = isDark || isAmoled
+    )
     val selectedTabColor = if (indicatorStyle != NavIndicatorStyle.PILL) {
         resolvedAccent
     } else {
-        Color(0xFF0F172A)
+        pillActiveAccent
     }
     val selectedLabelColor = if (indicatorStyle != NavIndicatorStyle.PILL) {
         resolvedAccent
     } else {
-        Color(0xFF0F172A)
+        pillActiveAccent
     }
     val unselectedColor = if (isDark || isAmoled) {
         Color.White.copy(alpha = 0.65f)

@@ -4,7 +4,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -162,6 +167,70 @@ object NewEntryAccordionColors {
 }
 
 /**
+ * Distinct vibrant Apple iOS icon badge colors for individual per-field accordion cards.
+ */
+object NewEntryFieldAccordionColors {
+    val Serial = Color(0xFF0A84FF)         // Blue
+    val FarmerName = Color(0xFF5856D6)     // Indigo
+    val Phone = Color(0xFF30D158)          // Emerald
+    val Address = Color(0xFF32ADE6)        // Teal
+    val Variety = Color(0xFF34C759)        // Green
+    val Rootstock = Color(0xFF10B981)      // Rich Green
+    val Feathers = Color(0xFF84CC16)       // Lime
+    val Country = Color(0xFF06B6D4)        // Cyan Blue
+    val Diameter = Color(0xFF14B8A6)       // Teal
+    val Scion = Color(0xFF22C55E)          // Leaf
+    val GraftType = Color(0xFFF59E0B)      // Amber
+    val GraftCharge = Color(0xFFEAB308)    // Gold
+    val SaplingAge = Color(0xFFAC8E68)     // Brown/Olive
+    val PlantOrigin = Color(0xFF6366F1)    // Indigo
+    val Area = Color(0xFF0EA5E9)           // Sky
+    val Density = Color(0xFF14B8A6)        // Teal
+    val Quantity = Color(0xFF00C7BE)       // Cyan
+    val Rate = Color(0xFF00A86B)           // Mint
+    val VisitDate = Color(0xFFAF52DE)      // Purple
+    val SiteLocation = Color(0xFF0EA5E9)   // Sky
+    val Paid = Color(0xFFFF9F0A)           // Amber
+    val PaymentMode = Color(0xFFFF6B00)    // Orange
+    val BookingDate = Color(0xFFAF52DE)    // Purple
+    val DeliveryDate = Color(0xFFFF2D55)   // Pink/Rose
+    val SoilObs = Color(0xFFAC8E68)        // Brown/Olive
+    val PlantObs = Color(0xFF34C759)       // Green
+    val Notes = Color(0xFF5AC8FA)          // Sky Blue
+    val Proof = Color(0xFF8E8E93)          // Slate
+    val MessagePreview = Color(0xFF0A84FF) // Blue
+}
+
+/**
+ * Compact uppercase iOS Settings section heading rendered above individual field accordions.
+ */
+@Composable
+fun NewEntrySectionHeading(
+    title: String,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val headingColor = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.72f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = 0.58f)
+    }
+    Text(
+        text = title.uppercase(),
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.85.sp,
+        color = headingColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp)
+    )
+}
+
+/**
  * Solid Settings canvas for New Entry (zero custom wallpaper, zero gradient, locked 120Hz).
  */
 @Composable
@@ -240,11 +309,11 @@ fun accordionInnerBorderColor(
 }
 
 /**
- * Lightweight 120Hz typing micro-pulse scale for focused input labels / active dots.
+ * Horizontal kinetic beam sweep progress (0f -> 1f in 220ms) triggered on every keystroke while focused.
  */
 @Composable
-private fun rememberTypingPulseScale(isFocused: Boolean, triggerKey: Any, reduceMotion: Boolean): Float {
-    val pulse = remember { Animatable(1f) }
+private fun rememberTypingRippleProgress(isFocused: Boolean, triggerKey: Any, reduceMotion: Boolean): Float {
+    val progress = remember { Animatable(0f) }
     var hasSeenInitial by remember { mutableStateOf(false) }
     LaunchedEffect(triggerKey) {
         if (!hasSeenInitial) {
@@ -252,12 +321,137 @@ private fun rememberTypingPulseScale(isFocused: Boolean, triggerKey: Any, reduce
             return@LaunchedEffect
         }
         if (isFocused && !reduceMotion) {
-            pulse.snapTo(1f)
-            pulse.animateTo(1.045f, animationSpec = tween(durationMillis = 65))
-            pulse.animateTo(1f, animationSpec = tween(durationMillis = 75))
+            progress.snapTo(0.02f)
+            progress.animateTo(1f, animationSpec = tween(durationMillis = 220, easing = LinearEasing))
+            progress.snapTo(0f)
         }
     }
-    return pulse.value
+    return progress.value
+}
+
+/**
+ * Gentle micro-settle scale (0.985f -> 1f) applied ONLY to the typed value container — never headings.
+ */
+@Composable
+private fun rememberTypingInputSettle(isFocused: Boolean, triggerKey: Any, reduceMotion: Boolean): Float {
+    val scale = remember { Animatable(1f) }
+    var hasSeenInitial by remember { mutableStateOf(false) }
+    LaunchedEffect(triggerKey) {
+        if (!hasSeenInitial) {
+            hasSeenInitial = true
+            return@LaunchedEffect
+        }
+        if (isFocused && !reduceMotion) {
+            scale.snapTo(0.985f)
+            scale.animateTo(1f, animationSpec = tween(durationMillis = 120))
+        }
+    }
+    return scale.value
+}
+
+/**
+ * Smooth breathing alpha for the active input cursor brush.
+ */
+@Composable
+private fun rememberCursorBreathAlpha(isFocused: Boolean, reduceMotion: Boolean): Float {
+    if (!isFocused || reduceMotion) return 1f
+    val transition = rememberInfiniteTransition(label = "CursorBreath")
+    val alpha by transition.animateFloat(
+        initialValue = 0.68f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 520),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "CursorBreathAlpha"
+    )
+    return alpha
+}
+
+/**
+ * Draws a sleek 2.dp glowing bottom accent beam sweeping horizontally on every keystroke,
+ * plus a soft active resting edge glow while focused.
+ */
+private fun Modifier.typingKineticBeam(
+    progress: Float,
+    accentColor: Color,
+    isFocused: Boolean,
+    isError: Boolean = false
+): Modifier = drawBehind {
+    val barColor = if (isError) Color(0xFFEF4444) else accentColor
+    val barH = 2.dp.toPx()
+    val y = size.height - barH
+    if (isFocused || isError) {
+        drawRect(
+            color = barColor.copy(alpha = if (isError) 0.55f else 0.24f),
+            topLeft = Offset(0f, y),
+            size = Size(size.width, barH)
+        )
+    }
+    if (progress > 0.005f && progress < 0.999f) {
+        val beamWidth = (size.width * 0.42f).coerceAtLeast(36.dp.toPx())
+        val travelStart = -beamWidth
+        val travelEnd = size.width
+        val left = travelStart + (travelEnd - travelStart) * progress
+        val fade = kotlin.math.sin(progress * Math.PI).toFloat().coerceIn(0f, 1f)
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    barColor.copy(alpha = 0.92f * fade),
+                    Color.White.copy(alpha = 0.72f * fade),
+                    barColor.copy(alpha = 0.92f * fade),
+                    Color.Transparent
+                ),
+                startX = left,
+                endX = left + beamWidth
+            ),
+            topLeft = Offset(left, y),
+            size = Size(beamWidth, barH)
+        )
+    }
+}
+
+/**
+ * Convenience wrapper for individual per-field accordion boxes (one box per field).
+ * Shares the exact 3-mode Liquid Glass / Material 3 Soft Blur / Pure Flat + AMOLED pipeline.
+ */
+@Composable
+fun FieldAccordionCard(
+    title: String,
+    summary: String,
+    icon: ImageVector,
+    iconBgColor: Color,
+    isExpanded: Boolean,
+    isFilled: Boolean,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Tap to enter",
+    backdrop: Backdrop? = null,
+    testTag: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    NewEntryAccordionCard(
+        title = title,
+        summary = summary,
+        placeholder = placeholder,
+        icon = icon,
+        iconBgColor = iconBgColor,
+        isExpanded = isExpanded,
+        isFilled = isFilled,
+        isDark = isDark,
+        isAmoled = isAmoled,
+        onToggle = onToggle,
+        modifier = modifier,
+        backdrop = backdrop,
+        testTag = testTag,
+        cornerRadiusDp = 18.dp,
+        minHeaderHeight = 58.dp,
+        badgeSizeDp = 32.dp,
+        content = content
+    )
 }
 
 /**
@@ -280,6 +474,9 @@ fun NewEntryAccordionCard(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
     testTag: String? = null,
+    cornerRadiusDp: Dp = 20.dp,
+    minHeaderHeight: Dp = 68.dp,
+    badgeSizeDp: Dp = 36.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val context = LocalContext.current
@@ -288,7 +485,7 @@ fun NewEntryAccordionCard(
     }
     val haptics = rememberHaptics()
     val isDarkOrAmoled = isDark || isAmoled
-    val cardShape = remember { RoundedCornerShape(20.dp) }
+    val cardShape = remember(cornerRadiusDp) { RoundedCornerShape(cornerRadiusDp) }
     val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
     val isMaterialBlur = MaterialLookPreference.enabled
     val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
@@ -380,7 +577,7 @@ fun NewEntryAccordionCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 68.dp)
+                .heightIn(min = minHeaderHeight)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = LocalIndication.current
@@ -392,14 +589,15 @@ fun NewEntryAccordionCard(
                     }
                     onToggle()
                 }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = if (minHeaderHeight <= 60.dp) 11.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 36.dp multi-color iOS Settings icon badge with micro-pop & subtle glow ring when expanded
+            // Multi-color iOS Settings icon badge with micro-pop & subtle glow ring when expanded
+            val iconShape = remember(badgeSizeDp) { RoundedCornerShape(if (badgeSizeDp <= 33.dp) 9.dp else 10.dp) }
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(badgeSizeDp)
                     .graphicsLayer {
                         scaleX = badgeScale
                         scaleY = badgeScale
@@ -407,7 +605,7 @@ fun NewEntryAccordionCard(
                     .drawBehind {
                         if (glowRingAlpha > 0.01f) {
                             val pad = 3.dp.toPx()
-                            val r = 13.dp.toPx()
+                            val r = (if (badgeSizeDp <= 33.dp) 12.dp else 13.dp).toPx()
                             drawRoundRect(
                                 color = iconBgColor.copy(alpha = glowRingAlpha * 0.45f),
                                 topLeft = Offset(-pad, -pad),
@@ -416,7 +614,7 @@ fun NewEntryAccordionCard(
                             )
                         }
                     }
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(iconShape)
                     .background(iconBgColor),
                 contentAlignment = Alignment.Center
             ) {
@@ -424,7 +622,7 @@ fun NewEntryAccordionCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(if (badgeSizeDp <= 33.dp) 18.dp else 20.dp)
                 )
             }
 
@@ -567,7 +765,9 @@ fun AccordionInputField(
     val isDarkOrAmoled = isDark || isAmoled
     val useTranslucentWell = isNewEntryTranslucentSurfaceActive()
     var isFocused by remember { mutableStateOf(false) }
-    val pulseScale = rememberTypingPulseScale(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val rippleProgress = rememberTypingRippleProgress(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val inputSettle = rememberTypingInputSettle(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val cursorAlpha = rememberCursorBreathAlpha(isFocused = isFocused, reduceMotion = reduceMotion)
     val boxShape = remember { RoundedCornerShape(14.dp) }
     val recessedBg = accordionInputBackgroundColor(
         isDark = isDark,
@@ -634,11 +834,17 @@ fun AccordionInputField(
                 .clip(boxShape)
                 .background(recessedBg, boxShape)
                 .border(if (isFocused || isError) 1.5.dp else 0.75.dp, borderColor, boxShape)
+                .typingKineticBeam(
+                    progress = rippleProgress,
+                    accentColor = sectionAccentColor,
+                    isFocused = isFocused,
+                    isError = isError
+                )
                 .padding(
                     start = 12.dp,
                     end = if (trailingContent != null) 4.dp else 12.dp,
                     top = 9.dp,
-                    bottom = 9.dp
+                    bottom = 10.dp
                 ),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -654,66 +860,58 @@ fun AccordionInputField(
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = pulseScale
-                        scaleY = pulseScale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    }
-                ) {
-                    if (isFocused) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(if (isError) InsetDueDark else sectionAccentColor)
-                        )
-                    }
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = labelColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Spacer(modifier = Modifier.height(2.dp))
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = singleLine,
-                    minLines = minLines,
-                    maxLines = maxLines,
-                    keyboardOptions = keyboardOptions,
-                    textStyle = TextStyle(
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = inputTextColor
-                    ),
-                    cursorBrush = SolidColor(sectionAccentColor),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onFocusChanged { isFocused = it.isFocused }
-                        .bringIntoViewOnFocus()
-                        .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
-                    decorationBox = { inner ->
-                        Box(contentAlignment = Alignment.TopStart) {
-                            if (value.isEmpty()) {
-                                Text(
-                                    text = placeholder,
-                                    fontSize = 15.sp,
-                                    color = placeholderTextColor,
-                                    maxLines = if (singleLine) 1 else 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            inner()
+                        .graphicsLayer {
+                            scaleX = inputSettle
+                            scaleY = inputSettle
+                            transformOrigin = TransformOrigin(0f, 0.5f)
                         }
-                    }
-                )
+                ) {
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = singleLine,
+                        minLines = minLines,
+                        maxLines = maxLines,
+                        keyboardOptions = keyboardOptions,
+                        textStyle = TextStyle(
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = inputTextColor
+                        ),
+                        cursorBrush = SolidColor(sectionAccentColor.copy(alpha = cursorAlpha)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isFocused = it.isFocused }
+                            .bringIntoViewOnFocus()
+                            .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.TopStart) {
+                                if (value.isEmpty()) {
+                                    Text(
+                                        text = placeholder,
+                                        fontSize = 15.sp,
+                                        color = placeholderTextColor,
+                                        maxLines = if (singleLine) 1 else 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                inner()
+                            }
+                        }
+                    )
+                }
             }
             if (trailingContent != null) {
                 Row(
@@ -1468,7 +1666,9 @@ fun InsetTextInputRow(
     val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
         IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
     }
-    val pulseScale = rememberTypingPulseScale(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val rippleProgress = rememberTypingRippleProgress(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val inputSettle = rememberTypingInputSettle(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val cursorAlpha = rememberCursorBreathAlpha(isFocused = isFocused, reduceMotion = reduceMotion)
     val focusBgAlpha by animateFloatAsState(
         targetValue = if (isFocused && !isError) 0.055f else 0f,
         animationSpec = if (reduceMotion) tween(0) else tween(180),
@@ -1492,7 +1692,12 @@ fun InsetTextInputRow(
                     drawRect(accentColor.copy(alpha = focusBgAlpha))
                 }
             }
-            .insetFocusBar(isFocused = isFocused, accentColor = accentColor, errorState = isError)
+            .typingKineticBeam(
+                progress = rippleProgress,
+                accentColor = accentColor,
+                isFocused = isFocused,
+                isError = isError
+            )
     ) {
         Row(
             modifier = Modifier
@@ -1502,7 +1707,7 @@ fun InsetTextInputRow(
                     start = 14.dp,
                     end = if (trailingContent != null) 4.dp else 14.dp,
                     top = 9.dp,
-                    bottom = 9.dp
+                    bottom = 10.dp
                 ),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1517,67 +1722,59 @@ fun InsetTextInputRow(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = pulseScale
-                        scaleY = pulseScale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    }
-                ) {
-                    if (isFocused) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(if (isError) InsetDueDark else accentColor)
-                        )
-                    }
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = labelColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Spacer(modifier = Modifier.height(2.dp))
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = singleLine,
-                    minLines = minLines,
-                    maxLines = maxLines,
-                    keyboardOptions = keyboardOptions,
-                    textStyle = TextStyle(
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = insetPrimaryTextColor(isDark)
-                    ),
-                    cursorBrush = SolidColor(accentColor),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onFocusChanged { isFocused = it.isFocused }
-                        .bringIntoViewOnFocus()
-                        .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
-                    decorationBox = { inner ->
-                        Box(contentAlignment = Alignment.TopStart) {
-                            if (value.isEmpty()) {
-                                Text(
-                                    text = placeholder,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = insetPlaceholderTextColor(isDark),
-                                    maxLines = if (singleLine) 1 else 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            inner()
+                        .graphicsLayer {
+                            scaleX = inputSettle
+                            scaleY = inputSettle
+                            transformOrigin = TransformOrigin(0f, 0.5f)
                         }
-                    }
-                )
+                ) {
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = singleLine,
+                        minLines = minLines,
+                        maxLines = maxLines,
+                        keyboardOptions = keyboardOptions,
+                        textStyle = TextStyle(
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = insetPrimaryTextColor(isDark)
+                        ),
+                        cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isFocused = it.isFocused }
+                            .bringIntoViewOnFocus()
+                            .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.TopStart) {
+                                if (value.isEmpty()) {
+                                    Text(
+                                        text = placeholder,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = insetPlaceholderTextColor(isDark),
+                                        maxLines = if (singleLine) 1 else 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                inner()
+                            }
+                        }
+                    )
+                }
                 if (!supportingError.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
@@ -1636,7 +1833,9 @@ fun InsetTextInputRow(
     val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
         IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
     }
-    val pulseScale = rememberTypingPulseScale(isFocused = isFocused, triggerKey = value.text, reduceMotion = reduceMotion)
+    val rippleProgress = rememberTypingRippleProgress(isFocused = isFocused, triggerKey = value.text, reduceMotion = reduceMotion)
+    val inputSettle = rememberTypingInputSettle(isFocused = isFocused, triggerKey = value.text, reduceMotion = reduceMotion)
+    val cursorAlpha = rememberCursorBreathAlpha(isFocused = isFocused, reduceMotion = reduceMotion)
     val focusBgAlpha by animateFloatAsState(
         targetValue = if (isFocused) 0.055f else 0f,
         animationSpec = if (reduceMotion) tween(0) else tween(180),
@@ -1656,7 +1855,11 @@ fun InsetTextInputRow(
                     drawRect(accentColor.copy(alpha = focusBgAlpha))
                 }
             }
-            .insetFocusBar(isFocused = isFocused, accentColor = accentColor)
+            .typingKineticBeam(
+                progress = rippleProgress,
+                accentColor = accentColor,
+                isFocused = isFocused
+            )
     ) {
         Row(
             modifier = Modifier
@@ -1666,7 +1869,7 @@ fun InsetTextInputRow(
                     start = 14.dp,
                     end = if (trailingContent != null) 4.dp else 14.dp,
                     top = 9.dp,
-                    bottom = 9.dp
+                    bottom = 10.dp
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1679,67 +1882,59 @@ fun InsetTextInputRow(
             )
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = pulseScale
-                        scaleY = pulseScale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    }
-                ) {
-                    if (isFocused) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(accentColor)
-                        )
-                    }
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = labelColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Spacer(modifier = Modifier.height(2.dp))
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = singleLine,
-                    keyboardOptions = keyboardOptions,
-                    textStyle = TextStyle(
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = insetPrimaryTextColor(isDark),
-                        fontFeatureSettings = if (tabularNumerals) "tnum" else null
-                    ),
-                    cursorBrush = SolidColor(accentColor),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onFocusChanged { focusState ->
-                            isFocused = focusState.isFocused
-                            onFocusChangedExtra?.invoke(focusState.isFocused)
+                        .graphicsLayer {
+                            scaleX = inputSettle
+                            scaleY = inputSettle
+                            transformOrigin = TransformOrigin(0f, 0.5f)
                         }
-                        .bringIntoViewOnFocus()
-                        .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
-                    decorationBox = { inner ->
-                        Box(contentAlignment = Alignment.CenterStart) {
-                            if (value.text.isEmpty()) {
-                                Text(
-                                    text = placeholder,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = insetPlaceholderTextColor(isDark)
-                                )
+                ) {
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = singleLine,
+                        keyboardOptions = keyboardOptions,
+                        textStyle = TextStyle(
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = insetPrimaryTextColor(isDark),
+                            fontFeatureSettings = if (tabularNumerals) "tnum" else null
+                        ),
+                        cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { focusState ->
+                                isFocused = focusState.isFocused
+                                onFocusChangedExtra?.invoke(focusState.isFocused)
                             }
-                            inner()
+                            .bringIntoViewOnFocus()
+                            .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (value.text.isEmpty()) {
+                                    Text(
+                                        text = placeholder,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = insetPlaceholderTextColor(isDark)
+                                    )
+                                }
+                                inner()
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
 
             if (trailingContent != null) {
@@ -1792,7 +1987,9 @@ fun InsetNumericValueRow(
     val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
         IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
     }
-    val pulseScale = rememberTypingPulseScale(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val rippleProgress = rememberTypingRippleProgress(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val inputSettle = rememberTypingInputSettle(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val cursorAlpha = rememberCursorBreathAlpha(isFocused = isFocused, reduceMotion = reduceMotion)
     val focusBgAlpha by animateFloatAsState(
         targetValue = if (isFocused && !isError) 0.055f else 0f,
         animationSpec = if (reduceMotion) tween(0) else tween(180),
@@ -1816,7 +2013,12 @@ fun InsetNumericValueRow(
                     drawRect(accentColor.copy(alpha = focusBgAlpha))
                 }
             }
-            .insetFocusBar(isFocused = isFocused, accentColor = accentColor, errorState = isError)
+            .typingKineticBeam(
+                progress = rippleProgress,
+                accentColor = accentColor,
+                isFocused = isFocused,
+                isError = isError
+            )
     ) {
         Row(
             modifier = Modifier
@@ -1834,32 +2036,14 @@ fun InsetNumericValueRow(
             )
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = pulseScale
-                        scaleY = pulseScale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    }
-                ) {
-                    if (isFocused) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(if (isError) InsetDueDark else accentColor)
-                        )
-                    }
-                    Text(
-                        text = label,
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = labelColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = label,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (!supportingError.isNullOrBlank()) {
                     Text(
                         text = supportingError,
@@ -1874,7 +2058,13 @@ fun InsetNumericValueRow(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End,
-                modifier = Modifier.widthIn(min = 96.dp, max = 160.dp)
+                modifier = Modifier
+                    .widthIn(min = 96.dp, max = 160.dp)
+                    .graphicsLayer {
+                        scaleX = inputSettle
+                        scaleY = inputSettle
+                        transformOrigin = TransformOrigin(1f, 0.5f)
+                    }
             ) {
                 if (unitPrefix.isNotEmpty()) {
                     Text(
@@ -1897,7 +2087,7 @@ fun InsetNumericValueRow(
                         textAlign = TextAlign.End,
                         fontFeatureSettings = "tnum"
                     ),
-                    cursorBrush = SolidColor(accentColor),
+                    cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
                     modifier = Modifier
                         .weight(1f, fill = true)
                         .onFocusChanged { isFocused = it.isFocused }

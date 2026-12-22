@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -61,48 +63,77 @@ internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Mod
         }
     }
 
-/** The resting active pill: true Apple iOS frosted white glass (Dark/AMOLED) or crisp floating white (Light). */
+/**
+ * Adapts an active accent color for vibrant legibility over the translucent
+ * white-glass resting pill across Dark, AMOLED, and Light themes.
+ */
+internal fun adaptiveGlassPillAccent(
+    accent: Color,
+    isDarkOrAmoled: Boolean
+): Color = if (isDarkOrAmoled) {
+    if (accent.luminance() < 0.25f) lerp(accent, Color.White, 0.24f) else accent
+} else {
+    if (accent.luminance() > 0.65f) lerp(accent, Color(0xFF0F172A), 0.22f) else accent
+}
+
+/** The resting active pill: translucent milky-white Apple iOS Liquid Glass pill (never solid opaque white). */
 @Composable
 internal fun FlatSelectionPill(
     color: Color,
     modifier: Modifier,
 ) {
-    val isDark = isAppInDarkMode()
-    val isAmoled = isAppInAmoledMode()
-    val isDarkOrAmoled = isDark || isAmoled
+    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val shape = remember { RoundedCornerShape(percent = 50) }
 
     if (isDarkOrAmoled) {
+        val fillBrush = remember {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.24f),
+                    Color.White.copy(alpha = 0.13f)
+                )
+            )
+        }
         val rimBrush = remember {
             Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.96f),
-                    Color.White.copy(alpha = 0.55f)
+                    Color.White.copy(alpha = 0.48f),
+                    Color.White.copy(alpha = 0.14f)
+                )
+            )
+        }
+        Box(
+            modifier
+                .background(brush = fillBrush, shape = shape)
+                .border(width = 0.75.dp, brush = rimBrush, shape = shape)
+        )
+    } else {
+        val fillBrush = remember {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.68f),
+                    Color.White.copy(alpha = 0.46f)
+                )
+            )
+        }
+        val rimBrush = remember {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.88f),
+                    Color.White.copy(alpha = 0.30f)
                 )
             )
         }
         Box(
             modifier
                 .shadow(
-                    elevation = 2.dp,
+                    elevation = 1.5.dp,
                     shape = shape,
-                    spotColor = Color.Black.copy(alpha = 0.28f),
-                    ambientColor = Color.Black.copy(alpha = 0.14f)
+                    spotColor = Color.Black.copy(alpha = 0.08f),
+                    ambientColor = Color.Black.copy(alpha = 0.04f)
                 )
-                .background(color = Color.White.copy(alpha = 0.90f), shape = shape)
-                .border(width = 0.5.dp, brush = rimBrush, shape = shape)
-        )
-    } else {
-        Box(
-            modifier
-                .shadow(
-                    elevation = 2.dp,
-                    shape = shape,
-                    spotColor = Color.Black.copy(alpha = 0.10f),
-                    ambientColor = Color.Black.copy(alpha = 0.05f)
-                )
-                .background(color = Color.White, shape = shape)
-                .border(width = 0.5.dp, color = Color.Black.copy(alpha = 0.08f), shape = shape)
+                .background(brush = fillBrush, shape = shape)
+                .border(width = 0.75.dp, brush = rimBrush, shape = shape)
         )
     }
 }
@@ -121,7 +152,13 @@ internal fun GlassSelectionPill(
     modifier: Modifier,
 ) {
     val config = LocalLiquidGlassConfig.current
-    val restWashColor = config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
+    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
+    // Match FlatSelectionPill translucent milky-white wash so tab switches never flash grey.
+    val restWashColor = if (isDarkOrAmoled) {
+        Color.White.copy(alpha = 0.19f)
+    } else {
+        Color.White.copy(alpha = 0.56f)
+    }
     val highlightColor = config.highlightColor
     val highlightOpacity = config.highlightOpacity
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
