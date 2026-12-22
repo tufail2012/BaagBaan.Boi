@@ -839,53 +839,39 @@ fun FarmerRecordsScreen(
                         .padding(bottom = 96.dp, end = 16.dp)
                         .zIndex(8f)
                 ) {
-                    val isFabCollapsed by remember {
-                        derivedStateOf { listState.canScrollBackward }
-                    }
                     val isMaterialLookFab = MaterialLookPreference.enabled
                     val isNavGlassOnFab = !isMaterialLookFab &&
                         LiquidGlassPreference.enabled &&
                         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
                         fabEffectiveBackdrop != null &&
                         isGlassSupported()
-                    val fabCornerRadius by animateDpAsState(
-                        targetValue = if (isFabCollapsed) 18.dp else 28.dp,
-                        animationSpec = BaagBaanMotion.spatialDefault(),
-                        label = "crop_fab_corner"
-                    )
-                    val fabRotation by animateFloatAsState(
-                        targetValue = if (isFabCollapsed) 90f else 0f,
-                        animationSpec = BaagBaanMotion.spatialDefault(),
-                        label = "crop_fab_rotation"
-                    )
-                    val fabShape = RoundedCornerShape(fabCornerRadius)
                     val fabInteractionSource = remember { MutableInteractionSource() }
                     val isFabPressed by fabInteractionSource.collectIsPressedAsState()
-                    val fabScale by animateFloatAsState(
-                        targetValue = if (isFabPressed) 0.92f else if (isFabCollapsed) 1.04f else 1f,
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (isFabPressed) 0.94f else 1f,
                         animationSpec = BaagBaanMotion.spatialFast(),
-                        label = "crop_fab_scale"
+                        label = "crop_fab_press_scale"
                     )
 
                     if (isNavGlassOnFab) {
-                        val glassIconTint = if (isDark || isAmoled) Color.White else paletteColor
                         Box(
                             modifier = Modifier
                                 .size(56.dp)
                                 .graphicsLayer {
-                                    scaleX = fabScale
-                                    scaleY = fabScale
+                                    scaleX = pressScale
+                                    scaleY = pressScale
                                 }
                                 .liquidGlassNav(
-                                    shape = fabShape,
+                                    shape = CircleShape,
                                     backdrop = fabEffectiveBackdrop,
                                     area = LiquidGlassArea.NAV_AND_HEADER
                                 )
+                                .clip(CircleShape)
                                 .clickable(
                                     interactionSource = fabInteractionSource,
                                     indication = null
                                 ) {
-                                    haptics.play(if (isFabCollapsed) Haptic.ToggleOff else Haptic.ToggleOn)
+                                    haptics.play(Haptic.ToggleOn)
                                     viewModel.setViewMode(0)
                                 }
                                 .testTag("fab_add_crop_record"),
@@ -894,10 +880,8 @@ fun FarmerRecordsScreen(
                             ThemedIcon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "New Entry",
-                                tint = glassIconTint,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .graphicsLayer { rotationZ = fabRotation }
+                                tint = if (isDark || isAmoled) Color.White else paletteColor,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                     } else if (isMaterialLookFab) {
@@ -905,23 +889,19 @@ fun FarmerRecordsScreen(
                             modifier = Modifier
                                 .size(56.dp)
                                 .graphicsLayer {
-                                    scaleX = fabScale
-                                    scaleY = fabScale
+                                    scaleX = pressScale
+                                    scaleY = pressScale
                                 }
-                                .shadow(
-                                    elevation = 6.dp,
-                                    shape = fabShape,
-                                    spotColor = Color.Black.copy(alpha = 0.2f)
-                                )
                                 .material3SoftBlurCard(
                                     backdrop = fabEffectiveBackdrop,
-                                    shape = fabShape
+                                    shape = CircleShape
                                 )
+                                .clip(CircleShape)
                                 .clickable(
                                     interactionSource = fabInteractionSource,
                                     indication = null
                                 ) {
-                                    haptics.play(if (isFabCollapsed) Haptic.ToggleOff else Haptic.ToggleOn)
+                                    haptics.play(Haptic.ToggleOn)
                                     viewModel.setViewMode(0)
                                 }
                                 .testTag("fab_add_crop_record"),
@@ -931,32 +911,35 @@ fun FarmerRecordsScreen(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "New Entry",
                                 tint = paletteColor,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .graphicsLayer { rotationZ = fabRotation }
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                     } else {
                         val fabIconTint = if (paletteColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
-                        SpringMorphFab(
-                            expanded = isFabCollapsed,
-                            onClick = { viewModel.setViewMode(0) },
-                            containerColor = paletteColor,
+                        Box(
                             modifier = Modifier
-                                .shadow(
-                                    elevation = 8.dp,
-                                    shape = RoundedCornerShape(if (isFabCollapsed) 16.dp else 28.dp),
-                                    spotColor = paletteColor.copy(alpha = 0.42f)
-                                )
-                                .testTag("fab_add_crop_record")
-                        ) { rotationDegrees ->
+                                .size(56.dp)
+                                .graphicsLayer {
+                                    scaleX = pressScale
+                                    scaleY = pressScale
+                                }
+                                .clip(CircleShape)
+                                .background(paletteColor, CircleShape)
+                                .clickable(
+                                    interactionSource = fabInteractionSource,
+                                    indication = null
+                                ) {
+                                    haptics.play(Haptic.ToggleOn)
+                                    viewModel.setViewMode(0)
+                                }
+                                .testTag("fab_add_crop_record"),
+                            contentAlignment = Alignment.Center
+                        ) {
                             ThemedIcon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "New Entry",
                                 tint = fabIconTint,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .graphicsLayer { rotationZ = rotationDegrees * 2f }
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                     }

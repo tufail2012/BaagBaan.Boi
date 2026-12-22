@@ -3386,53 +3386,39 @@ fun GardenPlanningRecordsTab(
                     .padding(bottom = 96.dp, end = 16.dp)
                     .zIndex(8f)
             ) {
-                val isFabCollapsed by remember {
-                    derivedStateOf { lazyListState.canScrollBackward }
-                }
                 val isMaterialLookFab = MaterialLookPreference.enabled
                 val isNavGlassOnFab = !isMaterialLookFab &&
                     LiquidGlassPreference.enabled &&
                     com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER) &&
                     fabEffectiveBackdrop != null &&
                     isGlassSupported()
-                val fabCornerRadius by animateDpAsState(
-                    targetValue = if (isFabCollapsed) 18.dp else 28.dp,
-                    animationSpec = BaagBaanMotion.spatialDefault(),
-                    label = "garden_fab_corner"
-                )
-                val fabRotation by animateFloatAsState(
-                    targetValue = if (isFabCollapsed) 90f else 0f,
-                    animationSpec = BaagBaanMotion.spatialDefault(),
-                    label = "garden_fab_rotation"
-                )
-                val fabShape = RoundedCornerShape(fabCornerRadius)
                 val fabInteractionSource = remember { MutableInteractionSource() }
                 val isFabPressed by fabInteractionSource.collectIsPressedAsState()
-                val fabScale by animateFloatAsState(
-                    targetValue = if (isFabPressed) 0.92f else if (isFabCollapsed) 1.04f else 1f,
+                val pressScale by animateFloatAsState(
+                    targetValue = if (isFabPressed) 0.94f else 1f,
                     animationSpec = BaagBaanMotion.spatialFast(),
-                    label = "garden_fab_scale"
+                    label = "garden_fab_press_scale"
                 )
 
                 if (isNavGlassOnFab) {
-                    val glassIconTint = if (isDark || isAmoled) Color.White else paletteAccent
                     Box(
                         modifier = Modifier
                             .size(56.dp)
                             .graphicsLayer {
-                                scaleX = fabScale
-                                scaleY = fabScale
+                                scaleX = pressScale
+                                scaleY = pressScale
                             }
                             .liquidGlassNav(
-                                shape = fabShape,
+                                shape = CircleShape,
                                 backdrop = fabEffectiveBackdrop,
                                 area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
                             )
+                            .clip(CircleShape)
                             .clickable(
                                 interactionSource = fabInteractionSource,
                                 indication = null
                             ) {
-                                haptics.play(if (isFabCollapsed) Haptic.ToggleOff else Haptic.ToggleOn)
+                                haptics.play(Haptic.ToggleOn)
                                 onAddNewEntry()
                             }
                             .testTag("fab_add_garden_record"),
@@ -3441,10 +3427,8 @@ fun GardenPlanningRecordsTab(
                         ThemedIcon(
                             imageVector = Icons.Default.Add,
                             contentDescription = "New Entry",
-                            tint = glassIconTint,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer { rotationZ = fabRotation }
+                            tint = if (isDark || isAmoled) Color.White else paletteAccent,
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 } else if (isMaterialLookFab) {
@@ -3452,23 +3436,19 @@ fun GardenPlanningRecordsTab(
                         modifier = Modifier
                             .size(56.dp)
                             .graphicsLayer {
-                                scaleX = fabScale
-                                scaleY = fabScale
+                                scaleX = pressScale
+                                scaleY = pressScale
                             }
-                            .shadow(
-                                elevation = 6.dp,
-                                shape = fabShape,
-                                spotColor = Color.Black.copy(alpha = 0.2f)
-                            )
                             .material3SoftBlurCard(
                                 backdrop = fabEffectiveBackdrop,
-                                shape = fabShape
+                                shape = CircleShape
                             )
+                            .clip(CircleShape)
                             .clickable(
                                 interactionSource = fabInteractionSource,
                                 indication = null
                             ) {
-                                haptics.play(if (isFabCollapsed) Haptic.ToggleOff else Haptic.ToggleOn)
+                                haptics.play(Haptic.ToggleOn)
                                 onAddNewEntry()
                             }
                             .testTag("fab_add_garden_record"),
@@ -3478,32 +3458,35 @@ fun GardenPlanningRecordsTab(
                             imageVector = Icons.Default.Add,
                             contentDescription = "New Entry",
                             tint = paletteAccent,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer { rotationZ = fabRotation }
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 } else {
                     val fabIconTint = if (paletteAccent.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
-                    SpringMorphFab(
-                        expanded = isFabCollapsed,
-                        onClick = { onAddNewEntry() },
-                        containerColor = paletteAccent,
+                    Box(
                         modifier = Modifier
-                            .shadow(
-                                elevation = 8.dp,
-                                shape = RoundedCornerShape(if (isFabCollapsed) 16.dp else 28.dp),
-                                spotColor = paletteAccent.copy(alpha = 0.42f)
-                            )
-                            .testTag("fab_add_garden_record")
-                    ) { rotationDegrees ->
+                            .size(56.dp)
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
+                            .clip(CircleShape)
+                            .background(paletteAccent, CircleShape)
+                            .clickable(
+                                interactionSource = fabInteractionSource,
+                                indication = null
+                            ) {
+                                haptics.play(Haptic.ToggleOn)
+                                onAddNewEntry()
+                            }
+                            .testTag("fab_add_garden_record"),
+                        contentAlignment = Alignment.Center
+                    ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Add,
                             contentDescription = "New Entry",
                             tint = fabIconTint,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer { rotationZ = rotationDegrees * 2f }
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
