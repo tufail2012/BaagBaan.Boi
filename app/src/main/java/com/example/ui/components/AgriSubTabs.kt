@@ -63,14 +63,15 @@ fun PruningSubTabs(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
 
+    val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
     val activeTextColor = adaptiveGlassPillAccent(
         accent = accentColor,
         isDarkOrAmoled = isDark || isAmoled
     )
     val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.65f)
+        Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.65f, visLevel))
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.58f)
+        Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.58f, visLevel))
     }
 
     RealGlassPillBar(
@@ -111,7 +112,10 @@ fun PruningSubTabs(
                 Text(
                     text = tabName,
                     fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = com.example.ui.theme.boostTextWeight(
+                        if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        visLevel
+                    ),
                     color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -157,14 +161,15 @@ fun RootstockSubTabs(
     }
     val rootstockTitles = listOf("M9-T337", "MM111", activeGenevaLabel)
 
+    val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
     val activeTextColor = adaptiveGlassPillAccent(
         accent = accentColor,
         isDarkOrAmoled = isDark || isAmoled
     )
     val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.65f)
+        Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.65f, visLevel))
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.58f)
+        Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.58f, visLevel))
     }
 
     RealGlassPillBar(
@@ -231,7 +236,10 @@ fun RootstockSubTabs(
                     Text(
                         text = activeGenevaLabel,
                         fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = com.example.ui.theme.boostTextWeight(
+                            if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            visLevel
+                        ),
                         color = textColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -248,7 +256,10 @@ fun RootstockSubTabs(
                 Text(
                     text = rootstockTitles[index],
                     fontSize = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = com.example.ui.theme.boostTextWeight(
+                        if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        visLevel
+                    ),
                     color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -123,14 +123,15 @@ fun LiquidGlassSegmentedSwitcher(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
 
+    val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
     val activeTextColor = adaptiveGlassPillAccent(
         accent = accentColor,
         isDarkOrAmoled = isDark || isAmoled
     )
     val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.65f)
+        Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.65f, visLevel))
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.58f)
+        Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.58f, visLevel))
     }
 
     RealGlassPillBar(
@@ -154,7 +155,10 @@ fun LiquidGlassSegmentedSwitcher(
             Text(
                 text = items[index].title,
                 fontSize = 13.5.sp,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = com.example.ui.theme.boostTextWeight(
+                    if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    visLevel
+                ),
                 color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

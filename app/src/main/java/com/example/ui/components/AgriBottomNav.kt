@@ -183,10 +183,11 @@ fun AgriBottomNav(
     } else {
         pillActiveAccent
     }
+    val fontVisibility = com.example.ui.theme.LocalFontVisibilityLevel.current
     val unselectedColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.65f)
+        Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.65f, fontVisibility))
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.58f)
+        Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.58f, fontVisibility))
     }
     val indicatorColor = resolvedAccent
 
@@ -487,10 +488,15 @@ private fun NavTabRow(
                     )
                 }
                 if (showLabels) {
+                    val navVis = com.example.ui.theme.LocalFontVisibilityLevel.current
                     Text(
                         text = item.title,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
+                            fontWeight = com.example.ui.theme.boostTextWeight(
+                                if (isSelected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                                navVis
+                            ),
                             letterSpacing = (-0.2).sp
                         ),
                         color = labelTint,

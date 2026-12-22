@@ -344,14 +344,22 @@ fun BookingRecordDetailDialog(
     val totalRecordValue = record.calculateTotalAmount()
     val totalPaidSoFar = installments.sumOf { it.amount }
     val remainingBalance = maxOf(0.0, totalRecordValue - totalPaidSoFar)
+    val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
     val sectionAccentColor = customPaletteColor ?: MaterialTheme.colorScheme.primary
     val sectionTitleColor = if (isDarkOrAmoled) {
         sectionAccentColor
     } else {
-        androidx.compose.ui.graphics.lerp(sectionAccentColor, Color(0xFF0F172A), 0.22f)
+        androidx.compose.ui.graphics.lerp(sectionAccentColor, Color(0xFF0F172A), if (visLevel == com.example.ui.theme.FontVisibilityLevel.HIGH_CONTRAST) 0.34f else 0.22f)
     }
-    val detailLabelColor = if (isDarkOrAmoled) Color(0xFFE2E8F0) else Color(0xFF1E293B)
-    val detailValueColor = if (isDarkOrAmoled) Color.White else Color(0xFF020617)
+    val detailLabelColor = when (visLevel) {
+        com.example.ui.theme.FontVisibilityLevel.HIGH_CONTRAST -> if (isDarkOrAmoled) Color.White else Color.Black
+        com.example.ui.theme.FontVisibilityLevel.CRISP -> if (isDarkOrAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+        com.example.ui.theme.FontVisibilityLevel.NORMAL -> if (isDarkOrAmoled) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+    }
+    val detailValueColor = when (visLevel) {
+        com.example.ui.theme.FontVisibilityLevel.HIGH_CONTRAST -> if (isDarkOrAmoled) Color.White else Color.Black
+        else -> if (isDarkOrAmoled) Color.White else Color(0xFF020617)
+    }
 
     val effectiveBackdrop: Backdrop? = null
     val detailHazeState = remember { HazeState() }
@@ -736,7 +744,7 @@ fun BookingRecordDetailDialog(
                             Text(
                                 text = "Specifications & Varieties",
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = com.example.ui.theme.boostTextWeight(FontWeight.ExtraBold, visLevel),
                                 color = sectionTitleColor
                             )
                         }

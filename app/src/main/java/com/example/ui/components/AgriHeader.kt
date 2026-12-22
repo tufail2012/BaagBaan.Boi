@@ -111,10 +111,14 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 
 import androidx.compose.material.icons.filled.AccountCircle
+import com.example.ui.theme.FontVisibilityLevel
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getSectionAccentColor
+import com.example.ui.theme.legibilityTextShadow
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -189,6 +193,8 @@ fun AgriHeader(
     )
 
     val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val fontVisibility = LocalFontVisibilityLevel.current
     val focusRequester = remember { FocusRequester() }
 
     val materialHeaderPrimary = MaterialTheme.colorScheme.primary
@@ -271,7 +277,12 @@ fun AgriHeader(
                         Text(
                             "Search farmer name, serial no., contact no...",
                             fontSize = 12.sp,
-                            color = if (isDark) Color.Gray else Color.DarkGray
+                            fontWeight = boostTextWeight(FontWeight.Normal, fontVisibility),
+                            color = when (fontVisibility) {
+                                FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                                FontVisibilityLevel.CRISP -> if (isDark || isAmoled) Color(0xFFCBD5E1) else Color(0xFF334155)
+                                FontVisibilityLevel.NORMAL -> if (isDark) Color.Gray else Color.DarkGray
+                            }
                         )
                     },
                     keyboardOptions = AppDefaultWordKeyboardOptions,
@@ -522,15 +533,27 @@ fun AgriHeader(
                             }
                         }
 
+                        val headerTitleWeight = when (fontVisibility) {
+                            FontVisibilityLevel.NORMAL -> FontWeight.SemiBold
+                            FontVisibilityLevel.CRISP -> FontWeight.Bold
+                            FontVisibilityLevel.HIGH_CONTRAST -> FontWeight.ExtraBold
+                        }
+                        val headerTitleColor = when (fontVisibility) {
+                            FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) Color.White else Color.Black
+                            FontVisibilityLevel.CRISP -> if (isDark || isAmoled) Color.White else Color(0xFF0F172A)
+                            FontVisibilityLevel.NORMAL -> glassContentColor()
+                        }
+                        val headerTitleShadow = legibilityTextShadow(fontVisibility, isDark || isAmoled)
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
+                                fontWeight = headerTitleWeight,
+                                fontSize = 18.sp,
+                                shadow = headerTitleShadow
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = glassContentColor(),
+                            color = headerTitleColor,
                             modifier = Modifier
                         )
                     }

@@ -1827,39 +1827,15 @@ internal fun <T> SegmentedLiquidGlassPill(
                     .padding(padDp)
             ) {
                 if (showPill && (!glassActive || motion.isFlat)) {
-                    if (glassActive) {
-                        FlatSelectionPill(
-                            color = indicatorColor,
-                            modifier = Modifier
-                                .matchParentSize()
-                                .pillPlacement(
-                                    center = { pillCenterInRow(motion.position) },
-                                    size = { motion.liveSize(restSize, liftedSize) },
-                                ),
-                        )
-                    } else {
-                        val pillBorderColor = if (isDark || isAmoled) {
-                            Color.White.copy(alpha = 0.14f)
-                        } else {
-                            Color.Black.copy(alpha = 0.08f)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .pillPlacement(
-                                    center = { pillCenterInRow(motion.position) },
-                                    size = { motion.liveSize(restSize, liftedSize) },
-                                )
-                                .shadow(
-                                    elevation = if (motion.isFlat) 3.dp else 6.dp,
-                                    shape = capsuleShape,
-                                    spotColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.35f else 0.12f),
-                                    ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.25f else 0.06f)
-                                )
-                                .background(flatThumbColor, capsuleShape)
-                                .border(0.75.dp, pillBorderColor, capsuleShape)
-                        )
-                    }
+                    FlatSelectionPill(
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .pillPlacement(
+                                center = { pillCenterInRow(motion.position) },
+                                size = { motion.liveSize(restSize, liftedSize) },
+                            ),
+                    )
                 }
 
                 Row(
@@ -1913,14 +1889,20 @@ internal fun <T> SegmentedLiquidGlassPill(
                         },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
+                    val activeAccentText = adaptiveGlassPillAccent(
+                        accent = MaterialTheme.colorScheme.primary,
+                        isDarkOrAmoled = isDark || isAmoled
+                    )
+                    val inactiveSegText = if (isDark || isAmoled) {
+                        Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.72f, visLevel))
+                    } else {
+                        Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.68f, visLevel))
+                    }
                     segments.forEachIndexed { index, (value, label, tag) ->
                         val isSelected = index == selectedIndex
                         val textColor by animateColorAsState(
-                            targetValue = if (isSelected) {
-                                if (isDark || isAmoled) Color.White else Color(0xFF111827)
-                            } else {
-                                if (isDark || isAmoled) Color.White.copy(alpha = 0.65f) else Color(0xFF4B5563)
-                            },
+                            targetValue = if (isSelected) activeAccentText else inactiveSegText,
                             animationSpec = tween(150),
                             label = "SegGlassText_$tag"
                         )
@@ -1946,7 +1928,10 @@ internal fun <T> SegmentedLiquidGlassPill(
                             Text(
                                 text = label,
                                 fontSize = 14.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight = com.example.ui.theme.boostTextWeight(
+                                    if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    visLevel
+                                ),
                                 color = textColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

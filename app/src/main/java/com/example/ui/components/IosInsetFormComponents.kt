@@ -106,12 +106,18 @@ import com.example.ui.components.security.settingsGroupSurfaceColor
 import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.CustomBackgroundPreference
 import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.FontVisibilityLevel
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
+import com.example.ui.theme.boostMutedAlpha
+import com.example.ui.theme.boostTextWeight
+import com.example.ui.theme.legibilityTextShadow
 import com.kyant.backdrop.Backdrop
 
 private val InsetEmeraldDark = Color(0xFF34D399)
@@ -211,23 +217,82 @@ fun NewEntrySectionHeading(
     isAmoled: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val headingColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.72f)
-    } else {
-        Color(0xFF0F172A).copy(alpha = 0.58f)
+    val context = LocalContext.current
+    val isDarkOrAmoled = isDark || isAmoled
+    val vis = LocalFontVisibilityLevel.current
+    val hasCustomWallpaper = remember(
+        context,
+        isDarkOrAmoled,
+        CustomBackgroundPreference.enabled,
+        CustomBackgroundPreference.darkVersion,
+        CustomBackgroundPreference.lightVersion
+    ) {
+        CustomBackgroundPreference.enabled && if (isDarkOrAmoled) {
+            CustomBackgroundPreference.hasDark(context)
+        } else {
+            CustomBackgroundPreference.hasLight(context)
+        }
     }
-    Text(
-        text = title.uppercase(),
-        fontSize = 11.5.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.85.sp,
-        color = headingColor,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    val useDarkScrim = hasCustomWallpaper || isDarkOrAmoled
+    val pillBg = if (useDarkScrim) {
+        val alpha = when (vis) {
+            FontVisibilityLevel.NORMAL -> 0.44f
+            FontVisibilityLevel.CRISP -> 0.56f
+            FontVisibilityLevel.HIGH_CONTRAST -> 0.68f
+        }
+        Color.Black.copy(alpha = alpha)
+    } else {
+        val alpha = when (vis) {
+            FontVisibilityLevel.NORMAL -> 0.80f
+            FontVisibilityLevel.CRISP -> 0.88f
+            FontVisibilityLevel.HIGH_CONTRAST -> 0.95f
+        }
+        Color.White.copy(alpha = alpha)
+    }
+    val pillBorder = if (useDarkScrim) {
+        Color.White.copy(alpha = when (vis) {
+            FontVisibilityLevel.HIGH_CONTRAST -> 0.28f
+            FontVisibilityLevel.CRISP -> 0.20f
+            FontVisibilityLevel.NORMAL -> 0.14f
+        })
+    } else {
+        Color(0xFF0F172A).copy(alpha = when (vis) {
+            FontVisibilityLevel.HIGH_CONTRAST -> 0.22f
+            FontVisibilityLevel.CRISP -> 0.14f
+            FontVisibilityLevel.NORMAL -> 0.08f
+        })
+    }
+    val headingColor = if (useDarkScrim) {
+        Color.White
+    } else {
+        Color(0xFF0F172A)
+    }
+    val pillShape = remember { RoundedCornerShape(percent = 50) }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp)
-    )
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(pillShape)
+                .background(pillBg, pillShape)
+                .border(0.5.dp, pillBorder, pillShape)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = title.uppercase(),
+                fontSize = 11.sp,
+                fontWeight = boostTextWeight(FontWeight.SemiBold, vis),
+                letterSpacing = 0.85.sp,
+                color = headingColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(shadow = legibilityTextShadow(vis, useDarkScrim))
+            )
+        }
+    }
 }
 
 /**
@@ -428,7 +493,7 @@ fun FieldAccordionCard(
     isAmoled: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Tap to enter",
+    placeholder: String = "",
     backdrop: Backdrop? = null,
     testTag: String? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -536,12 +601,13 @@ fun NewEntryAccordionCard(
         label = "AccordionBadgeGlow"
     )
 
+    val vis = LocalFontVisibilityLevel.current
     val checkColor = if (isDarkOrAmoled) InsetEmeraldDark else Color(0xFF059669)
-    val displaySubtitle = summary.ifBlank { placeholder }
-    val subtitleColor = if (summary.isNotBlank()) {
-        insetSecondaryTextColor(isDarkOrAmoled)
-    } else {
-        insetPlaceholderTextColor(isDarkOrAmoled)
+    val hasLiveSummary = summary.isNotBlank()
+    val subtitleColor = when (vis) {
+        FontVisibilityLevel.HIGH_CONTRAST -> if (isDarkOrAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+        FontVisibilityLevel.CRISP -> insetSecondaryTextColor(isDarkOrAmoled).copy(alpha = 0.94f)
+        FontVisibilityLevel.NORMAL -> insetSecondaryTextColor(isDarkOrAmoled)
     }
 
     val surfaceModifier = when {
@@ -633,13 +699,17 @@ fun NewEntryAccordionCard(
                 Text(
                     text = title,
                     fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = insetPrimaryTextColor(isDarkOrAmoled),
+                    fontWeight = boostTextWeight(FontWeight.SemiBold, vis),
+                    color = when (vis) {
+                        FontVisibilityLevel.HIGH_CONTRAST -> if (isDarkOrAmoled) Color.White else Color.Black
+                        else -> insetPrimaryTextColor(isDarkOrAmoled)
+                    },
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = legibilityTextShadow(vis, isDarkOrAmoled))
                 )
                 AnimatedVisibility(
-                    visible = !isExpanded,
+                    visible = !isExpanded && hasLiveSummary,
                     enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + expandVertically(
                         animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f)
                     ),
@@ -648,9 +718,10 @@ fun NewEntryAccordionCard(
                     )
                 ) {
                     Text(
-                        text = displaySubtitle,
+                        text = summary,
                         fontSize = 12.5.sp,
                         lineHeight = 16.sp,
+                        fontWeight = boostTextWeight(FontWeight.Normal, vis),
                         color = subtitleColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -674,7 +745,13 @@ fun NewEntryAccordionCard(
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = if (isExpanded) "Collapse $title" else "Expand $title",
-                    tint = if (isExpanded) iconBgColor else insetSecondaryTextColor(isDarkOrAmoled).copy(alpha = 0.72f),
+                    tint = if (isExpanded) {
+                        iconBgColor
+                    } else {
+                        insetSecondaryTextColor(isDarkOrAmoled).copy(
+                            alpha = boostMutedAlpha(0.72f, vis)
+                        )
+                    },
                     modifier = Modifier
                         .size(20.dp)
                         .graphicsLayer {
@@ -774,15 +851,20 @@ fun AccordionInputField(
         isAmoled = isAmoled,
         useTranslucentWell = useTranslucentWell
     )
+    val vis = LocalFontVisibilityLevel.current
     val inputTextColor = if (useTranslucentWell) {
-        if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+        if (isDarkOrAmoled) Color.White else if (vis == FontVisibilityLevel.HIGH_CONTRAST) Color.Black else Color(0xFF0F172A)
     } else {
         insetPrimaryTextColor(isDarkOrAmoled)
     }
     val placeholderTextColor = if (useTranslucentWell) {
-        if (isDarkOrAmoled) Color(0xFFCBD5E1).copy(alpha = 0.72f) else Color(0xFF64748B)
+        if (isDarkOrAmoled) {
+            Color(0xFFCBD5E1).copy(alpha = boostMutedAlpha(0.72f, vis))
+        } else {
+            Color(0xFF64748B).copy(alpha = boostMutedAlpha(0.82f, vis))
+        }
     } else {
-        insetPlaceholderTextColor(isDarkOrAmoled)
+        insetPlaceholderTextColor(isDarkOrAmoled).copy(alpha = boostMutedAlpha(0.85f, vis))
     }
     val unfocusedBorder = if (useTranslucentWell) {
         if (isDarkOrAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
@@ -863,7 +945,7 @@ fun AccordionInputField(
                 Text(
                     text = label,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = boostTextWeight(FontWeight.SemiBold, vis),
                     color = labelColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -887,7 +969,7 @@ fun AccordionInputField(
                         keyboardOptions = keyboardOptions,
                         textStyle = TextStyle(
                             fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = boostTextWeight(FontWeight.Medium, vis),
                             color = inputTextColor
                         ),
                         cursorBrush = SolidColor(sectionAccentColor.copy(alpha = cursorAlpha)),
@@ -1007,14 +1089,14 @@ fun NewEntrySettingsRow(
     isAmoled: Boolean = isAppInAmoledMode(),
     testTag: String? = null
 ) {
+    val vis = LocalFontVisibilityLevel.current
     val haptics = rememberHaptics()
     val checkColor = if (isDark || isAmoled) InsetEmeraldDark else Color(0xFF059669)
     val iconBg = iconTint.copy(alpha = if (isDark || isAmoled) 0.18f else 0.14f)
-    val displaySubtitle = summary.ifBlank { placeholder }
-    val subtitleColor = if (summary.isNotBlank()) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+    val hasLiveSummary = summary.isNotBlank()
+    val subtitleColor = when (vis) {
+        FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Row(
@@ -1052,20 +1134,23 @@ fun NewEntrySettingsRow(
             Text(
                 text = title,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = boostTextWeight(FontWeight.SemiBold, vis),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = displaySubtitle,
-                fontSize = 12.5.sp,
-                lineHeight = 16.sp,
-                color = subtitleColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFeatureSettings = "tnum")
-            )
+            if (hasLiveSummary) {
+                Text(
+                    text = summary,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = boostTextWeight(FontWeight.Normal, vis),
+                    color = subtitleColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+            }
         }
 
         Row(

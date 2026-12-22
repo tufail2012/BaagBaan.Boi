@@ -1209,7 +1209,7 @@ fun GardenPlanningFormTab(
                         FieldAccordionCard(
                             title = "Farmer Name",
                             summary = farmerName.trim(),
-                            placeholder = "Tap to enter farmer name",
+                            placeholder = "",
                             icon = Icons.Default.Person,
                             iconBgColor = NewEntryFieldAccordionColors.FarmerName,
                             isExpanded = expandedFieldKey == "farmer_name",
@@ -1282,7 +1282,7 @@ fun GardenPlanningFormTab(
                         FieldAccordionCard(
                             title = "Phone Number",
                             summary = phoneSummary,
-                            placeholder = "Tap to enter or pick contact",
+                            placeholder = "",
                             icon = Icons.Default.Phone,
                             iconBgColor = NewEntryFieldAccordionColors.Phone,
                             isExpanded = expandedFieldKey == "phone",
@@ -1362,7 +1362,7 @@ fun GardenPlanningFormTab(
                         FieldAccordionCard(
                             title = "Village / Address",
                             summary = farmerAddress.trim(),
-                            placeholder = "Tap to enter village or address",
+                            placeholder = "",
                             icon = Icons.Default.LocationOn,
                             iconBgColor = NewEntryFieldAccordionColors.Address,
                             isExpanded = expandedFieldKey == "address",
@@ -1586,7 +1586,7 @@ fun GardenPlanningFormTab(
                             FieldAccordionCard(
                                 title = "Plant Variety",
                                 summary = plantVariety.trim(),
-                                placeholder = "Tap to enter plant variety",
+                                placeholder = "",
                                 icon = Icons.Default.Eco,
                                 iconBgColor = NewEntryFieldAccordionColors.Variety,
                                 isExpanded = expandedFieldKey == "variety",
@@ -1651,7 +1651,7 @@ fun GardenPlanningFormTab(
                             FieldAccordionCard(
                                 title = "Rootstock",
                                 summary = rootStock.trim(),
-                                placeholder = "Tap to enter rootstock",
+                                placeholder = "",
                                 icon = Icons.Default.Spa,
                                 iconBgColor = NewEntryFieldAccordionColors.Rootstock,
                                 isExpanded = expandedFieldKey == "rootstock",
@@ -1689,7 +1689,7 @@ fun GardenPlanningFormTab(
                             FieldAccordionCard(
                                 title = "Sapling Age",
                                 summary = saplingAge.trim(),
-                                placeholder = "Tap to select age",
+                                placeholder = "",
                                 icon = Icons.Default.HourglassTop,
                                 iconBgColor = NewEntryFieldAccordionColors.SaplingAge,
                                 isExpanded = expandedFieldKey == "sapling_age",
@@ -1751,7 +1751,7 @@ fun GardenPlanningFormTab(
                             FieldAccordionCard(
                                 title = "Plant Origin",
                                 summary = plantOrigin.trim(),
-                                placeholder = "Tap to select origin",
+                                placeholder = "",
                                 icon = Icons.Default.Yard,
                                 iconBgColor = NewEntryFieldAccordionColors.PlantOrigin,
                                 isExpanded = expandedFieldKey == "plant_origin",
@@ -1813,7 +1813,7 @@ fun GardenPlanningFormTab(
                             FieldAccordionCard(
                                 title = "Feathers",
                                 summary = feathers.trim(),
-                                placeholder = "Tap to enter feathers",
+                                placeholder = "",
                                 icon = Icons.Default.Nature,
                                 iconBgColor = NewEntryFieldAccordionColors.Feathers,
                                 isExpanded = expandedFieldKey == "feathers",
@@ -1854,7 +1854,7 @@ fun GardenPlanningFormTab(
                             FieldAccordionCard(
                                 title = "Kanal Area",
                                 summary = if (totalKanalArea.isNotBlank() && totalKanalArea != "—") "${totalKanalArea.trim()} Kanal" else "",
-                                placeholder = "Tap to enter area in kanal",
+                                placeholder = "",
                                 icon = Icons.Default.Straighten,
                                 iconBgColor = NewEntryFieldAccordionColors.Area,
                                 isExpanded = expandedFieldKey == "kanal_area",
@@ -1909,7 +1909,7 @@ fun GardenPlanningFormTab(
                             FieldAccordionCard(
                                 title = "Plants / Kanal",
                                 summary = if (plantsPerKanal.isNotBlank()) "${plantsPerKanal.trim()} / Kanal" else "",
-                                placeholder = "Tap to enter density",
+                                placeholder = "",
                                 icon = Icons.Default.GridView,
                                 iconBgColor = NewEntryFieldAccordionColors.Density,
                                 isExpanded = expandedFieldKey == "density",
@@ -1982,7 +1982,7 @@ fun GardenPlanningFormTab(
                             FieldAccordionCard(
                                 title = "Total Plants",
                                 summary = if (totalPlants.isNotBlank() && totalPlants != "—") "${totalPlants.trim()} plants" else "",
-                                placeholder = "Tap to enter or pick count",
+                                placeholder = "",
                                 icon = Icons.Default.Inventory2,
                                 iconBgColor = NewEntryFieldAccordionColors.Quantity,
                                 isExpanded = expandedFieldKey == "total_plants",
@@ -2066,7 +2066,7 @@ fun GardenPlanningFormTab(
                             FieldAccordionCard(
                                 title = "Cost / Plant",
                                 summary = if (costPerPlant.isNotBlank()) "₹${costPerPlant.trim()} / plant" else "",
-                                placeholder = "Tap to enter unit cost",
+                                placeholder = "",
                                 icon = Icons.Default.CurrencyRupee,
                                 iconBgColor = NewEntryFieldAccordionColors.Rate,
                                 isExpanded = expandedFieldKey == "rate",
@@ -2137,7 +2137,7 @@ fun GardenPlanningFormTab(
                         FieldAccordionCard(
                             title = "Advance / Paid",
                             summary = paidSummary,
-                            placeholder = "Tap to enter advance paid",
+                            placeholder = "",
                             icon = Icons.Default.AccountBalanceWallet,
                             iconBgColor = payAccent,
                             isExpanded = expandedFieldKey == "paid",

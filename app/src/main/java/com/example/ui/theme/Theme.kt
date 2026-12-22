@@ -33,6 +33,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.font.FontWeight
 import com.example.ui.animation.IosMotion
 import com.example.ui.haptics.playSystemScaledHaptic
 
@@ -43,6 +47,70 @@ private val NoOpHapticFeedback = object : HapticFeedback {
 val LocalAppCardCornerDp = compositionLocalOf<Dp> { 24.dp }
 val LocalUiDensityScale = compositionLocalOf { 1f }
 val LocalAppLookColors = compositionLocalOf<LookColors?> { null }
+val LocalFontVisibilityLevel = staticCompositionLocalOf { FontVisibilityLevel.NORMAL }
+
+/**
+ * Boosts a [FontWeight] according to the app-wide [FontVisibilityLevel] (`Normal | Crisp | Max`).
+ */
+fun boostTextWeight(
+    base: FontWeight?,
+    level: FontVisibilityLevel
+): FontWeight {
+    val safeBase = base ?: FontWeight.Normal
+    return when (level) {
+        FontVisibilityLevel.NORMAL -> safeBase
+        FontVisibilityLevel.CRISP -> when {
+            safeBase.weight <= FontWeight.Normal.weight -> FontWeight.Medium
+            safeBase.weight <= FontWeight.Medium.weight -> FontWeight.SemiBold
+            safeBase.weight <= FontWeight.SemiBold.weight -> FontWeight.Bold
+            else -> FontWeight.ExtraBold
+        }
+        FontVisibilityLevel.HIGH_CONTRAST -> when {
+            safeBase.weight <= FontWeight.Normal.weight -> FontWeight.SemiBold
+            safeBase.weight <= FontWeight.Medium.weight -> FontWeight.Bold
+            safeBase.weight <= FontWeight.SemiBold.weight -> FontWeight.ExtraBold
+            safeBase.weight <= FontWeight.Bold.weight -> FontWeight.ExtraBold
+            else -> FontWeight.Black
+        }
+    }
+}
+
+/**
+ * Lifts muted text alpha values under `CRISP` / `HIGH_CONTRAST` (`Max`) so secondary labels
+ * remain unmistakable over wallpapers and frosted glass.
+ */
+fun boostMutedAlpha(
+    baseAlpha: Float,
+    level: FontVisibilityLevel
+): Float = when (level) {
+    FontVisibilityLevel.NORMAL -> baseAlpha
+    FontVisibilityLevel.CRISP -> (baseAlpha + 0.16f).coerceIn(baseAlpha, 0.90f)
+    FontVisibilityLevel.HIGH_CONTRAST -> if (baseAlpha in 0.45f..0.88f) {
+        baseAlpha.coerceAtLeast(0.90f).coerceAtMost(1f)
+    } else {
+        (baseAlpha + 0.24f).coerceIn(baseAlpha, 1f)
+    }
+}
+
+/**
+ * Returns a subtle crisp legibility shadow for headings/text over glass in `CRISP`/`HIGH_CONTRAST`.
+ */
+fun legibilityTextShadow(
+    level: FontVisibilityLevel,
+    isDarkOrAmoled: Boolean
+): Shadow? = when (level) {
+    FontVisibilityLevel.NORMAL -> null
+    FontVisibilityLevel.CRISP -> Shadow(
+        color = if (isDarkOrAmoled) Color.Black.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.55f),
+        offset = Offset(0f, 1f),
+        blurRadius = 2f
+    )
+    FontVisibilityLevel.HIGH_CONTRAST -> Shadow(
+        color = if (isDarkOrAmoled) Color.Black.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.70f),
+        offset = Offset(0f, 1.2f),
+        blurRadius = 3f
+    )
+}
 
 @Composable
 fun cardShadowElevationDp(softDefault: Dp, strongFallback: Dp = softDefault * 1.6f): Dp {
@@ -389,20 +457,20 @@ fun MyApplicationTheme(
             effectiveColorScheme.copy(
                 onBackground = Color.White,
                 onSurface = Color.White,
-                onSurfaceVariant = Color(0xFFE2E8F0)
+                onSurfaceVariant = Color(0xFFF1F5F9)
             )
         } else {
             effectiveColorScheme.copy(
                 onBackground = Color.Black,
                 onSurface = Color.Black,
-                onSurfaceVariant = Color(0xFF111827)
+                onSurfaceVariant = Color(0xFF0F172A)
             )
         }
         FontVisibilityLevel.CRISP -> effectiveColorScheme.copy(
             onSurfaceVariant = lerp(
                 effectiveColorScheme.onSurfaceVariant,
                 if (isDark || isAmoled) Color.White else Color.Black,
-                0.35f
+                0.50f
             )
         )
         FontVisibilityLevel.NORMAL -> effectiveColorScheme
@@ -422,7 +490,8 @@ fun MyApplicationTheme(
 
     val appTypography = buildAppTypography(
         fontOption = fontOption,
-        visibility = visibilityLevel
+        visibility = visibilityLevel,
+        isDarkOrAmoled = isDark || isAmoled
     )
     val currentDensity = LocalDensity.current
     val scaledDensity = Density(
@@ -446,6 +515,7 @@ fun MyApplicationTheme(
         LocalAppPalette provides localPalette,
         LocalAppLookColors provides activeLookColors,
         LocalLiquidGlassConfig provides liquidGlassConfig,
+        LocalFontVisibilityLevel provides visibilityLevel,
         LocalAppCardCornerDp provides cardCornerDp,
         LocalUiDensityScale provides DisplayPreferences.densityLevel.scale,
         LocalDensity provides scaledDensity,

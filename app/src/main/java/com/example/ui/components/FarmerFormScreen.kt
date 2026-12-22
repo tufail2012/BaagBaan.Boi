@@ -1319,7 +1319,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Serial Number",
                     summary = serialNumber.trim(),
-                    placeholder = "Tap to enter",
+                    placeholder = "",
                     icon = Icons.Default.Tag,
                     iconBgColor = NewEntryFieldAccordionColors.Serial,
                     isExpanded = expandedFieldKey == "serial",
@@ -1372,7 +1372,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Farmer Name",
                     summary = farmerName.trim(),
-                    placeholder = "Tap to enter",
+                    placeholder = "",
                     icon = Icons.Default.Person,
                     iconBgColor = NewEntryFieldAccordionColors.FarmerName,
                     isExpanded = expandedFieldKey == "farmer_name",
@@ -1438,7 +1438,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Phone Number",
                     summary = if (phoneDigits.isNotEmpty()) contactNumber.trim() else "",
-                    placeholder = "Tap to enter",
+                    placeholder = "",
                     icon = Icons.Default.Phone,
                     iconBgColor = NewEntryFieldAccordionColors.Phone,
                     isExpanded = expandedFieldKey == "phone",
@@ -1530,7 +1530,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Village / Address",
                     summary = farmerAddress.trim(),
-                    placeholder = "Tap to enter",
+                    placeholder = "",
                     icon = Icons.Default.LocationOn,
                     iconBgColor = NewEntryFieldAccordionColors.Address,
                     isExpanded = expandedFieldKey == "address",
@@ -1591,7 +1591,7 @@ fun FarmerFormScreen(
                     FieldAccordionCard(
                         title = "Varieties (${varietyLines.size})",
                         summary = multiSummary,
-                        placeholder = "Tap to manage varieties",
+                        placeholder = "",
                         icon = Icons.Default.Eco,
                         iconBgColor = NewEntryFieldAccordionColors.Variety,
                         isExpanded = expandedFieldKey == "variety",
@@ -1814,7 +1814,7 @@ fun FarmerFormScreen(
                         FieldAccordionCard(
                             title = "Graft Charge / Unit",
                             summary = if (perUnitGraftingCharge.isNotBlank()) "₹${perUnitGraftingCharge.trim()}" else "",
-                            placeholder = "Tap to enter",
+                            placeholder = "",
                             icon = Icons.Default.ContentCut,
                             iconBgColor = NewEntryFieldAccordionColors.GraftCharge,
                             isExpanded = expandedFieldKey == "graft_charge",
@@ -1860,7 +1860,7 @@ fun FarmerFormScreen(
                         FieldAccordionCard(
                             title = "Visit Date",
                             summary = visitDate.trim(),
-                            placeholder = "Tap to select",
+                            placeholder = "",
                             icon = Icons.Default.CalendarToday,
                             iconBgColor = NewEntryFieldAccordionColors.VisitDate,
                             isExpanded = expandedFieldKey == "visit_date",
@@ -1927,7 +1927,7 @@ fun FarmerFormScreen(
                         FieldAccordionCard(
                             title = "Orchard / Site Location",
                             summary = location.trim(),
-                            placeholder = "Tap to enter",
+                            placeholder = "",
                             icon = Icons.Default.Place,
                             iconBgColor = NewEntryFieldAccordionColors.SiteLocation,
                             isExpanded = expandedFieldKey == "site_location",
@@ -1991,7 +1991,7 @@ fun FarmerFormScreen(
                         FieldAccordionCard(
                             title = "Orchard Location",
                             summary = location.trim(),
-                            placeholder = "Tap to enter",
+                            placeholder = "",
                             icon = Icons.Default.Place,
                             iconBgColor = NewEntryFieldAccordionColors.SiteLocation,
                             isExpanded = expandedFieldKey == "site_location",
@@ -2056,7 +2056,7 @@ fun FarmerFormScreen(
                             FieldAccordionCard(
                                 title = "Plant Variety",
                                 summary = plantVariety.trim(),
-                                placeholder = "Tap to enter",
+                                placeholder = "",
                                 icon = Icons.Default.Eco,
                                 iconBgColor = NewEntryFieldAccordionColors.Variety,
                                 isExpanded = expandedFieldKey == "variety",
@@ -2171,7 +2171,7 @@ fun FarmerFormScreen(
                         FieldAccordionCard(
                             title = "Rootstock",
                             summary = rootstock.trim(),
-                            placeholder = "Tap to enter",
+                            placeholder = "",
                             icon = Icons.Default.Spa,
                             iconBgColor = NewEntryFieldAccordionColors.Rootstock,
                             isExpanded = expandedFieldKey == "rootstock",
@@ -2239,7 +2239,7 @@ fun FarmerFormScreen(
                             FieldAccordionCard(
                                 title = "Feathers",
                                 summary = feathers.trim(),
-                                placeholder = "Tap to enter",
+                                placeholder = "",
                                 icon = Icons.Default.Nature,
                                 iconBgColor = NewEntryFieldAccordionColors.Feathers,
                                 isExpanded = expandedFieldKey == "feathers",
@@ -2282,7 +2282,7 @@ fun FarmerFormScreen(
                             FieldAccordionCard(
                                 title = "Country / Source",
                                 summary = importCountry.trim(),
-                                placeholder = "Tap to enter",
+                                placeholder = "",
                                 icon = Icons.Default.Public,
                                 iconBgColor = NewEntryFieldAccordionColors.Country,
                                 isExpanded = expandedFieldKey == "country",
@@ -2322,7 +2322,7 @@ fun FarmerFormScreen(
                             FieldAccordionCard(
                                 title = "Rootstock & Diameter",
                                 summary = rootDiameter.trim(),
-                                placeholder = "Tap to enter",
+                                placeholder = "",
                                 icon = Icons.Default.Straighten,
                                 iconBgColor = NewEntryFieldAccordionColors.Diameter,
                                 isExpanded = expandedFieldKey == "root_diameter",
@@ -2358,7 +2358,7 @@ fun FarmerFormScreen(
                             FieldAccordionCard(
                                 title = "Scion Variety",
                                 summary = scionVariety.trim(),
-                                placeholder = "Tap to enter",
+                                placeholder = "",
                                 icon = Icons.Default.Nature,
                                 iconBgColor = NewEntryFieldAccordionColors.Scion,
                                 isExpanded = expandedFieldKey == "scion",
@@ -2395,7 +2395,7 @@ fun FarmerFormScreen(
                             FieldAccordionCard(
                                 title = "Graft Type",
                                 summary = graftType.trim(),
-                                placeholder = "Tap to select",
+                                placeholder = "",
                                 icon = Icons.Default.ContentCut,
                                 iconBgColor = NewEntryFieldAccordionColors.GraftType,
                                 isExpanded = expandedFieldKey == "graft_type",
@@ -2495,7 +2495,7 @@ fun FarmerFormScreen(
                     FieldAccordionCard(
                         title = qtyLabel,
                         summary = qtySummary,
-                        placeholder = "Tap to enter",
+                        placeholder = "",
                         icon = Icons.Default.Inventory2,
                         iconBgColor = NewEntryFieldAccordionColors.Quantity,
                         isExpanded = expandedFieldKey == "quantity",
@@ -2545,7 +2545,7 @@ fun FarmerFormScreen(
                     FieldAccordionCard(
                         title = rateLabel,
                         summary = if (landAreaAcres.isNotBlank()) "₹${landAreaAcres.trim()}" else "",
-                        placeholder = "Tap to enter",
+                        placeholder = "",
                         icon = Icons.Default.CurrencyRupee,
                         iconBgColor = NewEntryFieldAccordionColors.Rate,
                         isExpanded = expandedFieldKey == "rate",
@@ -2591,7 +2591,7 @@ fun FarmerFormScreen(
                         FieldAccordionCard(
                             title = "Graft Charge / Unit",
                             summary = if (perUnitGraftingCharge.isNotBlank()) "₹${perUnitGraftingCharge.trim()}" else "",
-                            placeholder = "Tap to enter",
+                            placeholder = "",
                             icon = Icons.Default.ContentCut,
                             iconBgColor = NewEntryFieldAccordionColors.GraftCharge,
                             isExpanded = expandedFieldKey == "graft_charge",
@@ -2676,7 +2676,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Advance / Paid",
                     summary = paidSummary,
-                    placeholder = "Tap to enter",
+                    placeholder = "",
                     icon = Icons.Default.AccountBalanceWallet,
                     iconBgColor = NewEntryFieldAccordionColors.Paid,
                     isExpanded = expandedFieldKey == "paid",
@@ -2718,7 +2718,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Payment Mode",
                     summary = selectedPaymentMode.trim(),
-                    placeholder = "Tap to select",
+                    placeholder = "",
                     icon = Icons.Default.Payments,
                     iconBgColor = NewEntryFieldAccordionColors.PaymentMode,
                     isExpanded = expandedFieldKey == "payment_mode",
@@ -2781,7 +2781,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Booking Date",
                     summary = bookingDate.trim(),
-                    placeholder = "Tap to select",
+                    placeholder = "",
                     icon = Icons.Default.Event,
                     iconBgColor = NewEntryFieldAccordionColors.BookingDate,
                     isExpanded = expandedFieldKey == "booking_date",
@@ -2848,7 +2848,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Expected Delivery",
                     summary = expectedDelivery.trim(),
-                    placeholder = "Tap to select",
+                    placeholder = "",
                     icon = Icons.Default.LocalShipping,
                     iconBgColor = NewEntryFieldAccordionColors.DeliveryDate,
                     isExpanded = expandedFieldKey == "delivery_date",
@@ -2933,7 +2933,7 @@ fun FarmerFormScreen(
                     FieldAccordionCard(
                         title = "Sapling Age",
                         summary = healthStage.ifBlank { "1 Year" },
-                        placeholder = "Tap to select",
+                        placeholder = "",
                         icon = Icons.Default.Grass,
                         iconBgColor = NewEntryFieldAccordionColors.SaplingAge,
                         isExpanded = expandedFieldKey == "sapling_age",
@@ -2993,7 +2993,7 @@ fun FarmerFormScreen(
                     FieldAccordionCard(
                         title = "Soil Health Observations",
                         summary = soilHealthObservations.trim(),
-                        placeholder = "Tap to enter",
+                        placeholder = "",
                         icon = Icons.Default.Landscape,
                         iconBgColor = NewEntryFieldAccordionColors.SoilObs,
                         isExpanded = expandedFieldKey == "soil_obs",
@@ -3031,7 +3031,7 @@ fun FarmerFormScreen(
                     FieldAccordionCard(
                         title = "Plant Health Observations",
                         summary = plantHealthObservations.trim(),
-                        placeholder = "Tap to enter",
+                        placeholder = "",
                         icon = Icons.Default.HealthAndSafety,
                         iconBgColor = NewEntryFieldAccordionColors.PlantObs,
                         isExpanded = expandedFieldKey == "plant_obs",
@@ -3070,7 +3070,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Notes / Remarks",
                     summary = cleanNotesText,
-                    placeholder = "Tap to enter",
+                    placeholder = "",
                     icon = Icons.Default.Description,
                     iconBgColor = NewEntryFieldAccordionColors.Notes,
                     isExpanded = expandedFieldKey == "notes",
@@ -3193,7 +3193,7 @@ fun FarmerFormScreen(
                 FieldAccordionCard(
                     title = "Message Preview",
                     summary = selectedTemplate,
-                    placeholder = "Tap to preview",
+                    placeholder = "",
                     icon = Icons.Default.Message,
                     iconBgColor = NewEntryFieldAccordionColors.MessagePreview,
                     isExpanded = expandedFieldKey == "message_preview",

@@ -75,14 +75,17 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.CardShadowLevel
 import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.FontVisibilityLevel
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appSmallShape
+import com.example.ui.theme.boostTextWeight
 import com.example.util.countedQuantity
 import com.kyant.backdrop.Backdrop
 import java.util.Locale
@@ -379,6 +382,7 @@ internal fun RecordsLedgerControlsStrip(
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberHaptics()
+    val visLevel = LocalFontVisibilityLevel.current
     val chips = remember(statusCounts) {
         buildList {
             add(Triple("All Records", "All (${statusCounts.all})", accentColor))
@@ -426,7 +430,7 @@ internal fun RecordsLedgerControlsStrip(
                     Text(
                         text = sortOrder.label,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
                         color = accentColor,
                         maxLines = 1
                     )
@@ -474,7 +478,7 @@ internal fun RecordsLedgerControlsStrip(
                     Text(
                         text = if (isCompactView) "Compact" else "Cards",
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = boostTextWeight(FontWeight.SemiBold, visLevel),
                         color = pillFg,
                         maxLines = 1
                     )
@@ -516,7 +520,7 @@ internal fun RecordsLedgerControlsStrip(
                 Text(
                     text = label,
                     fontSize = 11.5.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = boostTextWeight(if (isSelected) FontWeight.Bold else FontWeight.Medium, visLevel),
                     color = fgColor,
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
@@ -539,6 +543,7 @@ internal fun CompactFarmerRecordRow(
     paletteColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val haptics = rememberHaptics()
+    val visLevel = LocalFontVisibilityLevel.current
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val rowShape = appSmallShape()
@@ -652,8 +657,12 @@ internal fun CompactFarmerRecordRow(
                         text = record.farmerName.ifBlank { "Farmer" },
                         query = searchQuery,
                         fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
+                        color = when {
+                            visLevel == FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) Color.White else Color.Black
+                            isDark -> Color.White
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         isDark = isDark,
@@ -663,7 +672,7 @@ internal fun CompactFarmerRecordRow(
                         Text(
                             text = "#${record.serialNumber}",
                             fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
                             color = paletteColor,
                             maxLines = 1
                         )
@@ -682,7 +691,11 @@ internal fun CompactFarmerRecordRow(
                     Text(
                         text = village.ifBlank { recordStatusKey(record) },
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = boostTextWeight(FontWeight.Normal, visLevel),
+                        color = when (visLevel) {
+                            FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -697,8 +710,12 @@ internal fun CompactFarmerRecordRow(
                 Text(
                     text = formattedTotal,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = boostTextWeight(FontWeight.ExtraBold, visLevel),
+                    color = when {
+                        visLevel == FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) Color.White else Color.Black
+                        isDark -> Color.White
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     maxLines = 1
                 )
                 if (remBalance > 0.01) {
@@ -709,7 +726,7 @@ internal fun CompactFarmerRecordRow(
                         Text(
                             text = "Due $formattedDue",
                             fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
                             color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
@@ -719,7 +736,7 @@ internal fun CompactFarmerRecordRow(
                     Text(
                         text = if (record.isCancelled) "Cancelled" else "Settled",
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = boostTextWeight(FontWeight.SemiBold, visLevel),
                         color = statusColor,
                         maxLines = 1
                     )

@@ -705,14 +705,15 @@ fun BackupRestoreDialog(
 
                     // ── iOS Segmented Pill Switcher ───────────────────────────
                     val segments = remember { listOf("Google Drive", "Local File", "JSON") }
+                    val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
                     val segActiveText = adaptiveGlassPillAccent(
                         accent = accentColor,
                         isDarkOrAmoled = isDark || isAmoled
                     )
                     val segInactiveText = if (isDark || isAmoled) {
-                        Color.White.copy(alpha = 0.65f)
+                        Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.68f, visLevel))
                     } else {
-                        Color(0xFF0F172A).copy(alpha = 0.58f)
+                        Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.62f, visLevel))
                     }
                     RealGlassPillBar(
                         itemCount = segments.size,
@@ -733,7 +734,10 @@ fun BackupRestoreDialog(
                             Text(
                                 text = segments[index],
                                 fontSize = 13.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight = com.example.ui.theme.boostTextWeight(
+                                    if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    visLevel
+                                ),
                                 color = color,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
