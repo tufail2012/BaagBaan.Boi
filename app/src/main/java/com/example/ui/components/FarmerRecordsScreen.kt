@@ -881,15 +881,6 @@ fun FarmerRecordsScreen(
                                     backdrop = fabEffectiveBackdrop,
                                     area = LiquidGlassArea.NAV_AND_HEADER
                                 )
-                                .background(
-                                    paletteColor.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
-                                    fabShape
-                                )
-                                .border(
-                                    0.75.dp,
-                                    paletteColor.copy(alpha = if (isDark || isAmoled) 0.35f else 0.25f),
-                                    fabShape
-                                )
                                 .clickable(
                                     interactionSource = fabInteractionSource,
                                     indication = null
@@ -982,7 +973,7 @@ fun FarmerRecordsScreen(
                 exit = fadeOut() + shrinkVertically(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = 152.dp, end = 20.dp)
+                    .padding(bottom = 168.dp, end = 24.dp)
                     .zIndex(8f)
             ) {
                 Box(

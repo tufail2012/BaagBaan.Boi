@@ -3428,15 +3428,6 @@ fun GardenPlanningRecordsTab(
                                 backdrop = fabEffectiveBackdrop,
                                 area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
                             )
-                            .background(
-                                paletteAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
-                                fabShape
-                            )
-                            .border(
-                                0.75.dp,
-                                paletteAccent.copy(alpha = if (isDark || isAmoled) 0.35f else 0.25f),
-                                fabShape
-                            )
                             .clickable(
                                 interactionSource = fabInteractionSource,
                                 indication = null
@@ -3528,7 +3519,7 @@ fun GardenPlanningRecordsTab(
                 exit = fadeOut() + shrinkVertically(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = 152.dp, end = 20.dp)
+                    .padding(bottom = 168.dp, end = 24.dp)
                     .zIndex(8f)
             ) {
                 Box(
@@ -5515,10 +5506,59 @@ fun GardenBookingRecordDetailDialog(
         }
     val detailAmbientBackdrop = rememberLayerBackdrop(onDraw = detailAmbientPaintBackdrop)
 
-    val gardenScrollState = rememberScrollState()
+    val listState = rememberLazyListState()
+    val isDetailScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
+    }
     var headerHeightPx by remember { mutableStateOf(0) }
     val headerHeightDp = with(LocalDensity.current) { headerHeightPx.toDp() }
     val scrollUnderTop = rememberScrollUnderHeaderTopPadding(extraPadding = 8.dp) + headerHeightDp + 12.dp
+
+    // Derived Executive Dossier state hoisted above LazyColumn so item recycling never resets form state
+    val isEntryCancelled = currentEntry.paymentStatus.equals("Cancelled", ignoreCase = true)
+    val isEntryReceived = currentEntry.paymentStatus.equals("Received", ignoreCase = true)
+    val isSettledPayment = remainingBalance <= 0.01 && (totalRecordValue > 0.0 || totalPaidSoFar > 0.0)
+    var showInstallmentForm by remember(currentEntry.id, isSettledPayment, isEntryCancelled) {
+        mutableStateOf(remainingBalance > 0.01 && !isEntryCancelled)
+    }
+    val heroStatusLabel = when {
+        isEntryCancelled -> "Cancelled"
+        isEntryReceived -> "Received"
+        isSettledPayment -> "Fully Paid"
+        totalPaidSoFar > 0.0 -> "Advance Paid"
+        else -> "Pending"
+    }
+    val paymentPct = if (totalRecordValue > 0.0) {
+        ((totalPaidSoFar / totalRecordValue) * 100.0).toInt().coerceIn(0, 100)
+    } else 0
+    val openReceiptPreview: () -> Unit = {
+        val rData = ReceiptData(
+            serialNumber = currentEntry.serialNumber,
+            bookingDate = currentEntry.bookingDate.ifBlank { todayStr },
+            farmerName = currentEntry.farmerName,
+            contactNumber = currentEntry.contactNumber,
+            address = currentEntry.farmerAddress,
+            orchardLocation = currentEntry.farmerAddress,
+            serviceCategory = "Garden Planning",
+            plantVariety = currentEntry.plantVariety.ifBlank { "Apple Plants" },
+            quantity = "$totalPlants",
+            totalAmount = totalRecordValue,
+            amountPaid = totalPaidSoFar,
+            remainingBalance = remainingBalance,
+            paymentStatus = currentEntry.paymentStatus,
+            expectedDelivery = currentEntry.expectedDelivery.ifBlank { "Not set" },
+            plantOrigin = currentEntry.plantOrigin.ifBlank { "Local Plants" },
+            feathers = currentEntry.feathers,
+            rootstock = currentEntry.rootStock,
+            recordType = "gardenplanning",
+            recordId = currentEntry.id,
+            totalKanalArea = currentEntry.totalKanalArea,
+            costPerPlant = currentEntry.costPerPlant,
+            varietyLinesJson = currentEntry.varietyLinesJson
+        )
+        val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
+        receiptPreviewBitmap = bmp
+    }
 
     CompositionLocalProvider(
         LocalAppGlassHazeState provides detailHazeState,
@@ -5542,7 +5582,7 @@ fun GardenBookingRecordDetailDialog(
                     modifier = Modifier
                         .fillMaxSize()
                         .navGlassLayerBackdrop(detailGlassBackdrop)
-                        .hazeSource(state = detailHazeState)
+                        .then(if (!isMaterialLookDialog) Modifier.hazeSource(state = detailHazeState) else Modifier)
                 ) {
                     // Dedicated background sibling captured into detailAmbientBackdrop for in-page cards.
                     Box(
@@ -5561,61 +5601,23 @@ fun GardenBookingRecordDetailDialog(
                         }
                     }
 
-                Column(
+                LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(gardenScrollState)
                         .navigationBarsPadding()
-                        .imePadding()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                        .padding(top = scrollUnderTop),
+                        .imePadding(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = scrollUnderTop,
+                        bottom = 32.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
 
-                // Derived Executive Dossier state & shared receipt preview action
-                val isEntryCancelled = currentEntry.paymentStatus.equals("Cancelled", ignoreCase = true)
-                val isEntryReceived = currentEntry.paymentStatus.equals("Received", ignoreCase = true)
-                val isSettledPayment = remainingBalance <= 0.01 && (totalRecordValue > 0.0 || totalPaidSoFar > 0.0)
-                val heroStatusLabel = when {
-                    isEntryCancelled -> "Cancelled"
-                    isEntryReceived -> "Received"
-                    isSettledPayment -> "Fully Paid"
-                    totalPaidSoFar > 0.0 -> "Advance Paid"
-                    else -> "Pending"
-                }
-                val paymentPct = if (totalRecordValue > 0.0) {
-                    ((totalPaidSoFar / totalRecordValue) * 100.0).toInt().coerceIn(0, 100)
-                } else 0
-                val openReceiptPreview: () -> Unit = {
-                    val rData = ReceiptData(
-                        serialNumber = currentEntry.serialNumber,
-                        bookingDate = currentEntry.bookingDate.ifBlank { todayStr },
-                        farmerName = currentEntry.farmerName,
-                        contactNumber = currentEntry.contactNumber,
-                        address = currentEntry.farmerAddress,
-                        orchardLocation = currentEntry.farmerAddress,
-                        serviceCategory = "Garden Planning",
-                        plantVariety = currentEntry.plantVariety.ifBlank { "Apple Plants" },
-                        quantity = "$totalPlants",
-                        totalAmount = totalRecordValue,
-                        amountPaid = totalPaidSoFar,
-                        remainingBalance = remainingBalance,
-                        paymentStatus = currentEntry.paymentStatus,
-                        expectedDelivery = currentEntry.expectedDelivery.ifBlank { "Not set" },
-                        plantOrigin = currentEntry.plantOrigin.ifBlank { "Local Plants" },
-                        feathers = currentEntry.feathers,
-                        rootstock = currentEntry.rootStock,
-                        recordType = "gardenplanning",
-                        recordId = currentEntry.id,
-                        totalKanalArea = currentEntry.totalKanalArea,
-                        costPerPlant = currentEntry.costPerPlant,
-                        varietyLinesJson = currentEntry.varietyLinesJson
-                    )
-                    val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
-                    receiptPreviewBitmap = bmp
-                }
-
                 // 1. Hero Farmer Profile Card + 4-Button Quick Action Dock
+                item(key = "garden_hero_farmer_card") {
                 ExecutiveHeroFarmerCard(
                     farmerName = currentEntry.farmerName,
                     serviceCategory = "Garden Planning",
@@ -5656,8 +5658,10 @@ fun GardenBookingRecordDetailDialog(
                         copyTextToClipboard(context, "Booking Summary", summary, "Booking summary copied")
                     }
                 )
+                }
 
                 // 2. Visual Order Lifecycle Timeline Stepper (4-step: Booked -> Payment -> Trellis -> Received; NO date on Trellis)
+                item(key = "garden_lifecycle_stepper_card") {
                 val gardenLifecycleSteps = listOf(
                     OrderLifecycleStep(
                         title = "Booked",
@@ -5695,8 +5699,10 @@ fun GardenBookingRecordDetailDialog(
                     isDarkOrAmoled = isDarkOrAmoled,
                     backdrop = detailAmbientBackdrop
                 )
+                }
 
                 // 3. Modern 2-Column Spec Grid + Itemized Variety Table + Notes Callout
+                item(key = "garden_specs_varieties_card") {
                 val gardenSpecTiles = buildList {
                     add(SpecGridTile("Service", "Garden Planning"))
                     add(SpecGridTile("Plant Origin", currentEntry.plantOrigin.ifBlank { "Local Plants" }))
@@ -5807,7 +5813,10 @@ fun GardenBookingRecordDetailDialog(
                     }
                 }
 
+                }
+
                 // 3B. Site Trellis Work Status Card (strictly NO date shown)
+                item(key = "garden_trellis_work_card") {
                 val trellisEmeraldColor = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF047857)
                 val trellisTintBg = Color(0xFF10B981).copy(
                     alpha = when {
@@ -5907,11 +5916,10 @@ fun GardenBookingRecordDetailDialog(
                         }
                     }
                 }
+                }
 
                 // 4. Payment Command Center + Quick Chips + Visual Timeline
-                var showInstallmentForm by remember(currentEntry.id, isSettledPayment, isEntryCancelled) {
-                    mutableStateOf(remainingBalance > 0.01 && !isEntryCancelled)
-                }
+                item(key = "garden_payment_command_center_card") {
 
                 Box(
                     modifier = Modifier
@@ -6188,8 +6196,10 @@ fun GardenBookingRecordDetailDialog(
                         }
                     }
                 }
+                }
 
                 // 5A. Collapsible Messaging Hub (Collapsed by default)
+                item(key = "garden_messaging_hub_card") {
                 val generatedRecordMsg = generateGardenMessageForEntry(currentEntry, selectedTemplate)
                 CollapsibleMessagingHub(
                     selectedTemplate = selectedTemplate,
@@ -6200,8 +6210,10 @@ fun GardenBookingRecordDetailDialog(
                     isDarkOrAmoled = isDarkOrAmoled,
                     backdrop = detailAmbientBackdrop
                 )
+                }
 
                 // 5B. Streamlined 2x2 Action Grid + Cancel Booking Row
+                item(key = "garden_quick_actions_grid_card") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -6281,9 +6293,8 @@ fun GardenBookingRecordDetailDialog(
                         }
                     }
                 }
+                }
 
-                // Generous bottom spacer so the last button can be scrolled up clearly and comfortably
-                Spacer(modifier = Modifier.height(32.dp))
                 }
                 }
                 Box(
@@ -6292,10 +6303,10 @@ fun GardenBookingRecordDetailDialog(
                         .align(Alignment.TopCenter)
                 ) {
                     TopHeaderScrollScrim(
-                        isScrolling = gardenScrollState.canScrollBackward,
-                        hazeState = detailHazeState,
-                        scrollOffset = gardenScrollState.value.toFloat(),
-                        scrollOffsetProvider = { gardenScrollState.value.toFloat() }
+                        isScrolling = isDetailScrolled,
+                        hazeState = if (isMaterialLookDialog) null else detailHazeState,
+                        scrollOffset = 0f,
+                        scrollOffsetProvider = null
                     )
 
                     Box(

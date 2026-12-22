@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +94,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -410,10 +413,71 @@ fun BookingRecordDetailDialog(
         }
     val detailAmbientBackdrop = rememberLayerBackdrop(onDraw = detailAmbientPaintBackdrop)
 
-    val scrollState = rememberScrollState()
+    val listState = rememberLazyListState()
+    val isDetailScrolled by remember {
+        derivedStateOf { listState.canScrollBackward }
+    }
     var headerHeightPx by remember { mutableStateOf(0) }
     val headerHeightDp = with(LocalDensity.current) { headerHeightPx.toDp() }
     val scrollUnderTop = rememberScrollUnderHeaderTopPadding(extraPadding = 8.dp) + headerHeightDp + 12.dp
+
+    // Derived Executive Dossier state & shared receipt preview action
+    val isImportedRootstocks = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
+            record.serviceType.contains("Rootstock", ignoreCase = true) ||
+            record.serviceType.equals("Imported Rootstocks", ignoreCase = true) ||
+            record.serviceType.equals("Imported Rootstock", ignoreCase = true)
+    val isSiteVisit = record.serviceType.equals("Site Visit", ignoreCase = true)
+    val parsedVarietyLines = remember(record.varietyLinesJson) { com.example.data.parseVarietyLines(record.varietyLinesJson) }
+    val isSettledPayment = remainingBalance <= 0.01 && (totalRecordValue > 0.0 || totalPaidSoFar > 0.0)
+    var showInstallmentForm by remember(record.id, isSettledPayment, record.isCancelled) {
+        mutableStateOf(remainingBalance > 0.01 && !record.isCancelled)
+    }
+    val heroStatusLabel = when {
+        record.isCancelled -> "Cancelled"
+        record.isReceived -> "Received"
+        isSettledPayment -> "Fully Paid"
+        totalPaidSoFar > 0.0 -> "Advance Paid"
+        else -> "Pending"
+    }
+    val paymentPct = if (totalRecordValue > 0.0) {
+        ((totalPaidSoFar / totalRecordValue) * 100.0).toInt().coerceIn(0, 100)
+    } else 0
+    val openReceiptPreview: () -> Unit = {
+        val isRootstockRec = isImportedRootstocks
+        val extDiameter = Regex("Root Diameter:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
+        val extScion = Regex("Scion:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
+        val extRootstock = if (record.rootstock.isNotBlank()) record.rootstock else (Regex("Rootstock:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: "")
+
+        val actualRs = if (isRootstockRec) extRootstock.ifBlank { "M9-T337" } else extRootstock
+        val actualDiam = extDiameter.ifBlank { "9 to 12 mm" }
+        val actualScion = extScion.ifBlank { record.plantVariety.ifBlank { "" } }
+
+        val rData = ReceiptData(
+            serialNumber = record.serialNumber,
+            bookingDate = record.bookingDate.ifBlank { todayStr },
+            farmerName = record.farmerName,
+            contactNumber = record.contactNumber,
+            address = record.farmerAddress,
+            orchardLocation = record.location,
+            serviceCategory = if (isRootstockRec) "Imported Rootstocks" else record.serviceType,
+            plantVariety = if (isRootstockRec) actualScion else record.plantVariety,
+            quantity = "${record.quantity}",
+            totalAmount = totalRecordValue,
+            amountPaid = totalPaidSoFar,
+            remainingBalance = remainingBalance,
+            paymentStatus = record.paymentStatus,
+            expectedDelivery = record.expectedDelivery.ifBlank { "Not set" },
+            rootstock = actualRs,
+            feathers = record.feathers,
+            rootDiameter = actualDiam,
+            scionVariety = actualScion,
+            recordType = "croprecord",
+            recordId = record.id,
+            varietyLinesJson = record.varietyLinesJson
+        )
+        val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
+        receiptPreviewBitmap = bmp
+    }
 
     CompositionLocalProvider(
         LocalAppGlassHazeState provides detailHazeState,
@@ -437,7 +501,7 @@ fun BookingRecordDetailDialog(
                     modifier = Modifier
                         .fillMaxSize()
                         .navGlassLayerBackdrop(detailGlassBackdrop)
-                        .hazeSource(state = detailHazeState)
+                        .then(if (!isMaterialLookDialog) Modifier.hazeSource(state = detailHazeState) else Modifier)
                 ) {
                     // Dedicated background sibling captured into detailAmbientBackdrop for in-page cards.
                     Box(
@@ -458,73 +522,23 @@ fun BookingRecordDetailDialog(
                         }
                     }
 
-                Column(
+                LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(scrollState)
                         .navigationBarsPadding()
-                        .imePadding()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                        .padding(top = scrollUnderTop),
+                        .imePadding(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = scrollUnderTop,
+                        bottom = 32.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
 
-                // Derived Executive Dossier state & shared receipt preview action
-                val isImportedRootstocks = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
-                        record.serviceType.contains("Rootstock", ignoreCase = true) ||
-                        record.serviceType.equals("Imported Rootstocks", ignoreCase = true) ||
-                        record.serviceType.equals("Imported Rootstock", ignoreCase = true)
-                val isSiteVisit = record.serviceType.equals("Site Visit", ignoreCase = true)
-                val parsedVarietyLines = remember(record.varietyLinesJson) { com.example.data.parseVarietyLines(record.varietyLinesJson) }
-                val isSettledPayment = remainingBalance <= 0.01 && (totalRecordValue > 0.0 || totalPaidSoFar > 0.0)
-                val heroStatusLabel = when {
-                    record.isCancelled -> "Cancelled"
-                    record.isReceived -> "Received"
-                    isSettledPayment -> "Fully Paid"
-                    totalPaidSoFar > 0.0 -> "Advance Paid"
-                    else -> "Pending"
-                }
-                val paymentPct = if (totalRecordValue > 0.0) {
-                    ((totalPaidSoFar / totalRecordValue) * 100.0).toInt().coerceIn(0, 100)
-                } else 0
-                val openReceiptPreview: () -> Unit = {
-                    val isRootstockRec = isImportedRootstocks
-                    val extDiameter = Regex("Root Diameter:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
-                    val extScion = Regex("Scion:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
-                    val extRootstock = if (record.rootstock.isNotBlank()) record.rootstock else (Regex("Rootstock:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: "")
-
-                    val actualRs = if (isRootstockRec) extRootstock.ifBlank { "M9-T337" } else extRootstock
-                    val actualDiam = extDiameter.ifBlank { "9 to 12 mm" }
-                    val actualScion = extScion.ifBlank { record.plantVariety.ifBlank { "" } }
-
-                    val rData = ReceiptData(
-                        serialNumber = record.serialNumber,
-                        bookingDate = record.bookingDate.ifBlank { todayStr },
-                        farmerName = record.farmerName,
-                        contactNumber = record.contactNumber,
-                        address = record.farmerAddress,
-                        orchardLocation = record.location,
-                        serviceCategory = if (isRootstockRec) "Imported Rootstocks" else record.serviceType,
-                        plantVariety = if (isRootstockRec) actualScion else record.plantVariety,
-                        quantity = "${record.quantity}",
-                        totalAmount = totalRecordValue,
-                        amountPaid = totalPaidSoFar,
-                        remainingBalance = remainingBalance,
-                        paymentStatus = record.paymentStatus,
-                        expectedDelivery = record.expectedDelivery.ifBlank { "Not set" },
-                        rootstock = actualRs,
-                        feathers = record.feathers,
-                        rootDiameter = actualDiam,
-                        scionVariety = actualScion,
-                        recordType = "croprecord",
-                        recordId = record.id,
-                        varietyLinesJson = record.varietyLinesJson
-                    )
-                    val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
-                    receiptPreviewBitmap = bmp
-                }
-
                 // 1. Hero Farmer Profile Card + 4-Button Quick Action Dock
+                item(key = "hero_farmer_card") {
                 ExecutiveHeroFarmerCard(
                     farmerName = record.farmerName,
                     serviceCategory = record.serviceType.ifBlank { "Local Plants" },
@@ -567,8 +581,10 @@ fun BookingRecordDetailDialog(
                         copyTextToClipboard(context, "Booking Summary", summary, "Booking summary copied")
                     }
                 )
+                }
 
                 // 2. Visual Order Lifecycle Timeline Stepper (3-step: Booked -> Payment -> Received)
+                item(key = "lifecycle_stepper_card") {
                 val cropLifecycleSteps = listOf(
                     OrderLifecycleStep(
                         title = "Booked",
@@ -606,8 +622,10 @@ fun BookingRecordDetailDialog(
                     isDarkOrAmoled = isDarkOrAmoled,
                     backdrop = detailAmbientBackdrop
                 )
+                }
 
                 // 3. Modern 2-Column Spec Grid + Itemized Variety Table + Notes Callout
+                item(key = "specs_varieties_card") {
                 val qtyUnitLabel = if (isImportedRootstocks) "Roots" else "Trees"
                 val isRootstockBooking = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
                         record.serviceType.contains("Rootstock", ignoreCase = true)
@@ -748,10 +766,10 @@ fun BookingRecordDetailDialog(
                     }
                 }
 
-                // 4. Payment Command Center + Quick Chips + Visual Timeline
-                var showInstallmentForm by remember(record.id, isSettledPayment, record.isCancelled) {
-                    mutableStateOf(remainingBalance > 0.01 && !record.isCancelled)
                 }
+
+                // 4. Payment Command Center + Quick Chips + Visual Timeline
+                item(key = "payment_command_center_card") {
 
                 Box(
                     modifier = Modifier
@@ -1043,8 +1061,10 @@ fun BookingRecordDetailDialog(
                         }
                     }
                 }
+                }
 
                 // 5A. Collapsible Messaging Hub (Collapsed by default)
+                item(key = "messaging_hub_card") {
                 val generatedRecordMsg = com.example.util.MessageTemplateHelper.generateMessage(
                     template = selectedTemplate,
                     farmerName = record.farmerName,
@@ -1071,8 +1091,10 @@ fun BookingRecordDetailDialog(
                     isDarkOrAmoled = isDarkOrAmoled,
                     backdrop = detailAmbientBackdrop
                 )
+                }
 
                 // 5B. Streamlined 2x2 Action Grid + Fulfillment Row
+                item(key = "quick_actions_grid_card") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1196,9 +1218,8 @@ fun BookingRecordDetailDialog(
                         }
                     }
                 }
+                }
 
-                // Generous bottom spacer so the last button can be scrolled up clearly and comfortably
-                Spacer(modifier = Modifier.height(32.dp))
                 }
                 }
                 Box(
@@ -1207,10 +1228,10 @@ fun BookingRecordDetailDialog(
                         .align(Alignment.TopCenter)
                 ) {
                     TopHeaderScrollScrim(
-                        isScrolling = scrollState.canScrollBackward,
-                        hazeState = detailHazeState,
-                        scrollOffset = scrollState.value.toFloat(),
-                        scrollOffsetProvider = { scrollState.value.toFloat() }
+                        isScrolling = isDetailScrolled,
+                        hazeState = if (isMaterialLookDialog) null else detailHazeState,
+                        scrollOffset = 0f,
+                        scrollOffsetProvider = null
                     )
 
                     Box(
