@@ -123,15 +123,11 @@ fun LiquidGlassSegmentedSwitcher(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
 
-    val activeTextColor = if (isDark || isAmoled) {
-        Color.White
-    } else {
-        Color(0xFF0F172A)
-    }
+    val activeTextColor = Color(0xFF0F172A)
     val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.62f)
+        Color.White.copy(alpha = 0.65f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.55f)
+        Color(0xFF0F172A).copy(alpha = 0.58f)
     }
 
     RealGlassPillBar(
@@ -258,7 +254,7 @@ internal fun RealGlassPillBar(
 
     val flatTrackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
     val flatTrackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    val iosRestFillColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.16f) else Color.White
+    val iosRestFillColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.90f) else Color.White
     val indicatorColor = if (useGlass) {
         config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
     } else {

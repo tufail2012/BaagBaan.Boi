@@ -2,15 +2,23 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +83,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -84,10 +96,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.animation.IosMotion
 import com.example.ui.components.security.settingsGroupSurfaceColor
 import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.appCardShape
 
 private val InsetEmeraldDark = Color(0xFF34D399)
@@ -106,13 +120,13 @@ fun auroraMistBaseColor(isDark: Boolean, isAmoled: Boolean): Color = when {
 
 fun insetGroupBackgroundColor(isDark: Boolean, isAmoled: Boolean): Color = when {
     isAmoled -> Color(0xFF121418)
-    isDark -> Color(0xFF151922)
+    isDark -> Color(0xFF151820)
     else -> Color(0xFFFFFFFF)
 }
 
 fun insetGroupBorderColor(isDark: Boolean, isAmoled: Boolean): Color = when {
     isAmoled -> Color.White.copy(alpha = 0.08f)
-    isDark -> Color.White.copy(alpha = 0.09f)
+    isDark -> Color.White.copy(alpha = 0.08f)
     else -> Color.Black.copy(alpha = 0.06f)
 }
 
@@ -132,11 +146,497 @@ fun insetDividerColor(isDark: Boolean, isAmoled: Boolean): Color = when {
 }
 
 /**
- * Exact SettingsScreen-matched solid page background for New Entry (zero wallpaper, zero gradient).
+ * Multi-color Apple iOS Settings icon badge palette for New Entry accordion cards.
+ */
+object NewEntryAccordionColors {
+    val Farmer = Color(0xFF0A84FF)    // iOS Blue
+    val Order = Color(0xFF30D158)     // iOS Green
+    val Payment = Color(0xFFFF9F0A)   // iOS Amber
+    val Delivery = Color(0xFF5E5CE6)  // iOS Purple/Indigo
+    val Notes = Color(0xFF32ADE6)     // iOS Teal/Cyan
+}
+
+/**
+ * Solid Settings canvas for New Entry (zero custom wallpaper, zero gradient, locked 120Hz).
  */
 @Composable
-fun newEntrySettingsPageBg(isDark: Boolean, isAmoled: Boolean): Color =
-    settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+fun newEntrySettingsPageBg(isDark: Boolean, isAmoled: Boolean): Color = when {
+    isAmoled -> Color(0xFF000000)
+    isDark -> Color(0xFF0B0E13)
+    else -> Color(0xFFF4F5F8)
+}
+
+/**
+ * Solid card surface color for New Entry accordion cards and summary bar.
+ */
+fun accordionCardBackgroundColor(isDark: Boolean, isAmoled: Boolean): Color = when {
+    isAmoled -> Color(0xFF121418)
+    isDark -> Color(0xFF151820)
+    else -> Color(0xFFFFFFFF)
+}
+
+/**
+ * Recessed inner input surface color for AccordionInputField.
+ */
+fun accordionInputBackgroundColor(isDark: Boolean, isAmoled: Boolean): Color = when {
+    isAmoled -> Color(0xFF0A0C10)
+    isDark -> Color(0xFF0F1219)
+    else -> Color(0xFFF6F7FA)
+}
+
+/**
+ * Lightweight 120Hz typing micro-pulse scale for focused input labels / active dots.
+ */
+@Composable
+private fun rememberTypingPulseScale(isFocused: Boolean, triggerKey: Any, reduceMotion: Boolean): Float {
+    val pulse = remember { Animatable(1f) }
+    var hasSeenInitial by remember { mutableStateOf(false) }
+    LaunchedEffect(triggerKey) {
+        if (!hasSeenInitial) {
+            hasSeenInitial = true
+            return@LaunchedEffect
+        }
+        if (isFocused && !reduceMotion) {
+            pulse.snapTo(1f)
+            pulse.animateTo(1.045f, animationSpec = tween(durationMillis = 65))
+            pulse.animateTo(1f, animationSpec = tween(durationMillis = 75))
+        }
+    }
+    return pulse.value
+}
+
+/**
+ * In-place Apple iOS Settings-style accordion card with multi-color icon badge,
+ * GPU draw-phase press scale, badge micro-pop + glow ring, chevron rotation,
+ * collapsed subtitle cross-fade, downward unfold / upward fold choreography, and haptics.
+ */
+@Composable
+fun NewEntryAccordionCard(
+    title: String,
+    summary: String,
+    placeholder: String,
+    icon: ImageVector,
+    iconBgColor: Color,
+    isExpanded: Boolean,
+    isFilled: Boolean,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val context = LocalContext.current
+    val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+    }
+    val haptics = rememberHaptics()
+    val isDarkOrAmoled = isDark || isAmoled
+    val cardShape = remember { RoundedCornerShape(20.dp) }
+    val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val borderTarget = when {
+        isExpanded -> iconBgColor.copy(alpha = 0.34f)
+        isDarkOrAmoled -> Color.White.copy(alpha = 0.08f)
+        else -> Color.Black.copy(alpha = 0.06f)
+    }
+    val borderColor by animateColorAsState(
+        targetValue = borderTarget,
+        animationSpec = if (reduceMotion) tween(0) else tween(220),
+        label = "AccordionBorderColor"
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.985f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.75f, stiffness = 520f),
+        label = "AccordionPressScale"
+    )
+    val badgeScale by animateFloatAsState(
+        targetValue = if (isExpanded && !reduceMotion) 1.08f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "AccordionBadgeScale"
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 90f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.78f, stiffness = 400f),
+        label = "AccordionChevronRotation"
+    )
+    val innerAlpha by animateFloatAsState(
+        targetValue = if (isExpanded) 1f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(durationMillis = 200, delayMillis = if (isExpanded) 45 else 0),
+        label = "AccordionInnerAlpha"
+    )
+    val innerTranslationY by animateFloatAsState(
+        targetValue = if (isExpanded) 0f else -10f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.85f, stiffness = 380f),
+        label = "AccordionInnerOffset"
+    )
+    val glowRingAlpha by animateFloatAsState(
+        targetValue = if (isExpanded) 0.36f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(220),
+        label = "AccordionBadgeGlow"
+    )
+
+    val checkColor = if (isDarkOrAmoled) InsetEmeraldDark else Color(0xFF059669)
+    val displaySubtitle = summary.ifBlank { placeholder }
+    val subtitleColor = if (summary.isNotBlank()) {
+        insetSecondaryTextColor(isDarkOrAmoled)
+    } else {
+        insetPlaceholderTextColor(isDarkOrAmoled)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(cardShape)
+            .background(containerColor, cardShape)
+            .border(if (isExpanded) 1.dp else 0.5.dp, borderColor, cardShape)
+            .animateContentSize(
+                animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.84f, stiffness = 360f)
+            )
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 68.dp)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current
+                ) {
+                    if (isExpanded) {
+                        haptics.play(Haptic.ToggleOff)
+                    } else {
+                        haptics.play(Haptic.ToggleOn)
+                    }
+                    onToggle()
+                }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 36.dp multi-color iOS Settings icon badge with micro-pop & subtle glow ring when expanded
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .graphicsLayer {
+                        scaleX = badgeScale
+                        scaleY = badgeScale
+                    }
+                    .drawBehind {
+                        if (glowRingAlpha > 0.01f) {
+                            val pad = 3.dp.toPx()
+                            val r = 13.dp.toPx()
+                            drawRoundRect(
+                                color = iconBgColor.copy(alpha = glowRingAlpha * 0.45f),
+                                topLeft = Offset(-pad, -pad),
+                                size = Size(size.width + pad * 2f, size.height + pad * 2f),
+                                cornerRadius = CornerRadius(r, r)
+                            )
+                        }
+                    }
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(iconBgColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = insetPrimaryTextColor(isDarkOrAmoled),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                AnimatedVisibility(
+                    visible = !isExpanded,
+                    enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + expandVertically(
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f)
+                    ),
+                    exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(110)) + shrinkVertically(
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 450f)
+                    )
+                ) {
+                    Text(
+                        text = displaySubtitle,
+                        fontSize = 12.5.sp,
+                        lineHeight = 16.sp,
+                        color = subtitleColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (isFilled) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "Filled",
+                        tint = checkColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = if (isExpanded) "Collapse $title" else "Expand $title",
+                    tint = if (isExpanded) iconBgColor else insetSecondaryTextColor(isDarkOrAmoled).copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer {
+                            rotationZ = chevronRotation
+                        }
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = if (reduceMotion) {
+                fadeIn(tween(0))
+            } else {
+                expandVertically(
+                    expandFrom = Alignment.Top,
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f)
+                ) + fadeIn(tween(220, delayMillis = 40)) + slideInVertically(
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 380f)
+                ) { -it / 10 }
+            },
+            exit = if (reduceMotion) {
+                fadeOut(tween(0))
+            } else {
+                shrinkVertically(
+                    shrinkTowards = Alignment.Top,
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 440f)
+                ) + fadeOut(tween(130)) + slideOutVertically(
+                    animationSpec = tween(140)
+                ) { -it / 14 }
+            }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = if (reduceMotion) 1f else innerAlpha
+                        translationY = if (reduceMotion) 0f else innerTranslationY
+                    }
+            ) {
+                HorizontalDivider(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp),
+                    thickness = 0.5.dp,
+                    color = insetDividerColor(isDark = isDark, isAmoled = isAmoled)
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Recessed 14.dp BasicTextField input with animated focus glow border, subtle outer glow,
+ * active dot indicator, and 140ms typing scale micro-pulse on the top micro-label.
+ */
+@Composable
+fun AccordionInputField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    sectionAccentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else 4,
+    isError: Boolean = false,
+    supportingError: String? = null,
+    inputTestTag: String? = null,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null
+) {
+    val context = LocalContext.current
+    val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+    }
+    val isDarkOrAmoled = isDark || isAmoled
+    var isFocused by remember { mutableStateOf(false) }
+    val pulseScale = rememberTypingPulseScale(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val boxShape = remember { RoundedCornerShape(14.dp) }
+    val recessedBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isError -> if (isDarkOrAmoled) InsetDueDark else InsetDueLight
+            isFocused -> sectionAccentColor
+            isDarkOrAmoled -> Color.White.copy(alpha = 0.08f)
+            else -> Color.Black.copy(alpha = 0.08f)
+        },
+        animationSpec = if (reduceMotion) tween(0) else tween(180),
+        label = "AccordionInputBorder"
+    )
+    val outerGlowAlpha by animateFloatAsState(
+        targetValue = if (isFocused && !isError) 0.10f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(180),
+        label = "AccordionInputGlow"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = when {
+            isError -> if (isDarkOrAmoled) InsetDueDark else InsetDueLight
+            isFocused -> sectionAccentColor
+            else -> insetSecondaryTextColor(isDarkOrAmoled)
+        },
+        animationSpec = if (reduceMotion) tween(0) else tween(160),
+        label = "AccordionInputLabel"
+    )
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    if (outerGlowAlpha > 0.005f) {
+                        val spread = 2.5.dp.toPx()
+                        val r = 16.dp.toPx()
+                        drawRoundRect(
+                            color = sectionAccentColor.copy(alpha = outerGlowAlpha),
+                            topLeft = Offset(-spread, -spread),
+                            size = Size(size.width + spread * 2f, size.height + spread * 2f),
+                            cornerRadius = CornerRadius(r, r)
+                        )
+                    }
+                }
+                .clip(boxShape)
+                .background(recessedBg, boxShape)
+                .border(if (isFocused || isError) 1.5.dp else 0.75.dp, borderColor, boxShape)
+                .padding(
+                    start = 12.dp,
+                    end = if (trailingContent != null) 4.dp else 12.dp,
+                    top = 9.dp,
+                    bottom = 9.dp
+                ),
+            verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = if (isFocused) sectionAccentColor else insetSecondaryTextColor(isDarkOrAmoled),
+                    modifier = Modifier
+                        .padding(top = if (singleLine) 0.dp else 2.dp)
+                        .size(18.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = pulseScale
+                        scaleY = pulseScale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
+                ) {
+                    if (isFocused) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(if (isError) InsetDueDark else sectionAccentColor)
+                        )
+                    }
+                    Text(
+                        text = label,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = labelColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = singleLine,
+                    minLines = minLines,
+                    maxLines = maxLines,
+                    keyboardOptions = keyboardOptions,
+                    textStyle = TextStyle(
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = insetPrimaryTextColor(isDarkOrAmoled)
+                    ),
+                    cursorBrush = SolidColor(sectionAccentColor),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused }
+                        .bringIntoViewOnFocus()
+                        .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.TopStart) {
+                            if (value.isEmpty()) {
+                                Text(
+                                    text = placeholder,
+                                    fontSize = 15.sp,
+                                    color = insetPlaceholderTextColor(isDarkOrAmoled),
+                                    maxLines = if (singleLine) 1 else 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                )
+            }
+            if (trailingContent != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = trailingContent
+                )
+            }
+        }
+        if (!supportingError.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = supportingError,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isDarkOrAmoled) InsetDueDark else InsetDueLight,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
+    }
+}
 
 /**
  * Settings-style inset grouped card matching SettingsScreen.kt surface, shape, and 0.5.dp border.
@@ -307,19 +807,19 @@ fun NewEntrySettingsSummaryCard(
     isAmoled: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = appCardShape()
-    val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-        alpha = if (isAmoled) 0.34f else 0.28f
-    )
+    val isDarkOrAmoled = isDark || isAmoled
+    val cardShape = remember { RoundedCornerShape(18.dp) }
+    val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+    val borderColor = if (isDarkOrAmoled) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val dividerColor = insetDividerColor(isDark = isDark, isAmoled = isAmoled)
     val dueColor = when {
-        dueAmount > 0.0 -> if (isDark || isAmoled) InsetDueDark else InsetDueLight
-        totalAmount > 0.0 -> if (isDark || isAmoled) InsetEmeraldDark else InsetEmeraldLight
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        dueAmount > 0.0 -> if (isDarkOrAmoled) Color(0xFFFF6B6B) else Color(0xFFD93829)
+        totalAmount > 0.0 -> if (isDarkOrAmoled) InsetEmeraldDark else InsetEmeraldLight
+        else -> insetSecondaryTextColor(isDarkOrAmoled)
     }
     val paidColor = when {
-        paidAmount > 0.0 -> if (isDark || isAmoled) InsetEmeraldDark else InsetEmeraldLight
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        paidAmount > 0.0 -> if (isDarkOrAmoled) InsetEmeraldDark else InsetEmeraldLight
+        else -> insetSecondaryTextColor(isDarkOrAmoled)
     }
 
     Row(
@@ -335,15 +835,15 @@ fun NewEntrySettingsSummaryCard(
         SummaryColumn(
             label = "TOTAL",
             amount = totalAmount,
-            valueColor = if (totalAmount > 0.0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            isDark = isDark,
+            valueColor = if (totalAmount > 0.0) insetPrimaryTextColor(isDarkOrAmoled) else insetSecondaryTextColor(isDarkOrAmoled),
+            isDark = isDarkOrAmoled,
             modifier = Modifier.weight(1f)
         )
         Box(
             modifier = Modifier
                 .width(0.5.dp)
                 .height(30.dp)
-                .background(borderColor)
+                .background(dividerColor)
         )
         SummaryColumn(
             label = "PAID",
@@ -844,10 +1344,34 @@ fun InsetTextInputRow(
     belowRowContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+    }
+    val pulseScale = rememberTypingPulseScale(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val focusBgAlpha by animateFloatAsState(
+        targetValue = if (isFocused && !isError) 0.055f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(180),
+        label = "InsetStrFocusTint"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = when {
+            isError -> if (isDark) InsetDueDark else InsetDueLight
+            isFocused -> accentColor
+            else -> insetSecondaryTextColor(isDark)
+        },
+        animationSpec = if (reduceMotion) tween(0) else tween(160),
+        label = "InsetStrLabelColor"
+    )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .drawBehind {
+                if (focusBgAlpha > 0.002f) {
+                    drawRect(accentColor.copy(alpha = focusBgAlpha))
+                }
+            }
             .insetFocusBar(isFocused = isFocused, accentColor = accentColor, errorState = isError)
     ) {
         Row(
@@ -873,18 +1397,32 @@ fun InsetTextInputRow(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = when {
-                        isError -> if (isDark) InsetDueDark else InsetDueLight
-                        isFocused -> accentColor
-                        else -> insetSecondaryTextColor(isDark)
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = pulseScale
+                        scaleY = pulseScale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
+                ) {
+                    if (isFocused) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(if (isError) InsetDueDark else accentColor)
+                        )
+                    }
+                    Text(
+                        text = label,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = labelColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Spacer(modifier = Modifier.height(2.dp))
                 BasicTextField(
                     value = value,
@@ -974,10 +1512,30 @@ fun InsetTextInputRow(
     belowRowContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+    }
+    val pulseScale = rememberTypingPulseScale(isFocused = isFocused, triggerKey = value.text, reduceMotion = reduceMotion)
+    val focusBgAlpha by animateFloatAsState(
+        targetValue = if (isFocused) 0.055f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(180),
+        label = "InsetTfvFocusTint"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (isFocused) accentColor else insetSecondaryTextColor(isDark),
+        animationSpec = if (reduceMotion) tween(0) else tween(160),
+        label = "InsetTfvLabelColor"
+    )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .drawBehind {
+                if (focusBgAlpha > 0.002f) {
+                    drawRect(accentColor.copy(alpha = focusBgAlpha))
+                }
+            }
             .insetFocusBar(isFocused = isFocused, accentColor = accentColor)
     ) {
         Row(
@@ -1001,14 +1559,32 @@ fun InsetTextInputRow(
             )
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isFocused) accentColor else insetSecondaryTextColor(isDark),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = pulseScale
+                        scaleY = pulseScale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
+                ) {
+                    if (isFocused) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(accentColor)
+                        )
+                    }
+                    Text(
+                        text = label,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = labelColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Spacer(modifier = Modifier.height(2.dp))
                 BasicTextField(
                     value = value,
@@ -1092,10 +1668,34 @@ fun InsetNumericValueRow(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
+    val context = LocalContext.current
+    val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+    }
+    val pulseScale = rememberTypingPulseScale(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
+    val focusBgAlpha by animateFloatAsState(
+        targetValue = if (isFocused && !isError) 0.055f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(180),
+        label = "InsetNumFocusTint"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = when {
+            isError -> if (isDark) InsetDueDark else InsetDueLight
+            isFocused -> accentColor
+            else -> insetPrimaryTextColor(isDark)
+        },
+        animationSpec = if (reduceMotion) tween(0) else tween(160),
+        label = "InsetNumLabelColor"
+    )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .drawBehind {
+                if (focusBgAlpha > 0.002f) {
+                    drawRect(accentColor.copy(alpha = focusBgAlpha))
+                }
+            }
             .insetFocusBar(isFocused = isFocused, accentColor = accentColor, errorState = isError)
     ) {
         Row(
@@ -1114,18 +1714,32 @@ fun InsetNumericValueRow(
             )
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = when {
-                        isError -> if (isDark) InsetDueDark else InsetDueLight
-                        isFocused -> accentColor
-                        else -> insetPrimaryTextColor(isDark)
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = pulseScale
+                        scaleY = pulseScale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
+                ) {
+                    if (isFocused) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(if (isError) InsetDueDark else accentColor)
+                        )
+                    }
+                    Text(
+                        text = label,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = labelColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (!supportingError.isNullOrBlank()) {
                     Text(
                         text = supportingError,

@@ -76,14 +76,20 @@ internal fun FlatSelectionPill(
         val rimBrush = remember {
             Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.28f),
-                    Color.White.copy(alpha = 0.08f)
+                    Color.White.copy(alpha = 0.96f),
+                    Color.White.copy(alpha = 0.55f)
                 )
             )
         }
         Box(
             modifier
-                .background(color = Color.White.copy(alpha = 0.16f), shape = shape)
+                .shadow(
+                    elevation = 2.dp,
+                    shape = shape,
+                    spotColor = Color.Black.copy(alpha = 0.28f),
+                    ambientColor = Color.Black.copy(alpha = 0.14f)
+                )
+                .background(color = Color.White.copy(alpha = 0.90f), shape = shape)
                 .border(width = 0.5.dp, brush = rimBrush, shape = shape)
         )
     } else {

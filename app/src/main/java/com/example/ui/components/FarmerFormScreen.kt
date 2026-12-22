@@ -76,13 +76,16 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.CurrencyRupee
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FormatListNumbered
@@ -175,6 +178,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -252,6 +256,7 @@ fun FarmerFormScreen(
 
     var multiplePhoneNumbers by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var selectedContactNameForDialog by remember { mutableStateOf<String?>(null) }
+    var expandedSection by rememberSaveable { mutableStateOf("farmer") }
 
     val formatPhoneNumber = { rawInput: String ->
         val pfx = "+91 "
@@ -989,9 +994,7 @@ fun FarmerFormScreen(
         LaunchedEffect(paymentProofUri) {
             if (paymentProofUri.isNotBlank()) additionalDetailsExpanded = true
         }
-        var activeEditorSheet by remember(editingId) {
-            mutableStateOf<String?>(null)
-        }
+
 
         val jumpSections = remember(
             isImportedRootstocks,
@@ -1202,7 +1205,7 @@ fun FarmerFormScreen(
                             top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 10.dp,
                             bottom = 116.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
 
             // Slim Edit Mode Banner (shown only when editing an existing booking)
@@ -1285,95 +1288,1476 @@ fun FarmerFormScreen(
             }.joinToString(" • ")
             val detailsFilled = detailsSummary.isNotBlank()
 
-            // GROUP 1: BOOKING DETAILS
-            item(key = "group_booking_details") {
-                NewEntrySettingsGroupCard(
-                    title = "Booking Details",
+            // 1. Farmer Details (iOS Blue)
+            item(key = "accordion_farmer") {
+                NewEntryAccordionCard(
+                    title = "Farmer Details",
+                    summary = farmerSummary,
+                    placeholder = "Name, phone, village & serial",
+                    icon = Icons.Default.Person,
+                    iconBgColor = NewEntryAccordionColors.Farmer,
+                    isExpanded = expandedSection == "farmer",
+                    isFilled = farmerComplete,
                     isDark = isDark,
-                    isAmoled = isAmoled
+                    isAmoled = isAmoled,
+                    onToggle = {
+                        expandedSection = if (expandedSection == "farmer") "" else "farmer"
+                    },
+                    testTag = "row_farmer_details"
                 ) {
-                    NewEntrySettingsRow(
-                        title = "Farmer Details",
-                        summary = farmerSummary,
-                        placeholder = "Name, phone, village & serial",
-                        icon = Icons.Default.Person,
-                        iconTint = formAccent,
-                        isFilled = farmerComplete,
-                        onClick = { activeEditorSheet = "farmer" },
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        testTag = "row_farmer_details"
-                    )
-                    NewEntrySettingsDivider(isAmoled = isAmoled)
-                    NewEntrySettingsRow(
-                        title = orderRowTitle,
-                        summary = orderSummary,
-                        placeholder = when {
-                            isSiteVisit -> "Visit date, site location, visits & fee"
-                            isPruning -> "Orchard location, quantity & fee"
-                            isImportedRootstocks -> "Rootstock, diameter, grafting, qty & rate"
-                            else -> "Variety, rootstock, qty & rate per unit"
-                        },
-                        icon = serviceTabIcon,
-                        iconTint = formAccent,
-                        isFilled = specsComplete && pricingComplete,
-                        onClick = { activeEditorSheet = "order" },
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        testTag = "row_order_varieties"
-                    )
+                    val farmerAccent = NewEntryAccordionColors.Farmer
+                    val innerShape = RoundedCornerShape(14.dp)
+                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                    ) {
+                        InsetSerialRow(
+                            serialNumber = serialNumber,
+                            onSerialNumberChange = { viewModel.updateSerialNumber(it) },
+                            isSerialLocked = isSerialLocked,
+                            onSaveSerial = {
+                                val currentSerial = serialNumber
+                                if (currentSerial.isNotBlank()) {
+                                    coroutineScope.launch {
+                                        val key = stringPreferencesKey("saved_serial_number_$serviceType")
+                                        context.dataStore.edit { preferences ->
+                                            preferences[key] = currentSerial
+                                        }
+                                    }
+                                }
+                                viewModel.lockSerialNumber()
+                            },
+                            onNewSerial = { viewModel.generateNewSerialNumber() },
+                            accentColor = farmerAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            placeholderText = "e.g. LP-1001",
+                            inputTestTag = "serial_number_input"
+                        )
+
+                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                        InsetTextInputRow(
+                            label = "Farmer Name *",
+                            value = farmerName,
+                            onValueChange = { viewModel.farmerName.value = capitalizeWordsNaturally(it) },
+                            placeholder = "e.g. Mohammad Abdullah",
+                            icon = Icons.Default.Person,
+                            accentColor = farmerAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            keyboardOptions = AppDefaultWordKeyboardOptions,
+                            inputTestTag = "farmer_name_input",
+                            belowRowContent = if (farmerName.isBlank() && !isEditing && repeatFarmers.isNotEmpty()) {
+                                {
+                                    RepeatFarmerQuickFillRow(
+                                        farmers = repeatFarmers,
+                                        accentColor = farmerAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onSelect = { farmer ->
+                                            viewModel.farmerName.value = farmer.name
+                                            if (farmer.phone.isNotBlank()) {
+                                                viewModel.contactNumber.value = formatPhoneNumber(farmer.phone)
+                                            }
+                                            if (farmer.address.isNotBlank()) {
+                                                viewModel.farmerAddress.value = farmer.address
+                                            }
+                                            if (farmer.location.isNotBlank()) {
+                                                viewModel.location.value = farmer.location
+                                            }
+                                        }
+                                    )
+                                }
+                            } else null
+                        )
+
+                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                        InsetTextInputRow(
+                            label = "Phone Number *",
+                            value = contactTextFieldValue,
+                            onValueChange = { newValue ->
+                                val rawText = newValue.text
+                                var cleanDigits = if (rawText.startsWith(prefix)) {
+                                    rawText.substring(prefix.length).filter { it.isDigit() }
+                                } else {
+                                    rawText.removePrefix("+91").removePrefix("+").filter { it.isDigit() }
+                                }
+                                if (cleanDigits.length > 10) cleanDigits = cleanDigits.take(10)
+                                val formattedText = prefix + cleanDigits
+                                val targetSelStart = maxOf(prefix.length, minOf(newValue.selection.start, formattedText.length))
+                                val targetSelEnd = maxOf(prefix.length, minOf(newValue.selection.end, formattedText.length))
+                                val updatedValue = TextFieldValue(
+                                    text = formattedText,
+                                    selection = TextRange(targetSelStart, targetSelEnd)
+                                )
+                                contactTextFieldValue = updatedValue
+                                viewModel.contactNumber.value = formattedText
+                            },
+                            placeholder = "+91 9876543210",
+                            icon = Icons.Default.Phone,
+                            accentColor = farmerAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            tabularNumerals = true,
+                            inputTestTag = "contact_number_input",
+                            onFocusChangedExtra = { isFocused ->
+                                if (isFocused) {
+                                    if (contactNumber.isEmpty() || !contactNumber.startsWith(prefix)) {
+                                        val initialText = prefix
+                                        viewModel.contactNumber.value = initialText
+                                        contactTextFieldValue = TextFieldValue(
+                                            text = initialText,
+                                            selection = TextRange(initialText.length)
+                                        )
+                                    } else {
+                                        val selStart = maxOf(prefix.length, contactTextFieldValue.selection.start)
+                                        val selEnd = maxOf(prefix.length, contactTextFieldValue.selection.end)
+                                        contactTextFieldValue = contactTextFieldValue.copy(
+                                            selection = TextRange(selStart, selEnd)
+                                        )
+                                    }
+                                }
+                            },
+                            trailingContent = {
+                                IconButton(
+                                    onClick = {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                                            launchContactPicker()
+                                        } else {
+                                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("contacts_picker_button")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.ContactPhone,
+                                        contentDescription = "Pick from Contacts",
+                                        tint = farmerAccent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        )
+
+                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                        InsetTextInputRow(
+                            label = "Village / Address *",
+                            value = farmerAddress,
+                            onValueChange = { viewModel.farmerAddress.value = capitalizeWordsNaturally(it) },
+                            placeholder = "e.g. Ramnagri, Shopian",
+                            icon = Icons.Default.LocationOn,
+                            accentColor = farmerAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            keyboardOptions = AppDefaultWordKeyboardOptions,
+                            inputTestTag = "farmer_address_input",
+                            belowRowContent = if (farmerAddress.isBlank() && frequentVillages.isNotEmpty()) {
+                                {
+                                    FrequentVillageQuickChipsRow(
+                                        villages = frequentVillages,
+                                        accentColor = farmerAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onSelect = { village -> viewModel.farmerAddress.value = village }
+                                    )
+                                }
+                            } else null
+                        )
+                    }
+
+                    if (matchingPreviousBookings.isNotEmpty()) {
+                        ExistingBookingsLookupSection(
+                            matchingBookings = matchingPreviousBookings,
+                            isDark = isDark
+                        )
+                    }
                 }
             }
 
-            // GROUP 2: BILLING & SCHEDULE
-            item(key = "group_billing_schedule") {
-                NewEntrySettingsGroupCard(
-                    title = "Billing & Schedule",
+            // 2. Order & Varieties / Rootstock & Grafting / Pruning / Site Visit (iOS Green)
+            item(key = "accordion_order") {
+                NewEntryAccordionCard(
+                    title = orderRowTitle,
+                    summary = orderSummary,
+                    placeholder = when {
+                        isSiteVisit -> "Visit date, site location, visits & fee"
+                        isPruning -> "Orchard location, quantity & fee"
+                        isImportedRootstocks -> "Rootstock, diameter, grafting, qty & rate"
+                        else -> "Variety, rootstock, qty & rate per unit"
+                    },
+                    icon = Icons.Default.Eco,
+                    iconBgColor = NewEntryAccordionColors.Order,
+                    isExpanded = expandedSection == "order",
+                    isFilled = specsComplete && pricingComplete,
                     isDark = isDark,
-                    isAmoled = isAmoled
+                    isAmoled = isAmoled,
+                    onToggle = {
+                        expandedSection = if (expandedSection == "order") "" else "order"
+                    },
+                    testTag = "row_order_varieties"
                 ) {
-                    NewEntrySettingsRow(
-                        title = "Payment & Billing",
-                        summary = paymentSummary,
-                        placeholder = "Advance paid, balance & payment mode",
-                        icon = Icons.Default.Payments,
-                        iconTint = formAccent,
-                        isFilled = paidAmountNum > 0.0 || totalPayment > 0.0 || selectedPaymentMode.isNotBlank(),
-                        onClick = { activeEditorSheet = "payment" },
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        testTag = "row_payment_billing"
-                    )
-                    NewEntrySettingsDivider(isAmoled = isAmoled)
-                    NewEntrySettingsRow(
-                        title = "Delivery & Dates",
-                        summary = datesSummary,
-                        placeholder = "Booking date & expected delivery",
-                        icon = Icons.Default.CalendarMonth,
-                        iconTint = formAccent,
-                        isFilled = datesComplete,
-                        onClick = { activeEditorSheet = "dates" },
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        testTag = "row_delivery_dates"
-                    )
-                    NewEntrySettingsDivider(isAmoled = isAmoled)
-                    NewEntrySettingsRow(
-                        title = "Additional Details & Notes",
-                        summary = detailsSummary,
-                        placeholder = "Notes, payment proof & message preview",
-                        icon = Icons.Default.Description,
-                        iconTint = formAccent,
-                        isFilled = detailsFilled,
-                        onClick = { activeEditorSheet = "details" },
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        testTag = "row_additional_details"
-                    )
+                    val orderAccent = NewEntryAccordionColors.Order
+                    val innerShape = RoundedCornerShape(14.dp)
+                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+
+                    if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = orderAccent
+                            )
+                            TextButton(
+                                onClick = { viewModel.clearVarietyLines() },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Text(
+                                    text = "Switch to Single",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                    ) {
+                        if (isStockApplicable && matchedInventoryItem != null) {
+                            val stockBg = if (isInsufficientStock) {
+                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                            } else {
+                                orderAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
+                            }
+                            val stockFg = if (isInsufficientStock) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                if (isDark) Color(0xFFE2E8F0) else orderAccent
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(stockBg)
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Inventory,
+                                        contentDescription = null,
+                                        tint = stockFg,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "Stock: ${matchedInventoryItem!!.currentQuantity} avail (Init ${matchedInventoryItem!!.initialQuantity})",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = stockFg,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (matchedInventoryItem!!.sku.isNotBlank()) {
+                                    Text(
+                                        text = "SKU ${matchedInventoryItem!!.sku}",
+                                        fontSize = 11.sp,
+                                        color = insetSecondaryTextColor(isDark)
+                                    )
+                                }
+                            }
+                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 0.dp)
+                        }
+
+                        if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
+                            varietyLines.forEachIndexed { index, line ->
+                                if (index > 0) {
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "ITEM #${index + 1}",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.7.sp,
+                                        color = orderAccent
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        val lineQty = if (line.quantity > 0) line.quantity else line.totalPlants
+                                        Text(
+                                            text = AppFormatter.formatMoneyWhole(lineQty * line.unitPrice),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = insetPrimaryTextColor(isDark),
+                                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
+                                        )
+                                        if (varietyLines.size > 1) {
+                                            IconButton(
+                                                onClick = { viewModel.removeVarietyLine(index) }
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.DeleteOutline,
+                                                    contentDescription = "Remove Item",
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        } else {
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                        }
+                                    }
+                                }
+
+                                InsetTextInputRow(
+                                    label = if (isImportedRootstocks) "Rootstock *" else "Variety Name *",
+                                    value = line.variety,
+                                    onValueChange = { newName ->
+                                        viewModel.updateVarietyLine(
+                                            index,
+                                            line.copy(variety = capitalizeWordsNaturally(newName))
+                                        )
+                                    },
+                                    placeholder = if (isImportedRootstocks) "e.g. M9, MM106" else "e.g. Gala Apple",
+                                    icon = if (isImportedRootstocks) Icons.Default.Spa else Icons.Outlined.LocalFlorist,
+                                    accentColor = orderAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = AppDefaultWordKeyboardOptions,
+                                    inputTestTag = "variety_line_name_${index}"
+                                )
+
+                                if (!isImportedRootstocks) {
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    InsetTextInputRow(
+                                        label = "Rootstock",
+                                        value = line.rootstock,
+                                        onValueChange = { newRoot ->
+                                            viewModel.updateVarietyLine(
+                                                index,
+                                                line.copy(rootstock = capitalizeWordsNaturally(newRoot))
+                                            )
+                                        },
+                                        placeholder = "e.g. M9, MM106",
+                                        icon = Icons.Default.Spa,
+                                        accentColor = orderAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        keyboardOptions = AppDefaultWordKeyboardOptions,
+                                        inputTestTag = "variety_line_rootstock_${index}"
+                                    )
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    InsetTextInputRow(
+                                        label = "Feathers",
+                                        value = line.feathers,
+                                        onValueChange = { newF ->
+                                            viewModel.updateVarietyLine(index, line.copy(feathers = newF))
+                                        },
+                                        placeholder = "e.g. 3, 3F, 5A",
+                                        icon = Icons.Default.Nature,
+                                        accentColor = orderAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Text,
+                                            capitalization = KeyboardCapitalization.Characters
+                                        ),
+                                        inputTestTag = "variety_line_feathers_${index}"
+                                    )
+                                }
+
+                                val lineQtyText = if (line.quantity == 0) "" else line.quantity.toString()
+                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                InsetNumericValueRow(
+                                    label = "Quantity *",
+                                    value = lineQtyText,
+                                    onValueChange = { newQ ->
+                                        val q = newQ.filter { it.isDigit() }.toIntOrNull() ?: 0
+                                        viewModel.updateVarietyLine(
+                                            index,
+                                            line.copy(
+                                                quantity = q,
+                                                totalPlants = q,
+                                                totalPlantsStr = if (q > 0) q.toString() else ""
+                                            )
+                                        )
+                                    },
+                                    placeholder = "0",
+                                    icon = Icons.Default.FormatListNumbered,
+                                    accentColor = orderAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    inputTestTag = "variety_line_qty_${index}"
+                                )
+
+                                val linePriceText = if (line.unitPrice == 0.0) "" else (if (line.unitPrice % 1.0 == 0.0) line.unitPrice.toInt().toString() else line.unitPrice.toString())
+                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                InsetNumericValueRow(
+                                    label = "Rate / Unit *",
+                                    value = linePriceText,
+                                    onValueChange = { newP ->
+                                        val p = newP.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
+                                        viewModel.updateVarietyLine(
+                                            index,
+                                            line.copy(
+                                                unitPrice = p,
+                                                unitPriceStr = if (p > 0.0) p.toString() else ""
+                                            )
+                                        )
+                                    },
+                                    unitPrefix = "₹",
+                                    placeholder = "0",
+                                    icon = Icons.Default.CurrencyRupee,
+                                    accentColor = orderAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    inputTestTag = "variety_line_price_${index}"
+                                )
+                            }
+
+                            if (isImportedRootstocks) {
+                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                InsetNumericValueRow(
+                                    label = "Graft Charge / Unit",
+                                    value = perUnitGraftingCharge,
+                                    onValueChange = {
+                                        viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
+                                        viewModel.updateQuantityOrPrice()
+                                    },
+                                    unitPrefix = "₹",
+                                    placeholder = "0",
+                                    icon = Icons.Default.ContentCut,
+                                    accentColor = orderAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    inputTestTag = "grafting_charges_input"
+                                )
+                            }
+
+                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable { viewModel.addVarietyLine() }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .testTag("add_another_variety_button"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = orderAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Add Another Variety",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = orderAccent
+                                )
+                            }
+                        } else {
+                            if (isSiteVisit) {
+                                InsetTextInputRow(
+                                    label = "Visit Date *",
+                                    value = visitDateTFV,
+                                    onValueChange = { newVal ->
+                                        val formatted = formatAutoSlashDate(visitDateTFV.text, newVal.text)
+                                        val newPos = if (formatted.length > visitDateTFV.text.length && formatted.endsWith("/")) {
+                                            formatted.length
+                                        } else if (newVal.selection.end <= formatted.length) {
+                                            newVal.selection.end
+                                        } else {
+                                            formatted.length
+                                        }
+                                        visitDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
+                                        viewModel.visitDate.value = formatted
+                                    },
+                                    placeholder = "DD/MM/YYYY",
+                                    icon = Icons.Default.CalendarToday,
+                                    accentColor = orderAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    tabularNumerals = true,
+                                    inputTestTag = "visit_date_input",
+                                    trailingContent = {
+                                        IconButton(
+                                            onClick = {
+                                                showDatePicker(visitDate) {
+                                                    viewModel.visitDate.value = it
+                                                    visitDateTFV = TextFieldValue(text = it, selection = TextRange(it.length))
+                                                }
+                                            },
+                                            modifier = Modifier.testTag("visit_date_picker_button")
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.CalendarToday,
+                                                contentDescription = "Select Visit Date",
+                                                tint = orderAccent,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                InsetTextInputRow(
+                                    label = "Orchard / Site Location *",
+                                    value = location,
+                                    onValueChange = { input ->
+                                        viewModel.location.value = if (MapHelper.isGoogleMapsUrl(input) ||
+                                            input.startsWith("http://", ignoreCase = true) ||
+                                            input.startsWith("https://", ignoreCase = true) ||
+                                            input.startsWith("maps.", ignoreCase = true) ||
+                                            input.startsWith("www.google.", ignoreCase = true) ||
+                                            input.startsWith("goo.gl/", ignoreCase = true)) {
+                                            input
+                                        } else {
+                                            capitalizeWordsNaturally(input)
+                                        }
+                                    },
+                                    placeholder = "e.g. Block A or Maps link",
+                                    icon = Icons.Default.Place,
+                                    accentColor = orderAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.None,
+                                        keyboardType = KeyboardType.Text,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    inputTestTag = "orchard_site_location_input",
+                                    trailingContent = if (MapHelper.isGoogleMapsUrl(location)) {
+                                        {
+                                            IconButton(onClick = { MapHelper.openGoogleMaps(context, location) }) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.OpenInNew,
+                                                    contentDescription = "Open in Google Maps",
+                                                    tint = orderAccent
+                                                )
+                                            }
+                                        }
+                                    } else null
+                                )
+                            } else if (isPruning) {
+                                InsetTextInputRow(
+                                    label = "Orchard Location *",
+                                    value = location,
+                                    onValueChange = { input ->
+                                        viewModel.location.value = if (MapHelper.isGoogleMapsUrl(input) ||
+                                            input.startsWith("http://", ignoreCase = true) ||
+                                            input.startsWith("https://", ignoreCase = true) ||
+                                            input.startsWith("maps.", ignoreCase = true) ||
+                                            input.startsWith("www.google.", ignoreCase = true) ||
+                                            input.startsWith("goo.gl/", ignoreCase = true)) {
+                                            input
+                                        } else {
+                                            capitalizeWordsNaturally(input)
+                                        }
+                                    },
+                                    placeholder = "e.g. Block A or Maps link",
+                                    icon = Icons.Default.Place,
+                                    accentColor = orderAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.None,
+                                        keyboardType = KeyboardType.Text,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    inputTestTag = "orchard_location_input",
+                                    trailingContent = if (MapHelper.isGoogleMapsUrl(location)) {
+                                        {
+                                            IconButton(onClick = { MapHelper.openGoogleMaps(context, location) }) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.OpenInNew,
+                                                    contentDescription = "Open in Google Maps",
+                                                    tint = orderAccent
+                                                )
+                                            }
+                                        }
+                                    } else null
+                                )
+                            } else {
+                                if (!isImportedRootstocks) {
+                                    InsetTextInputRow(
+                                        label = "Plant Variety *",
+                                        value = plantVariety,
+                                        onValueChange = { viewModel.plantVariety.value = capitalizeWordsNaturally(it) },
+                                        placeholder = "e.g. Gala Apple, Cherry",
+                                        icon = Icons.Outlined.LocalFlorist,
+                                        accentColor = orderAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        keyboardOptions = AppDefaultWordKeyboardOptions,
+                                        inputTestTag = "plant_variety_input"
+                                    )
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                }
+
+                                InsetTextInputRow(
+                                    label = "Rootstock *",
+                                    value = rootstock,
+                                    onValueChange = {
+                                        viewModel.rootstock.value = if (isImportedPlants || isImportedRootstocks) it else capitalizeWordsNaturally(it)
+                                    },
+                                    placeholder = if (isImportedRootstocks) "e.g. M9, MM106, Seedling" else "e.g. M9, MM106",
+                                    icon = Icons.Default.Spa,
+                                    accentColor = orderAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = if (isImportedPlants || isImportedRootstocks) KeyboardOptions(capitalization = KeyboardCapitalization.Words) else AppDefaultWordKeyboardOptions,
+                                    inputTestTag = "rootstock_input"
+                                )
+
+                                if (!isImportedRootstocks) {
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    InsetTextInputRow(
+                                        label = "Feathers",
+                                        value = feathers,
+                                        onValueChange = { viewModel.feathers.value = it },
+                                        placeholder = "e.g. 3, 3F, 5A, 2-3",
+                                        icon = Icons.Default.Nature,
+                                        accentColor = orderAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Text,
+                                            capitalization = KeyboardCapitalization.Characters
+                                        ),
+                                        inputTestTag = "feathers_input"
+                                    )
+                                }
+
+                                if (isImportedPlants || isImportedRootstocks) {
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    InsetTextInputRow(
+                                        label = "Country / Source *",
+                                        value = importCountry,
+                                        onValueChange = { viewModel.importCountry.value = it },
+                                        placeholder = "e.g. Italy, Netherlands",
+                                        icon = Icons.Default.Public,
+                                        accentColor = orderAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                                        inputTestTag = "import_country_input"
+                                    )
+                                }
+
+                                if (isImportedRootstocks) {
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    InsetTextInputRow(
+                                        label = "Root Dia (mm) *",
+                                        value = rootDiameter,
+                                        onValueChange = { viewModel.rootDiameter.value = it },
+                                        placeholder = "e.g. 9-12 mm",
+                                        icon = Icons.Default.Straighten,
+                                        accentColor = orderAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        inputTestTag = "root_diameter_input"
+                                    )
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    InsetTextInputRow(
+                                        label = "Scion Variety",
+                                        value = scionVariety,
+                                        onValueChange = { viewModel.scionVariety.value = capitalizeWordsNaturally(it) },
+                                        placeholder = "e.g. Honeycrisp, Gala",
+                                        icon = Icons.Default.Nature,
+                                        accentColor = orderAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        keyboardOptions = AppDefaultWordKeyboardOptions,
+                                        inputTestTag = "scion_variety_input"
+                                    )
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    var graftTypeMenuExpanded by remember { mutableStateOf(false) }
+                                    var graftTypeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                                    val graftTypeOptions = listOf("Bench Grafting", "Tongue Grafting", "T-Budding", "Chip Budding", "Cleft Grafting", "Whip & Tongue", "Bark Grafting")
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onGloballyPositioned { graftTypeAnchorBounds = it.boundsInWindow() }
+                                    ) {
+                                        InsetTextInputRow(
+                                            label = "Graft Type",
+                                            value = graftType,
+                                            onValueChange = { viewModel.graftType.value = capitalizeWordsNaturally(it) },
+                                            placeholder = "e.g. Bench Grafting",
+                                            icon = Icons.Default.ContentCut,
+                                            accentColor = orderAccent,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            keyboardOptions = AppDefaultWordKeyboardOptions,
+                                            inputTestTag = "graft_type_input",
+                                            trailingContent = {
+                                                IconButton(onClick = { graftTypeMenuExpanded = true }) {
+                                                    ThemedIcon(
+                                                        imageVector = Icons.Default.ArrowDropDown,
+                                                        contentDescription = "Select Graft Type",
+                                                        tint = insetSecondaryTextColor(isDark)
+                                                    )
+                                                }
+                                            }
+                                        )
+                                        MorphPopupMenu(
+                                            expanded = graftTypeMenuExpanded,
+                                            anchorBounds = graftTypeAnchorBounds,
+                                            onDismissRequest = { graftTypeMenuExpanded = false }
+                                        ) {
+                                            graftTypeOptions.forEach { typeOption ->
+                                                DropdownMenuItem(
+                                                    text = { Text(typeOption) },
+                                                    onClick = {
+                                                        viewModel.graftType.value = typeOption
+                                                        graftTypeMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                    var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onGloballyPositioned { saplingAgeAnchorBounds = it.boundsInWindow() }
+                                    ) {
+                                        InsetSelectorRow(
+                                            label = "Sapling Age *",
+                                            value = healthStage.ifBlank { "1 Year" },
+                                            placeholder = "Select age",
+                                            icon = Icons.Default.HourglassTop,
+                                            accentColor = orderAccent,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            onClick = { saplingAgeMenuExpanded = true },
+                                            testTag = "sapling_age_dropdown"
+                                        )
+                                        MorphPopupMenu(
+                                            expanded = saplingAgeMenuExpanded,
+                                            anchorBounds = saplingAgeAnchorBounds,
+                                            onDismissRequest = { saplingAgeMenuExpanded = false }
+                                        ) {
+                                            saplingAgeOptions.forEach { age ->
+                                                DropdownMenuItem(
+                                                    text = { Text(age) },
+                                                    onClick = {
+                                                        viewModel.healthStage.value = age
+                                                        saplingAgeMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                            val qtyChips = remember(isSiteVisit, quantity) {
+                                if (isSiteVisit) {
+                                    listOf(1, 2, 3, 5).map { v ->
+                                        v.toString() to {
+                                            viewModel.quantity.value = v.toString()
+                                            viewModel.updateQuantityOrPrice()
+                                        }
+                                    }
+                                } else {
+                                    listOf(50, 100, 500).map { delta ->
+                                        "+$delta" to {
+                                            val current = quantity.filter { it.isDigit() }.toIntOrNull() ?: 0
+                                            viewModel.quantity.value = (current + delta).toString()
+                                            viewModel.updateQuantityOrPrice()
+                                        }
+                                    }
+                                }
+                            }
+                            InsetNumericValueRow(
+                                label = when {
+                                    isSiteVisit -> "No. of Visits *"
+                                    isImportedRootstocks -> "Quantity (Roots) *"
+                                    else -> "Quantity *"
+                                },
+                                value = quantity,
+                                onValueChange = {
+                                    viewModel.quantity.value = it
+                                    viewModel.updateQuantityOrPrice()
+                                },
+                                placeholder = "0",
+                                icon = Icons.Default.FormatListNumbered,
+                                accentColor = orderAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                isError = isInsufficientStock,
+                                supportingError = if (isInsufficientStock) {
+                                    "Only $effectiveAvailableStock units in stock."
+                                } else null,
+                                inputTestTag = "quantity_input",
+                                quickChips = qtyChips,
+                                selectedChipLabel = if (isSiteVisit) quantity.trim() else null
+                            )
+
+                            val isUnitPriceError = isImportedRootstocks && landAreaAcres.isNotBlank() && (landAreaAcres.toDoubleOrNull() ?: 0.0) <= 0.0
+                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                            InsetNumericValueRow(
+                                label = if (isSiteVisit) "Visit Fee *" else "Rate / Unit *",
+                                value = landAreaAcres,
+                                onValueChange = {
+                                    viewModel.landAreaAcres.value = if (isImportedRootstocks) sanitizeCurrencyInput(it) else it
+                                    viewModel.updateQuantityOrPrice()
+                                },
+                                unitPrefix = "₹",
+                                placeholder = "0",
+                                icon = Icons.Default.CurrencyRupee,
+                                accentColor = orderAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                keyboardOptions = KeyboardOptions(keyboardType = if (isImportedRootstocks) KeyboardType.Decimal else KeyboardType.Number),
+                                isError = isUnitPriceError,
+                                supportingError = if (isUnitPriceError) "Must be > 0" else null,
+                                inputTestTag = "unit_price_input"
+                            )
+
+                            if (isImportedRootstocks) {
+                                val isGraftChargeError = perUnitGraftingCharge.isNotBlank() && (perUnitGraftingCharge.toDoubleOrNull() ?: -1.0) < 0.0
+                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                InsetNumericValueRow(
+                                    label = "Graft Charge / Unit",
+                                    value = perUnitGraftingCharge,
+                                    onValueChange = {
+                                        viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
+                                        viewModel.updateQuantityOrPrice()
+                                    },
+                                    unitPrefix = "₹",
+                                    placeholder = "0",
+                                    icon = Icons.Default.ContentCut,
+                                    accentColor = orderAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    isError = isGraftChargeError,
+                                    supportingError = if (isGraftChargeError) "Must be ≥ 0" else null,
+                                    inputTestTag = "grafting_charges_input"
+                                )
+                            }
+
+                            if (isMultiVarietyApplicable) {
+                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clickable { viewModel.enableMultiVarietyForCurrentTab() }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        .testTag("add_multiple_varieties_button"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Layers,
+                                        contentDescription = null,
+                                        tint = orderAccent,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Add Multiple Varieties",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = orderAccent
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            // INLINE SUMMARY & PRIMARY SAVE ACTION (not a sticky dock!)
+            // 3. Payment & Billing (iOS Amber)
+            item(key = "accordion_payment") {
+                NewEntryAccordionCard(
+                    title = "Payment & Billing",
+                    summary = paymentSummary,
+                    placeholder = "Advance paid, balance & payment mode",
+                    icon = Icons.Default.AccountBalanceWallet,
+                    iconBgColor = NewEntryAccordionColors.Payment,
+                    isExpanded = expandedSection == "payment",
+                    isFilled = paidAmountNum > 0.0 || totalPayment > 0.0 || selectedPaymentMode.isNotBlank(),
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = {
+                        expandedSection = if (expandedSection == "payment") "" else "payment"
+                    },
+                    testTag = "row_payment_billing"
+                ) {
+                    val payAccent = NewEntryAccordionColors.Payment
+                    val innerShape = RoundedCornerShape(14.dp)
+                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                    ) {
+                        val paidChips = remember(totalPayment, paidAmountNum) {
+                            if (totalPayment > 0.0) {
+                                listOf(
+                                    "0%" to 0.0,
+                                    "25%" to totalPayment * 0.25,
+                                    "50%" to totalPayment * 0.50,
+                                    "Full" to totalPayment
+                                ).map { (label, target) ->
+                                    val status = when (label) {
+                                        "0%" -> "Pending"
+                                        "Full" -> "Fully Paid"
+                                        else -> "Advance Paid"
+                                    }
+                                    label to {
+                                        viewModel.updateAmountPaid(formatRoundedRupeeInput(target))
+                                        viewModel.paymentStatus.value = status
+                                    }
+                                }
+                            } else emptyList()
+                        }
+                        val activeSplitLabel = remember(totalPayment, paidAmountNum) {
+                            when {
+                                totalPayment <= 0.0 -> null
+                                kotlin.math.abs(paidAmountNum - totalPayment) < 1.0 -> "Full"
+                                kotlin.math.abs(paidAmountNum - totalPayment * 0.50) < 1.0 -> "50%"
+                                kotlin.math.abs(paidAmountNum - totalPayment * 0.25) < 1.0 -> "25%"
+                                paidAmountNum <= 0.5 -> "0%"
+                                else -> null
+                            }
+                        }
+
+                        InsetNumericValueRow(
+                            label = "Advance / Paid",
+                            value = amountPaid,
+                            onValueChange = { viewModel.updateAmountPaid(it) },
+                            unitPrefix = "₹",
+                            placeholder = "0",
+                            icon = Icons.Default.Payments,
+                            accentColor = payAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            inputTestTag = "amount_paid_input",
+                            quickChips = paidChips,
+                            selectedChipLabel = activeSplitLabel
+                        )
+
+                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                        val modeOptions = remember { listOf("Cash", "mPay", "GPay", "Bank", "Cheque") }
+                        val modeHaptics = com.example.ui.haptics.rememberHaptics()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Payment Mode",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = insetSecondaryTextColor(isDark)
+                            )
+                            androidx.compose.foundation.lazy.LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                modifier = Modifier.testTag("payment_mode_chips_row")
+                            ) {
+                                items(modeOptions.size) { i ->
+                                    val mode = modeOptions[i]
+                                    val selected = selectedPaymentMode.equals(mode, ignoreCase = true)
+                                    val chipBg = if (selected) payAccent else payAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
+                                    val chipFg = if (selected) Color.White else insetPrimaryTextColor(isDark)
+                                    Box(
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(CircleShape)
+                                            .background(chipBg, CircleShape)
+                                            .clickable {
+                                                modeHaptics.play(com.example.ui.haptics.Haptic.Tick)
+                                                viewModel.notes.value = applyPaymentModeToNotes(notes, mode)
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = mode,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = chipFg,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Delivery & Dates (iOS Purple/Indigo)
+            item(key = "accordion_delivery") {
+                NewEntryAccordionCard(
+                    title = "Delivery & Dates",
+                    summary = datesSummary,
+                    placeholder = "Booking date & expected delivery",
+                    icon = Icons.Default.CalendarMonth,
+                    iconBgColor = NewEntryAccordionColors.Delivery,
+                    isExpanded = expandedSection == "delivery",
+                    isFilled = datesComplete,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = {
+                        expandedSection = if (expandedSection == "delivery") "" else "delivery"
+                    },
+                    testTag = "row_delivery_dates"
+                ) {
+                    val dateAccent = NewEntryAccordionColors.Delivery
+                    val innerShape = RoundedCornerShape(14.dp)
+                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                    ) {
+                        InsetTextInputRow(
+                            label = "Booking Date",
+                            value = bookingDateTFV,
+                            onValueChange = { newVal ->
+                                val formatted = formatAutoSlashDate(bookingDateTFV.text, newVal.text)
+                                val newPos = if (formatted.length > bookingDateTFV.text.length && formatted.endsWith("/")) {
+                                    formatted.length
+                                } else if (newVal.selection.end <= formatted.length) {
+                                    newVal.selection.end
+                                } else {
+                                    formatted.length
+                                }
+                                bookingDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
+                                viewModel.bookingDate.value = formatted
+                            },
+                            placeholder = "DD/MM/YYYY",
+                            icon = Icons.Default.CalendarMonth,
+                            accentColor = dateAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            tabularNumerals = true,
+                            inputTestTag = "booking_date_input",
+                            trailingContent = {
+                                IconButton(
+                                    onClick = {
+                                        showDatePicker(bookingDate) {
+                                            viewModel.bookingDate.value = it
+                                            bookingDateTFV = TextFieldValue(text = it, selection = TextRange(it.length))
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("booking_date_picker_button")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.CalendarMonth,
+                                        contentDescription = "Select Booking Date",
+                                        tint = dateAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        )
+
+                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                        InsetTextInputRow(
+                            label = "Expected Delivery",
+                            value = expectedDeliveryTFV,
+                            onValueChange = { newVal ->
+                                val formatted = formatAutoSlashDate(expectedDeliveryTFV.text, newVal.text)
+                                val newPos = if (formatted.length > expectedDeliveryTFV.text.length && formatted.endsWith("/")) {
+                                    formatted.length
+                                } else if (newVal.selection.end <= formatted.length) {
+                                    newVal.selection.end
+                                } else {
+                                    formatted.length
+                                }
+                                expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
+                                viewModel.expectedDelivery.value = formatted
+                            },
+                            placeholder = "DD/MM/YYYY",
+                            icon = Icons.Default.LocalShipping,
+                            accentColor = dateAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            tabularNumerals = true,
+                            inputTestTag = "expected_delivery_input",
+                            trailingContent = {
+                                IconButton(
+                                    onClick = {
+                                        showDatePicker(if (expectedDelivery.isBlank()) bookingDate else expectedDelivery) {
+                                            viewModel.expectedDelivery.value = it
+                                            expectedDeliveryTFV = TextFieldValue(text = it, selection = TextRange(it.length))
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("expected_delivery_picker_button")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.LocalShipping,
+                                        contentDescription = "Select Expected Delivery Date",
+                                        tint = dateAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            },
+                            belowRowContent = {
+                                DeliveryQuickDateChipsRow(
+                                    currentDate = expectedDelivery,
+                                    accentColor = dateAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onSelectDate = { formatted ->
+                                        viewModel.expectedDelivery.value = formatted
+                                        expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(formatted.length))
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // 5. Additional Notes (iOS Teal/Cyan)
+            item(key = "accordion_notes") {
+                NewEntryAccordionCard(
+                    title = "Additional Notes",
+                    summary = detailsSummary,
+                    placeholder = "Notes, payment proof & message preview",
+                    icon = Icons.Default.Description,
+                    iconBgColor = NewEntryAccordionColors.Notes,
+                    isExpanded = expandedSection == "notes",
+                    isFilled = detailsFilled,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = {
+                        expandedSection = if (expandedSection == "notes") "" else "notes"
+                    },
+                    testTag = "row_additional_details"
+                ) {
+                    val notesAccent = NewEntryAccordionColors.Notes
+                    val innerShape = RoundedCornerShape(14.dp)
+                    val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(innerShape)
+                            .background(innerBg, innerShape)
+                            .border(0.5.dp, innerBorder, innerShape)
+                    ) {
+                        if (isSiteVisit) {
+                            InsetTextInputRow(
+                                label = "Soil Health Observations",
+                                value = soilHealthObservations,
+                                onValueChange = { viewModel.soilHealthObservations.value = it },
+                                placeholder = "Moisture, pH, texture...",
+                                icon = Icons.Default.Landscape,
+                                accentColor = notesAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                singleLine = false,
+                                maxLines = 3,
+                                inputTestTag = "soil_health_observations_input"
+                            )
+                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                            InsetTextInputRow(
+                                label = "Plant Health Observations",
+                                value = plantHealthObservations,
+                                onValueChange = { viewModel.plantHealthObservations.value = it },
+                                placeholder = "Pests, diseases, growth...",
+                                icon = Icons.Default.HealthAndSafety,
+                                accentColor = notesAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                singleLine = false,
+                                maxLines = 3,
+                                inputTestTag = "plant_health_observations_input"
+                            )
+                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        }
+
+                        InsetTextInputRow(
+                            label = "Notes / Remarks",
+                            value = notes,
+                            onValueChange = { viewModel.notes.value = capitalizeWordsNaturally(it) },
+                            placeholder = "Pruning history, soil treatment, requests...",
+                            icon = Icons.Default.Description,
+                            accentColor = notesAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            keyboardOptions = AppDefaultWordKeyboardOptions,
+                            singleLine = false,
+                            minLines = 2,
+                            maxLines = 4,
+                            inputTestTag = "farmer_notes_input",
+                            trailingContent = {
+                                IconButton(
+                                    onClick = {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                            launchSpeechToText()
+                                        } else {
+                                            recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("notes_voice_input_button")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Mic,
+                                        contentDescription = "Voice Input",
+                                        tint = notesAccent
+                                    )
+                                }
+                            }
+                        )
+
+                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Payment Proof / Screenshot",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = insetPrimaryTextColor(isDark)
+                                )
+                                Text(
+                                    text = if (paymentProofUri.isNotBlank()) "Attached: ${paymentProofName.ifBlank { "UPI_Proof.jpg" }}" else "Images / PDF (optional)",
+                                    fontSize = 11.5.sp,
+                                    color = if (paymentProofUri.isNotBlank()) (if (isDark) Color(0xFF34D399) else Color(0xFF047857)) else insetSecondaryTextColor(isDark)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = { requestStoragePermissionAndUpload() },
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = notesAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f),
+                                    contentColor = notesAccent
+                                ),
+                                modifier = Modifier.testTag("upload_proof_button")
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.FileUpload,
+                                    contentDescription = null,
+                                    tint = notesAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (paymentProofUri.isNotBlank()) "Change" else "Upload",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = notesAccent
+                                )
+                            }
+                        }
+
+                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("new_entry_message_preview_card")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable { messagePreviewExpanded = !messagePreviewExpanded }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .testTag("new_entry_message_preview_header"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Message,
+                                        contentDescription = null,
+                                        tint = notesAccent,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = "Message Preview ($selectedTemplate)",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = insetPrimaryTextColor(isDark)
+                                    )
+                                }
+                                ThemedIcon(
+                                    imageVector = if (messagePreviewExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                    contentDescription = if (messagePreviewExpanded) "Collapse Message Preview" else "Expand Message Preview",
+                                    tint = insetSecondaryTextColor(isDark),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            AnimatedVisibility(
+                                visible = messagePreviewExpanded,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    var templateAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .onGloballyPositioned { templateAnchorBounds = it.boundsInWindow() }
+                                    ) {
+                                        InsetSelectorRow(
+                                            label = "Template",
+                                            value = selectedTemplate,
+                                            placeholder = "Choose template",
+                                            icon = Icons.Default.Message,
+                                            accentColor = notesAccent,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            onClick = { templateMenuExpanded = true },
+                                            testTag = "select_template_dropdown"
+                                        )
+                                        MorphPopupMenu(
+                                            expanded = templateMenuExpanded,
+                                            anchorBounds = templateAnchorBounds,
+                                            onDismissRequest = { templateMenuExpanded = false }
+                                        ) {
+                                            templateOptions.forEach { option ->
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = option,
+                                                            fontWeight = if (option == selectedTemplate) FontWeight.Bold else FontWeight.Normal,
+                                                            color = if (option == selectedTemplate) notesAccent else MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        selectedTemplate = option
+                                                        templateMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (isDark || isAmoled) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f))
+                                            .padding(12.dp)
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "Preview",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = notesAccent
+                                                )
+                                                IconButton(
+                                                    onClick = {
+                                                        clipboardManager.setText(AnnotatedString(generatedMessage))
+                                                        Toast.makeText(context, "Preview text copied!", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                ) {
+                                                    ThemedIcon(
+                                                        imageVector = Icons.Default.ContentCopy,
+                                                        contentDescription = "Copy Preview",
+                                                        tint = notesAccent,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = generatedMessage,
+                                                fontSize = 12.sp,
+                                                lineHeight = 18.sp,
+                                                color = insetPrimaryTextColor(isDark),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("preview_message_text")
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // INLINE SUMMARY & PRIMARY 54.dp PILL SAVE ACTION (not a sticky dock!)
             item(key = "action_buttons_section") {
                 val saveHaptics = com.example.ui.haptics.rememberHaptics()
                 val saveButtonInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1385,7 +2769,9 @@ fun FarmerFormScreen(
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     NewEntrySettingsSummaryCard(
@@ -1403,18 +2789,18 @@ fun FarmerFormScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(54.dp)
                             .pressScale(saveButtonInteractionSource)
                             .testTag("save_booking_entry_button"),
                         interactionSource = saveButtonInteractionSource,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = formAccent,
                             contentColor = Color.White
                         )
                     ) {
                         ThemedIcon(
-                            imageVector = Icons.Default.CheckCircle,
+                            imageVector = Icons.Default.Check,
                             contentDescription = null,
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
@@ -1592,1429 +2978,7 @@ fun FarmerFormScreen(
     }
 }
 
-    // Settings-style tap-to-edit ModalBottomSheet editors
-    if (activeEditorSheet != null) {
-        CompositionLocalProvider(
-            LocalMatteStudioForm provides true,
-            LocalNewEntryGlassBackdrop provides null,
-            LocalFieldGlassSpec provides matteFieldSpec
-        ) {
-            val orderSheetTitle = when {
-                isImportedRootstocks -> "Rootstock & Grafting"
-                isPruning -> "Pruning Details"
-                isSiteVisit -> "Site Visit Details"
-                isImportedPlants -> "Order & Imported Varieties"
-                else -> "Order & Varieties"
-            }
-            when (activeEditorSheet) {
-                "farmer" -> {
-                    NewEntryEditorSheet(
-                        title = "Farmer Details",
-                        subtitle = if (serialNumber.isNotBlank()) "Serial #${serialNumber.trim()}" else null,
-                        accentColor = formAccent,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        onDismiss = { activeEditorSheet = null },
-                        nextLabel = "Next",
-                        onNext = { activeEditorSheet = "order" }
-                    ) {
-                        InsetFormGroup(
-                            title = "Identity & Contact",
-                            icon = Icons.Default.Person,
-                            isDark = isDark,
-                            isAmoled = isAmoled
-                        ) {
-                            InsetSerialRow(
-                                serialNumber = serialNumber,
-                                onSerialNumberChange = { viewModel.updateSerialNumber(it) },
-                                isSerialLocked = isSerialLocked,
-                                onSaveSerial = {
-                                    val currentSerial = serialNumber
-                                    if (currentSerial.isNotBlank()) {
-                                        coroutineScope.launch {
-                                            val key = stringPreferencesKey("saved_serial_number_$serviceType")
-                                            context.dataStore.edit { preferences ->
-                                                preferences[key] = currentSerial
-                                            }
-                                        }
-                                    }
-                                    viewModel.lockSerialNumber()
-                                },
-                                onNewSerial = { viewModel.generateNewSerialNumber() },
-                                accentColor = formAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                placeholderText = "e.g. LP-1001",
-                                inputTestTag = "serial_number_input"
-                            )
 
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                            InsetTextInputRow(
-                                label = "Farmer Name *",
-                                value = farmerName,
-                                onValueChange = { viewModel.farmerName.value = capitalizeWordsNaturally(it) },
-                                placeholder = "e.g. Mohammad Abdullah",
-                                icon = Icons.Default.Person,
-                                accentColor = formAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                keyboardOptions = AppDefaultWordKeyboardOptions,
-                                inputTestTag = "farmer_name_input",
-                                belowRowContent = if (farmerName.isBlank() && !isEditing && repeatFarmers.isNotEmpty()) {
-                                    {
-                                        RepeatFarmerQuickFillRow(
-                                            farmers = repeatFarmers,
-                                            accentColor = formAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            onSelect = { farmer ->
-                                                viewModel.farmerName.value = farmer.name
-                                                if (farmer.phone.isNotBlank()) {
-                                                    viewModel.contactNumber.value = formatPhoneNumber(farmer.phone)
-                                                }
-                                                if (farmer.address.isNotBlank()) {
-                                                    viewModel.farmerAddress.value = farmer.address
-                                                }
-                                                if (farmer.location.isNotBlank()) {
-                                                    viewModel.location.value = farmer.location
-                                                }
-                                            }
-                                        )
-                                    }
-                                } else null
-                            )
-
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                            InsetTextInputRow(
-                                label = "Phone Number *",
-                                value = contactTextFieldValue,
-                                onValueChange = { newValue ->
-                                    val rawText = newValue.text
-                                    var cleanDigits = if (rawText.startsWith(prefix)) {
-                                        rawText.substring(prefix.length).filter { it.isDigit() }
-                                    } else {
-                                        rawText.removePrefix("+91").removePrefix("+").filter { it.isDigit() }
-                                    }
-                                    if (cleanDigits.length > 10) cleanDigits = cleanDigits.take(10)
-                                    val formattedText = prefix + cleanDigits
-                                    val targetSelStart = maxOf(prefix.length, minOf(newValue.selection.start, formattedText.length))
-                                    val targetSelEnd = maxOf(prefix.length, minOf(newValue.selection.end, formattedText.length))
-                                    val updatedValue = TextFieldValue(
-                                        text = formattedText,
-                                        selection = TextRange(targetSelStart, targetSelEnd)
-                                    )
-                                    contactTextFieldValue = updatedValue
-                                    viewModel.contactNumber.value = formattedText
-                                },
-                                placeholder = "+91 9876543210",
-                                icon = Icons.Default.Phone,
-                                accentColor = formAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                tabularNumerals = true,
-                                inputTestTag = "contact_number_input",
-                                onFocusChangedExtra = { isFocused ->
-                                    if (isFocused) {
-                                        if (contactNumber.isEmpty() || !contactNumber.startsWith(prefix)) {
-                                            val initialText = prefix
-                                            viewModel.contactNumber.value = initialText
-                                            contactTextFieldValue = TextFieldValue(
-                                                text = initialText,
-                                                selection = TextRange(initialText.length)
-                                            )
-                                        } else {
-                                            val selStart = maxOf(prefix.length, contactTextFieldValue.selection.start)
-                                            val selEnd = maxOf(prefix.length, contactTextFieldValue.selection.end)
-                                            contactTextFieldValue = contactTextFieldValue.copy(
-                                                selection = TextRange(selStart, selEnd)
-                                            )
-                                        }
-                                    }
-                                },
-                                trailingContent = {
-                                    IconButton(
-                                        onClick = {
-                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                                                launchContactPicker()
-                                            } else {
-                                                contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("contacts_picker_button")
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.ContactPhone,
-                                            contentDescription = "Pick from Contacts",
-                                            tint = formAccent,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            )
-
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                            InsetTextInputRow(
-                                label = "Village / Address *",
-                                value = farmerAddress,
-                                onValueChange = { viewModel.farmerAddress.value = capitalizeWordsNaturally(it) },
-                                placeholder = "e.g. Ramnagri, Shopian",
-                                icon = Icons.Default.LocationOn,
-                                accentColor = formAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                keyboardOptions = AppDefaultWordKeyboardOptions,
-                                inputTestTag = "farmer_address_input",
-                                belowRowContent = if (farmerAddress.isBlank() && frequentVillages.isNotEmpty()) {
-                                    {
-                                        FrequentVillageQuickChipsRow(
-                                            villages = frequentVillages,
-                                            accentColor = formAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            onSelect = { village -> viewModel.farmerAddress.value = village }
-                                        )
-                                    }
-                                } else null
-                            )
-                        }
-
-                        if (matchingPreviousBookings.isNotEmpty()) {
-                            ExistingBookingsLookupSection(
-                                matchingBookings = matchingPreviousBookings,
-                                isDark = isDark
-                            )
-                        }
-                    }
-                }
-
-                "order" -> {
-                    NewEntryEditorSheet(
-                        title = orderSheetTitle,
-                        subtitle = if (totalPayment > 0.0) "Total ${AppFormatter.formatMoneyWhole(totalPayment)}" else null,
-                        accentColor = formAccent,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        onDismiss = { activeEditorSheet = null },
-                        nextLabel = "Next",
-                        onNext = { activeEditorSheet = "payment" }
-                    ) {
-                        val groupTitle = when {
-                            isImportedPlants -> "Imported Variety & Pricing"
-                            isImportedRootstocks -> "Rootstock, Grafting & Pricing"
-                            isSiteVisit -> "Visit & Fee Details"
-                            isPruning -> "Pruning & Fee Details"
-                            else -> "Variety & Pricing"
-                        }
-                        InsetFormGroup(
-                            title = groupTitle,
-                            icon = serviceTabIcon,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            trailingBadge = if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
-                                {
-                                    TextButton(
-                                        onClick = { viewModel.clearVarietyLines() },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                    ) {
-                                        Text(
-                                            text = "Switch to Single",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                }
-                            } else null
-                        ) {
-                            if (isStockApplicable && matchedInventoryItem != null) {
-                                val stockBg = if (isInsufficientStock) {
-                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
-                                } else {
-                                    formAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
-                                }
-                                val stockFg = if (isInsufficientStock) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    if (isDark) Color(0xFFE2E8F0) else formAccent
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(stockBg)
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Inventory,
-                                            contentDescription = null,
-                                            tint = stockFg,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = "Stock: ${matchedInventoryItem!!.currentQuantity} avail (Init ${matchedInventoryItem!!.initialQuantity})",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = stockFg,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (matchedInventoryItem!!.sku.isNotBlank()) {
-                                        Text(
-                                            text = "SKU ${matchedInventoryItem!!.sku}",
-                                            fontSize = 11.sp,
-                                            color = insetSecondaryTextColor(isDark)
-                                        )
-                                    }
-                                }
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 0.dp)
-                            }
-
-                            if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
-                                varietyLines.forEachIndexed { index, line ->
-                                    if (index > 0) {
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 2.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "ITEM #${index + 1}",
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.7.sp,
-                                            color = formAccent
-                                        )
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            val lineQty = if (line.quantity > 0) line.quantity else line.totalPlants
-                                            Text(
-                                                text = AppFormatter.formatMoneyWhole(lineQty * line.unitPrice),
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = insetPrimaryTextColor(isDark),
-                                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
-                                            )
-                                            if (varietyLines.size > 1) {
-                                                IconButton(
-                                                    onClick = { viewModel.removeVarietyLine(index) }
-                                                ) {
-                                                    ThemedIcon(
-                                                        imageVector = Icons.Default.DeleteOutline,
-                                                        contentDescription = "Remove Item",
-                                                        tint = MaterialTheme.colorScheme.error,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            } else {
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                            }
-                                        }
-                                    }
-
-                                    InsetTextInputRow(
-                                        label = if (isImportedRootstocks) "Rootstock *" else "Variety Name *",
-                                        value = line.variety,
-                                        onValueChange = { newName ->
-                                            viewModel.updateVarietyLine(
-                                                index,
-                                                line.copy(variety = capitalizeWordsNaturally(newName))
-                                            )
-                                        },
-                                        placeholder = if (isImportedRootstocks) "e.g. M9, MM106" else "e.g. Gala Apple",
-                                        icon = if (isImportedRootstocks) Icons.Default.Spa else Icons.Outlined.LocalFlorist,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = AppDefaultWordKeyboardOptions,
-                                        inputTestTag = "variety_line_name_${index}"
-                                    )
-
-                                    if (!isImportedRootstocks) {
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                        InsetTextInputRow(
-                                            label = "Rootstock",
-                                            value = line.rootstock,
-                                            onValueChange = { newRoot ->
-                                                viewModel.updateVarietyLine(
-                                                    index,
-                                                    line.copy(rootstock = capitalizeWordsNaturally(newRoot))
-                                                )
-                                            },
-                                            placeholder = "e.g. M9, MM106",
-                                            icon = Icons.Default.Spa,
-                                            accentColor = formAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            keyboardOptions = AppDefaultWordKeyboardOptions,
-                                            inputTestTag = "variety_line_rootstock_${index}"
-                                        )
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                        InsetTextInputRow(
-                                            label = "Feathers",
-                                            value = line.feathers,
-                                            onValueChange = { newF ->
-                                                viewModel.updateVarietyLine(index, line.copy(feathers = newF))
-                                            },
-                                            placeholder = "e.g. 3, 3F, 5A",
-                                            icon = Icons.Default.Nature,
-                                            accentColor = formAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            keyboardOptions = KeyboardOptions(
-                                                keyboardType = KeyboardType.Text,
-                                                capitalization = KeyboardCapitalization.Characters
-                                            ),
-                                            inputTestTag = "variety_line_feathers_${index}"
-                                        )
-                                    }
-
-                                    val lineQtyText = if (line.quantity == 0) "" else line.quantity.toString()
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                    InsetNumericValueRow(
-                                        label = "Quantity *",
-                                        value = lineQtyText,
-                                        onValueChange = { newQ ->
-                                            val q = newQ.filter { it.isDigit() }.toIntOrNull() ?: 0
-                                            viewModel.updateVarietyLine(
-                                                index,
-                                                line.copy(
-                                                    quantity = q,
-                                                    totalPlants = q,
-                                                    totalPlantsStr = if (q > 0) q.toString() else ""
-                                                )
-                                            )
-                                        },
-                                        placeholder = "0",
-                                        icon = Icons.Default.FormatListNumbered,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        inputTestTag = "variety_line_qty_${index}"
-                                    )
-
-                                    val linePriceText = if (line.unitPrice == 0.0) "" else (if (line.unitPrice % 1.0 == 0.0) line.unitPrice.toInt().toString() else line.unitPrice.toString())
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                    InsetNumericValueRow(
-                                        label = "Rate / Unit *",
-                                        value = linePriceText,
-                                        onValueChange = { newP ->
-                                            val p = newP.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
-                                            viewModel.updateVarietyLine(
-                                                index,
-                                                line.copy(
-                                                    unitPrice = p,
-                                                    unitPriceStr = if (p > 0.0) p.toString() else ""
-                                                )
-                                            )
-                                        },
-                                        unitPrefix = "₹",
-                                        placeholder = "0",
-                                        icon = Icons.Default.CurrencyRupee,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        inputTestTag = "variety_line_price_${index}"
-                                    )
-                                }
-
-                                if (isImportedRootstocks) {
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                    InsetNumericValueRow(
-                                        label = "Graft Charge / Unit",
-                                        value = perUnitGraftingCharge,
-                                        onValueChange = {
-                                            viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
-                                            viewModel.updateQuantityOrPrice()
-                                        },
-                                        unitPrefix = "₹",
-                                        placeholder = "0",
-                                        icon = Icons.Default.ContentCut,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        inputTestTag = "grafting_charges_input"
-                                    )
-                                }
-
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .clickable { viewModel.addVarietyLine() }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                                        .testTag("add_another_variety_button"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = null,
-                                        tint = formAccent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Add Another Variety",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = formAccent
-                                    )
-                                }
-                            } else {
-                                if (isSiteVisit) {
-                                    InsetTextInputRow(
-                                        label = "Visit Date *",
-                                        value = visitDateTFV,
-                                        onValueChange = { newVal ->
-                                            val formatted = formatAutoSlashDate(visitDateTFV.text, newVal.text)
-                                            val newPos = if (formatted.length > visitDateTFV.text.length && formatted.endsWith("/")) {
-                                                formatted.length
-                                            } else if (newVal.selection.end <= formatted.length) {
-                                                newVal.selection.end
-                                            } else {
-                                                formatted.length
-                                            }
-                                            visitDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                                            viewModel.visitDate.value = formatted
-                                        },
-                                        placeholder = "DD/MM/YYYY",
-                                        icon = Icons.Default.CalendarToday,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        tabularNumerals = true,
-                                        inputTestTag = "visit_date_input",
-                                        trailingContent = {
-                                            IconButton(
-                                                onClick = {
-                                                    showDatePicker(visitDate) {
-                                                        viewModel.visitDate.value = it
-                                                        visitDateTFV = TextFieldValue(text = it, selection = TextRange(it.length))
-                                                    }
-                                                },
-                                                modifier = Modifier.testTag("visit_date_picker_button")
-                                            ) {
-                                                ThemedIcon(
-                                                    imageVector = Icons.Default.CalendarToday,
-                                                    contentDescription = "Select Visit Date",
-                                                    tint = formAccent,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-                                    )
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                    InsetTextInputRow(
-                                        label = "Orchard / Site Location *",
-                                        value = location,
-                                        onValueChange = { input ->
-                                            viewModel.location.value = if (MapHelper.isGoogleMapsUrl(input) ||
-                                                input.startsWith("http://", ignoreCase = true) ||
-                                                input.startsWith("https://", ignoreCase = true) ||
-                                                input.startsWith("maps.", ignoreCase = true) ||
-                                                input.startsWith("www.google.", ignoreCase = true) ||
-                                                input.startsWith("goo.gl/", ignoreCase = true)) {
-                                                input
-                                            } else {
-                                                capitalizeWordsNaturally(input)
-                                            }
-                                        },
-                                        placeholder = "e.g. Block A or Maps link",
-                                        icon = Icons.Default.Place,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = KeyboardOptions(
-                                            capitalization = KeyboardCapitalization.None,
-                                            keyboardType = KeyboardType.Text,
-                                            imeAction = ImeAction.Next
-                                        ),
-                                        inputTestTag = "orchard_site_location_input",
-                                        trailingContent = if (MapHelper.isGoogleMapsUrl(location)) {
-                                            {
-                                                IconButton(onClick = { MapHelper.openGoogleMaps(context, location) }) {
-                                                    ThemedIcon(
-                                                        imageVector = Icons.Default.OpenInNew,
-                                                        contentDescription = "Open in Google Maps",
-                                                        tint = formAccent
-                                                    )
-                                                }
-                                            }
-                                        } else null
-                                    )
-                                } else if (isPruning) {
-                                    InsetTextInputRow(
-                                        label = "Orchard Location *",
-                                        value = location,
-                                        onValueChange = { input ->
-                                            viewModel.location.value = if (MapHelper.isGoogleMapsUrl(input) ||
-                                                input.startsWith("http://", ignoreCase = true) ||
-                                                input.startsWith("https://", ignoreCase = true) ||
-                                                input.startsWith("maps.", ignoreCase = true) ||
-                                                input.startsWith("www.google.", ignoreCase = true) ||
-                                                input.startsWith("goo.gl/", ignoreCase = true)) {
-                                                input
-                                            } else {
-                                                capitalizeWordsNaturally(input)
-                                            }
-                                        },
-                                        placeholder = "e.g. Block A or Maps link",
-                                        icon = Icons.Default.Place,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = KeyboardOptions(
-                                            capitalization = KeyboardCapitalization.None,
-                                            keyboardType = KeyboardType.Text,
-                                            imeAction = ImeAction.Next
-                                        ),
-                                        inputTestTag = "orchard_location_input",
-                                        trailingContent = if (MapHelper.isGoogleMapsUrl(location)) {
-                                            {
-                                                IconButton(onClick = { MapHelper.openGoogleMaps(context, location) }) {
-                                                    ThemedIcon(
-                                                        imageVector = Icons.Default.OpenInNew,
-                                                        contentDescription = "Open in Google Maps",
-                                                        tint = formAccent
-                                                    )
-                                                }
-                                            }
-                                        } else null
-                                    )
-                                } else {
-                                    if (!isImportedRootstocks) {
-                                        InsetTextInputRow(
-                                            label = "Plant Variety *",
-                                            value = plantVariety,
-                                            onValueChange = { viewModel.plantVariety.value = capitalizeWordsNaturally(it) },
-                                            placeholder = "e.g. Gala Apple, Cherry",
-                                            icon = Icons.Outlined.LocalFlorist,
-                                            accentColor = formAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            keyboardOptions = AppDefaultWordKeyboardOptions,
-                                            inputTestTag = "plant_variety_input"
-                                        )
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                    }
-
-                                    InsetTextInputRow(
-                                        label = "Rootstock *",
-                                        value = rootstock,
-                                        onValueChange = {
-                                            viewModel.rootstock.value = if (isImportedPlants || isImportedRootstocks) it else capitalizeWordsNaturally(it)
-                                        },
-                                        placeholder = if (isImportedRootstocks) "e.g. M9, MM106, Seedling" else "e.g. M9, MM106",
-                                        icon = Icons.Default.Spa,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = if (isImportedPlants || isImportedRootstocks) KeyboardOptions(capitalization = KeyboardCapitalization.Words) else AppDefaultWordKeyboardOptions,
-                                        inputTestTag = "rootstock_input"
-                                    )
-
-                                    if (!isImportedRootstocks) {
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                        InsetTextInputRow(
-                                            label = "Feathers",
-                                            value = feathers,
-                                            onValueChange = { viewModel.feathers.value = it },
-                                            placeholder = "e.g. 3, 3F, 5A, 2-3",
-                                            icon = Icons.Default.Nature,
-                                            accentColor = formAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            keyboardOptions = KeyboardOptions(
-                                                keyboardType = KeyboardType.Text,
-                                                capitalization = KeyboardCapitalization.Characters
-                                            ),
-                                            inputTestTag = "feathers_input"
-                                        )
-                                    }
-
-                                    if (isImportedPlants || isImportedRootstocks) {
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                        InsetTextInputRow(
-                                            label = "Country / Source *",
-                                            value = importCountry,
-                                            onValueChange = { viewModel.importCountry.value = it },
-                                            placeholder = "e.g. Italy, Netherlands",
-                                            icon = Icons.Default.Public,
-                                            accentColor = formAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                                            inputTestTag = "import_country_input"
-                                        )
-                                    }
-
-                                    if (isImportedRootstocks) {
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                        InsetTextInputRow(
-                                            label = "Root Dia (mm) *",
-                                            value = rootDiameter,
-                                            onValueChange = { viewModel.rootDiameter.value = it },
-                                            placeholder = "e.g. 9-12 mm",
-                                            icon = Icons.Default.Straighten,
-                                            accentColor = formAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            inputTestTag = "root_diameter_input"
-                                        )
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                        InsetTextInputRow(
-                                            label = "Scion Variety",
-                                            value = scionVariety,
-                                            onValueChange = { viewModel.scionVariety.value = capitalizeWordsNaturally(it) },
-                                            placeholder = "e.g. Honeycrisp, Gala",
-                                            icon = Icons.Default.Nature,
-                                            accentColor = formAccent,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            keyboardOptions = AppDefaultWordKeyboardOptions,
-                                            inputTestTag = "scion_variety_input"
-                                        )
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                        var graftTypeMenuExpanded by remember { mutableStateOf(false) }
-                                        var graftTypeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                                        val graftTypeOptions = listOf("Bench Grafting", "Tongue Grafting", "T-Budding", "Chip Budding", "Cleft Grafting", "Whip & Tongue", "Bark Grafting")
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .onGloballyPositioned { graftTypeAnchorBounds = it.boundsInWindow() }
-                                        ) {
-                                            InsetTextInputRow(
-                                                label = "Graft Type",
-                                                value = graftType,
-                                                onValueChange = { viewModel.graftType.value = capitalizeWordsNaturally(it) },
-                                                placeholder = "e.g. Bench Grafting",
-                                                icon = Icons.Default.ContentCut,
-                                                accentColor = formAccent,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                keyboardOptions = AppDefaultWordKeyboardOptions,
-                                                inputTestTag = "graft_type_input",
-                                                trailingContent = {
-                                                    IconButton(onClick = { graftTypeMenuExpanded = true }) {
-                                                        ThemedIcon(
-                                                            imageVector = Icons.Default.ArrowDropDown,
-                                                            contentDescription = "Select Graft Type",
-                                                            tint = insetSecondaryTextColor(isDark)
-                                                        )
-                                                    }
-                                                }
-                                            )
-                                            MorphPopupMenu(
-                                                expanded = graftTypeMenuExpanded,
-                                                anchorBounds = graftTypeAnchorBounds,
-                                                onDismissRequest = { graftTypeMenuExpanded = false }
-                                            ) {
-                                                graftTypeOptions.forEach { typeOption ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(typeOption) },
-                                                        onClick = {
-                                                            viewModel.graftType.value = typeOption
-                                                            graftTypeMenuExpanded = false
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                        var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .onGloballyPositioned { saplingAgeAnchorBounds = it.boundsInWindow() }
-                                        ) {
-                                            InsetSelectorRow(
-                                                label = "Sapling Age *",
-                                                value = healthStage.ifBlank { "1 Year" },
-                                                placeholder = "Select age",
-                                                icon = Icons.Default.HourglassTop,
-                                                accentColor = formAccent,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                onClick = { saplingAgeMenuExpanded = true },
-                                                testTag = "sapling_age_dropdown"
-                                            )
-                                            MorphPopupMenu(
-                                                expanded = saplingAgeMenuExpanded,
-                                                anchorBounds = saplingAgeAnchorBounds,
-                                                onDismissRequest = { saplingAgeMenuExpanded = false }
-                                            ) {
-                                                saplingAgeOptions.forEach { age ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(age) },
-                                                        onClick = {
-                                                            viewModel.healthStage.value = age
-                                                            saplingAgeMenuExpanded = false
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                val qtyChips = remember(isSiteVisit, quantity) {
-                                    if (isSiteVisit) {
-                                        listOf(1, 2, 3, 5).map { v ->
-                                            v.toString() to {
-                                                viewModel.quantity.value = v.toString()
-                                                viewModel.updateQuantityOrPrice()
-                                            }
-                                        }
-                                    } else {
-                                        listOf(50, 100, 500).map { delta ->
-                                            "+$delta" to {
-                                                val current = quantity.filter { it.isDigit() }.toIntOrNull() ?: 0
-                                                viewModel.quantity.value = (current + delta).toString()
-                                                viewModel.updateQuantityOrPrice()
-                                            }
-                                        }
-                                    }
-                                }
-                                InsetNumericValueRow(
-                                    label = when {
-                                        isSiteVisit -> "No. of Visits *"
-                                        isImportedRootstocks -> "Quantity (Roots) *"
-                                        else -> "Quantity *"
-                                    },
-                                    value = quantity,
-                                    onValueChange = {
-                                        viewModel.quantity.value = it
-                                        viewModel.updateQuantityOrPrice()
-                                    },
-                                    placeholder = "0",
-                                    icon = Icons.Default.FormatListNumbered,
-                                    accentColor = formAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    isError = isInsufficientStock,
-                                    supportingError = if (isInsufficientStock) {
-                                        "Only $effectiveAvailableStock units in stock."
-                                    } else null,
-                                    inputTestTag = "quantity_input",
-                                    quickChips = qtyChips,
-                                    selectedChipLabel = if (isSiteVisit) quantity.trim() else null
-                                )
-
-                                val isUnitPriceError = isImportedRootstocks && landAreaAcres.isNotBlank() && (landAreaAcres.toDoubleOrNull() ?: 0.0) <= 0.0
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                InsetNumericValueRow(
-                                    label = if (isSiteVisit) "Visit Fee *" else "Rate / Unit *",
-                                    value = landAreaAcres,
-                                    onValueChange = {
-                                        viewModel.landAreaAcres.value = if (isImportedRootstocks) sanitizeCurrencyInput(it) else it
-                                        viewModel.updateQuantityOrPrice()
-                                    },
-                                    unitPrefix = "₹",
-                                    placeholder = "0",
-                                    icon = Icons.Default.CurrencyRupee,
-                                    accentColor = formAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    keyboardOptions = KeyboardOptions(keyboardType = if (isImportedRootstocks) KeyboardType.Decimal else KeyboardType.Number),
-                                    isError = isUnitPriceError,
-                                    supportingError = if (isUnitPriceError) "Must be > 0" else null,
-                                    inputTestTag = "unit_price_input"
-                                )
-
-                                if (isImportedRootstocks) {
-                                    val isGraftChargeError = perUnitGraftingCharge.isNotBlank() && (perUnitGraftingCharge.toDoubleOrNull() ?: -1.0) < 0.0
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                    InsetNumericValueRow(
-                                        label = "Graft Charge / Unit",
-                                        value = perUnitGraftingCharge,
-                                        onValueChange = {
-                                            viewModel.perUnitGraftingCharge.value = sanitizeCurrencyInput(it)
-                                            viewModel.updateQuantityOrPrice()
-                                        },
-                                        unitPrefix = "₹",
-                                        placeholder = "0",
-                                        icon = Icons.Default.ContentCut,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        isError = isGraftChargeError,
-                                        supportingError = if (isGraftChargeError) "Must be ≥ 0" else null,
-                                        inputTestTag = "grafting_charges_input"
-                                    )
-                                }
-
-                                if (isMultiVarietyApplicable) {
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
-                                            .clickable { viewModel.enableMultiVarietyForCurrentTab() }
-                                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                                            .testTag("add_multiple_varieties_button"),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Layers,
-                                            contentDescription = null,
-                                            tint = formAccent,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "Add Multiple Varieties",
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = formAccent
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                "payment" -> {
-                    NewEntryEditorSheet(
-                        title = "Payment & Billing",
-                        subtitle = if (totalPayment > 0.0) "Total ${AppFormatter.formatMoneyWhole(totalPayment)} • Due ${AppFormatter.formatMoneyWhole(remainingBalance)}" else null,
-                        accentColor = formAccent,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        onDismiss = { activeEditorSheet = null },
-                        nextLabel = "Next",
-                        onNext = { activeEditorSheet = "dates" }
-                    ) {
-                        InsetFormGroup(
-                            title = "Advance & Payment Mode",
-                            icon = Icons.Default.Payments,
-                            isDark = isDark,
-                            isAmoled = isAmoled
-                        ) {
-                            val paidChips = remember(totalPayment, paidAmountNum) {
-                                if (totalPayment > 0.0) {
-                                    listOf(
-                                        "0%" to 0.0,
-                                        "25%" to totalPayment * 0.25,
-                                        "50%" to totalPayment * 0.50,
-                                        "Full" to totalPayment
-                                    ).map { (label, target) ->
-                                        val status = when (label) {
-                                            "0%" -> "Pending"
-                                            "Full" -> "Fully Paid"
-                                            else -> "Advance Paid"
-                                        }
-                                        label to {
-                                            viewModel.updateAmountPaid(formatRoundedRupeeInput(target))
-                                            viewModel.paymentStatus.value = status
-                                        }
-                                    }
-                                } else emptyList()
-                            }
-                            val activeSplitLabel = remember(totalPayment, paidAmountNum) {
-                                when {
-                                    totalPayment <= 0.0 -> null
-                                    kotlin.math.abs(paidAmountNum - totalPayment) < 1.0 -> "Full"
-                                    kotlin.math.abs(paidAmountNum - totalPayment * 0.50) < 1.0 -> "50%"
-                                    kotlin.math.abs(paidAmountNum - totalPayment * 0.25) < 1.0 -> "25%"
-                                    paidAmountNum <= 0.5 -> "0%"
-                                    else -> null
-                                }
-                            }
-
-                            InsetNumericValueRow(
-                                label = "Advance / Paid",
-                                value = amountPaid,
-                                onValueChange = { viewModel.updateAmountPaid(it) },
-                                unitPrefix = "₹",
-                                placeholder = "0",
-                                icon = Icons.Default.Payments,
-                                accentColor = formAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                inputTestTag = "amount_paid_input",
-                                quickChips = paidChips,
-                                selectedChipLabel = activeSplitLabel
-                            )
-
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                            val modeOptions = remember { listOf("Cash", "mPay", "GPay", "Bank", "Cheque") }
-                            val modeHaptics = com.example.ui.haptics.rememberHaptics()
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Payment Mode",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = insetSecondaryTextColor(isDark)
-                                )
-                                androidx.compose.foundation.lazy.LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                    modifier = Modifier.testTag("payment_mode_chips_row")
-                                ) {
-                                    items(modeOptions.size) { i ->
-                                        val mode = modeOptions[i]
-                                        val selected = selectedPaymentMode.equals(mode, ignoreCase = true)
-                                        val chipBg = if (selected) formAccent else formAccent.copy(alpha = if (isDark || isAmoled) 0.12f else 0.08f)
-                                        val chipFg = if (selected) Color.White else insetPrimaryTextColor(isDark)
-                                        Box(
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .clip(CircleShape)
-                                                .background(chipBg, CircleShape)
-                                                .clickable {
-                                                    modeHaptics.play(com.example.ui.haptics.Haptic.Tick)
-                                                    viewModel.notes.value = applyPaymentModeToNotes(notes, mode)
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 7.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = mode,
-                                                fontSize = 12.5.sp,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = chipFg,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        NewEntrySettingsSummaryCard(
-                            totalAmount = totalPayment,
-                            paidAmount = paidAmountNum,
-                            dueAmount = remainingBalance,
-                            isDark = isDark,
-                            isAmoled = isAmoled
-                        )
-                    }
-                }
-
-                "dates" -> {
-                    NewEntryEditorSheet(
-                        title = "Delivery & Dates",
-                        accentColor = formAccent,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        onDismiss = { activeEditorSheet = null },
-                        nextLabel = "Next",
-                        onNext = { activeEditorSheet = "details" }
-                    ) {
-                        InsetFormGroup(
-                            title = "Booking & Expected Delivery",
-                            icon = Icons.Default.CalendarMonth,
-                            isDark = isDark,
-                            isAmoled = isAmoled
-                        ) {
-                            InsetTextInputRow(
-                                label = "Booking Date",
-                                value = bookingDateTFV,
-                                onValueChange = { newVal ->
-                                    val formatted = formatAutoSlashDate(bookingDateTFV.text, newVal.text)
-                                    val newPos = if (formatted.length > bookingDateTFV.text.length && formatted.endsWith("/")) {
-                                        formatted.length
-                                    } else if (newVal.selection.end <= formatted.length) {
-                                        newVal.selection.end
-                                    } else {
-                                        formatted.length
-                                    }
-                                    bookingDateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                                    viewModel.bookingDate.value = formatted
-                                },
-                                placeholder = "DD/MM/YYYY",
-                                icon = Icons.Default.CalendarMonth,
-                                accentColor = formAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                tabularNumerals = true,
-                                inputTestTag = "booking_date_input",
-                                trailingContent = {
-                                    IconButton(
-                                        onClick = {
-                                            showDatePicker(bookingDate) {
-                                                viewModel.bookingDate.value = it
-                                                bookingDateTFV = TextFieldValue(text = it, selection = TextRange(it.length))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("booking_date_picker_button")
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.CalendarMonth,
-                                            contentDescription = "Select Booking Date",
-                                            tint = formAccent,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            )
-
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                            InsetTextInputRow(
-                                label = "Expected Delivery",
-                                value = expectedDeliveryTFV,
-                                onValueChange = { newVal ->
-                                    val formatted = formatAutoSlashDate(expectedDeliveryTFV.text, newVal.text)
-                                    val newPos = if (formatted.length > expectedDeliveryTFV.text.length && formatted.endsWith("/")) {
-                                        formatted.length
-                                    } else if (newVal.selection.end <= formatted.length) {
-                                        newVal.selection.end
-                                    } else {
-                                        formatted.length
-                                    }
-                                    expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                                    viewModel.expectedDelivery.value = formatted
-                                },
-                                placeholder = "DD/MM/YYYY",
-                                icon = Icons.Default.LocalShipping,
-                                accentColor = formAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                tabularNumerals = true,
-                                inputTestTag = "expected_delivery_input",
-                                trailingContent = {
-                                    IconButton(
-                                        onClick = {
-                                            showDatePicker(if (expectedDelivery.isBlank()) bookingDate else expectedDelivery) {
-                                                viewModel.expectedDelivery.value = it
-                                                expectedDeliveryTFV = TextFieldValue(text = it, selection = TextRange(it.length))
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("expected_delivery_picker_button")
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.LocalShipping,
-                                            contentDescription = "Select Expected Delivery Date",
-                                            tint = formAccent,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                },
-                                belowRowContent = {
-                                    DeliveryQuickDateChipsRow(
-                                        currentDate = expectedDelivery,
-                                        accentColor = formAccent,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        onSelectDate = { formatted ->
-                                            viewModel.expectedDelivery.value = formatted
-                                            expectedDeliveryTFV = TextFieldValue(text = formatted, selection = TextRange(formatted.length))
-                                        }
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
-
-                "details" -> {
-                    NewEntryEditorSheet(
-                        title = "Additional Details & Notes",
-                        accentColor = formAccent,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        onDismiss = { activeEditorSheet = null }
-                    ) {
-                        InsetFormGroup(
-                            title = "Notes, Proof & Message",
-                            icon = Icons.Default.Description,
-                            isDark = isDark,
-                            isAmoled = isAmoled
-                        ) {
-                            if (isSiteVisit) {
-                                InsetTextInputRow(
-                                    label = "Soil Health Observations",
-                                    value = soilHealthObservations,
-                                    onValueChange = { viewModel.soilHealthObservations.value = it },
-                                    placeholder = "Moisture, pH, texture...",
-                                    icon = Icons.Default.Landscape,
-                                    accentColor = formAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    singleLine = false,
-                                    maxLines = 3,
-                                    inputTestTag = "soil_health_observations_input"
-                                )
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                InsetTextInputRow(
-                                    label = "Plant Health Observations",
-                                    value = plantHealthObservations,
-                                    onValueChange = { viewModel.plantHealthObservations.value = it },
-                                    placeholder = "Pests, diseases, growth...",
-                                    icon = Icons.Default.HealthAndSafety,
-                                    accentColor = formAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    singleLine = false,
-                                    maxLines = 3,
-                                    inputTestTag = "plant_health_observations_input"
-                                )
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                            }
-
-                            InsetTextInputRow(
-                                label = "Notes / Remarks",
-                                value = notes,
-                                onValueChange = { viewModel.notes.value = capitalizeWordsNaturally(it) },
-                                placeholder = "Pruning history, soil treatment, requests...",
-                                icon = Icons.Default.Description,
-                                accentColor = formAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                keyboardOptions = AppDefaultWordKeyboardOptions,
-                                singleLine = false,
-                                minLines = 2,
-                                maxLines = 4,
-                                inputTestTag = "farmer_notes_input",
-                                trailingContent = {
-                                    IconButton(
-                                        onClick = {
-                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                                launchSpeechToText()
-                                            } else {
-                                                recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                            }
-                                        },
-                                        modifier = Modifier.testTag("notes_voice_input_button")
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Mic,
-                                            contentDescription = "Voice Input",
-                                            tint = formAccent
-                                        )
-                                    }
-                                }
-                            )
-
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Payment Proof / Screenshot",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = insetPrimaryTextColor(isDark)
-                                    )
-                                    Text(
-                                        text = if (paymentProofUri.isNotBlank()) "Attached: ${paymentProofName.ifBlank { "UPI_Proof.jpg" }}" else "Images / PDF (optional)",
-                                        fontSize = 11.5.sp,
-                                        color = if (paymentProofUri.isNotBlank()) (if (isDark) Color(0xFF34D399) else Color(0xFF047857)) else insetSecondaryTextColor(isDark)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Button(
-                                    onClick = { requestStoragePermissionAndUpload() },
-                                    shape = CircleShape,
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = formAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f),
-                                        contentColor = formAccent
-                                    ),
-                                    modifier = Modifier.testTag("upload_proof_button")
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.FileUpload,
-                                        contentDescription = null,
-                                        tint = formAccent,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = if (paymentProofUri.isNotBlank()) "Change" else "Upload",
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = formAccent
-                                    )
-                                }
-                            }
-
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("new_entry_message_preview_card")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .clickable { messagePreviewExpanded = !messagePreviewExpanded }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                                        .testTag("new_entry_message_preview_header"),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Message,
-                                            contentDescription = null,
-                                            tint = formAccent,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                        Text(
-                                            text = "Message Preview ($selectedTemplate)",
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = insetPrimaryTextColor(isDark)
-                                        )
-                                    }
-                                    ThemedIcon(
-                                        imageVector = if (messagePreviewExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                        contentDescription = if (messagePreviewExpanded) "Collapse Message Preview" else "Expand Message Preview",
-                                        tint = insetSecondaryTextColor(isDark),
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-
-                                AnimatedVisibility(
-                                    visible = messagePreviewExpanded,
-                                    enter = expandVertically() + fadeIn(),
-                                    exit = shrinkVertically() + fadeOut()
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        var templateAnchorBounds by remember { mutableStateOf(Rect.Zero) }
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .onGloballyPositioned { templateAnchorBounds = it.boundsInWindow() }
-                                        ) {
-                                            InsetSelectorRow(
-                                                label = "Template",
-                                                value = selectedTemplate,
-                                                placeholder = "Choose template",
-                                                icon = Icons.Default.Message,
-                                                accentColor = formAccent,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                onClick = { templateMenuExpanded = true },
-                                                testTag = "select_template_dropdown"
-                                            )
-                                            MorphPopupMenu(
-                                                expanded = templateMenuExpanded,
-                                                anchorBounds = templateAnchorBounds,
-                                                onDismissRequest = { templateMenuExpanded = false }
-                                            ) {
-                                                templateOptions.forEach { option ->
-                                                    DropdownMenuItem(
-                                                        text = {
-                                                            Text(
-                                                                text = option,
-                                                                fontWeight = if (option == selectedTemplate) FontWeight.Bold else FontWeight.Normal,
-                                                                color = if (option == selectedTemplate) formAccent else MaterialTheme.colorScheme.onSurface
-                                                            )
-                                                        },
-                                                        onClick = {
-                                                            selectedTemplate = option
-                                                            templateMenuExpanded = false
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(if (isDark || isAmoled) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f))
-                                                .padding(12.dp)
-                                        ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        text = "Preview",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = formAccent
-                                                    )
-                                                    IconButton(
-                                                        onClick = {
-                                                            clipboardManager.setText(AnnotatedString(generatedMessage))
-                                                            Toast.makeText(context, "Preview text copied!", Toast.LENGTH_SHORT).show()
-                                                        }
-                                                    ) {
-                                                        ThemedIcon(
-                                                            imageVector = Icons.Default.ContentCopy,
-                                                            contentDescription = "Copy Preview",
-                                                            tint = formAccent,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    }
-                                                }
-                                                Text(
-                                                    text = generatedMessage,
-                                                    fontSize = 12.sp,
-                                                    lineHeight = 18.sp,
-                                                    color = insetPrimaryTextColor(isDark),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .testTag("preview_message_text")
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     // Multiple Phone Numbers Selection Dialog
     if (multiplePhoneNumbers != null) {

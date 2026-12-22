@@ -63,15 +63,11 @@ fun PruningSubTabs(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
 
-    val activeTextColor = if (isDark || isAmoled) {
-        Color.White
-    } else {
-        Color(0xFF0F172A)
-    }
+    val activeTextColor = Color(0xFF0F172A)
     val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.62f)
+        Color.White.copy(alpha = 0.65f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.55f)
+        Color(0xFF0F172A).copy(alpha = 0.58f)
     }
 
     RealGlassPillBar(
@@ -158,15 +154,11 @@ fun RootstockSubTabs(
     }
     val rootstockTitles = listOf("M9-T337", "MM111", activeGenevaLabel)
 
-    val activeTextColor = if (isDark || isAmoled) {
-        Color.White
-    } else {
-        Color(0xFF0F172A)
-    }
+    val activeTextColor = Color(0xFF0F172A)
     val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.62f)
+        Color.White.copy(alpha = 0.65f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.55f)
+        Color(0xFF0F172A).copy(alpha = 0.58f)
     }
 
     RealGlassPillBar(
