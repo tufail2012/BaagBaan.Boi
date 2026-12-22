@@ -22,6 +22,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Brightness4
 import androidx.compose.material.icons.filled.CalendarToday
@@ -141,6 +142,7 @@ fun AgriHeader(
     onNavigateToPaymentReminders: () -> Unit = {},
     onNavigateToSeasonalReminders: () -> Unit = {},
     onNavigateToDashboard: () -> Unit = {},
+    onNavigateToPayFlow: () -> Unit = {},
     onNavigateToInventory: () -> Unit = {},
     onOpenRecycleBin: () -> Unit = {},
     onOpenThemeDialog: () -> Unit = {},
@@ -364,6 +366,7 @@ fun AgriHeader(
                             hazeState = hazeState,
                             onDismiss = { menuExpanded = false },
                             onNavigateToDashboard = onNavigateToDashboard,
+                            onNavigateToPayFlow = onNavigateToPayFlow,
                             onNavigateToInventory = onNavigateToInventory,
                             onNavigateToAttendance = onNavigateToAttendance,
                             onNavigateToContactDirectory = onNavigateToContactDirectory,
@@ -617,6 +620,7 @@ fun AgriHeader(
                                         hazeState = hazeState,
                                         onDismiss = { menuExpanded = false },
                                         onNavigateToDashboard = onNavigateToDashboard,
+                                        onNavigateToPayFlow = onNavigateToPayFlow,
                                         onNavigateToInventory = onNavigateToInventory,
                                         onNavigateToAttendance = onNavigateToAttendance,
                                         onNavigateToContactDirectory = onNavigateToContactDirectory,
@@ -849,6 +853,7 @@ private fun OverflowMenuContent(
     hazeState: HazeState? = null,
     onDismiss: () -> Unit,
     onNavigateToDashboard: () -> Unit,
+    onNavigateToPayFlow: () -> Unit = {},
     onNavigateToInventory: () -> Unit,
     onNavigateToAttendance: () -> Unit,
     onNavigateToContactDirectory: () -> Unit,
@@ -899,6 +904,27 @@ private fun OverflowMenuContent(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_menu_item$tagSuffix")
+    )
+
+    // 1b. PayFlow (Credit & Debit Ledger)
+    DropdownMenuItem(
+        text = {
+            FrostedMenuItemContent(
+                icon = Icons.Default.AccountBalanceWallet,
+                title = "PayFlow",
+                accentColor = menuAccent,
+                textColor = itemTextColor,
+                isDark = isDark
+            )
+        },
+        onClick = {
+            onDismiss()
+            onNavigateToPayFlow()
+        },
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("payflow_menu_item$tagSuffix")
     )
 
     // 2. Inventory

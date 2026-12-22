@@ -135,6 +135,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val AUTO_SERIALS_LEDGER = setOf("LP-1001", "IMP-2042", "RS-3088", "SV-4012", "PR-5005")
 
@@ -973,7 +976,7 @@ fun FarmerRecordsScreen(
         QuickPayRecordDialog(
             record = rec,
             onDismiss = { quickPayRecord = null },
-            onConfirmPayment = { addedAmount ->
+            onConfirmPayment = { addedAmount, paymentModeNote ->
                 val totalAmount = rec.calculateTotalAmountMultiVariety()
                 val newPaid = (rec.amountPaid + addedAmount).coerceAtMost(totalAmount)
                 val newStatus = when {
@@ -981,11 +984,29 @@ fun FarmerRecordsScreen(
                     newPaid > 0.0 -> "Advance Paid"
                     else -> "Pending"
                 }
-                viewModel.updateRecord(rec.copy(amountPaid = newPaid, paymentStatus = newStatus))
+                val existingHistory = parsePaymentHistory(
+                    rec.paymentHistoryJson,
+                    rec.amountPaid,
+                    rec.bookingDate
+                )
+                val newInstallment = PaymentInstallment(
+                    amount = addedAmount,
+                    date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()),
+                    modeNote = paymentModeNote,
+                    typeLabel = if (totalAmount - newPaid <= 0.01) "Final Payment" else "Quick Payment"
+                )
+                val updatedHistoryJson = serializePaymentHistory(existingHistory + newInstallment)
+                viewModel.updateRecord(
+                    rec.copy(
+                        amountPaid = newPaid,
+                        paymentStatus = newStatus,
+                        paymentHistoryJson = updatedHistoryJson
+                    )
+                )
                 haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                 Toast.makeText(
                     context,
-                    "Recorded ${AppFormatter.formatMoneyWhole(addedAmount)} for ${rec.farmerName.ifBlank { "Farmer" }}",
+                    "${AppFormatter.formatMoneyWhole(addedAmount)} recorded via $paymentModeNote",
                     Toast.LENGTH_SHORT
                 ).show()
                 quickPayRecord = null

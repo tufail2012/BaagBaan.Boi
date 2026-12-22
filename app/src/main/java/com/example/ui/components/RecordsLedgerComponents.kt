@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewHeadline
@@ -723,7 +724,7 @@ internal fun CompactFarmerRecordRow(
 internal fun QuickPayRecordDialog(
     record: CropRecord,
     onDismiss: () -> Unit,
-    onConfirmPayment: (Double) -> Unit
+    onConfirmPayment: (addedAmount: Double, paymentModeNote: String) -> Unit
 ) {
     val totalAmount = record.calculateTotalAmountMultiVariety()
     val alreadyPaid = record.amountPaid
@@ -738,6 +739,7 @@ internal fun QuickPayRecordDialog(
             } else ""
         )
     }
+    var paymentModeInput by remember(record.id) { mutableStateOf("Cash") }
 
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = parsedAmount > 0.0
@@ -869,6 +871,14 @@ internal fun QuickPayRecordDialog(
                     }
                 }
 
+                PaymentModeInputSection(
+                    paymentModeInput = paymentModeInput,
+                    onPaymentModeChange = { paymentModeInput = it },
+                    accentColor = emerald,
+                    isDark = isDark,
+                    fieldTestTag = "quick_pay_mode_input"
+                )
+
                 if (isValid) {
                     val newPaid = (alreadyPaid + parsedAmount).coerceAtMost(totalAmount)
                     val newDue = (totalAmount - newPaid).coerceAtLeast(0.0)
@@ -893,7 +903,10 @@ internal fun QuickPayRecordDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirmPayment(parsedAmount) },
+                onClick = {
+                    val finalModeNote = paymentModeInput.trim().ifBlank { "Cash" }
+                    onConfirmPayment(parsedAmount, finalModeNote)
+                },
                 enabled = isValid,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF059669),
@@ -906,6 +919,95 @@ internal fun QuickPayRecordDialog(
             }
         }
     )
+}
+
+private val QUICK_PAYMENT_MODE_SHORTCUTS = listOf("Cash", "mPay", "GPay", "Bank", "Cheque")
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PaymentModeInputSection(
+    paymentModeInput: String,
+    onPaymentModeChange: (String) -> Unit,
+    accentColor: Color,
+    isDark: Boolean,
+    fieldTestTag: String
+) {
+    val haptics = rememberHaptics()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "Payment Mode / Method",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        OutlinedTextField(
+            value = paymentModeInput,
+            onValueChange = onPaymentModeChange,
+            label = { Text("Payment Mode / Note") },
+            placeholder = { Text("e.g. mPay, GPay, Bank, Cash...") },
+            singleLine = true,
+            shape = appInputShape(),
+            trailingIcon = {
+                if (paymentModeInput.isNotEmpty()) {
+                    IconButton(onClick = { onPaymentModeChange("") }) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Clear,
+                            contentDescription = "Clear payment mode",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(fieldTestTag)
+        )
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            QUICK_PAYMENT_MODE_SHORTCUTS.forEach { chipLabel ->
+                val isSelected = paymentModeInput.trim().equals(chipLabel, ignoreCase = true)
+                val bgColor = if (isSelected) {
+                    accentColor.copy(alpha = if (isDark) 0.28f else 0.16f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.45f else 0.65f)
+                }
+                val borderColor = if (isSelected) {
+                    accentColor
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f)
+                }
+                val textColor = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = bgColor,
+                    border = BorderStroke(if (isSelected) 1.2.dp else 0.75.dp, borderColor),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable {
+                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                            onPaymentModeChange(chipLabel)
+                        }
+                        .testTag("${fieldTestTag}_chip_${chipLabel.lowercase(Locale.ROOT)}")
+                ) {
+                    Text(
+                        text = chipLabel,
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = textColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

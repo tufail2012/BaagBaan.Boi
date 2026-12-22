@@ -138,11 +138,15 @@ fun AgriCropMainScreen(
     attendanceViewModel: AttendanceViewModel,
     notificationViewModel: NotificationViewModel? = null,
     appLockManager: AppLockManager? = null,
+    payFlowViewModel: PayFlowViewModel? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val db = remember { com.example.data.AppDatabase.getDatabase(context, coroutineScope) }
+    val resolvedPayFlowViewModel = payFlowViewModel ?: remember(db) {
+        PayFlowViewModel(com.example.data.PayFlowRepository(db.payFlowDao()))
+    }
     val auth = com.example.util.SafeFirebase.getAuth(context)
     var currentUser by remember { mutableStateOf(auth?.currentUser) }
     var isAttendanceActive by remember { mutableStateOf(false) }
@@ -150,6 +154,7 @@ fun AgriCropMainScreen(
     var isDashboardActive by remember {
         mutableStateOf(com.example.ui.theme.DisplayPreferences.defaultOpenTab == "Dashboard")
     }
+    var isPayFlowActive by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var isSettingsActive by remember { mutableStateOf(false) }
     var isAccountSettingsActive by remember { mutableStateOf(false) }
 
@@ -472,7 +477,7 @@ fun AgriCropMainScreen(
         }
     }
     androidx.compose.runtime.SideEffect {
-        com.example.util.CrashReporter.currentScreenName = crashScreenLabel
+        com.example.util.CrashReporter.currentScreenName = if (isPayFlowActive) "PayFlow" else crashScreenLabel
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -970,6 +975,18 @@ fun AgriCropMainScreen(
                                         isDashboardActive = true
                                     }
                                 },
+                                onNavigateToPayFlow = {
+                                    coroutineScope.launch {
+                                        kotlinx.coroutines.yield()
+                                        isDashboardActive = false
+                                        isAttendanceActive = false
+                                        isSettingsActive = false
+                                        isAccountSettingsActive = false
+                                        isMessageTemplatesActive = false
+                                        viewModel.closeGlobalSearch()
+                                        isPayFlowActive = true
+                                    }
+                                },
                                 onNavigateToLogin = {
                                     coroutineScope.launch {
                                         kotlinx.coroutines.yield()
@@ -1336,6 +1353,7 @@ fun AgriCropMainScreen(
                             isAccountSettingsActive = false
                             isDashboardActive = false
                             isAttendanceActive = false
+                            isPayFlowActive = false
                             isMessageTemplatesActive = false
                             viewModel.closeGlobalSearch()
                         },
@@ -1379,6 +1397,7 @@ fun AgriCropMainScreen(
                             isAccountSettingsActive = false
                             isDashboardActive = false
                             isAttendanceActive = false
+                            isPayFlowActive = false
                             isMessageTemplatesActive = false
                             viewModel.closeGlobalSearch()
                         },
@@ -1387,6 +1406,24 @@ fun AgriCropMainScreen(
                     )
                 }
             }
+        }
+
+        androidx.activity.compose.BackHandler(enabled = isPayFlowActive) {
+            isPayFlowActive = false
+        }
+
+        AnimatedVisibility(
+            visible = isPayFlowActive,
+            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 18 } + scaleIn(tween(260), initialScale = 0.97f),
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 24 } + scaleOut(tween(200), targetScale = 0.97f),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(25f)
+        ) {
+            com.example.ui.components.payflow.PayFlowScreen(
+                viewModel = resolvedPayFlowViewModel,
+                onBack = { isPayFlowActive = false }
+            )
         }
 
         // Production-ready App Lock authentication overlay when enabled and locked

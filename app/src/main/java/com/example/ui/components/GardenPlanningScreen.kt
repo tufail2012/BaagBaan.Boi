@@ -2960,7 +2960,7 @@ fun GardenPlanningRecordsTab(
         QuickPayGardenDialog(
             entry = entry,
             onDismiss = { quickPayEntry = null },
-            onConfirmPayment = { addedAmount ->
+            onConfirmPayment = { addedAmount, paymentModeNote ->
                 val totalAmount = entry.totalCost
                 val newPaid = (entry.amountPaid + addedAmount).coerceAtMost(totalAmount)
                 val newRemaining = (totalAmount - newPaid).coerceAtLeast(0.0)
@@ -2969,16 +2969,29 @@ fun GardenPlanningRecordsTab(
                     newPaid > 0.0 -> "Advance Paid"
                     else -> "Pending"
                 }
+                val existingHistory = parseGardenInstallments(
+                    entry.installmentHistoryJson,
+                    entry.amountPaid,
+                    entry.bookingDate
+                )
+                val newInstallment = GardenInstallment(
+                    amount = addedAmount,
+                    paymentMode = paymentModeNote,
+                    date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()),
+                    note = if (newRemaining <= 0.01) "Final Payment" else "Quick Payment"
+                )
+                val updatedHistoryJson = serializeGardenInstallments(existingHistory + newInstallment)
                 val updated = entry.copy(
                     amountPaid = newPaid,
                     remainingBalance = newRemaining,
-                    paymentStatus = newStatus
+                    paymentStatus = newStatus,
+                    installmentHistoryJson = updatedHistoryJson
                 )
                 viewModel.updateEntrySync(updated)
                 haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                 Toast.makeText(
                     context,
-                    "Recorded ${AppFormatter.formatMoneyWhole(addedAmount)} · $newStatus",
+                    "${AppFormatter.formatMoneyWhole(addedAmount)} recorded via $paymentModeNote",
                     Toast.LENGTH_SHORT
                 ).show()
                 quickPayEntry = null
@@ -4272,7 +4285,7 @@ private fun CompactGardenRecordRow(
 private fun QuickPayGardenDialog(
     entry: GardenPlanningEntry,
     onDismiss: () -> Unit,
-    onConfirmPayment: (Double) -> Unit
+    onConfirmPayment: (addedAmount: Double, paymentModeNote: String) -> Unit
 ) {
     val totalAmount = entry.totalCost
     val alreadyPaid = entry.amountPaid
@@ -4288,6 +4301,7 @@ private fun QuickPayGardenDialog(
             } else ""
         )
     }
+    var paymentModeInput by remember(entry.id) { mutableStateOf("Cash") }
 
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = parsedAmount > 0.0
@@ -4418,6 +4432,14 @@ private fun QuickPayGardenDialog(
                     }
                 }
 
+                PaymentModeInputSection(
+                    paymentModeInput = paymentModeInput,
+                    onPaymentModeChange = { paymentModeInput = it },
+                    accentColor = emerald,
+                    isDark = isDark,
+                    fieldTestTag = "garden_quick_pay_mode_input"
+                )
+
                 if (isValid) {
                     val newPaid = (alreadyPaid + parsedAmount).coerceAtMost(totalAmount)
                     val newDue = (totalAmount - newPaid).coerceAtLeast(0.0)
@@ -4442,7 +4464,10 @@ private fun QuickPayGardenDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirmPayment(parsedAmount) },
+                onClick = {
+                    val finalModeNote = paymentModeInput.trim().ifBlank { "Cash" }
+                    onConfirmPayment(parsedAmount, finalModeNote)
+                },
                 enabled = isValid,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF059669),

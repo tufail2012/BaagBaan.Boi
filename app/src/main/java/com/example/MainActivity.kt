@@ -14,6 +14,7 @@ import com.example.data.AppDatabase
 import com.example.data.AttendanceRepository
 import com.example.data.CropRecordRepository
 import com.example.data.GardenPlanningRepository
+import com.example.data.PayFlowRepository
 import com.example.security.AppLockManager
 import com.example.ui.AgriCropMainScreen
 import com.example.ui.AppThemeMode
@@ -21,6 +22,8 @@ import com.example.ui.AttendanceViewModel
 import com.example.ui.AttendanceViewModelFactory
 import com.example.ui.CropViewModel
 import com.example.ui.CropViewModelFactory
+import com.example.ui.PayFlowViewModel
+import com.example.ui.PayFlowViewModelFactory
 import com.example.ui.theme.MyApplicationTheme
 
 import com.example.data.NotificationRepository
@@ -85,6 +88,10 @@ class MainActivity : FragmentActivity() {
         val notificationRepository = NotificationRepository(database.notificationDao())
         val notificationFactory = NotificationViewModelFactory(notificationRepository)
         val notificationViewModel = ViewModelProvider(this, notificationFactory)[NotificationViewModel::class.java]
+
+        val payFlowRepository = PayFlowRepository(database.payFlowDao())
+        val payFlowFactory = PayFlowViewModelFactory(payFlowRepository)
+        val payFlowViewModel = ViewModelProvider(this, payFlowFactory)[PayFlowViewModel::class.java]
 
         // Asynchronously sync Cloud Firestore database records (Local Plants, Imported Plants, Pruning, Site Visit, Rootstocks, Bookings, Attendance & Inventory)
         lifecycleScope.launch(Dispatchers.IO) {
@@ -191,7 +198,8 @@ class MainActivity : FragmentActivity() {
                         viewModel = cropViewModel,
                         attendanceViewModel = attendanceViewModel,
                         notificationViewModel = notificationViewModel,
-                        appLockManager = appLockManager
+                        appLockManager = appLockManager,
+                        payFlowViewModel = payFlowViewModel
                     )
                 }
             }
