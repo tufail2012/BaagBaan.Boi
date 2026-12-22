@@ -48,6 +48,18 @@ class NotificationViewModel(
         }
     }
 
+    fun deleteReadNotifications() {
+        viewModelScope.launch {
+            repository.deleteReadNotifications()
+        }
+    }
+
+    fun reinsertNotification(notification: AppNotification) {
+        viewModelScope.launch {
+            repository.insertNotification(notification)
+        }
+    }
+
     fun deleteAllNotifications() {
         viewModelScope.launch {
             repository.deleteAllNotifications()

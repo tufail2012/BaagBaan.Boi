@@ -26,6 +26,9 @@ interface NotificationDao {
     @Query("DELETE FROM app_notifications WHERE id = :id")
     suspend fun deleteNotification(id: Long)
 
+    @Query("DELETE FROM app_notifications WHERE isRead = 1")
+    suspend fun deleteReadNotifications()
+
     @Query("DELETE FROM app_notifications")
     suspend fun deleteAllNotifications()
 }

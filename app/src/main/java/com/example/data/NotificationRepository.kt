@@ -22,6 +22,10 @@ class NotificationRepository(private val dao: NotificationDao) {
         dao.deleteNotification(id)
     }
 
+    suspend fun deleteReadNotifications() {
+        dao.deleteReadNotifications()
+    }
+
     suspend fun deleteAllNotifications() {
         dao.deleteAllNotifications()
     }

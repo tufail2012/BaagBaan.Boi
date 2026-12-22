@@ -400,6 +400,8 @@ fun AgriCropMainScreen(
             onMarkAllAsRead = { notificationViewModel.markAllAsRead() },
             onDeleteNotification = { notificationViewModel.deleteNotification(it) },
             onClearAll = { notificationViewModel.deleteAllNotifications() },
+            onClearRead = { notificationViewModel.deleteReadNotifications() },
+            onUndoDelete = { notification -> notificationViewModel.reinsertNotification(notification) },
             onScheduleReminder = { title, message, triggerAtMillis ->
                 notificationViewModel.sendReminder(context, title, message, triggerAtMillis)
             }
