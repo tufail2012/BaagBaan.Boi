@@ -257,7 +257,7 @@ internal fun RealGlassPillBar(
 
     val flatTrackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
     val flatTrackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    val iosRestFillColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.19f) else Color.White.copy(alpha = 0.56f)
+    val iosRestFillColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.86f) else Color(0xFF0F172A).copy(alpha = 0.86f)
     val indicatorColor = if (useGlass) {
         config.selectionPillColor.copy(alpha = config.selectionPillOpacity)
     } else {

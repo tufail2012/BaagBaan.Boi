@@ -1094,7 +1094,10 @@ fun GardenPlanningFormTab(
         mutableStateOf(false)
     }
     var expandedFieldKey by rememberSaveable {
-        mutableStateOf("serial")
+        mutableStateOf<String?>(null)
+    }
+    LaunchedEffect(editingEntryId) {
+        expandedFieldKey = null
     }
 
     Box(
@@ -1134,7 +1137,10 @@ fun GardenPlanningFormTab(
                                 accentColor = gardenAccent,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
-                                onCancelEdit = { viewModel.clearForm() }
+                                onCancelEdit = {
+                                    viewModel.clearForm()
+                                    expandedFieldKey = null
+                                }
                             )
                         }
                     }
@@ -2544,6 +2550,7 @@ fun GardenPlanningFormTab(
                                             val success = viewModel.saveEntrySync()
                                             isSaving = false
                                             if (success) {
+                                                expandedFieldKey = null
                                                 gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
                                                 onSaved()
                                             } else {
@@ -2739,7 +2746,10 @@ fun GardenPlanningFormTab(
                                 contentAlignment = Alignment.Center
                             ) {
                                 TextButton(
-                                    onClick = { viewModel.clearForm() },
+                                    onClick = {
+                                        viewModel.clearForm()
+                                        expandedFieldKey = null
+                                    },
                                     modifier = Modifier.testTag("garden_clear_form_button")
                                 ) {
                                     Text(

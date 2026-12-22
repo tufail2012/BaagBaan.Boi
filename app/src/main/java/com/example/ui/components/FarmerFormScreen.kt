@@ -261,7 +261,7 @@ fun FarmerFormScreen(
 
     var multiplePhoneNumbers by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var selectedContactNameForDialog by remember { mutableStateOf<String?>(null) }
-    var expandedFieldKey by rememberSaveable { mutableStateOf("serial") }
+    var expandedFieldKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val formatPhoneNumber = { rawInput: String ->
         val pfx = "+91 "
@@ -513,6 +513,7 @@ fun FarmerFormScreen(
     val paymentProofUri by viewModel.paymentProofUri.collectAsState()
     val paymentProofName by viewModel.paymentProofName.collectAsState()
     val editingId by viewModel.editingRecordId.collectAsState()
+    val currentViewMode by viewModel.viewMode.collectAsState()
     val selectedService by viewModel.selectedService.collectAsState()
     val effectiveCategory = pageCategory.ifBlank { selectedService }
     val selectedPruningSubTab by viewModel.selectedPruningSubTab.collectAsState()
@@ -717,6 +718,15 @@ fun FarmerFormScreen(
     LaunchedEffect(selectedService, selectedPruningSubTab, selectedRootstockSubTab, selectedGenevaOption) {
         lazyListState.scrollToItem(0)
         ambientScrollOffset = 0f
+        expandedFieldKey = null
+    }
+    LaunchedEffect(editingId) {
+        expandedFieldKey = null
+    }
+    LaunchedEffect(currentViewMode) {
+        if (currentViewMode != 0) {
+            expandedFieldKey = null
+        }
     }
 
     // Read DataStore saved serial number per service type on screen load / service switch
@@ -1218,7 +1228,10 @@ fun FarmerFormScreen(
                         accentColor = formAccent,
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onCancelEdit = { viewModel.resetForm() }
+                        onCancelEdit = {
+                            viewModel.resetForm()
+                            expandedFieldKey = null
+                        }
                     )
                 }
             }
@@ -3441,7 +3454,10 @@ fun FarmerFormScreen(
                     }
 
                     TextButton(
-                        onClick = { viewModel.resetForm() },
+                        onClick = {
+                            viewModel.resetForm()
+                            expandedFieldKey = null
+                        },
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
                             .heightIn(min = 48.dp)

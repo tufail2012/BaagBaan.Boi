@@ -1,13 +1,15 @@
 package com.example.ui.components.security
 
-
-import com.example.ui.components.ThemedIcon
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,36 +17,47 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import com.example.ui.components.ThemedIcon
+import com.example.ui.components.isAppInAmoledMode
+import com.example.ui.components.isAppInDarkMode
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+
+private val PinErrorRed = Color(0xFFFF453A)
+
+private val KeySubLabels = mapOf(
+    "2" to "ABC",
+    "3" to "DEF",
+    "4" to "GHI",
+    "5" to "JKL",
+    "6" to "MNO",
+    "7" to "PQRS",
+    "8" to "TUV",
+    "9" to "WXYZ"
+)
 
 @Composable
 fun PinKeypadView(
@@ -55,24 +68,46 @@ fun PinKeypadView(
     onBiometricClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val accentColor = MaterialTheme.colorScheme.primary
+    val primaryText = if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val subText = if (isDark || isAmoled) Color.White.copy(alpha = 0.55f) else Color(0xFF64748B)
+    val dotEmptyBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.35f) else Color(0xFF0F172A).copy(alpha = 0.25f)
+
     val shakeOffset = remember { Animatable(0f) }
+    val dotPopScales = remember(pinLength) { List(pinLength) { Animatable(1f) } }
+
+    LaunchedEffect(currentPin.length) {
+        val lastIdx = currentPin.length - 1
+        if (lastIdx in dotPopScales.indices) {
+            dotPopScales[lastIdx].snapTo(1f)
+            dotPopScales[lastIdx].animateTo(
+                targetValue = 1.25f,
+                animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessHigh)
+            )
+            dotPopScales[lastIdx].animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium)
+            )
+        }
+    }
 
     LaunchedEffect(errorMessage) {
         if (!errorMessage.isNullOrBlank()) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptics.play(Haptic.Error)
             shakeOffset.animateTo(
                 targetValue = 0f,
                 animationSpec = keyframes {
-                    durationMillis = 400
+                    durationMillis = 360
                     0f at 0
-                    -20f at 50
-                    20f at 100
-                    -15f at 150
-                    15f at 200
-                    -8f at 250
-                    8f at 300
-                    0f at 400
+                    -14f at 50
+                    14f at 110
+                    -10f at 180
+                    10f at 240
+                    -5f at 300
+                    0f at 360
                 }
             )
         }
@@ -82,47 +117,45 @@ fun PinKeypadView(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // PIN Dot Indicators
+        // ── Animated PIN Dots Row ─────────────────────────────────────────────
         Row(
             modifier = Modifier
-                .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
-                .padding(vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                .graphicsLayer { translationX = shakeOffset.value.dp.toPx() }
+                .padding(vertical = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             for (i in 0 until pinLength) {
                 val isFilled = i < currentPin.length
-                val dotColor = if (!errorMessage.isNullOrBlank()) {
-                    MaterialTheme.colorScheme.error
-                } else if (isFilled) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                val scale = dotPopScales[i].value
+                val dotFill = when {
+                    !errorMessage.isNullOrBlank() -> PinErrorRed
+                    isFilled -> accentColor
+                    else -> Color.Transparent
+                }
+                val dotBorder = when {
+                    !errorMessage.isNullOrBlank() -> PinErrorRed
+                    isFilled -> accentColor
+                    else -> dotEmptyBorder
                 }
 
                 Box(
                     modifier = Modifier
                         .size(16.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
                         .clip(CircleShape)
-                        .background(dotColor)
+                        .background(dotFill, CircleShape)
+                        .border(1.5.dp, dotBorder, CircleShape)
                 )
             }
         }
 
-        // Error message if any
-        AnimatedVisibility(visible = !errorMessage.isNullOrBlank()) {
-            Text(
-                text = errorMessage ?: "",
-                color = MaterialTheme.colorScheme.error,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-        }
+        Spacer(modifier = Modifier.height(14.dp))
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Numeric Keypad 1-9, 0, Backspace, Biometric/Clear
+        // ── Apple iOS Circular Frosted Glass Keypad ───────────────────────────
         val keyRows = listOf(
             listOf("1", "2", "3"),
             listOf("4", "5", "6"),
@@ -136,65 +169,86 @@ fun PinKeypadView(
         ) {
             for (row in keyRows) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(22.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     for (key in row) {
                         when (key) {
                             "DEL" -> {
-                                KeypadButton(
+                                GlassKeyCircle(
                                     onClick = {
                                         if (currentPin.isNotEmpty()) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            haptics.play(Haptic.Tick)
                                             onPinChange(currentPin.dropLast(1))
                                         }
                                     },
+                                    isDarkOrAmoled = isDark || isAmoled,
+                                    isSubtle = true,
                                     testTag = "keypad_delete"
                                 ) {
                                     ThemedIcon(
                                         imageVector = Icons.AutoMirrored.Filled.Backspace,
                                         contentDescription = "Backspace",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(24.dp)
+                                        tint = primaryText.copy(alpha = if (currentPin.isNotEmpty()) 1f else 0.4f),
+                                        modifier = Modifier.size(23.dp)
                                     )
                                 }
                             }
                             "BIO" -> {
-                                KeypadButton(
+                                GlassKeyCircle(
                                     onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        haptics.play(Haptic.Tick)
                                         onBiometricClick?.invoke()
                                     },
+                                    isDarkOrAmoled = isDark || isAmoled,
+                                    isSubtle = true,
                                     testTag = "keypad_biometric"
                                 ) {
                                     ThemedIcon(
                                         imageVector = Icons.Default.Fingerprint,
                                         contentDescription = "Biometric Unlock",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(28.dp)
+                                        tint = accentColor,
+                                        modifier = Modifier.size(29.dp)
                                     )
                                 }
                             }
                             "" -> {
-                                Spacer(modifier = Modifier.size(68.dp))
+                                Spacer(modifier = Modifier.size(72.dp))
                             }
                             else -> {
-                                KeypadButton(
+                                val sub = KeySubLabels[key]
+                                GlassKeyCircle(
                                     onClick = {
                                         if (currentPin.length < pinLength) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            val newPin = currentPin + key
-                                            onPinChange(newPin)
+                                            haptics.play(Haptic.Tick)
+                                            onPinChange(currentPin + key)
                                         }
                                     },
+                                    isDarkOrAmoled = isDark || isAmoled,
+                                    isSubtle = false,
                                     testTag = "keypad_digit_$key"
                                 ) {
-                                    Text(
-                                        text = key,
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = key,
+                                            fontSize = 26.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = primaryText,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                        )
+                                        if (sub != null) {
+                                            Text(
+                                                text = sub,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = 1.4.sp,
+                                                color = subText
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -206,25 +260,64 @@ fun PinKeypadView(
 }
 
 @Composable
-private fun KeypadButton(
+private fun GlassKeyCircle(
     onClick: () -> Unit,
+    isDarkOrAmoled: Boolean,
+    isSubtle: Boolean,
     testTag: String,
-    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        modifier = modifier
-            .size(68.dp)
-            .testTag(testTag)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessHigh),
+        label = "PinKeyScale"
+    )
+
+    val bgColor = when {
+        isSubtle -> Color.Transparent
+        isDarkOrAmoled -> Color.White.copy(alpha = if (isPressed) 0.22f else 0.10f)
+        else -> if (isPressed) Color(0xFFE2E8F0) else Color.White
+    }
+    val borderColor = when {
+        isSubtle -> Color.Transparent
+        isDarkOrAmoled -> Color.White.copy(alpha = 0.18f)
+        else -> Color.Black.copy(alpha = 0.08f)
+    }
+
+    Box(
+        modifier = Modifier
+            .size(72.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .then(
+                if (!isSubtle && !isDarkOrAmoled) {
+                    Modifier.shadow(
+                        elevation = 3.dp,
+                        shape = CircleShape,
+                        spotColor = Color.Black.copy(alpha = 0.10f),
+                        ambientColor = Color.Black.copy(alpha = 0.05f)
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(CircleShape)
+            .background(bgColor, CircleShape)
+            .then(
+                if (!isSubtle) Modifier.border(0.6.dp, borderColor, CircleShape) else Modifier
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            content()
-        }
+        content()
     }
 }

@@ -1,37 +1,101 @@
 package com.example.ui.components
 
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.data.*
+import com.example.data.AppDatabase
+import com.example.data.FirestoreSyncManager
+import com.example.data.InventoryStockManager
+import com.example.data.RecycleBinConverter
+import com.example.data.RecycleBinEntity
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val BinEmerald = Color(0xFF30D158)
+private val BinTeal = Color(0xFF32ADE6)
+private val BinIndigo = Color(0xFF5E5CE6)
+private val BinAmber = Color(0xFFFF9F0A)
+private val BinRed = Color(0xFFFF453A)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,248 +106,767 @@ fun RecycleBinDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
     val firestoreSyncManager = remember { FirestoreSyncManager() }
 
-    val deletedItems by db.recycleBinDao().getAllDeletedItems().collectAsState(initial = emptyList())
-    val dateFormat = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()) }
+    val effectiveDark = isDark || isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val accentColor = MaterialTheme.colorScheme.primary
+    val isMaterialLook = MaterialLookPreference.enabled
+    val navGlassEnabled = LiquidGlassPreference.enabled &&
+        !isMaterialLook &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
 
-    MorphDialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        val requestClose = LocalMorphDialogRequestClose.current
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.85f),
-            shape = RoundedCornerShape(24.dp),
-            color = if (isDark) Color(0xFF1E293B) else Color.White
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp)
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+    val pageBg = when {
+        isAmoled -> Color(0xFF000000)
+        effectiveDark -> Color(0xFF0B0E13)
+        else -> Color(0xFFF4F5F8)
+    }
+    val cardBg = when {
+        isAmoled -> Color(0xFF121418)
+        effectiveDark -> Color(0xFF151820)
+        else -> Color(0xFFFFFFFF)
+    }
+    val cardBorder = if (effectiveDark || isAmoled) {
+        Color.White.copy(alpha = 0.08f)
+    } else {
+        Color.Black.copy(alpha = 0.06f)
+    }
+    val searchBg = if (effectiveDark || isAmoled) {
+        Color.White.copy(alpha = 0.07f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = 0.05f)
+    }
+    val primaryText = if (effectiveDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val secondaryText = if (effectiveDark || isAmoled) Color(0xFF94A3B8) else Color(0xFF64748B)
+
+    val deletedItems by db.recycleBinDao().getAllDeletedItems().collectAsState(initial = emptyList())
+    val dateFormat = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
+
+    var itemPendingDelete by remember { mutableStateOf<RecycleBinEntity?>(null) }
+    var showEmptyConfirmDialog by remember { mutableStateOf(false) }
+    var showRestoreAllConfirmDialog by remember { mutableStateOf(false) }
+
+    val availableCategories by remember(deletedItems) {
+        derivedStateOf {
+            val present = deletedItems.map { binCategoryLabel(it.itemType) }.distinct().sorted()
+            listOf("All") + present
+        }
+    }
+
+    val filteredItems by remember(deletedItems, searchQuery, selectedCategory) {
+        derivedStateOf {
+            val q = searchQuery.trim().lowercase(Locale.getDefault())
+            deletedItems.filter { item ->
+                val catMatches = selectedCategory == "All" || binCategoryLabel(item.itemType) == selectedCategory
+                val queryMatches = q.isEmpty() ||
+                    item.title.lowercase(Locale.getDefault()).contains(q) ||
+                    item.subtitle.lowercase(Locale.getDefault()).contains(q) ||
+                    binCategoryLabel(item.itemType).lowercase(Locale.getDefault()).contains(q)
+                catMatches && queryMatches
+            }
+        }
+    }
+
+    suspend fun restoreSingleItem(item: RecycleBinEntity) {
+        when (item.itemType) {
+            "BOOKING" -> {
+                val restoredRecord = RecycleBinConverter.jsonToCropRecord(item.jsonPayload)
+                db.cropRecordDao().insertRecord(restoredRecord)
+                firestoreSyncManager.saveCropRecord(restoredRecord)
+                InventoryStockManager.applyBookingSave(db.inventoryDao(), firestoreSyncManager, restoredRecord, context)
+            }
+            "CONTACT" -> {
+                val restoredContact = RecycleBinConverter.jsonToContact(item.jsonPayload)
+                db.farmerContactDao().insertContact(restoredContact)
+            }
+            "GARDEN_PLANNING" -> {
+                val restoredEntry = RecycleBinConverter.jsonToGardenPlanning(item.jsonPayload)
+                db.gardenPlanningDao().insertEntry(restoredEntry)
+                firestoreSyncManager.saveGardenPlanningEntry(restoredEntry)
+            }
+        }
+        db.recycleBinDao().delete(item)
+        firestoreSyncManager.deleteRecycleBinItem(item.id)
+    }
+
+    // Confirmation Dialog: Delete Single Item Forever
+    itemPendingDelete?.let { pending ->
+        MorphAlertDialog(
+            onDismissRequest = { itemPendingDelete = null },
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(BinRed.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.RestoreFromTrash,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                    ThemedIcon(
+                        imageVector = Icons.Default.DeleteForever,
+                        contentDescription = null,
+                        tint = BinRed,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            },
+            title = { Text("Delete Forever?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "\"${pending.title}\" will be permanently removed and cannot be recovered.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        itemPendingDelete = null
+                        scope.launch(Dispatchers.IO) {
+                            db.recycleBinDao().delete(pending)
+                            firestoreSyncManager.deleteRecycleBinItem(pending.id)
+                            withContext(Dispatchers.Main) {
+                                haptics.play(Haptic.Success)
+                                Toast.makeText(context, "Permanently deleted", Toast.LENGTH_SHORT).show()
                             }
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Recycle Bin",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isDark) Color.White else Color(0xFF0F172A)
-                            )
-                            Text(
-                                text = "${deletedItems.size} deleted item(s)",
-                                fontSize = 12.sp,
-                                color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-                            )
-                        }
-                    }
-
-                    TextButton(onClick = { requestClose { onDismissRequest() } }) {
-                        Text("Close", fontWeight = FontWeight.Bold)
-                    }
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = BinRed)
+                ) {
+                    Text("Delete Forever", color = Color.White, fontWeight = FontWeight.Bold)
                 }
+            },
+            dismissButton = {
+                TextButton(onClick = { itemPendingDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0))
-                Spacer(modifier = Modifier.height(12.dp))
+    // Confirmation Dialog: Empty Entire Bin
+    if (showEmptyConfirmDialog) {
+        MorphAlertDialog(
+            onDismissRequest = { showEmptyConfirmDialog = false },
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(BinRed.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = BinRed,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            },
+            title = { Text("Empty Recycle Bin?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "All ${deletedItems.size} deleted item(s) will be permanently erased from local storage and cloud sync. This cannot be undone.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showEmptyConfirmDialog = false
+                        val snapshot = deletedItems.toList()
+                        scope.launch(Dispatchers.IO) {
+                            db.recycleBinDao().deleteAll()
+                            snapshot.forEach { firestoreSyncManager.deleteRecycleBinItem(it.id) }
+                            withContext(Dispatchers.Main) {
+                                haptics.play(Haptic.Success)
+                                Toast.makeText(context, "Recycle Bin emptied", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = BinRed)
+                ) {
+                    Text("Empty Bin", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmptyConfirmDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
+    // Confirmation Dialog: Restore All
+    if (showRestoreAllConfirmDialog) {
+        MorphAlertDialog(
+            onDismissRequest = { showRestoreAllConfirmDialog = false },
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(BinEmerald.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.RestoreFromTrash,
+                        contentDescription = null,
+                        tint = BinEmerald,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            },
+            title = { Text("Restore All Items?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Restore all ${filteredItems.size} visible item(s) back to your active records?",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreAllConfirmDialog = false
+                        val toRestore = filteredItems.toList()
+                        scope.launch(Dispatchers.IO) {
+                            var restoredCount = 0
+                            toRestore.forEach { item ->
+                                try {
+                                    restoreSingleItem(item)
+                                    restoredCount++
+                                } catch (_: Exception) {
+                                }
+                            }
+                            withContext(Dispatchers.Main) {
+                                haptics.play(Haptic.Success)
+                                Toast.makeText(context, "Restored $restoredCount item(s)", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = BinEmerald)
+                ) {
+                    Text("Restore All", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreAllConfirmDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        BackHandler { onDismissRequest() }
+
+        val binScrollBackdrop = rememberLayerBackdrop()
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(pageBg)
+        ) {
+            // Scrollable Recovery Content (recorded into sibling backdrop for floating header)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(binScrollBackdrop)
+            ) {
                 if (deletedItems.isEmpty()) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 32.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = null,
-                                modifier = Modifier.size(56.dp),
-                                tint = if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor.copy(alpha = if (effectiveDark || isAmoled) 0.16f else 0.10f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.RestoreFromTrash,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Recycle Bin is Empty",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryText
                             )
                             Text(
-                                text = "Recycle Bin is empty",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-                            )
-                            Text(
-                                text = "Deleted bookings and contacts will appear here",
-                                fontSize = 13.sp,
-                                color = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8)
+                                text = "Deleted bookings, garden plans, and contacts will appear here so you can restore them anytime.",
+                                fontSize = 13.5.sp,
+                                color = secondaryText,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 19.sp
                             )
                         }
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 120.dp,
+                            bottom = 32.dp
+                        ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(deletedItems, key = { it.id }) { item ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isDark) Color(0xFF0F172A) else Color(0xFFF8FAFC)
-                                ),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
-                                )
+                        // Inline Search Pill + Category Filter Chips + Optional Bulk Bar
+                        item(key = "bin_controls") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .statusBarsPadding()
+                                    .padding(bottom = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                // Search Bar Pill
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                        .clip(CircleShape)
+                                        .background(searchBg, CircleShape)
+                                        .border(0.5.dp, cardBorder, CircleShape)
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = secondaryText,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        if (searchQuery.isEmpty()) {
+                                            Text(
+                                                text = "Search deleted farmer, serial, or note...",
+                                                fontSize = 13.5.sp,
+                                                color = secondaryText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = searchQuery,
+                                            onValueChange = { searchQuery = it },
+                                            singleLine = true,
+                                            textStyle = TextStyle(fontSize = 13.5.sp, color = primaryText),
+                                            cursorBrush = SolidColor(accentColor),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("recycle_bin_search_input")
+                                        )
+                                    }
+                                    if (searchQuery.isNotEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(secondaryText.copy(alpha = 0.2f))
+                                                .clickable { searchQuery = "" },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "Clear search",
+                                                tint = primaryText,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Filter Chips + Restore All Bulk Action
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    LazyRow(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = if (item.itemType == "BOOKING") Color(0xFF3B82F6).copy(alpha = 0.15f) else Color(0xFF10B981).copy(alpha = 0.15f)
+                                        items(availableCategories, key = { it }) { cat ->
+                                            val isSelected = selectedCategory == cat
+                                            val chipBg = if (isSelected) accentColor else searchBg
+                                            val chipFg = if (isSelected) Color.White else primaryText
+                                            Box(
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clip(CircleShape)
+                                                    .background(chipBg, CircleShape)
+                                                    .clickable {
+                                                        haptics.play(Haptic.Tick)
+                                                        selectedCategory = cat
+                                                    }
+                                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = cat,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = chipFg
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (filteredItems.size > 1) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(CircleShape)
+                                                .background(BinEmerald.copy(alpha = 0.14f), CircleShape)
+                                                .clickable {
+                                                    haptics.play(Haptic.Tap)
+                                                    showRestoreAllConfirmDialog = true
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                                .testTag("restore_all_button"),
+                                            contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                text = if (item.itemType == "BOOKING") "BOOKING RECORD" else "CONTACT",
-                                                fontSize = 11.sp,
+                                                text = "Restore All",
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (item.itemType == "BOOKING") Color(0xFF2563EB) else Color(0xFF059669),
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                color = BinEmerald
                                             )
-                                        }
-
-                                        Text(
-                                            text = dateFormat.format(Date(item.deletedAt)),
-                                            fontSize = 11.sp,
-                                            color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-                                        )
-                                    }
-
-                                    Text(
-                                        text = item.title,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isDark) Color.White else Color(0xFF0F172A)
-                                    )
-
-                                    if (item.subtitle.isNotBlank()) {
-                                        Text(
-                                            text = item.subtitle,
-                                            fontSize = 13.sp,
-                                            color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
-                                        )
-                                    }
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 4.dp),
-                                        horizontalArrangement = Arrangement.End,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        // Restore Button
-                                        OutlinedButton(
-                                            onClick = {
-                                                scope.launch(Dispatchers.IO) {
-                                                    try {
-                                                        if (item.itemType == "BOOKING") {
-                                                            val restoredRecord = RecycleBinConverter.jsonToCropRecord(item.jsonPayload)
-                                                            db.cropRecordDao().insertRecord(restoredRecord)
-                                                            firestoreSyncManager.saveCropRecord(restoredRecord)
-                                                            com.example.data.InventoryStockManager.applyBookingSave(db.inventoryDao(), firestoreSyncManager, restoredRecord, context)
-                                                        } else if (item.itemType == "CONTACT") {
-                                                            val restoredContact = RecycleBinConverter.jsonToContact(item.jsonPayload)
-                                                            db.farmerContactDao().insertContact(restoredContact)
-                                                        } else if (item.itemType == "GARDEN_PLANNING") {
-                                                            val restoredEntry = RecycleBinConverter.jsonToGardenPlanning(item.jsonPayload)
-                                                            db.gardenPlanningDao().insertEntry(restoredEntry)
-                                                            firestoreSyncManager.saveGardenPlanningEntry(restoredEntry)
-                                                        }
-                                                        db.recycleBinDao().delete(item)
-                                                        firestoreSyncManager.deleteRecycleBinItem(item.id)
-
-                                                        withContext(Dispatchers.Main) {
-                                                            Toast.makeText(context, "Item restored successfully", Toast.LENGTH_SHORT).show()
-                                                        }
-                                                    } catch (e: Exception) {
-                                                        withContext(Dispatchers.Main) {
-                                                            Toast.makeText(context, "Error restoring item: ${e.message}", Toast.LENGTH_SHORT).show()
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            shape = RoundedCornerShape(12.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                            modifier = Modifier.testTag("restore_item_button_${item.id}")
-                                        ) {
-                                            ThemedIcon(
-                                                imageVector = Icons.Default.Restore,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Restore", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                        }
-
-                                        Spacer(modifier = Modifier.width(8.dp))
-
-                                        // Permanently Delete Button
-                                        Button(
-                                            onClick = {
-                                                scope.launch(Dispatchers.IO) {
-                                                    db.recycleBinDao().delete(item)
-                                                    firestoreSyncManager.deleteRecycleBinItem(item.id)
-                                                    withContext(Dispatchers.Main) {
-                                                        Toast.makeText(context, "Permanently deleted", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                }
-                                            },
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
-                                            shape = RoundedCornerShape(12.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                            modifier = Modifier.testTag("delete_permanently_button_${item.id}")
-                                        ) {
-                                            ThemedIcon(
-                                                imageVector = Icons.Default.DeleteForever,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp),
-                                                tint = Color.White
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Delete Permanently", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                         }
                                     }
                                 }
                             }
+                        }
+
+                        if (filteredItems.isEmpty()) {
+                            item(key = "no_matches") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 48.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = secondaryText.copy(alpha = 0.5f),
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Text(
+                                        text = "No matching deleted items",
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = secondaryText
+                                    )
+                                }
+                            }
+                        } else {
+                            items(filteredItems, key = { it.id }) { item ->
+                                val (catLabel, catColor, catIcon) = binCategoryVisuals(item.itemType)
+                                val cardShape = RoundedCornerShape(20.dp)
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateItem()
+                                        .clip(cardShape)
+                                        .background(cardBg, cardShape)
+                                        .border(0.5.dp, cardBorder, cardShape)
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    // Top Row: Multi-color iOS badge + Title + Tag + Timestamp
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.Top,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(catColor),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = catIcon,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = item.title,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = primaryText,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(CircleShape)
+                                                        .background(catColor.copy(alpha = 0.14f), CircleShape)
+                                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                                ) {
+                                                    Text(
+                                                        text = catLabel,
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = catColor
+                                                    )
+                                                }
+                                            }
+                                            if (item.subtitle.isNotBlank()) {
+                                                Text(
+                                                    text = item.subtitle,
+                                                    fontSize = 13.sp,
+                                                    color = secondaryText,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Text(
+                                                text = "Deleted ${dateFormat.format(Date(item.deletedAt))}",
+                                                fontSize = 11.5.sp,
+                                                color = secondaryText.copy(alpha = 0.8f)
+                                            )
+                                        }
+                                    }
+
+                                    // Bottom Action Strip: Restore | Delete Forever
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                                .clip(CircleShape)
+                                                .background(BinEmerald.copy(alpha = if (effectiveDark || isAmoled) 0.15f else 0.13f), CircleShape)
+                                                .clickable {
+                                                    haptics.play(Haptic.Tap)
+                                                    scope.launch(Dispatchers.IO) {
+                                                        try {
+                                                            restoreSingleItem(item)
+                                                            withContext(Dispatchers.Main) {
+                                                                haptics.play(Haptic.Success)
+                                                                Toast.makeText(context, "Item restored successfully", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        } catch (e: Exception) {
+                                                            withContext(Dispatchers.Main) {
+                                                                haptics.play(Haptic.Error)
+                                                                Toast.makeText(context, "Error restoring item: ${e.message}", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                .testTag("restore_item_button_${item.id}"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.Restore,
+                                                    contentDescription = null,
+                                                    tint = BinEmerald,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                                Text(
+                                                    text = "Restore",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = BinEmerald
+                                                )
+                                            }
+                                        }
+
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                                .clip(CircleShape)
+                                                .background(BinRed.copy(alpha = if (effectiveDark || isAmoled) 0.14f else 0.11f), CircleShape)
+                                                .clickable {
+                                                    haptics.play(Haptic.Tap)
+                                                    itemPendingDelete = item
+                                                }
+                                                .testTag("delete_permanently_button_${item.id}"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.DeleteForever,
+                                                    contentDescription = null,
+                                                    tint = BinRed,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                                Text(
+                                                    text = "Delete Forever",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = BinRed,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "nav_spacer") {
+                            Spacer(modifier = Modifier.navigationBarsPadding())
+                        }
+                    }
+                }
+            }
+
+            // ── Floating Translucent Pill Header (sibling of scroll backdrop — zero cycle) ──
+            val headerShape = RoundedCornerShape(percent = 50)
+            val headerBg = when {
+                isAmoled -> Color(0xFF14161A).copy(alpha = if (isMaterialLook) 0.82f else 0.94f)
+                effectiveDark -> Color(0xFF1A1E26).copy(alpha = if (isMaterialLook) 0.78f else 0.92f)
+                else -> Color.White.copy(alpha = if (isMaterialLook) 0.80f else 0.94f)
+            }
+            val headerBorder = if (effectiveDark || isAmoled) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .shadow(
+                            elevation = if (effectiveDark || isAmoled) 6.dp else 4.dp,
+                            shape = headerShape,
+                            spotColor = Color.Black.copy(alpha = 0.14f),
+                            ambientColor = Color.Black.copy(alpha = 0.06f)
+                        )
+                        .clip(headerShape)
+                        .then(
+                            if (navGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                Modifier.navLiquidGlass(shape = headerShape, backdrop = binScrollBackdrop, area = LiquidGlassArea.NAV_AND_HEADER)
+                            } else {
+                                Modifier
+                                    .background(headerBg, headerShape)
+                                    .border(0.6.dp, headerBorder, headerShape)
+                            }
+                        )
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        IconButton(
+                            onClick = onDismissRequest,
+                            modifier = Modifier.testTag("recycle_bin_back_button")
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = primaryText,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Recycle Bin",
+                                fontSize = 16.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${deletedItems.size} ${if (deletedItems.size == 1) "item" else "items"}",
+                                fontSize = 11.sp,
+                                color = secondaryText
+                            )
+                        }
+                    }
+
+                    if (deletedItems.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(BinRed.copy(alpha = if (effectiveDark || isAmoled) 0.16f else 0.12f), CircleShape)
+                                .clickable {
+                                    haptics.play(Haptic.Tap)
+                                    showEmptyConfirmDialog = true
+                                }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .testTag("empty_recycle_bin_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Empty Bin",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BinRed
+                            )
                         }
                     }
                 }
@@ -291,3 +874,20 @@ fun RecycleBinDialog(
         }
     }
 }
+
+private fun binCategoryLabel(itemType: String): String = when (itemType.uppercase(Locale.getDefault())) {
+    "BOOKING" -> "Bookings"
+    "GARDEN_PLANNING" -> "Garden Planning"
+    "ATTENDANCE" -> "Attendance"
+    "CONTACT" -> "Contacts"
+    else -> "Other"
+}
+
+private fun binCategoryVisuals(itemType: String): Triple<String, Color, ImageVector> =
+    when (itemType.uppercase(Locale.getDefault())) {
+        "BOOKING" -> Triple("Booking", BinEmerald, Icons.Default.ReceiptLong)
+        "GARDEN_PLANNING" -> Triple("Garden Plan", BinTeal, Icons.Default.Park)
+        "ATTENDANCE" -> Triple("Attendance", BinIndigo, Icons.Default.EventNote)
+        "CONTACT" -> Triple("Contact", BinAmber, Icons.Default.Person)
+        else -> Triple("Item", BinAmber, Icons.Default.RestoreFromTrash)
+    }

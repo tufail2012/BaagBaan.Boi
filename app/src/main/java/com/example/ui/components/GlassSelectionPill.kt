@@ -64,19 +64,20 @@ internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Mod
     }
 
 /**
- * Adapts an active accent color for vibrant legibility over the translucent
- * white-glass resting pill across Dark, AMOLED, and Light themes.
+ * Adapts an active accent color for vibrant legibility over the adaptive resting pill:
+ * - Dark / AMOLED (soft-white pill): deepens very bright accents slightly.
+ * - Light (soft-dark pill): lifts dark accents slightly so they glow vibrantly.
  */
 internal fun adaptiveGlassPillAccent(
     accent: Color,
     isDarkOrAmoled: Boolean
 ): Color = if (isDarkOrAmoled) {
-    if (accent.luminance() < 0.25f) lerp(accent, Color.White, 0.24f) else accent
+    if (accent.luminance() > 0.65f) lerp(accent, Color(0xFF0F172A), 0.24f) else accent
 } else {
-    if (accent.luminance() > 0.65f) lerp(accent, Color(0xFF0F172A), 0.22f) else accent
+    if (accent.luminance() < 0.32f) lerp(accent, Color.White, 0.28f) else accent
 }
 
-/** The resting active pill: translucent milky-white Apple iOS Liquid Glass pill (never solid opaque white). */
+/** The resting active pill: adaptive soft-white in Dark/AMOLED, soft-dark slate in Light mode. */
 @Composable
 internal fun FlatSelectionPill(
     color: Color,
@@ -84,58 +85,33 @@ internal fun FlatSelectionPill(
 ) {
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val shape = remember { RoundedCornerShape(percent = 50) }
-
-    if (isDarkOrAmoled) {
-        val fillBrush = remember {
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.24f),
-                    Color.White.copy(alpha = 0.13f)
-                )
-            )
-        }
-        val rimBrush = remember {
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.48f),
-                    Color.White.copy(alpha = 0.14f)
-                )
-            )
-        }
-        Box(
-            modifier
-                .background(brush = fillBrush, shape = shape)
-                .border(width = 0.75.dp, brush = rimBrush, shape = shape)
-        )
+    val fillColor = if (isDarkOrAmoled) {
+        Color.White.copy(alpha = 0.86f)
     } else {
-        val fillBrush = remember {
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.68f),
-                    Color.White.copy(alpha = 0.46f)
-                )
-            )
-        }
-        val rimBrush = remember {
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.88f),
-                    Color.White.copy(alpha = 0.30f)
-                )
-            )
-        }
-        Box(
-            modifier
-                .shadow(
-                    elevation = 1.5.dp,
-                    shape = shape,
-                    spotColor = Color.Black.copy(alpha = 0.08f),
-                    ambientColor = Color.Black.copy(alpha = 0.04f)
-                )
-                .background(brush = fillBrush, shape = shape)
-                .border(width = 0.75.dp, brush = rimBrush, shape = shape)
-        )
+        Color(0xFF0F172A).copy(alpha = 0.86f)
     }
+    val rimColor = if (isDarkOrAmoled) {
+        Color.White.copy(alpha = 0.95f)
+    } else {
+        Color.White.copy(alpha = 0.18f)
+    }
+    val shadowColor = if (isDarkOrAmoled) {
+        Color.Black.copy(alpha = 0.22f)
+    } else {
+        Color.Black.copy(alpha = 0.18f)
+    }
+
+    Box(
+        modifier
+            .shadow(
+                elevation = 2.dp,
+                shape = shape,
+                spotColor = shadowColor,
+                ambientColor = shadowColor
+            )
+            .background(color = fillColor, shape = shape)
+            .border(width = 0.5.dp, color = rimColor, shape = shape)
+    )
 }
 
 /**
@@ -153,12 +129,8 @@ internal fun GlassSelectionPill(
 ) {
     val config = LocalLiquidGlassConfig.current
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
-    // Match FlatSelectionPill translucent milky-white wash so tab switches never flash grey.
-    val restWashColor = if (isDarkOrAmoled) {
-        Color.White.copy(alpha = 0.19f)
-    } else {
-        Color.White.copy(alpha = 0.56f)
-    }
+    // Match FlatSelectionPill fill identically so tab switches never flash grey or wrong tint.
+    val restWashColor = if (isDarkOrAmoled) Color.White.copy(alpha = 0.86f) else Color(0xFF0F172A).copy(alpha = 0.86f)
     val highlightColor = config.highlightColor
     val highlightOpacity = config.highlightOpacity
     val isLiquid = config.glassStyle == GlassStyle.LIQUID

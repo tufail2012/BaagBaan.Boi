@@ -1,34 +1,36 @@
 package com.example.ui.components.security
 
-
-import com.example.ui.components.ThemedIcon
-import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fingerprint
@@ -36,25 +38,16 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Pattern
 import androidx.compose.material.icons.filled.Pin
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,13 +56,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -78,6 +74,17 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import com.example.security.BiometricHelper
 import com.example.security.UnlockMethod
+import com.example.ui.components.ThemedIcon
+import com.example.ui.components.isAppInAmoledMode
+import com.example.ui.components.isAppInDarkMode
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+
+private val SetupBlue = Color(0xFF0A84FF)
+private val SetupPurple = Color(0xFF5E5CE6)
+private val SetupAmber = Color(0xFFFF9F0A)
+private val SetupEmerald = Color(0xFF30D158)
+private val SetupErrorRed = Color(0xFFFF453A)
 
 private enum class SetupStep {
     SELECT_METHOD,
@@ -98,7 +105,27 @@ fun AppLockSetupSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val fragmentActivity = context as? FragmentActivity
+
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val accentColor = MaterialTheme.colorScheme.primary
+
+    val sheetBg = when {
+        isAmoled -> Color(0xFF121418)
+        isDark -> Color(0xFF151820)
+        else -> Color(0xFFF4F5F8)
+    }
+    val cardBg = when {
+        isAmoled -> Color(0xFF1A1D24)
+        isDark -> Color(0xFF1E222B)
+        else -> Color.White
+    }
+    val cardBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val dividerColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f)
+    val primaryText = if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val secondaryText = if (isDark || isAmoled) Color(0xFF94A3B8) else Color(0xFF64748B)
 
     var currentStep by remember { mutableStateOf(SetupStep.SELECT_METHOD) }
 
@@ -125,18 +152,29 @@ fun AppLockSetupSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = null
+        containerColor = sheetBg,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 4.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(if (isDark || isAmoled) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.16f))
+            )
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header Bar with Title & Close
+            // Header Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -149,34 +187,32 @@ fun AppLockSetupSheet(
                             pinError = null
                             patternError = null
                             passwordError = null
-                        },
-                        modifier = Modifier.size(36.dp)
+                        }
                     ) {
                         ThemedIcon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = primaryText,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 } else {
-                    Box(modifier = Modifier.size(36.dp))
+                    Spacer(modifier = Modifier.size(48.dp))
                 }
 
                 Text(
-                    text = if (isChangeMethodFlow) "Choose New Unlock Method" else "Protect your app",
-                    fontSize = 18.sp,
+                    text = if (isChangeMethodFlow) "Change Unlock Method" else "Protect BaagBaan Boi",
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = primaryText
                 )
 
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(36.dp)
-                ) {
+                IconButton(onClick = onDismiss) {
                     ThemedIcon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = secondaryText,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
@@ -185,7 +221,7 @@ fun AppLockSetupSheet(
 
             AnimatedContent(
                 targetState = currentStep,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
                 label = "SetupStepTransition"
             ) { step ->
                 when (step) {
@@ -195,89 +231,110 @@ fun AppLockSetupSheet(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "Choose how you want to unlock the app.",
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 20.dp)
+                                text = "Choose how you want to unlock your app.",
+                                fontSize = 13.5.sp,
+                                color = secondaryText,
+                                modifier = Modifier.padding(bottom = 16.dp)
                             )
 
-                            // 1. Fingerprint / Biometric
                             val bioSubtitle = when (biometricStatus) {
-                                BiometricHelper.BiometricStatus.AVAILABLE -> "Use your device biometric"
-                                BiometricHelper.BiometricStatus.NONE_ENROLLED -> "No fingerprint enrolled in device settings"
+                                BiometricHelper.BiometricStatus.AVAILABLE -> "Use your device fingerprint"
+                                BiometricHelper.BiometricStatus.NONE_ENROLLED -> "No fingerprint enrolled in settings"
                                 BiometricHelper.BiometricStatus.NOT_SUPPORTED -> "Biometric hardware not supported"
                                 BiometricHelper.BiometricStatus.UNAVAILABLE -> "Biometric currently unavailable"
                             }
 
-                            MethodOptionCard(
-                                icon = Icons.Default.Fingerprint,
-                                title = "1. Fingerprint / Biometric",
-                                subtitle = bioSubtitle,
-                                enabled = isBiometricAvailable,
-                                onClick = {
-                                    if (isBiometricAvailable && fragmentActivity != null) {
-                                        BiometricHelper.authenticate(
-                                            activity = fragmentActivity,
-                                            title = "Set up Biometric Lock",
-                                            subtitle = "Verify your fingerprint to enable",
-                                            negativeButtonText = "Cancel",
-                                            onSuccess = {
-                                                onCompleteSetup(UnlockMethod.BIOMETRIC, null)
-                                            },
-                                            onError = { _, _ -> },
-                                            onFailed = { }
-                                        )
+                            val cardShape = RoundedCornerShape(20.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(cardShape)
+                                    .background(cardBg, cardShape)
+                                    .border(0.5.dp, cardBorder, cardShape)
+                            ) {
+                                SetupMethodRow(
+                                    icon = Icons.Default.Pin,
+                                    badgeColor = SetupBlue,
+                                    title = "PIN",
+                                    subtitle = "4-digit numeric passcode",
+                                    enabled = true,
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                    onClick = {
+                                        haptics.play(Haptic.Tick)
+                                        firstPin = ""
+                                        confirmPin = ""
+                                        pinError = null
+                                        currentStep = SetupStep.SETUP_PIN_CREATE
                                     }
-                                }
-                            )
+                                )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                                HorizontalDivider(color = dividerColor, modifier = Modifier.padding(start = 66.dp))
 
-                            // 2. PIN
-                            MethodOptionCard(
-                                icon = Icons.Default.Pin,
-                                title = "2. PIN",
-                                subtitle = "Unlock with a secure PIN",
-                                enabled = true,
-                                onClick = {
-                                    firstPin = ""
-                                    confirmPin = ""
-                                    pinError = null
-                                    currentStep = SetupStep.SETUP_PIN_CREATE
-                                }
-                            )
+                                SetupMethodRow(
+                                    icon = Icons.Default.Pattern,
+                                    badgeColor = SetupPurple,
+                                    title = "Pattern",
+                                    subtitle = "Connect at least 4 dots",
+                                    enabled = true,
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                    onClick = {
+                                        haptics.play(Haptic.Tick)
+                                        firstPattern = emptyList()
+                                        patternError = null
+                                        isPatternError = false
+                                        currentStep = SetupStep.SETUP_PATTERN_CREATE
+                                    }
+                                )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                                HorizontalDivider(color = dividerColor, modifier = Modifier.padding(start = 66.dp))
 
-                            // 3. Pattern
-                            MethodOptionCard(
-                                icon = Icons.Default.Pattern,
-                                title = "3. Pattern",
-                                subtitle = "Unlock using a pattern",
-                                enabled = true,
-                                onClick = {
-                                    firstPattern = emptyList()
-                                    patternError = null
-                                    isPatternError = false
-                                    currentStep = SetupStep.SETUP_PATTERN_CREATE
-                                }
-                            )
+                                SetupMethodRow(
+                                    icon = Icons.Default.Password,
+                                    badgeColor = SetupAmber,
+                                    title = "Password",
+                                    subtitle = "Custom alphanumeric password",
+                                    enabled = true,
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                    onClick = {
+                                        haptics.play(Haptic.Tick)
+                                        firstPassword = ""
+                                        confirmPassword = ""
+                                        passwordError = null
+                                        currentStep = SetupStep.SETUP_PASSWORD_CREATE
+                                    }
+                                )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                                HorizontalDivider(color = dividerColor, modifier = Modifier.padding(start = 66.dp))
 
-                            // 4. Password
-                            MethodOptionCard(
-                                icon = Icons.Default.Password,
-                                title = "4. Password",
-                                subtitle = "Unlock with a password",
-                                enabled = true,
-                                onClick = {
-                                    firstPassword = ""
-                                    confirmPassword = ""
-                                    passwordError = null
-                                    currentStep = SetupStep.SETUP_PASSWORD_CREATE
-                                }
-                            )
+                                SetupMethodRow(
+                                    icon = Icons.Default.Fingerprint,
+                                    badgeColor = SetupEmerald,
+                                    title = "Biometric",
+                                    subtitle = bioSubtitle,
+                                    enabled = isBiometricAvailable,
+                                    primaryText = primaryText,
+                                    secondaryText = secondaryText,
+                                    onClick = {
+                                        if (isBiometricAvailable && fragmentActivity != null) {
+                                            BiometricHelper.authenticate(
+                                                activity = fragmentActivity,
+                                                title = "Set up Biometric Lock",
+                                                subtitle = "Verify your fingerprint to enable",
+                                                negativeButtonText = "Cancel",
+                                                onSuccess = {
+                                                    haptics.play(Haptic.Success)
+                                                    onCompleteSetup(UnlockMethod.BIOMETRIC, null)
+                                                },
+                                                onError = { _, _ -> },
+                                                onFailed = { }
+                                            )
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
 
@@ -286,20 +343,10 @@ fun AppLockSetupSheet(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                text = "Create PIN",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Enter a 4-digit PIN for your app",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
+                            Text("Create PIN", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text("Enter a 4-digit passcode", fontSize = 13.sp, color = secondaryText)
+                            Spacer(modifier = Modifier.height(10.dp))
                             PinKeypadView(
                                 pinLength = 4,
                                 currentPin = firstPin,
@@ -320,20 +367,14 @@ fun AppLockSetupSheet(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            Text("Confirm PIN", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Confirm PIN",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Re-enter your 4-digit PIN to confirm",
+                                text = pinError ?: "Re-enter your 4-digit passcode",
                                 fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (!pinError.isNullOrBlank()) SetupErrorRed else secondaryText
                             )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
+                            Spacer(modifier = Modifier.height(10.dp))
                             PinKeypadView(
                                 pinLength = 4,
                                 currentPin = confirmPin,
@@ -342,9 +383,10 @@ fun AppLockSetupSheet(
                                     confirmPin = newPin
                                     if (newPin.length == 4) {
                                         if (newPin == firstPin) {
+                                            haptics.play(Haptic.Success)
                                             onCompleteSetup(UnlockMethod.PIN, newPin)
                                         } else {
-                                            pinError = "PIN confirmation mismatch"
+                                            pinError = "PINs do not match"
                                             confirmPin = ""
                                         }
                                     }
@@ -359,20 +401,14 @@ fun AppLockSetupSheet(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            Text("Create Pattern", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Create Pattern",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Connect at least 4 dots",
+                                text = patternError ?: "Connect at least 4 dots",
                                 fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (!patternError.isNullOrBlank()) SetupErrorRed else secondaryText
                             )
-
                             Spacer(modifier = Modifier.height(16.dp))
-
                             PatternLockView(
                                 onPatternCompleted = { patternNodes ->
                                     if (patternNodes.size < 4) {
@@ -396,30 +432,24 @@ fun AppLockSetupSheet(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            Text("Confirm Pattern", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Confirm Pattern",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Draw your pattern again to confirm",
+                                text = patternError ?: "Draw your pattern again to confirm",
                                 fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (!patternError.isNullOrBlank()) SetupErrorRed else secondaryText
                             )
-
                             Spacer(modifier = Modifier.height(16.dp))
-
                             PatternLockView(
                                 onPatternCompleted = { patternNodes ->
                                     if (patternNodes == firstPattern) {
                                         isPatternError = false
                                         patternError = null
-                                        val patternString = patternNodes.joinToString("-")
-                                        onCompleteSetup(UnlockMethod.PATTERN, patternString)
+                                        haptics.play(Haptic.Success)
+                                        onCompleteSetup(UnlockMethod.PATTERN, patternNodes.joinToString("-"))
                                     } else {
                                         isPatternError = true
-                                        patternError = "Pattern confirmation mismatch"
+                                        patternError = "Patterns do not match"
                                     }
                                 },
                                 isError = isPatternError,
@@ -432,44 +462,37 @@ fun AppLockSetupSheet(
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Text(
-                                text = "Create Password",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Enter a strong password (at least 4 characters)",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Create Password", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text("Use at least 4 characters", fontSize = 13.sp, color = secondaryText)
+                            }
 
-                            OutlinedTextField(
+                            SetupPasswordField(
                                 value = firstPassword,
                                 onValueChange = {
                                     firstPassword = it
                                     passwordError = null
                                 },
-                                placeholder = { Text("Enter password") },
-                                trailingIcon = {
-                                    val image = if (passVisible1) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
-                                    IconButton(onClick = { passVisible1 = !passVisible1 }) {
-                                        ThemedIcon(image, contentDescription = null)
-                                    }
-                                },
-                                visualTransformation = if (passVisible1) VisualTransformation.None else PasswordVisualTransformation(),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().testTag("create_password_input"),
-                                shape = RoundedCornerShape(12.dp)
+                                placeholder = "Enter password",
+                                visible = passVisible1,
+                                onToggleVisible = { passVisible1 = !passVisible1 },
+                                isError = !passwordError.isNullOrBlank(),
+                                isDarkOrAmoled = isDark || isAmoled,
+                                accentColor = accentColor,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                                testTag = "create_password_input"
                             )
 
                             AnimatedVisibility(visible = !passwordError.isNullOrBlank()) {
                                 Text(
                                     text = passwordError ?: "",
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontSize = 13.sp
+                                    color = SetupErrorRed,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
 
@@ -483,10 +506,11 @@ fun AppLockSetupSheet(
                                     }
                                 },
                                 enabled = firstPassword.isNotBlank(),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                                modifier = Modifier.fillMaxWidth().height(50.dp)
                             ) {
-                                Text("Continue")
+                                Text("Continue", fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
                     }
@@ -495,44 +519,37 @@ fun AppLockSetupSheet(
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Text(
-                                text = "Confirm Password",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Re-enter your password to confirm",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Confirm Password", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text("Re-enter your password to confirm", fontSize = 13.sp, color = secondaryText)
+                            }
 
-                            OutlinedTextField(
+                            SetupPasswordField(
                                 value = confirmPassword,
                                 onValueChange = {
                                     confirmPassword = it
                                     passwordError = null
                                 },
-                                placeholder = { Text("Re-enter password") },
-                                trailingIcon = {
-                                    val image = if (passVisible2) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
-                                    IconButton(onClick = { passVisible2 = !passVisible2 }) {
-                                        ThemedIcon(image, contentDescription = null)
-                                    }
-                                },
-                                visualTransformation = if (passVisible2) VisualTransformation.None else PasswordVisualTransformation(),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().testTag("confirm_password_input"),
-                                shape = RoundedCornerShape(12.dp)
+                                placeholder = "Re-enter password",
+                                visible = passVisible2,
+                                onToggleVisible = { passVisible2 = !passVisible2 },
+                                isError = !passwordError.isNullOrBlank(),
+                                isDarkOrAmoled = isDark || isAmoled,
+                                accentColor = accentColor,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                                testTag = "confirm_password_input"
                             )
 
                             AnimatedVisibility(visible = !passwordError.isNullOrBlank()) {
                                 Text(
                                     text = passwordError ?: "",
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontSize = 13.sp
+                                    color = SetupErrorRed,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
 
@@ -540,115 +557,156 @@ fun AppLockSetupSheet(
                                 onClick = {
                                     if (confirmPassword == firstPassword) {
                                         passwordError = null
+                                        haptics.play(Haptic.Success)
                                         onCompleteSetup(UnlockMethod.PASSWORD, confirmPassword)
                                     } else {
-                                        passwordError = "Password confirmation mismatch"
+                                        haptics.play(Haptic.Error)
+                                        passwordError = "Passwords do not match"
                                     }
                                 },
                                 enabled = confirmPassword.isNotBlank(),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                                modifier = Modifier.fillMaxWidth().height(50.dp)
                             ) {
-                                Text("Confirm & Save")
+                                Text("Confirm & Save", fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
         }
     }
 }
 
 @Composable
-private fun MethodOptionCard(
+private fun SetupMethodRow(
     icon: ImageVector,
+    badgeColor: Color,
     title: String,
     subtitle: String,
     enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    primaryText: Color,
+    secondaryText: Color,
+    onClick: () -> Unit
 ) {
-    Card(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (enabled) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
-        ),
-        border = BorderStroke(
-            1.dp,
-            if (enabled) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-        ),
-        modifier = modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.48f)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(badgeColor),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                val isDark = MaterialTheme.colorScheme.surface.let {
-                    (0.299f * it.red + 0.587f * it.green + 0.114f * it.blue) < 0.5f
-                }
-                val iconTint = if (enabled) {
-                    Color.White
-                } else {
-                    if (isDark) Color.White.copy(alpha = 0.35f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                }
+            ThemedIcon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = primaryText
+            )
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = secondaryText
+            )
+        }
+        if (enabled) {
+            ThemedIcon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = secondaryText.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
 
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (enabled) {
-                                if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                                else MaterialTheme.colorScheme.primary
-                            } else MaterialTheme.colorScheme.surfaceVariant
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                Column {
-                    Text(
-                        text = title,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                    )
-                    Text(
-                        text = subtitle,
-                        fontSize = 12.sp,
-                        color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    )
-                }
+@Composable
+private fun SetupPasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
+    isError: Boolean,
+    isDarkOrAmoled: Boolean,
+    accentColor: Color,
+    primaryText: Color,
+    secondaryText: Color,
+    testTag: String
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bg = if (isDarkOrAmoled) Color.White.copy(alpha = 0.08f) else Color.White
+    val baseBorder = if (isDarkOrAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isError -> SetupErrorRed
+            focused -> accentColor
+            else -> baseBorder
+        },
+        animationSpec = tween(160),
+        label = "SetupPwdBorder"
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg, RoundedCornerShape(16.dp))
+            .border(if (focused || isError) 1.5.dp else 0.6.dp, borderColor, RoundedCornerShape(16.dp))
+            .padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        ThemedIcon(
+            imageVector = Icons.Default.Lock,
+            contentDescription = null,
+            tint = if (isError) SetupErrorRed else accentColor,
+            modifier = Modifier.size(19.dp)
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(text = placeholder, fontSize = 14.5.sp, color = secondaryText)
             }
-
-            if (enabled) {
-                ThemedIcon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 14.5.sp, color = primaryText),
+                cursorBrush = SolidColor(accentColor),
+                visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused }
+                    .testTag(testTag)
+            )
+        }
+        IconButton(onClick = onToggleVisible) {
+            ThemedIcon(
+                imageVector = if (visible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                contentDescription = if (visible) "Hide password" else "Show password",
+                tint = secondaryText,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
