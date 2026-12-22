@@ -495,39 +495,51 @@ private fun DashboardAtmosphereCanvas(
     val emerald = Color(0xFF10B981)
     val teal = Color(0xFF0EA5E9)
 
-    Canvas(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(baseBgColor)
-    ) {
-        val w = size.width
-        val h = size.height
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(accentColor.copy(alpha = primaryAlpha), Color.Transparent),
+    Box(modifier = Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(baseBgColor)
+        ) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accentColor.copy(alpha = primaryAlpha), Color.Transparent),
+                    center = Offset(w * 0.88f, h * 0.10f),
+                    radius = w * 0.78f
+                ),
                 center = Offset(w * 0.88f, h * 0.10f),
                 radius = w * 0.78f
-            ),
-            center = Offset(w * 0.88f, h * 0.10f),
-            radius = w * 0.78f
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(emerald.copy(alpha = secondaryAlpha), Color.Transparent),
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(emerald.copy(alpha = secondaryAlpha), Color.Transparent),
+                    center = Offset(w * 0.12f, h * 0.38f),
+                    radius = w * 0.72f
+                ),
                 center = Offset(w * 0.12f, h * 0.38f),
                 radius = w * 0.72f
-            ),
-            center = Offset(w * 0.12f, h * 0.38f),
-            radius = w * 0.72f
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(teal.copy(alpha = secondaryAlpha), Color.Transparent),
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(teal.copy(alpha = secondaryAlpha), Color.Transparent),
+                    center = Offset(w * 0.84f, h * 0.76f),
+                    radius = w * 0.74f
+                ),
                 center = Offset(w * 0.84f, h * 0.76f),
                 radius = w * 0.74f
-            ),
-            center = Offset(w * 0.84f, h * 0.76f),
-            radius = w * 0.74f
-        )
+            )
+        }
+        if (!isAmoled) {
+            com.example.ui.animation.MeshAuroraBackdrop(
+                intensity = 0.18f,
+                colors = listOf(
+                    Color(0xFFD97736), // Warm Copper
+                    Color(0xFFF59E0B), // Orchard Amber
+                    Color(0xFF1E3A5F)  // Midnight Slate
+                )
+            )
+        }
     }
 }

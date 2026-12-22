@@ -118,6 +118,8 @@ import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.recordsCardSurface
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.ui.components.shareTextPlain
+import com.example.ui.animation.RollingCurrencyText
+import com.example.ui.animation.scrollScaleReveal
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
@@ -891,18 +893,33 @@ private fun PayFlowHeroBalanceCard(
                     letterSpacing = 0.8.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    text = when {
-                        netBalance > 0.01 -> "You'll Get ${AppFormatter.formatMoneyWhole(netBalance)}"
-                        netBalance < -0.01 -> "You'll Give ${AppFormatter.formatMoneyWhole(abs(netBalance))}"
-                        else -> "All Settled ✓"
-                    },
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isSettled) emerald else heroAccent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isSettled) {
+                        Text(
+                            text = "All Settled ✓",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = emerald,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Text(
+                            text = if (netBalance > 0.01) "You'll Get " else "You'll Give ",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = heroAccent,
+                            maxLines = 1
+                        )
+                        RollingCurrencyText(
+                            formattedAmount = AppFormatter.formatMoneyWhole(abs(netBalance)),
+                            numericValue = abs(netBalance),
+                            style = TextStyle(fontSize = 24.sp, fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = heroAccent
+                        )
+                    }
+                }
             }
 
             Row(
@@ -925,13 +942,12 @@ private fun PayFlowHeroBalanceCard(
                             fontWeight = FontWeight.SemiBold,
                             color = emerald
                         )
-                        Text(
-                            text = AppFormatter.formatMoneyWhole(totalToReceive),
-                            fontSize = 16.sp,
+                        RollingCurrencyText(
+                            formattedAmount = AppFormatter.formatMoneyWhole(totalToReceive),
+                            numericValue = totalToReceive,
+                            style = TextStyle(fontSize = 16.sp, fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.ExtraBold,
-                            color = emerald,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = emerald
                         )
                     }
                 }
@@ -952,13 +968,12 @@ private fun PayFlowHeroBalanceCard(
                             fontWeight = FontWeight.SemiBold,
                             color = rose
                         )
-                        Text(
-                            text = AppFormatter.formatMoneyWhole(totalToPay),
-                            fontSize = 16.sp,
+                        RollingCurrencyText(
+                            formattedAmount = AppFormatter.formatMoneyWhole(totalToPay),
+                            numericValue = totalToPay,
+                            style = TextStyle(fontSize = 16.sp, fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.ExtraBold,
-                            color = rose,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = rose
                         )
                     }
                 }
@@ -1025,6 +1040,7 @@ private fun PayFlowPartyCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .scrollScaleReveal(key = summary.party.id)
             .recordsCardSurface(
                 backdrop = backdrop,
                 shape = appCardShape(),

@@ -138,17 +138,16 @@ internal fun HeroFinancialHealthCard(
                         letterSpacing = 1.sp,
                         color = secondaryInk
                     )
-                    Text(
-                        text = AppFormatter.formatMoneyWhole(snapshot.totalRevenue),
+                    com.example.ui.animation.RollingCurrencyText(
+                        formattedAmount = AppFormatter.formatMoneyWhole(snapshot.totalRevenue),
+                        numericValue = snapshot.totalRevenue,
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             fontFeatureSettings = "tnum",
                             letterSpacing = (-0.8).sp
                         ),
-                        color = onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = onSurface
                     )
                     Text(
                         text = "${snapshot.fullyPaidCount} of ${snapshot.totalRecordsCount} bookings fully paid",
@@ -227,6 +226,7 @@ internal fun HeroFinancialHealthCard(
                 HeroMiniMetric(
                     label = "Received",
                     value = AppFormatter.formatMoneyWhole(snapshot.totalPaid),
+                    numericValue = snapshot.totalPaid,
                     valueColor = emerald,
                     modifier = Modifier.weight(1f)
                 )
@@ -239,6 +239,7 @@ internal fun HeroFinancialHealthCard(
                 HeroMiniMetric(
                     label = "Pending Dues",
                     value = AppFormatter.formatMoneyWhole(snapshot.totalPending),
+                    numericValue = snapshot.totalPending,
                     valueColor = crimson,
                     modifier = Modifier
                         .weight(1f)
@@ -256,6 +257,7 @@ internal fun HeroFinancialHealthCard(
                 HeroMiniMetric(
                     label = "Total Plants",
                     value = AppFormatter.formatNumber(snapshot.totalPlants),
+                    numericValue = snapshot.totalPlants.toDouble(),
                     valueColor = accentColor,
                     modifier = Modifier.weight(1f)
                 )
@@ -310,6 +312,7 @@ internal fun HeroFinancialHealthCard(
 private fun HeroMiniMetric(
     label: String,
     value: String,
+    numericValue: Double,
     valueColor: Color,
     modifier: Modifier = Modifier
 ) {
@@ -326,16 +329,15 @@ private fun HeroMiniMetric(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
-            text = value,
+        com.example.ui.animation.RollingCurrencyText(
+            formattedAmount = value,
+            numericValue = numericValue,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFeatureSettings = "tnum"
             ),
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = valueColor
         )
     }
 }

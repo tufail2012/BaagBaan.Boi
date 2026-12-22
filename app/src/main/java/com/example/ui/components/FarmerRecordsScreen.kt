@@ -95,6 +95,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import com.example.ui.animation.SpringMorphFab
+import com.example.ui.animation.expressiveExpand
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -832,63 +835,40 @@ fun FarmerRecordsScreen(
                         .padding(bottom = 96.dp, end = 16.dp)
                         .zIndex(8f)
                 ) {
-                    val fabShape = RoundedCornerShape(percent = 50)
                     val isFabCollapsed by remember {
                         derivedStateOf { listState.canScrollBackward }
                     }
-                        Surface(
-                            onClick = { viewModel.setViewMode(0) },
-                            shape = fabShape,
-                            color = Color.Transparent,
+                    val fabIconTint = if (paletteColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
+                    SpringMorphFab(
+                        expanded = isFabCollapsed,
+                        onClick = { viewModel.setViewMode(0) },
+                        containerColor = paletteColor,
+                        modifier = Modifier
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = RoundedCornerShape(if (isFabCollapsed) 16.dp else 28.dp),
+                                spotColor = paletteColor.copy(alpha = 0.42f)
+                            )
+                            .testTag("fab_add_crop_record")
+                    ) { rotationDegrees ->
+                        ThemedIcon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "New Entry",
+                            tint = fabIconTint,
                             modifier = Modifier
-                                .recordsCardSurface(
-                                    backdrop = fabEffectiveBackdrop,
-                                    shape = fabShape,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    area = LiquidGlassArea.NAV_AND_HEADER
-                                )
-                                .testTag("fab_add_crop_record")
-                                .animateContentSize()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(
-                                    horizontal = if (isFabCollapsed) 13.dp else 16.dp,
-                                    vertical = 11.dp
-                                ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "New Entry",
-                                    tint = paletteColor,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                                AnimatedVisibility(
-                                    visible = !isFabCollapsed,
-                                    enter = fadeIn() + expandHorizontally(),
-                                    exit = fadeOut() + shrinkHorizontally()
-                                ) {
-                                    Text(
-                                        text = "New Entry",
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (MaterialLookPreference.enabled || !LiquidGlassPreference.enabled || !LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else if (isDark) Color.White else Color(0xFF0F172A),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
+                                .size(24.dp)
+                                .graphicsLayer { rotationZ = rotationDegrees * 2f }
+                        )
+                    }
                 }
             }
 
             // Scroll to Top quick action button
+            val showScrollToTop by remember {
+                derivedStateOf { listState.firstVisibleItemIndex > 2 }
+            }
             AnimatedVisibility(
-                visible = !inSelectionMode && listState.firstVisibleItemIndex > 2,
+                visible = !inSelectionMode && showScrollToTop,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
                 modifier = Modifier
@@ -1109,6 +1089,7 @@ private fun FarmerRecordCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .expressiveExpand()
             .recordsCardSurface(
                 backdrop = backdrop,
                 shape = cardShape,

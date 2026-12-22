@@ -26,6 +26,10 @@ import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rem
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.example.ui.components.BrandedPullToRefreshBox
+import com.example.ui.animation.SpringMorphFab
+import com.example.ui.animation.expressiveExpand
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.CompositionLocalProvider
@@ -3386,90 +3390,27 @@ fun GardenPlanningRecordsTab(
                 val isFabCollapsed by remember {
                     derivedStateOf { lazyListState.canScrollBackward }
                 }
-                Surface(
-                    onClick = { onAddNewEntry() },
-                    shape = fabShape,
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .then(
-                            if (MaterialLookPreference.enabled) {
-                                Modifier
-                                    .shadow(6.dp, fabShape, spotColor = Color.Black.copy(alpha = 0.2f))
-                                    .material3SoftBlurCard(
-                                        backdrop = fabEffectiveBackdrop,
-                                        shape = fabShape
-                                    )
-                            } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
-                                Modifier.recordsLiquidGlass(
-                                    backdrop = fabEffectiveBackdrop,
-                                    shape = fabShape,
-                                    customSurfaceTint = null,
-                                    area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
-                                )
-                                } else {
-                                    Modifier
-                                        .shadow(
-                                            elevation = 6.dp,
-                                            shape = fabShape,
-                                            spotColor = paletteAccent.copy(alpha = 0.3f)
-                                        )
-                                        .clip(fabShape)
-                                        .hazeEffect(state = effectiveHazeState, style = HazeMaterials.thin())
-                                        .background(
-                                            brush = Brush.verticalGradient(
-                                                listOf(
-                                                    if (isDark) Color(0xFF1E293B).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.75f),
-                                                    if (isDark) Color(0xFF0F172A).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.55f)
-                                                )
-                                            ),
-                                            shape = fabShape
-                                        )
-                                        .border(
-                                            BorderStroke(
-                                                1.dp,
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = if (isDark) 0.40f else 0.70f),
-                                                        Color.White.copy(alpha = if (isDark) 0.10f else 0.25f)
-                                                    )
-                                                )
-                                            ),
-                                            shape = fabShape
-                                        )
-                                }
+                    val fabIconTint = if (paletteAccent.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
+                    SpringMorphFab(
+                        expanded = isFabCollapsed,
+                        onClick = { onAddNewEntry() },
+                        containerColor = paletteAccent,
+                        modifier = Modifier
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = RoundedCornerShape(if (isFabCollapsed) 16.dp else 28.dp),
+                                spotColor = paletteAccent.copy(alpha = 0.42f)
                             )
                             .testTag("fab_add_garden_record")
-                            .animateContentSize()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = if (isFabCollapsed) 13.dp else 16.dp,
-                                vertical = 11.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "New Entry",
-                                tint = paletteAccent,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            AnimatedVisibility(
-                                visible = !isFabCollapsed,
-                                enter = fadeIn() + expandHorizontally(),
-                                exit = fadeOut() + shrinkHorizontally()
-                            ) {
-                                Text(
-                                    text = "New Entry",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (MaterialLookPreference.enabled) MaterialTheme.colorScheme.onSurface else if (isDark) Color.White else Color(0xFF0F172A),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
+                    ) { rotationDegrees ->
+                        ThemedIcon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "New Entry",
+                            tint = fabIconTint,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer { rotationZ = rotationDegrees * 2f }
+                        )
                     }
                 }
 
@@ -4672,6 +4613,7 @@ private fun GardenPlanningRecordCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .expressiveExpand()
             .recordsCardSurface(
                 backdrop = backdrop,
                 shape = cardShape,

@@ -40,6 +40,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.animation.OrchardConfettiBurst
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -65,12 +69,16 @@ fun BookingConfirmationOverlay(
     // Block back button while visible
     BackHandler(enabled = true) {}
 
+    val haptics = rememberHaptics()
     val scrimAlpha = remember { Animatable(0f) }
     val badgeScale = remember { Animatable(0f) }
     val checkProgress = remember { Animatable(0f) }
     val textAlpha = remember { Animatable(0f) }
+    var confettiTrigger by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
+        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+        confettiTrigger = 1
         // Step 1: Scrim fade in (~180ms)
         launch {
             scrimAlpha.animateTo(0.92f, animationSpec = tween(durationMillis = 180, easing = LinearEasing))
@@ -196,5 +204,11 @@ fun BookingConfirmationOverlay(
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = textAlpha.value * 0.75f)
             )
         }
+
+        // Non-blocking Orchard Confetti Burst on top of confirmation badge
+        OrchardConfettiBurst(
+            triggerKey = confettiTrigger,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

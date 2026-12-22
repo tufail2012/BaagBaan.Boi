@@ -117,6 +117,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AppNotification
 import com.example.notifications.NotificationHelper
+import com.example.ui.animation.SwipeRevealActionRow
+import com.example.ui.animation.expressiveExpand
+import com.example.ui.animation.statePulse
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
@@ -463,6 +466,7 @@ fun NotificationCenterSheet(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .offset(x = (-1).dp, y = 1.dp)
+                                    .statePulse(enabled = unreadCount > 0)
                                     .size(11.dp)
                                     .clip(CircleShape)
                                     .background(sheetBaseBg)
@@ -715,6 +719,7 @@ fun NotificationCenterSheet(
                             backdrop = cardBackdrop,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
+                            pulseDot = unreadCount > 0,
                             onClick = {
                                 haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                 selectedFilterTab = if (selectedFilterTab == FILTER_UNREAD) FILTER_ALL else FILTER_UNREAD
@@ -1097,7 +1102,8 @@ private fun SummaryStatTile(
     isDark: Boolean,
     isAmoled: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pulseDot: Boolean = false
 ) {
     val shape = appMediumShape()
     Box(
@@ -1138,6 +1144,7 @@ private fun SummaryStatTile(
             }
             Box(
                 modifier = Modifier
+                    .statePulse(enabled = pulseDot)
                     .size(8.dp)
                     .clip(CircleShape)
                     .background(accent.copy(alpha = if (selected) 1f else if (count > 0) 0.7f else 0.25f))
@@ -1245,102 +1252,58 @@ private fun NotificationCardItem(
     }
 
     val primaryAccent = MaterialTheme.colorScheme.primary
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { dismissValue ->
-            when (dismissValue) {
-                SwipeToDismissBoxValue.StartToEnd -> {
-                    if (!notification.isRead) {
-                        onMarkAsRead()
-                    }
-                    false
-                }
-                SwipeToDismissBoxValue.EndToStart -> {
-                    onDelete()
-                    false
-                }
-                SwipeToDismissBoxValue.Settled -> false
+    SwipeRevealActionRow(
+        startActionColor = if (!notification.isRead) EmeraldAccent else SlateAccent,
+        endActionColor = DangerAccent,
+        startActionContent = { _ ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Mark read",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = if (!notification.isRead) "Read" else "Done",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
             }
-        }
-    )
-
-    SwipeToDismissBox(
-        state = dismissState,
-        enableDismissFromStartToEnd = !notification.isRead,
-        enableDismissFromEndToStart = true,
-        backgroundContent = {
-            val direction = dismissState.dismissDirection
-            if (direction != SwipeToDismissBoxValue.Settled) {
-                val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
-                val bgBrush = if (isStartToEnd) {
-                    Brush.horizontalGradient(
-                        listOf(
-                            EmeraldAccent.copy(alpha = if (isDark) 0.36f else 0.26f),
-                            EmeraldAccent.copy(alpha = if (isDark) 0.14f else 0.08f),
-                            Color.Transparent
-                        )
-                    )
-                } else {
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            DangerAccent.copy(alpha = if (isDark) 0.14f else 0.08f),
-                            DangerAccent.copy(alpha = if (isDark) 0.36f else 0.26f)
-                        )
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(cardShape)
-                        .background(bgBrush)
-                        .padding(horizontal = 20.dp),
-                    contentAlignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (isStartToEnd) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = "Mark read",
-                                tint = EmeraldAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "Read",
-                                color = EmeraldAccent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                        } else {
-                            Text(
-                                text = "Delete",
-                                color = DangerAccent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.Delete,
-                                contentDescription = "Delete",
-                                tint = DangerAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
+        },
+        endActionContent = { _ ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Delete",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+                ThemedIcon(
+                    imageVector = Icons.Rounded.Delete,
+                    contentDescription = "Delete",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
             }
-        }
+        },
+        onSwipeStartToEnd = {
+            if (!notification.isRead) {
+                onMarkAsRead()
+            }
+        },
+        onSwipeEndToStart = onDelete
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
+                .expressiveExpand()
                 .recordsCardSurface(
                     backdrop = backdrop,
                     shape = cardShape,

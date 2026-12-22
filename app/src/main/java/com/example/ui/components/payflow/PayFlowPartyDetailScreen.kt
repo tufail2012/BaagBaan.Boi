@@ -55,6 +55,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,6 +93,8 @@ import com.example.ui.components.isAppInDarkMode
 import com.example.ui.components.recordsCardSurface
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.ui.components.shareTextPlain
+import com.example.ui.animation.OrchardConfettiBurst
+import com.example.ui.animation.RollingCurrencyText
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
@@ -150,6 +153,7 @@ fun PayFlowPartyDetailScreen(
     var showDeletePartyConfirm by remember { mutableStateOf(false) }
     var txDialogState by remember { mutableStateOf<PayFlowTxDialogState?>(null) }
     var txToDelete by remember { mutableStateOf<PayFlowTransaction?>(null) }
+    var settleBurstCount by remember { mutableIntStateOf(0) }
 
     val canvasBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val emerald = payFlowEmerald(isDarkOrAmoled)
@@ -261,14 +265,36 @@ fun PayFlowPartyDetailScreen(
                                     letterSpacing = 0.8.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(
-                                    text = balanceText,
-                                    fontSize = 23.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = balanceColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (abs(summary.netBalance) <= 0.01) {
+                                        Text(
+                                            text = "Settled ✓",
+                                            fontSize = 23.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = balanceColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    } else {
+                                        Text(
+                                            text = if (summary.netBalance > 0.01) "You'll Get " else "You'll Give ",
+                                            fontSize = 23.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = balanceColor,
+                                            maxLines = 1
+                                        )
+                                        RollingCurrencyText(
+                                            formattedAmount = AppFormatter.formatMoneyWhole(abs(summary.netBalance)),
+                                            numericValue = abs(summary.netBalance),
+                                            style = androidx.compose.ui.text.TextStyle(
+                                                fontSize = 23.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = balanceColor
+                                        )
+                                    }
+                                }
                                 if (summary.party.address.isNotBlank() || summary.party.phone.isNotBlank()) {
                                     Text(
                                         text = listOf(summary.party.phone, summary.party.address)
@@ -296,18 +322,26 @@ fun PayFlowPartyDetailScreen(
                                 ) {
                                     Column(horizontalAlignment = Alignment.Start) {
                                         Text("You Gave", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(
-                                            text = AppFormatter.formatMoneyWhole(summary.totalGave),
-                                            fontSize = 14.sp,
+                                        RollingCurrencyText(
+                                            formattedAmount = AppFormatter.formatMoneyWhole(summary.totalGave),
+                                            numericValue = summary.totalGave,
+                                            style = androidx.compose.ui.text.TextStyle(
+                                                fontSize = 14.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
                                             fontWeight = FontWeight.ExtraBold,
                                             color = rose
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text("You Got", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(
-                                            text = AppFormatter.formatMoneyWhole(summary.totalGot),
-                                            fontSize = 14.sp,
+                                        RollingCurrencyText(
+                                            formattedAmount = AppFormatter.formatMoneyWhole(summary.totalGot),
+                                            numericValue = summary.totalGot,
+                                            style = androidx.compose.ui.text.TextStyle(
+                                                fontSize = 14.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
                                             fontWeight = FontWeight.ExtraBold,
                                             color = emerald
                                         )
@@ -777,6 +811,13 @@ fun PayFlowPartyDetailScreen(
                     }
                 },
                 onSave = { type, amount, reason, paymentMode, dateMillis ->
+                    val projectedNet = if (state.existing == null) {
+                        if (type == PayFlowTxType.GOT) summary.netBalance - amount else summary.netBalance + amount
+                    } else {
+                        summary.netBalance
+                    }
+                    val settledNow = (state.existing == null && abs(summary.netBalance) > 0.01 && abs(projectedNet) <= 0.01) ||
+                        (state.initialReason.equals("Full Settlement", ignoreCase = true) && abs(projectedNet) <= 0.01)
                     viewModel.saveTransaction(
                         existingId = state.existing?.id,
                         partyId = summary.party.id,
@@ -786,11 +827,14 @@ fun PayFlowPartyDetailScreen(
                         paymentMode = paymentMode,
                         dateMillis = dateMillis
                     )
+                    if (settledNow) {
+                        settleBurstCount++
+                    }
                     haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                     val verb = if (type == PayFlowTxType.GOT) "Got" else "Gave"
                     Toast.makeText(
                         context,
-                        "$verb ${AppFormatter.formatMoneyWhole(amount)} via $paymentMode",
+                        if (settledNow) "Balance settled!" else "$verb ${AppFormatter.formatMoneyWhole(amount)} via $paymentMode",
                         Toast.LENGTH_SHORT
                     ).show()
                     txDialogState = null
@@ -835,6 +879,11 @@ fun PayFlowPartyDetailScreen(
                 }
             )
         }
+        // Non-blocking Orchard Confetti Burst when Settle Balance succeeds
+        OrchardConfettiBurst(
+            triggerKey = settleBurstCount,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
