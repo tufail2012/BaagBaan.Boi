@@ -1162,21 +1162,25 @@ fun GardenPlanningFormTab(
                         NewEntrySectionHeading(title = "Booking", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "field_serial") {
-                        FieldAccordionCard(
-                            title = "Serial Number",
-                            summary = if (serialNumber.isNotBlank()) "#${serialNumber.trim()}" else "",
-                            placeholder = "Auto or custom serial",
-                            icon = Icons.Default.Tag,
-                            iconBgColor = NewEntryFieldAccordionColors.Serial,
-                            isExpanded = expandedFieldKey == "serial",
-                            isFilled = serialNumber.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "serial") "" else "serial" },
+                    item(key = "section_booking") {
+                        NewEntryGlassSectionBox(
                             backdrop = backdrop,
-                            testTag = "garden_row_serial_number"
+                            isDark = isDark,
+                            isAmoled = isAmoled
                         ) {
+                            GroupedFieldAccordionRow(
+                                title = "Serial Number",
+                                summary = if (serialNumber.isNotBlank()) "#${serialNumber.trim()}" else "",
+                                placeholder = "Auto or custom serial",
+                                icon = Icons.Default.Tag,
+                                iconBgColor = NewEntryFieldAccordionColors.Serial,
+                                isExpanded = expandedFieldKey == "serial",
+                                isFilled = serialNumber.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "serial") "" else "serial" },
+                                testTag = "garden_row_serial_number"
+                            ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1198,6 +1202,7 @@ fun GardenPlanningFormTab(
                                 )
                             }
                         }
+                        }
                     }
 
                     // ── FARMER DETAILS ───────────────────────────────────────
@@ -1205,21 +1210,25 @@ fun GardenPlanningFormTab(
                         NewEntrySectionHeading(title = "Farmer Details", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "field_farmer_name") {
-                        FieldAccordionCard(
-                            title = "Farmer Name",
-                            summary = farmerName.trim(),
-                            placeholder = "",
-                            icon = Icons.Default.Person,
-                            iconBgColor = NewEntryFieldAccordionColors.FarmerName,
-                            isExpanded = expandedFieldKey == "farmer_name",
-                            isFilled = farmerName.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "farmer_name") "" else "farmer_name" },
+                    item(key = "section_farmer") {
+                        NewEntryGlassSectionBox(
                             backdrop = backdrop,
-                            testTag = "garden_row_farmer_name"
+                            isDark = isDark,
+                            isAmoled = isAmoled
                         ) {
+                            GroupedFieldAccordionRow(
+                                title = "Farmer Name",
+                                summary = farmerName.trim(),
+                                placeholder = "",
+                                icon = Icons.Default.Person,
+                                iconBgColor = NewEntryFieldAccordionColors.FarmerName,
+                                isExpanded = expandedFieldKey == "farmer_name",
+                                isFilled = farmerName.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "farmer_name") "" else "farmer_name" },
+                                testTag = "garden_row_farmer_name"
+                            ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1276,10 +1285,8 @@ fun GardenPlanningFormTab(
                                 )
                             }
                         }
-                    }
-
-                    item(key = "field_phone") {
-                        FieldAccordionCard(
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
                             title = "Phone Number",
                             summary = phoneSummary,
                             placeholder = "",
@@ -1290,7 +1297,6 @@ fun GardenPlanningFormTab(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             onToggle = { expandedFieldKey = if (expandedFieldKey == "phone") "" else "phone" },
-                            backdrop = backdrop,
                             testTag = "garden_row_phone"
                         ) {
                             Column(
@@ -1356,10 +1362,8 @@ fun GardenPlanningFormTab(
                                 )
                             }
                         }
-                    }
-
-                    item(key = "field_address") {
-                        FieldAccordionCard(
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
                             title = "Village / Address",
                             summary = farmerAddress.trim(),
                             placeholder = "",
@@ -1370,7 +1374,6 @@ fun GardenPlanningFormTab(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             onToggle = { expandedFieldKey = if (expandedFieldKey == "address") "" else "address" },
-                            backdrop = backdrop,
                             testTag = "garden_row_address"
                         ) {
                             Column(
@@ -1407,6 +1410,7 @@ fun GardenPlanningFormTab(
                                 )
                             }
                         }
+                        }
                     }
 
                     // ── GARDEN SPECS & VARIETIES ─────────────────────────────
@@ -1414,29 +1418,33 @@ fun GardenPlanningFormTab(
                         NewEntrySectionHeading(title = "Garden Specs & Varieties", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    if (isMultiVarietyEnabled) {
-                        item(key = "field_multi_variety") {
-                            val totalMultiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
-                            val multiSummary = buildList {
-                                add("${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}")
-                                if (totalMultiPlants > 0) add("$totalMultiPlants plants")
-                                if (calculatedCost > 0.0) add(AppFormatter.formatMoneyWhole(calculatedCost))
-                            }.joinToString(" • ")
+                    item(key = "section_garden_specs") {
+                        NewEntryGlassSectionBox(
+                            backdrop = backdrop,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        ) {
+                            if (isMultiVarietyEnabled) {
+                                val totalMultiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
+                                val multiSummary = buildList {
+                                    add("${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}")
+                                    if (totalMultiPlants > 0) add("$totalMultiPlants plants")
+                                    if (calculatedCost > 0.0) add(AppFormatter.formatMoneyWhole(calculatedCost))
+                                }.joinToString(" • ")
 
-                            FieldAccordionCard(
-                                title = "Varieties (${varietyLines.size})",
-                                summary = multiSummary,
-                                placeholder = "Add plant varieties",
-                                icon = Icons.Default.Eco,
-                                iconBgColor = orderAccent,
-                                isExpanded = expandedFieldKey == "variety",
-                                isFilled = varietyLines.isNotEmpty(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_multi_variety"
-                            ) {
+                                GroupedFieldAccordionRow(
+                                    title = "Varieties (${varietyLines.size})",
+                                    summary = multiSummary,
+                                    placeholder = "Add plant varieties",
+                                    icon = Icons.Default.Eco,
+                                    iconBgColor = orderAccent,
+                                    isExpanded = expandedFieldKey == "variety",
+                                    isFilled = varietyLines.isNotEmpty(),
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                                    testTag = "garden_row_multi_variety"
+                                ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1580,23 +1588,20 @@ fun GardenPlanningFormTab(
                                     }
                                 }
                             }
-                        }
                     } else {
-                        item(key = "field_variety") {
-                            FieldAccordionCard(
-                                title = "Plant Variety",
-                                summary = plantVariety.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.Eco,
-                                iconBgColor = NewEntryFieldAccordionColors.Variety,
-                                isExpanded = expandedFieldKey == "variety",
-                                isFilled = plantVariety.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_plant_variety"
-                            ) {
+                        GroupedFieldAccordionRow(
+                            title = "Plant Variety",
+                            summary = plantVariety.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.Eco,
+                            iconBgColor = NewEntryFieldAccordionColors.Variety,
+                            isExpanded = expandedFieldKey == "variety",
+                            isFilled = plantVariety.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                            testTag = "garden_row_plant_variety"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1645,23 +1650,20 @@ fun GardenPlanningFormTab(
                                     }
                                 }
                             }
-                        }
-
-                        item(key = "field_rootstock") {
-                            FieldAccordionCard(
-                                title = "Rootstock",
-                                summary = rootStock.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.Spa,
-                                iconBgColor = NewEntryFieldAccordionColors.Rootstock,
-                                isExpanded = expandedFieldKey == "rootstock",
-                                isFilled = rootStock.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "rootstock") "" else "rootstock" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_rootstock"
-                            ) {
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
+                            title = "Rootstock",
+                            summary = rootStock.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.Spa,
+                            iconBgColor = NewEntryFieldAccordionColors.Rootstock,
+                            isExpanded = expandedFieldKey == "rootstock",
+                            isFilled = rootStock.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "rootstock") "" else "rootstock" },
+                            testTag = "garden_row_rootstock"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1683,23 +1685,20 @@ fun GardenPlanningFormTab(
                                     )
                                 }
                             }
-                        }
-
-                        item(key = "field_sapling_age") {
-                            FieldAccordionCard(
-                                title = "Sapling Age",
-                                summary = saplingAge.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.HourglassTop,
-                                iconBgColor = NewEntryFieldAccordionColors.SaplingAge,
-                                isExpanded = expandedFieldKey == "sapling_age",
-                                isFilled = saplingAge.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "sapling_age") "" else "sapling_age" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_sapling_age"
-                            ) {
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
+                            title = "Sapling Age",
+                            summary = saplingAge.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.HourglassTop,
+                            iconBgColor = NewEntryFieldAccordionColors.SaplingAge,
+                            isExpanded = expandedFieldKey == "sapling_age",
+                            isFilled = saplingAge.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "sapling_age") "" else "sapling_age" },
+                            testTag = "garden_row_sapling_age"
+                        ) {
                                 var ageDropdownExpanded by remember { mutableStateOf(false) }
                                 val saplingAgeOptions = listOf("1 Year", "2 Years", "3 Years", "4 Years", "Grafted / Budded")
                                 var ageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
@@ -1745,23 +1744,20 @@ fun GardenPlanningFormTab(
                                     }
                                 }
                             }
-                        }
-
-                        item(key = "field_plant_origin") {
-                            FieldAccordionCard(
-                                title = "Plant Origin",
-                                summary = plantOrigin.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.Yard,
-                                iconBgColor = NewEntryFieldAccordionColors.PlantOrigin,
-                                isExpanded = expandedFieldKey == "plant_origin",
-                                isFilled = plantOrigin.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "plant_origin") "" else "plant_origin" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_plant_origin"
-                            ) {
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
+                            title = "Plant Origin",
+                            summary = plantOrigin.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.Yard,
+                            iconBgColor = NewEntryFieldAccordionColors.PlantOrigin,
+                            isExpanded = expandedFieldKey == "plant_origin",
+                            isFilled = plantOrigin.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "plant_origin") "" else "plant_origin" },
+                            testTag = "garden_row_plant_origin"
+                        ) {
                                 var originDropdownExpanded by remember { mutableStateOf(false) }
                                 val plantOriginOptions = listOf("Local Plants", "Imported Plants")
                                 var originAnchorBounds by remember { mutableStateOf(Rect.Zero) }
@@ -1807,23 +1803,20 @@ fun GardenPlanningFormTab(
                                     }
                                 }
                             }
-                        }
-
-                        item(key = "field_feathers") {
-                            FieldAccordionCard(
-                                title = "Feathers",
-                                summary = feathers.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.Nature,
-                                iconBgColor = NewEntryFieldAccordionColors.Feathers,
-                                isExpanded = expandedFieldKey == "feathers",
-                                isFilled = feathers.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "feathers") "" else "feathers" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_feathers"
-                            ) {
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
+                            title = "Feathers",
+                            summary = feathers.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.Nature,
+                            iconBgColor = NewEntryFieldAccordionColors.Feathers,
+                            isExpanded = expandedFieldKey == "feathers",
+                            isFilled = feathers.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "feathers") "" else "feathers" },
+                            testTag = "garden_row_feathers"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1848,23 +1841,20 @@ fun GardenPlanningFormTab(
                                     )
                                 }
                             }
-                        }
-
-                        item(key = "field_kanal_area") {
-                            FieldAccordionCard(
-                                title = "Kanal Area",
-                                summary = if (totalKanalArea.isNotBlank() && totalKanalArea != "—") "${totalKanalArea.trim()} Kanal" else "",
-                                placeholder = "",
-                                icon = Icons.Default.Straighten,
-                                iconBgColor = NewEntryFieldAccordionColors.Area,
-                                isExpanded = expandedFieldKey == "kanal_area",
-                                isFilled = totalKanalArea.toDoubleOrNull()?.let { it > 0.0 } == true,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "kanal_area") "" else "kanal_area" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_kanal_area"
-                            ) {
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
+                            title = "Kanal Area",
+                            summary = if (totalKanalArea.isNotBlank() && totalKanalArea != "—") "${totalKanalArea.trim()} Kanal" else "",
+                            placeholder = "",
+                            icon = Icons.Default.Straighten,
+                            iconBgColor = NewEntryFieldAccordionColors.Area,
+                            isExpanded = expandedFieldKey == "kanal_area",
+                            isFilled = totalKanalArea.toDoubleOrNull()?.let { it > 0.0 } == true,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "kanal_area") "" else "kanal_area" },
+                            testTag = "garden_row_kanal_area"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1903,23 +1893,20 @@ fun GardenPlanningFormTab(
                                     )
                                 }
                             }
-                        }
-
-                        item(key = "field_density") {
-                            FieldAccordionCard(
-                                title = "Plants / Kanal",
-                                summary = if (plantsPerKanal.isNotBlank()) "${plantsPerKanal.trim()} / Kanal" else "",
-                                placeholder = "",
-                                icon = Icons.Default.GridView,
-                                iconBgColor = NewEntryFieldAccordionColors.Density,
-                                isExpanded = expandedFieldKey == "density",
-                                isFilled = plantsPerKanal.toDoubleOrNull()?.let { it > 0.0 } == true,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "density") "" else "density" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_plants_per_kanal"
-                            ) {
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
+                            title = "Plants / Kanal",
+                            summary = if (plantsPerKanal.isNotBlank()) "${plantsPerKanal.trim()} / Kanal" else "",
+                            placeholder = "",
+                            icon = Icons.Default.GridView,
+                            iconBgColor = NewEntryFieldAccordionColors.Density,
+                            isExpanded = expandedFieldKey == "density",
+                            isFilled = plantsPerKanal.toDoubleOrNull()?.let { it > 0.0 } == true,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "density") "" else "density" },
+                            testTag = "garden_row_plants_per_kanal"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1975,24 +1962,21 @@ fun GardenPlanningFormTab(
                                     )
                                 }
                             }
-                        }
-
-                        item(key = "field_total_plants") {
-                            val plantChipValues = listOf(50, 100, 200, 500, 1000)
-                            FieldAccordionCard(
-                                title = "Total Plants",
-                                summary = if (totalPlants.isNotBlank() && totalPlants != "—") "${totalPlants.trim()} plants" else "",
-                                placeholder = "",
-                                icon = Icons.Default.Inventory2,
-                                iconBgColor = NewEntryFieldAccordionColors.Quantity,
-                                isExpanded = expandedFieldKey == "total_plants",
-                                isFilled = totalPlants.toDoubleOrNull()?.let { it > 0.0 } == true,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "total_plants") "" else "total_plants" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_total_plants"
-                            ) {
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        val plantChipValues = listOf(50, 100, 200, 500, 1000)
+                        GroupedFieldAccordionRow(
+                            title = "Total Plants",
+                            summary = if (totalPlants.isNotBlank() && totalPlants != "—") "${totalPlants.trim()} plants" else "",
+                            placeholder = "",
+                            icon = Icons.Default.Inventory2,
+                            iconBgColor = NewEntryFieldAccordionColors.Quantity,
+                            isExpanded = expandedFieldKey == "total_plants",
+                            isFilled = totalPlants.toDoubleOrNull()?.let { it > 0.0 } == true,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "total_plants") "" else "total_plants" },
+                            testTag = "garden_row_total_plants"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -2053,30 +2037,27 @@ fun GardenPlanningFormTab(
                                     )
                                 }
                             }
-                        }
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        val areaVal = totalKanalArea.toDoubleOrNull()
+                        val plantsVal = plantsPerKanal.toDoubleOrNull()
+                        val totalPVal = totalPlants.toDoubleOrNull()
+                            ?: (if (areaVal != null && plantsVal != null) areaVal * plantsVal else null)
+                        val costVal = costPerPlant.toDoubleOrNull()
+                        val isAllCostFieldsFilled = totalPVal != null && totalPVal > 0 && costVal != null && costVal > 0
 
-                        item(key = "field_rate") {
-                            val areaVal = totalKanalArea.toDoubleOrNull()
-                            val plantsVal = plantsPerKanal.toDoubleOrNull()
-                            val totalPVal = totalPlants.toDoubleOrNull()
-                                ?: (if (areaVal != null && plantsVal != null) areaVal * plantsVal else null)
-                            val costVal = costPerPlant.toDoubleOrNull()
-                            val isAllCostFieldsFilled = totalPVal != null && totalPVal > 0 && costVal != null && costVal > 0
-
-                            FieldAccordionCard(
-                                title = "Cost / Plant",
-                                summary = if (costPerPlant.isNotBlank()) "₹${costPerPlant.trim()} / plant" else "",
-                                placeholder = "",
-                                icon = Icons.Default.CurrencyRupee,
-                                iconBgColor = NewEntryFieldAccordionColors.Rate,
-                                isExpanded = expandedFieldKey == "rate",
-                                isFilled = costVal?.let { it > 0.0 } == true,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "rate") "" else "rate" },
-                                backdrop = backdrop,
-                                testTag = "garden_row_cost_per_plant"
-                            ) {
+                        GroupedFieldAccordionRow(
+                            title = "Cost / Plant",
+                            summary = if (costPerPlant.isNotBlank()) "₹${costPerPlant.trim()} / plant" else "",
+                            placeholder = "",
+                            icon = Icons.Default.CurrencyRupee,
+                            iconBgColor = NewEntryFieldAccordionColors.Rate,
+                            isExpanded = expandedFieldKey == "rate",
+                            isFilled = costVal?.let { it > 0.0 } == true,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "rate") "" else "rate" },
+                            testTag = "garden_row_cost_per_plant"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -2121,6 +2102,7 @@ fun GardenPlanningFormTab(
                                 }
                             }
                         }
+                        }
                     }
 
                     // ── PAYMENT & BILLING ────────────────────────────────────
@@ -2128,26 +2110,30 @@ fun GardenPlanningFormTab(
                         NewEntrySectionHeading(title = "Payment & Billing", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "field_paid") {
-                        val paidSummary = when {
-                            calculatedCost > 0.0 -> "Paid ${AppFormatter.formatMoneyWhole(amountPaidDouble)} • Due ${AppFormatter.formatMoneyWhole(remainingBalance)}"
-                            amountPaidDouble > 0.0 -> AppFormatter.formatMoneyWhole(amountPaidDouble)
-                            else -> ""
-                        }
-                        FieldAccordionCard(
-                            title = "Advance / Paid",
-                            summary = paidSummary,
-                            placeholder = "",
-                            icon = Icons.Default.AccountBalanceWallet,
-                            iconBgColor = payAccent,
-                            isExpanded = expandedFieldKey == "paid",
-                            isFilled = amountPaidDouble > 0.0,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "paid") "" else "paid" },
+                    item(key = "section_payment") {
+                        NewEntryGlassSectionBox(
                             backdrop = backdrop,
-                            testTag = "garden_row_amount_paid"
+                            isDark = isDark,
+                            isAmoled = isAmoled
                         ) {
+                            val paidSummary = when {
+                                calculatedCost > 0.0 -> "Paid ${AppFormatter.formatMoneyWhole(amountPaidDouble)} • Due ${AppFormatter.formatMoneyWhole(remainingBalance)}"
+                                amountPaidDouble > 0.0 -> AppFormatter.formatMoneyWhole(amountPaidDouble)
+                                else -> ""
+                            }
+                            GroupedFieldAccordionRow(
+                                title = "Advance / Paid",
+                                summary = paidSummary,
+                                placeholder = "",
+                                icon = Icons.Default.AccountBalanceWallet,
+                                iconBgColor = payAccent,
+                                isExpanded = expandedFieldKey == "paid",
+                                isFilled = amountPaidDouble > 0.0,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "paid") "" else "paid" },
+                                testTag = "garden_row_amount_paid"
+                            ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2199,10 +2185,8 @@ fun GardenPlanningFormTab(
                                 )
                             }
                         }
-                    }
-
-                    item(key = "field_payment_mode") {
-                        FieldAccordionCard(
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
                             title = "Payment Mode",
                             summary = selectedPaymentMode.trim(),
                             placeholder = "Cash, mPay, GPay, Bank or Cheque",
@@ -2213,7 +2197,6 @@ fun GardenPlanningFormTab(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             onToggle = { expandedFieldKey = if (expandedFieldKey == "payment_mode") "" else "payment_mode" },
-                            backdrop = backdrop,
                             testTag = "garden_row_payment_mode"
                         ) {
                             val paymentModes = listOf("Cash", "mPay", "GPay", "Bank", "Cheque")
@@ -2269,6 +2252,7 @@ fun GardenPlanningFormTab(
                                 }
                             }
                         }
+                        }
                     }
 
                     // ── DELIVERY & DATES ─────────────────────────────────────
@@ -2276,21 +2260,25 @@ fun GardenPlanningFormTab(
                         NewEntrySectionHeading(title = "Delivery & Dates", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "field_booking_date") {
-                        FieldAccordionCard(
-                            title = "Booking Date",
-                            summary = bookingDate.trim(),
-                            placeholder = "DD/MM/YYYY",
-                            icon = Icons.Default.Event,
-                            iconBgColor = bookingDateAccent,
-                            isExpanded = expandedFieldKey == "booking_date",
-                            isFilled = bookingDate.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "booking_date") "" else "booking_date" },
+                    item(key = "section_dates") {
+                        NewEntryGlassSectionBox(
                             backdrop = backdrop,
-                            testTag = "garden_row_booking_date"
+                            isDark = isDark,
+                            isAmoled = isAmoled
                         ) {
+                            GroupedFieldAccordionRow(
+                                title = "Booking Date",
+                                summary = bookingDate.trim(),
+                                placeholder = "DD/MM/YYYY",
+                                icon = Icons.Default.Event,
+                                iconBgColor = bookingDateAccent,
+                                isExpanded = expandedFieldKey == "booking_date",
+                                isFilled = bookingDate.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "booking_date") "" else "booking_date" },
+                                testTag = "garden_row_booking_date"
+                            ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2337,10 +2325,8 @@ fun GardenPlanningFormTab(
                                 )
                             }
                         }
-                    }
-
-                    item(key = "field_delivery_date") {
-                        FieldAccordionCard(
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
                             title = "Expected Delivery",
                             summary = expectedDelivery.trim(),
                             placeholder = "DD/MM/YYYY",
@@ -2351,7 +2337,6 @@ fun GardenPlanningFormTab(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             onToggle = { expandedFieldKey = if (expandedFieldKey == "delivery_date") "" else "delivery_date" },
-                            backdrop = backdrop,
                             testTag = "garden_row_delivery_date"
                         ) {
                             Column(
@@ -2412,6 +2397,7 @@ fun GardenPlanningFormTab(
                                 )
                             }
                         }
+                        }
                     }
 
                     // ── ADDITIONAL DETAILS ───────────────────────────────────
@@ -2419,21 +2405,25 @@ fun GardenPlanningFormTab(
                         NewEntrySectionHeading(title = "Additional Details", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "field_notes") {
-                        FieldAccordionCard(
-                            title = "Notes / Inspection Remarks",
-                            summary = gardenCleanNotes,
-                            placeholder = "Special instructions or land conditions",
-                            icon = Icons.Default.Description,
-                            iconBgColor = notesAccent,
-                            isExpanded = expandedFieldKey == "notes",
-                            isFilled = gardenCleanNotes.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "notes") "" else "notes" },
+                    item(key = "section_additional") {
+                        NewEntryGlassSectionBox(
                             backdrop = backdrop,
-                            testTag = "garden_row_additional_notes"
+                            isDark = isDark,
+                            isAmoled = isAmoled
                         ) {
+                            GroupedFieldAccordionRow(
+                                title = "Notes / Inspection Remarks",
+                                summary = gardenCleanNotes,
+                                placeholder = "Special instructions or land conditions",
+                                icon = Icons.Default.Description,
+                                iconBgColor = notesAccent,
+                                isExpanded = expandedFieldKey == "notes",
+                                isFilled = gardenCleanNotes.isNotBlank(),
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onToggle = { expandedFieldKey = if (expandedFieldKey == "notes") "" else "notes" },
+                                testTag = "garden_row_additional_notes"
+                            ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2477,10 +2467,8 @@ fun GardenPlanningFormTab(
                                 )
                             }
                         }
-                    }
-
-                    item(key = "field_message_preview") {
-                        FieldAccordionCard(
+                        GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        GroupedFieldAccordionRow(
                             title = "Message Preview",
                             summary = selectedTemplate.trim(),
                             placeholder = "Preview & share booking message",
@@ -2491,7 +2479,6 @@ fun GardenPlanningFormTab(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             onToggle = { expandedFieldKey = if (expandedFieldKey == "message_preview") "" else "message_preview" },
-                            backdrop = backdrop,
                             testTag = "garden_row_message_preview"
                         ) {
                             Column(
@@ -2511,6 +2498,7 @@ fun GardenPlanningFormTab(
                                     hazeState = effectiveHaze
                                 )
                             }
+                        }
                         }
                     }
 

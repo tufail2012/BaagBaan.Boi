@@ -1315,21 +1315,25 @@ fun FarmerFormScreen(
             item(key = "heading_booking") {
                 NewEntrySectionHeading(title = "Booking", isDark = isDark, isAmoled = isAmoled)
             }
-            item(key = "field_serial") {
-                FieldAccordionCard(
-                    title = "Serial Number",
-                    summary = serialNumber.trim(),
-                    placeholder = "",
-                    icon = Icons.Default.Tag,
-                    iconBgColor = NewEntryFieldAccordionColors.Serial,
-                    isExpanded = expandedFieldKey == "serial",
-                    isFilled = serialNumber.isNotBlank(),
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "serial") "" else "serial" },
+            item(key = "section_booking") {
+                NewEntryGlassSectionBox(
                     backdrop = backdrop,
-                    testTag = "field_accordion_serial"
+                    isDark = isDark,
+                    isAmoled = isAmoled
                 ) {
+                    GroupedFieldAccordionRow(
+                        title = "Serial Number",
+                        summary = serialNumber.trim(),
+                        placeholder = "",
+                        icon = Icons.Default.Tag,
+                        iconBgColor = NewEntryFieldAccordionColors.Serial,
+                        isExpanded = expandedFieldKey == "serial",
+                        isFilled = serialNumber.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "serial") "" else "serial" },
+                        testTag = "field_accordion_serial"
+                    ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1361,6 +1365,7 @@ fun FarmerFormScreen(
                             inputTestTag = "serial_number_input"
                         )
                     }
+                    }
                 }
             }
 
@@ -1368,21 +1373,25 @@ fun FarmerFormScreen(
             item(key = "heading_farmer") {
                 NewEntrySectionHeading(title = "Farmer Details", isDark = isDark, isAmoled = isAmoled)
             }
-            item(key = "field_farmer_name") {
-                FieldAccordionCard(
-                    title = "Farmer Name",
-                    summary = farmerName.trim(),
-                    placeholder = "",
-                    icon = Icons.Default.Person,
-                    iconBgColor = NewEntryFieldAccordionColors.FarmerName,
-                    isExpanded = expandedFieldKey == "farmer_name",
-                    isFilled = farmerName.isNotBlank(),
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "farmer_name") "" else "farmer_name" },
+            item(key = "section_farmer") {
+                NewEntryGlassSectionBox(
                     backdrop = backdrop,
-                    testTag = "field_accordion_farmer_name"
+                    isDark = isDark,
+                    isAmoled = isAmoled
                 ) {
+                    GroupedFieldAccordionRow(
+                        title = "Farmer Name",
+                        summary = farmerName.trim(),
+                        placeholder = "",
+                        icon = Icons.Default.Person,
+                        iconBgColor = NewEntryFieldAccordionColors.FarmerName,
+                        isExpanded = expandedFieldKey == "farmer_name",
+                        isFilled = farmerName.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "farmer_name") "" else "farmer_name" },
+                        testTag = "field_accordion_farmer_name"
+                    ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1432,10 +1441,9 @@ fun FarmerFormScreen(
                         )
                     }
                 }
-            }
-            item(key = "field_phone") {
+                GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
                 val phoneDigits = contactNumber.filter { it.isDigit() }.removePrefix("91")
-                FieldAccordionCard(
+                GroupedFieldAccordionRow(
                     title = "Phone Number",
                     summary = if (phoneDigits.isNotEmpty()) contactNumber.trim() else "",
                     placeholder = "",
@@ -1446,7 +1454,6 @@ fun FarmerFormScreen(
                     isDark = isDark,
                     isAmoled = isAmoled,
                     onToggle = { expandedFieldKey = if (expandedFieldKey == "phone") "" else "phone" },
-                    backdrop = backdrop,
                     testTag = "field_accordion_phone"
                 ) {
                     Column(
@@ -1525,9 +1532,8 @@ fun FarmerFormScreen(
                         )
                     }
                 }
-            }
-            item(key = "field_address") {
-                FieldAccordionCard(
+                GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                GroupedFieldAccordionRow(
                     title = "Village / Address",
                     summary = farmerAddress.trim(),
                     placeholder = "",
@@ -1538,7 +1544,6 @@ fun FarmerFormScreen(
                     isDark = isDark,
                     isAmoled = isAmoled,
                     onToggle = { expandedFieldKey = if (expandedFieldKey == "address") "" else "address" },
-                    backdrop = backdrop,
                     testTag = "field_accordion_address"
                 ) {
                     Column(
@@ -1572,6 +1577,7 @@ fun FarmerFormScreen(
                             } else null
                         )
                     }
+                    }
                 }
             }
 
@@ -1580,28 +1586,34 @@ fun FarmerFormScreen(
                 NewEntrySectionHeading(title = orderSectionHeading, isDark = isDark, isAmoled = isAmoled)
             }
 
-            if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
-                item(key = "field_multi_varieties") {
-                    val totalMultiQty = varietyLines.sumOf { if (it.quantity > 0) it.quantity else it.totalPlants }
-                    val multiSummary = buildList {
-                        add("${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}")
-                        if (totalMultiQty > 0) add("$totalMultiQty units")
-                        if (totalPayment > 0.0) add(AppFormatter.formatMoneyWhole(totalPayment))
-                    }.joinToString(" • ")
-                    FieldAccordionCard(
-                        title = "Varieties (${varietyLines.size})",
-                        summary = multiSummary,
-                        placeholder = "",
-                        icon = Icons.Default.Eco,
-                        iconBgColor = NewEntryFieldAccordionColors.Variety,
-                        isExpanded = expandedFieldKey == "variety",
-                        isFilled = varietyLines.any { it.variety.isNotBlank() && (it.quantity > 0 || it.totalPlants > 0) },
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
-                        backdrop = backdrop,
-                        testTag = "field_accordion_varieties"
-                    ) {
+            item(key = "section_order") {
+                NewEntryGlassSectionBox(
+                    backdrop = backdrop,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                ) {
+                    var hasOrderRow = false
+                    if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
+                        hasOrderRow = true
+                        val totalMultiQty = varietyLines.sumOf { if (it.quantity > 0) it.quantity else it.totalPlants }
+                        val multiSummary = buildList {
+                            add("${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}")
+                            if (totalMultiQty > 0) add("$totalMultiQty units")
+                            if (totalPayment > 0.0) add(AppFormatter.formatMoneyWhole(totalPayment))
+                        }.joinToString(" • ")
+                        GroupedFieldAccordionRow(
+                            title = "Varieties (${varietyLines.size})",
+                            summary = multiSummary,
+                            placeholder = "",
+                            icon = Icons.Default.Eco,
+                            iconBgColor = NewEntryFieldAccordionColors.Variety,
+                            isExpanded = expandedFieldKey == "variety",
+                            isFilled = varietyLines.any { it.variety.isNotBlank() && (it.quantity > 0 || it.totalPlants > 0) },
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                            testTag = "field_accordion_varieties"
+                        ) {
                         val orderAccent = NewEntryFieldAccordionColors.Variety
                         Row(
                             modifier = Modifier
@@ -1807,24 +1819,23 @@ fun FarmerFormScreen(
                             }
                         }
                     }
-                }
                 if (isImportedRootstocks) {
-                    item(key = "field_graft_charge_multi") {
-                        val isGraftChargeError = perUnitGraftingCharge.isNotBlank() && (perUnitGraftingCharge.toDoubleOrNull() ?: -1.0) < 0.0
-                        FieldAccordionCard(
-                            title = "Graft Charge / Unit",
-                            summary = if (perUnitGraftingCharge.isNotBlank()) "₹${perUnitGraftingCharge.trim()}" else "",
-                            placeholder = "",
-                            icon = Icons.Default.ContentCut,
-                            iconBgColor = NewEntryFieldAccordionColors.GraftCharge,
-                            isExpanded = expandedFieldKey == "graft_charge",
-                            isFilled = perUnitGraftingCharge.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_charge") "" else "graft_charge" },
-                            backdrop = backdrop,
-                            testTag = "field_accordion_graft_charge"
-                        ) {
+                    if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                    hasOrderRow = true
+                    val isGraftChargeError = perUnitGraftingCharge.isNotBlank() && (perUnitGraftingCharge.toDoubleOrNull() ?: -1.0) < 0.0
+                    GroupedFieldAccordionRow(
+                        title = "Graft Charge / Unit",
+                        summary = if (perUnitGraftingCharge.isNotBlank()) "₹${perUnitGraftingCharge.trim()}" else "",
+                        placeholder = "",
+                        icon = Icons.Default.ContentCut,
+                        iconBgColor = NewEntryFieldAccordionColors.GraftCharge,
+                        isExpanded = expandedFieldKey == "graft_charge",
+                        isFilled = perUnitGraftingCharge.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_charge") "" else "graft_charge" },
+                        testTag = "field_accordion_graft_charge"
+                    ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1852,25 +1863,23 @@ fun FarmerFormScreen(
                                 )
                             }
                         }
-                    }
                 }
             } else {
                 if (isSiteVisit) {
-                    item(key = "field_visit_date") {
-                        FieldAccordionCard(
-                            title = "Visit Date",
-                            summary = visitDate.trim(),
-                            placeholder = "",
-                            icon = Icons.Default.CalendarToday,
-                            iconBgColor = NewEntryFieldAccordionColors.VisitDate,
-                            isExpanded = expandedFieldKey == "visit_date",
-                            isFilled = visitDate.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "visit_date") "" else "visit_date" },
-                            backdrop = backdrop,
-                            testTag = "field_accordion_visit_date"
-                        ) {
+                    hasOrderRow = true
+                    GroupedFieldAccordionRow(
+                        title = "Visit Date",
+                        summary = visitDate.trim(),
+                        placeholder = "",
+                        icon = Icons.Default.CalendarToday,
+                        iconBgColor = NewEntryFieldAccordionColors.VisitDate,
+                        isExpanded = expandedFieldKey == "visit_date",
+                        isFilled = visitDate.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "visit_date") "" else "visit_date" },
+                        testTag = "field_accordion_visit_date"
+                    ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1922,22 +1931,21 @@ fun FarmerFormScreen(
                                 )
                             }
                         }
-                    }
-                    item(key = "field_site_location") {
-                        FieldAccordionCard(
-                            title = "Orchard / Site Location",
-                            summary = location.trim(),
-                            placeholder = "",
-                            icon = Icons.Default.Place,
-                            iconBgColor = NewEntryFieldAccordionColors.SiteLocation,
-                            isExpanded = expandedFieldKey == "site_location",
-                            isFilled = location.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "site_location") "" else "site_location" },
-                            backdrop = backdrop,
-                            testTag = "field_accordion_site_location"
-                        ) {
+                    if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                    hasOrderRow = true
+                    GroupedFieldAccordionRow(
+                        title = "Orchard / Site Location",
+                        summary = location.trim(),
+                        placeholder = "",
+                        icon = Icons.Default.Place,
+                        iconBgColor = NewEntryFieldAccordionColors.SiteLocation,
+                        isExpanded = expandedFieldKey == "site_location",
+                        isFilled = location.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "site_location") "" else "site_location" },
+                        testTag = "field_accordion_site_location"
+                    ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1985,23 +1993,21 @@ fun FarmerFormScreen(
                                 )
                             }
                         }
-                    }
                 } else if (isPruning) {
-                    item(key = "field_orchard_location") {
-                        FieldAccordionCard(
-                            title = "Orchard Location",
-                            summary = location.trim(),
-                            placeholder = "",
-                            icon = Icons.Default.Place,
-                            iconBgColor = NewEntryFieldAccordionColors.SiteLocation,
-                            isExpanded = expandedFieldKey == "site_location",
-                            isFilled = location.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "site_location") "" else "site_location" },
-                            backdrop = backdrop,
-                            testTag = "field_accordion_orchard_location"
-                        ) {
+                    hasOrderRow = true
+                    GroupedFieldAccordionRow(
+                        title = "Orchard Location",
+                        summary = location.trim(),
+                        placeholder = "",
+                        icon = Icons.Default.Place,
+                        iconBgColor = NewEntryFieldAccordionColors.SiteLocation,
+                        isExpanded = expandedFieldKey == "site_location",
+                        isFilled = location.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "site_location") "" else "site_location" },
+                        testTag = "field_accordion_orchard_location"
+                    ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2049,24 +2055,22 @@ fun FarmerFormScreen(
                                 )
                             }
                         }
-                    }
                 } else {
                     if (!isImportedRootstocks) {
-                        item(key = "field_variety") {
-                            FieldAccordionCard(
-                                title = "Plant Variety",
-                                summary = plantVariety.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.Eco,
-                                iconBgColor = NewEntryFieldAccordionColors.Variety,
-                                isExpanded = expandedFieldKey == "variety",
-                                isFilled = plantVariety.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
-                                backdrop = backdrop,
-                                testTag = "field_accordion_variety"
-                            ) {
+                        hasOrderRow = true
+                        GroupedFieldAccordionRow(
+                            title = "Plant Variety",
+                            summary = plantVariety.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.Eco,
+                            iconBgColor = NewEntryFieldAccordionColors.Variety,
+                            isExpanded = expandedFieldKey == "variety",
+                            isFilled = plantVariety.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                            testTag = "field_accordion_variety"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -2164,24 +2168,23 @@ fun FarmerFormScreen(
                                     }
                                 }
                             }
-                        }
                     }
 
-                    item(key = "field_rootstock") {
-                        FieldAccordionCard(
-                            title = "Rootstock",
-                            summary = rootstock.trim(),
-                            placeholder = "",
-                            icon = Icons.Default.Spa,
-                            iconBgColor = NewEntryFieldAccordionColors.Rootstock,
-                            isExpanded = expandedFieldKey == "rootstock",
-                            isFilled = rootstock.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "rootstock") "" else "rootstock" },
-                            backdrop = backdrop,
-                            testTag = "field_accordion_rootstock"
-                        ) {
+                    if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                    hasOrderRow = true
+                    GroupedFieldAccordionRow(
+                        title = "Rootstock",
+                        summary = rootstock.trim(),
+                        placeholder = "",
+                        icon = Icons.Default.Spa,
+                        iconBgColor = NewEntryFieldAccordionColors.Rootstock,
+                        isExpanded = expandedFieldKey == "rootstock",
+                        isFilled = rootstock.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "rootstock") "" else "rootstock" },
+                        testTag = "field_accordion_rootstock"
+                    ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2232,24 +2235,23 @@ fun FarmerFormScreen(
                                 }
                             }
                         }
-                    }
 
                     if (!isImportedRootstocks) {
-                        item(key = "field_feathers") {
-                            FieldAccordionCard(
-                                title = "Feathers",
-                                summary = feathers.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.Nature,
-                                iconBgColor = NewEntryFieldAccordionColors.Feathers,
-                                isExpanded = expandedFieldKey == "feathers",
-                                isFilled = feathers.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "feathers") "" else "feathers" },
-                                backdrop = backdrop,
-                                testTag = "field_accordion_feathers"
-                            ) {
+                        if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        hasOrderRow = true
+                        GroupedFieldAccordionRow(
+                            title = "Feathers",
+                            summary = feathers.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.Nature,
+                            iconBgColor = NewEntryFieldAccordionColors.Feathers,
+                            isExpanded = expandedFieldKey == "feathers",
+                            isFilled = feathers.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "feathers") "" else "feathers" },
+                            testTag = "field_accordion_feathers"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -2274,25 +2276,24 @@ fun FarmerFormScreen(
                                     )
                                 }
                             }
-                        }
                     }
 
                     if (isImportedPlants || isImportedRootstocks) {
-                        item(key = "field_country") {
-                            FieldAccordionCard(
-                                title = "Country / Source",
-                                summary = importCountry.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.Public,
-                                iconBgColor = NewEntryFieldAccordionColors.Country,
-                                isExpanded = expandedFieldKey == "country",
-                                isFilled = importCountry.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "country") "" else "country" },
-                                backdrop = backdrop,
-                                testTag = "field_accordion_country"
-                            ) {
+                        if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        hasOrderRow = true
+                        GroupedFieldAccordionRow(
+                            title = "Country / Source",
+                            summary = importCountry.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.Public,
+                            iconBgColor = NewEntryFieldAccordionColors.Country,
+                            isExpanded = expandedFieldKey == "country",
+                            isFilled = importCountry.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "country") "" else "country" },
+                            testTag = "field_accordion_country"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -2314,25 +2315,24 @@ fun FarmerFormScreen(
                                     )
                                 }
                             }
-                        }
                     }
 
                     if (isImportedRootstocks) {
-                        item(key = "field_root_diameter") {
-                            FieldAccordionCard(
-                                title = "Rootstock & Diameter",
-                                summary = rootDiameter.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.Straighten,
-                                iconBgColor = NewEntryFieldAccordionColors.Diameter,
-                                isExpanded = expandedFieldKey == "root_diameter",
-                                isFilled = rootDiameter.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "root_diameter") "" else "root_diameter" },
-                                backdrop = backdrop,
-                                testTag = "field_accordion_root_diameter"
-                            ) {
+                        if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        hasOrderRow = true
+                        GroupedFieldAccordionRow(
+                            title = "Rootstock & Diameter",
+                            summary = rootDiameter.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.Straighten,
+                            iconBgColor = NewEntryFieldAccordionColors.Diameter,
+                            isExpanded = expandedFieldKey == "root_diameter",
+                            isFilled = rootDiameter.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "root_diameter") "" else "root_diameter" },
+                            testTag = "field_accordion_root_diameter"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -2353,22 +2353,21 @@ fun FarmerFormScreen(
                                     )
                                 }
                             }
-                        }
-                        item(key = "field_scion") {
-                            FieldAccordionCard(
-                                title = "Scion Variety",
-                                summary = scionVariety.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.Nature,
-                                iconBgColor = NewEntryFieldAccordionColors.Scion,
-                                isExpanded = expandedFieldKey == "scion",
-                                isFilled = scionVariety.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "scion") "" else "scion" },
-                                backdrop = backdrop,
-                                testTag = "field_accordion_scion"
-                            ) {
+                        if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        hasOrderRow = true
+                        GroupedFieldAccordionRow(
+                            title = "Scion Variety",
+                            summary = scionVariety.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.Nature,
+                            iconBgColor = NewEntryFieldAccordionColors.Scion,
+                            isExpanded = expandedFieldKey == "scion",
+                            isFilled = scionVariety.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "scion") "" else "scion" },
+                            testTag = "field_accordion_scion"
+                        ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -2390,22 +2389,21 @@ fun FarmerFormScreen(
                                     )
                                 }
                             }
-                        }
-                        item(key = "field_graft_type") {
-                            FieldAccordionCard(
-                                title = "Graft Type",
-                                summary = graftType.trim(),
-                                placeholder = "",
-                                icon = Icons.Default.ContentCut,
-                                iconBgColor = NewEntryFieldAccordionColors.GraftType,
-                                isExpanded = expandedFieldKey == "graft_type",
-                                isFilled = graftType.isNotBlank(),
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_type") "" else "graft_type" },
-                                backdrop = backdrop,
-                                testTag = "field_accordion_graft_type"
-                            ) {
+                        if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                        hasOrderRow = true
+                        GroupedFieldAccordionRow(
+                            title = "Graft Type",
+                            summary = graftType.trim(),
+                            placeholder = "",
+                            icon = Icons.Default.ContentCut,
+                            iconBgColor = NewEntryFieldAccordionColors.GraftType,
+                            isExpanded = expandedFieldKey == "graft_type",
+                            isFilled = graftType.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_type") "" else "graft_type" },
+                            testTag = "field_accordion_graft_type"
+                        ) {
                                 var graftTypeMenuExpanded by remember { mutableStateOf(false) }
                                 var graftTypeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
                                 val graftTypeOptions = listOf("Bench Grafting", "Tongue Grafting", "T-Budding", "Chip Budding", "Cleft Grafting", "Whip & Tongue", "Bark Grafting")
@@ -2460,12 +2458,13 @@ fun FarmerFormScreen(
                                     }
                                 }
                             }
-                        }
                     }
                 }
 
                 // Individual Quantity Accordion
-                item(key = "field_quantity") {
+                if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                hasOrderRow = true
+                run {
                     val qtyLabel = when {
                         isSiteVisit -> "No. of Visits"
                         isImportedRootstocks -> "Quantity (Roots)"
@@ -2492,7 +2491,7 @@ fun FarmerFormScreen(
                             }
                         }
                     }
-                    FieldAccordionCard(
+                    GroupedFieldAccordionRow(
                         title = qtyLabel,
                         summary = qtySummary,
                         placeholder = "",
@@ -2503,7 +2502,6 @@ fun FarmerFormScreen(
                         isDark = isDark,
                         isAmoled = isAmoled,
                         onToggle = { expandedFieldKey = if (expandedFieldKey == "quantity") "" else "quantity" },
-                        backdrop = backdrop,
                         testTag = "field_accordion_quantity"
                     ) {
                         Column(
@@ -2539,10 +2537,12 @@ fun FarmerFormScreen(
                 }
 
                 // Individual Rate per Unit Accordion
-                item(key = "field_rate") {
+                if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                hasOrderRow = true
+                run {
                     val rateLabel = if (isSiteVisit) "Visit Fee" else "Rate per Unit"
                     val isUnitPriceError = isImportedRootstocks && landAreaAcres.isNotBlank() && (landAreaAcres.toDoubleOrNull() ?: 0.0) <= 0.0
-                    FieldAccordionCard(
+                    GroupedFieldAccordionRow(
                         title = rateLabel,
                         summary = if (landAreaAcres.isNotBlank()) "₹${landAreaAcres.trim()}" else "",
                         placeholder = "",
@@ -2553,7 +2553,6 @@ fun FarmerFormScreen(
                         isDark = isDark,
                         isAmoled = isAmoled,
                         onToggle = { expandedFieldKey = if (expandedFieldKey == "rate") "" else "rate" },
-                        backdrop = backdrop,
                         testTag = "field_accordion_rate"
                     ) {
                         Column(
@@ -2586,22 +2585,22 @@ fun FarmerFormScreen(
                 }
 
                 if (isImportedRootstocks) {
-                    item(key = "field_graft_charge") {
-                        val isGraftChargeError = perUnitGraftingCharge.isNotBlank() && (perUnitGraftingCharge.toDoubleOrNull() ?: -1.0) < 0.0
-                        FieldAccordionCard(
-                            title = "Graft Charge / Unit",
-                            summary = if (perUnitGraftingCharge.isNotBlank()) "₹${perUnitGraftingCharge.trim()}" else "",
-                            placeholder = "",
-                            icon = Icons.Default.ContentCut,
-                            iconBgColor = NewEntryFieldAccordionColors.GraftCharge,
-                            isExpanded = expandedFieldKey == "graft_charge",
-                            isFilled = perUnitGraftingCharge.isNotBlank(),
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_charge") "" else "graft_charge" },
-                            backdrop = backdrop,
-                            testTag = "field_accordion_graft_charge"
-                        ) {
+                    if (hasOrderRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                    hasOrderRow = true
+                    val isGraftChargeError = perUnitGraftingCharge.isNotBlank() && (perUnitGraftingCharge.toDoubleOrNull() ?: -1.0) < 0.0
+                    GroupedFieldAccordionRow(
+                        title = "Graft Charge / Unit",
+                        summary = if (perUnitGraftingCharge.isNotBlank()) "₹${perUnitGraftingCharge.trim()}" else "",
+                        placeholder = "",
+                        icon = Icons.Default.ContentCut,
+                        iconBgColor = NewEntryFieldAccordionColors.GraftCharge,
+                        isExpanded = expandedFieldKey == "graft_charge",
+                        isFilled = perUnitGraftingCharge.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_charge") "" else "graft_charge" },
+                        testTag = "field_accordion_graft_charge"
+                    ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2628,8 +2627,9 @@ fun FarmerFormScreen(
                                     inputTestTag = "grafting_charges_input"
                                 )
                             }
-                        }
                     }
+                }
+            }
                 }
             }
 
@@ -2637,7 +2637,12 @@ fun FarmerFormScreen(
             item(key = "heading_payment") {
                 NewEntrySectionHeading(title = "Payment & Billing", isDark = isDark, isAmoled = isAmoled)
             }
-            item(key = "field_paid") {
+            item(key = "section_payment") {
+                NewEntryGlassSectionBox(
+                    backdrop = backdrop,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                ) {
                 val paidSummary = when {
                     paidAmountNum > 0.0 -> "Paid ${AppFormatter.formatMoneyWhole(paidAmountNum)}" +
                         if (remainingBalance > 0.0) " • Due ${AppFormatter.formatMoneyWhole(remainingBalance)}" else ""
@@ -2673,7 +2678,7 @@ fun FarmerFormScreen(
                         else -> null
                     }
                 }
-                FieldAccordionCard(
+                GroupedFieldAccordionRow(
                     title = "Advance / Paid",
                     summary = paidSummary,
                     placeholder = "",
@@ -2684,7 +2689,6 @@ fun FarmerFormScreen(
                     isDark = isDark,
                     isAmoled = isAmoled,
                     onToggle = { expandedFieldKey = if (expandedFieldKey == "paid") "" else "paid" },
-                    backdrop = backdrop,
                     testTag = "field_accordion_paid"
                 ) {
                     Column(
@@ -2711,11 +2715,10 @@ fun FarmerFormScreen(
                         )
                     }
                 }
-            }
-            item(key = "field_payment_mode") {
+                GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
                 val modeOptions = remember { listOf("Cash", "mPay", "GPay", "Bank", "Cheque") }
                 val modeHaptics = com.example.ui.haptics.rememberHaptics()
-                FieldAccordionCard(
+                GroupedFieldAccordionRow(
                     title = "Payment Mode",
                     summary = selectedPaymentMode.trim(),
                     placeholder = "",
@@ -2726,7 +2729,6 @@ fun FarmerFormScreen(
                     isDark = isDark,
                     isAmoled = isAmoled,
                     onToggle = { expandedFieldKey = if (expandedFieldKey == "payment_mode") "" else "payment_mode" },
-                    backdrop = backdrop,
                     testTag = "field_accordion_payment_mode"
                 ) {
                     Column(
@@ -2770,6 +2772,7 @@ fun FarmerFormScreen(
                             }
                         }
                     }
+                    }
                 }
             }
 
@@ -2777,21 +2780,25 @@ fun FarmerFormScreen(
             item(key = "heading_delivery") {
                 NewEntrySectionHeading(title = "Delivery & Dates", isDark = isDark, isAmoled = isAmoled)
             }
-            item(key = "field_booking_date") {
-                FieldAccordionCard(
-                    title = "Booking Date",
-                    summary = bookingDate.trim(),
-                    placeholder = "",
-                    icon = Icons.Default.Event,
-                    iconBgColor = NewEntryFieldAccordionColors.BookingDate,
-                    isExpanded = expandedFieldKey == "booking_date",
-                    isFilled = bookingDate.isNotBlank(),
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "booking_date") "" else "booking_date" },
+            item(key = "section_delivery") {
+                NewEntryGlassSectionBox(
                     backdrop = backdrop,
-                    testTag = "field_accordion_booking_date"
+                    isDark = isDark,
+                    isAmoled = isAmoled
                 ) {
+                    GroupedFieldAccordionRow(
+                        title = "Booking Date",
+                        summary = bookingDate.trim(),
+                        placeholder = "",
+                        icon = Icons.Default.Event,
+                        iconBgColor = NewEntryFieldAccordionColors.BookingDate,
+                        isExpanded = expandedFieldKey == "booking_date",
+                        isFilled = bookingDate.isNotBlank(),
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onToggle = { expandedFieldKey = if (expandedFieldKey == "booking_date") "" else "booking_date" },
+                        testTag = "field_accordion_booking_date"
+                    ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2843,9 +2850,8 @@ fun FarmerFormScreen(
                         )
                     }
                 }
-            }
-            item(key = "field_delivery_date") {
-                FieldAccordionCard(
+                GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                GroupedFieldAccordionRow(
                     title = "Expected Delivery",
                     summary = expectedDelivery.trim(),
                     placeholder = "",
@@ -2856,7 +2862,6 @@ fun FarmerFormScreen(
                     isDark = isDark,
                     isAmoled = isAmoled,
                     onToggle = { expandedFieldKey = if (expandedFieldKey == "delivery_date") "" else "delivery_date" },
-                    backdrop = backdrop,
                     testTag = "field_accordion_delivery_date"
                 ) {
                     Column(
@@ -2921,6 +2926,7 @@ fun FarmerFormScreen(
                             }
                         )
                     }
+                    }
                 }
             }
 
@@ -2928,22 +2934,28 @@ fun FarmerFormScreen(
             item(key = "heading_additional") {
                 NewEntrySectionHeading(title = "Additional Details", isDark = isDark, isAmoled = isAmoled)
             }
-            if (!isSiteVisit && !isPruning && !isImportedRootstocks && !(isMultiVarietyApplicable && varietyLines.isNotEmpty())) {
-                item(key = "field_sapling_age") {
-                    FieldAccordionCard(
-                        title = "Sapling Age",
-                        summary = healthStage.ifBlank { "1 Year" },
-                        placeholder = "",
-                        icon = Icons.Default.Grass,
-                        iconBgColor = NewEntryFieldAccordionColors.SaplingAge,
-                        isExpanded = expandedFieldKey == "sapling_age",
-                        isFilled = healthStage.isNotBlank(),
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "sapling_age") "" else "sapling_age" },
-                        backdrop = backdrop,
-                        testTag = "field_accordion_sapling_age"
-                    ) {
+            item(key = "section_additional") {
+                NewEntryGlassSectionBox(
+                    backdrop = backdrop,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                ) {
+                    var hasAdditionalRow = false
+                    if (!isSiteVisit && !isPruning && !isImportedRootstocks && !(isMultiVarietyApplicable && varietyLines.isNotEmpty())) {
+                        hasAdditionalRow = true
+                        GroupedFieldAccordionRow(
+                            title = "Sapling Age",
+                            summary = healthStage.ifBlank { "1 Year" },
+                            placeholder = "",
+                            icon = Icons.Default.Grass,
+                            iconBgColor = NewEntryFieldAccordionColors.SaplingAge,
+                            isExpanded = expandedFieldKey == "sapling_age",
+                            isFilled = healthStage.isNotBlank(),
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onToggle = { expandedFieldKey = if (expandedFieldKey == "sapling_age") "" else "sapling_age" },
+                            testTag = "field_accordion_sapling_age"
+                        ) {
                         var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
                         Column(
                             modifier = Modifier
@@ -2986,24 +2998,23 @@ fun FarmerFormScreen(
                             }
                         }
                     }
-                }
             }
             if (isSiteVisit) {
-                item(key = "field_soil_obs") {
-                    FieldAccordionCard(
-                        title = "Soil Health Observations",
-                        summary = soilHealthObservations.trim(),
-                        placeholder = "",
-                        icon = Icons.Default.Landscape,
-                        iconBgColor = NewEntryFieldAccordionColors.SoilObs,
-                        isExpanded = expandedFieldKey == "soil_obs",
-                        isFilled = soilHealthObservations.isNotBlank(),
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "soil_obs") "" else "soil_obs" },
-                        backdrop = backdrop,
-                        testTag = "field_accordion_soil_obs"
-                    ) {
+                if (hasAdditionalRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                hasAdditionalRow = true
+                GroupedFieldAccordionRow(
+                    title = "Soil Health Observations",
+                    summary = soilHealthObservations.trim(),
+                    placeholder = "",
+                    icon = Icons.Default.Landscape,
+                    iconBgColor = NewEntryFieldAccordionColors.SoilObs,
+                    isExpanded = expandedFieldKey == "soil_obs",
+                    isFilled = soilHealthObservations.isNotBlank(),
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "soil_obs") "" else "soil_obs" },
+                    testTag = "field_accordion_soil_obs"
+                ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -3026,22 +3037,21 @@ fun FarmerFormScreen(
                             )
                         }
                     }
-                }
-                item(key = "field_plant_obs") {
-                    FieldAccordionCard(
-                        title = "Plant Health Observations",
-                        summary = plantHealthObservations.trim(),
-                        placeholder = "",
-                        icon = Icons.Default.HealthAndSafety,
-                        iconBgColor = NewEntryFieldAccordionColors.PlantObs,
-                        isExpanded = expandedFieldKey == "plant_obs",
-                        isFilled = plantHealthObservations.isNotBlank(),
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "plant_obs") "" else "plant_obs" },
-                        backdrop = backdrop,
-                        testTag = "field_accordion_plant_obs"
-                    ) {
+                if (hasAdditionalRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+                hasAdditionalRow = true
+                GroupedFieldAccordionRow(
+                    title = "Plant Health Observations",
+                    summary = plantHealthObservations.trim(),
+                    placeholder = "",
+                    icon = Icons.Default.HealthAndSafety,
+                    iconBgColor = NewEntryFieldAccordionColors.PlantObs,
+                    isExpanded = expandedFieldKey == "plant_obs",
+                    isFilled = plantHealthObservations.isNotBlank(),
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    onToggle = { expandedFieldKey = if (expandedFieldKey == "plant_obs") "" else "plant_obs" },
+                    testTag = "field_accordion_plant_obs"
+                ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -3064,23 +3074,22 @@ fun FarmerFormScreen(
                             )
                         }
                     }
-                }
             }
-            item(key = "field_notes") {
-                FieldAccordionCard(
-                    title = "Notes / Remarks",
-                    summary = cleanNotesText,
-                    placeholder = "",
-                    icon = Icons.Default.Description,
-                    iconBgColor = NewEntryFieldAccordionColors.Notes,
-                    isExpanded = expandedFieldKey == "notes",
-                    isFilled = cleanNotesText.isNotBlank(),
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "notes") "" else "notes" },
-                    backdrop = backdrop,
-                    testTag = "field_accordion_notes"
-                ) {
+            if (hasAdditionalRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+            hasAdditionalRow = true
+            GroupedFieldAccordionRow(
+                title = "Notes / Remarks",
+                summary = cleanNotesText,
+                placeholder = "",
+                icon = Icons.Default.Description,
+                iconBgColor = NewEntryFieldAccordionColors.Notes,
+                isExpanded = expandedFieldKey == "notes",
+                isFilled = cleanNotesText.isNotBlank(),
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onToggle = { expandedFieldKey = if (expandedFieldKey == "notes") "" else "notes" },
+                testTag = "field_accordion_notes"
+            ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3123,22 +3132,21 @@ fun FarmerFormScreen(
                         )
                     }
                 }
-            }
-            item(key = "field_proof") {
-                FieldAccordionCard(
-                    title = "Payment Proof",
-                    summary = if (paymentProofUri.isNotBlank()) "Attached: ${paymentProofName.ifBlank { "UPI_Proof.jpg" }}" else "",
-                    placeholder = "Optional screenshot / PDF",
-                    icon = Icons.Default.FileUpload,
-                    iconBgColor = NewEntryFieldAccordionColors.Proof,
-                    isExpanded = expandedFieldKey == "proof",
-                    isFilled = paymentProofUri.isNotBlank(),
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "proof") "" else "proof" },
-                    backdrop = backdrop,
-                    testTag = "field_accordion_proof"
-                ) {
+            if (hasAdditionalRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+            hasAdditionalRow = true
+            GroupedFieldAccordionRow(
+                title = "Payment Proof",
+                summary = if (paymentProofUri.isNotBlank()) "Attached: ${paymentProofName.ifBlank { "UPI_Proof.jpg" }}" else "",
+                placeholder = "Optional screenshot / PDF",
+                icon = Icons.Default.FileUpload,
+                iconBgColor = NewEntryFieldAccordionColors.Proof,
+                isExpanded = expandedFieldKey == "proof",
+                isFilled = paymentProofUri.isNotBlank(),
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onToggle = { expandedFieldKey = if (expandedFieldKey == "proof") "" else "proof" },
+                testTag = "field_accordion_proof"
+            ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3188,22 +3196,21 @@ fun FarmerFormScreen(
                         }
                     }
                 }
-            }
-            item(key = "field_message_preview") {
-                FieldAccordionCard(
-                    title = "Message Preview",
-                    summary = selectedTemplate,
-                    placeholder = "",
-                    icon = Icons.Default.Message,
-                    iconBgColor = NewEntryFieldAccordionColors.MessagePreview,
-                    isExpanded = expandedFieldKey == "message_preview",
-                    isFilled = false,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "message_preview") "" else "message_preview" },
-                    backdrop = backdrop,
-                    testTag = "new_entry_message_preview_card"
-                ) {
+            if (hasAdditionalRow) GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
+            hasAdditionalRow = true
+            GroupedFieldAccordionRow(
+                title = "Message Preview",
+                summary = selectedTemplate,
+                placeholder = "",
+                icon = Icons.Default.Message,
+                iconBgColor = NewEntryFieldAccordionColors.MessagePreview,
+                isExpanded = expandedFieldKey == "message_preview",
+                isFilled = false,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onToggle = { expandedFieldKey = if (expandedFieldKey == "message_preview") "" else "message_preview" },
+                testTag = "new_entry_message_preview_card"
+            ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3297,6 +3304,7 @@ fun FarmerFormScreen(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }

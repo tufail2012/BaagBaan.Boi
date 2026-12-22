@@ -272,24 +272,354 @@ fun NewEntrySectionHeading(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)
+            .padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 3.dp)
     ) {
         Box(
             modifier = Modifier
                 .clip(pillShape)
                 .background(pillBg, pillShape)
                 .border(0.5.dp, pillBorder, pillShape)
-                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .padding(horizontal = 12.dp, vertical = 5.dp)
         ) {
             Text(
                 text = title.uppercase(),
-                fontSize = 11.sp,
-                fontWeight = boostTextWeight(FontWeight.SemiBold, vis),
-                letterSpacing = 0.85.sp,
+                fontSize = 13.sp,
+                fontWeight = boostTextWeight(FontWeight.Bold, vis),
+                letterSpacing = 1.0.sp,
                 color = headingColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(shadow = legibilityTextShadow(vis, useDarkScrim))
+            )
+        }
+    }
+}
+
+/**
+ * Unified iOS Settings-style Liquid Glass section box housing one or more
+ * [GroupedFieldAccordionRow] items separated by [GroupedSectionRowDivider].
+ *
+ * Strictly obeys all 3 visual modes (Liquid Glass over sibling backdrop, Material 3 Soft Blur,
+ * Pure Flat + AMOLED Pure Black) with zero cyclic layerBackdrop and smooth 120Hz height spring.
+ */
+@Composable
+fun NewEntryGlassSectionBox(
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val context = LocalContext.current
+    val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+    }
+    val isDarkOrAmoled = isDark || isAmoled
+    val cardShape = remember { RoundedCornerShape(22.dp) }
+    val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
+    val isMaterialBlur = MaterialLookPreference.enabled
+    val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+    val borderColor = when {
+        isLiquidGlass || isMaterialBlur -> {
+            if (isDarkOrAmoled) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
+        }
+        isDarkOrAmoled -> Color.White.copy(alpha = 0.08f)
+        else -> Color.Black.copy(alpha = 0.06f)
+    }
+    val borderWidth = if (isLiquidGlass || isMaterialBlur) 0.75.dp else 0.75.dp
+
+    val surfaceModifier = when {
+        isLiquidGlass -> Modifier.recordsLiquidGlass(
+            backdrop = backdrop,
+            shape = cardShape,
+            area = LiquidGlassArea.RECORDS_AND_CARDS
+        )
+        isMaterialBlur -> Modifier.material3SoftBlurCard(
+            backdrop = backdrop,
+            shape = cardShape
+        )
+        else -> Modifier
+            .clip(cardShape)
+            .background(containerColor, cardShape)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(surfaceModifier)
+            .border(borderWidth, borderColor, cardShape)
+            .animateContentSize(
+                animationSpec = if (reduceMotion) tween(0) else spring(
+                    dampingRatio = 0.86f,
+                    stiffness = 380f
+                )
+            ),
+        content = content
+    )
+}
+
+/**
+ * 0.5.dp inset hairline divider aligned with [GroupedFieldAccordionRow] text column
+ * (Apple iOS Settings row rhythm).
+ */
+@Composable
+fun GroupedSectionRowDivider(
+    isDark: Boolean,
+    isAmoled: Boolean,
+    startInset: Dp = 66.dp,
+    endInset: Dp = 16.dp
+) {
+    val isDarkOrAmoled = isDark || isAmoled
+    HorizontalDivider(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = startInset, end = endInset),
+        thickness = 0.5.dp,
+        color = if (isDarkOrAmoled) {
+            Color.White.copy(alpha = 0.12f)
+        } else {
+            Color.Black.copy(alpha = 0.08f)
+        }
+    )
+}
+
+/**
+ * Individual in-place 1-by-1 field accordion row designed to live inside
+ * [NewEntryGlassSectionBox] (no separate outer card or outer shadow).
+ *
+ * - 36.dp vibrant multi-color iOS rounded-square badge with subtle micro-pop on expand.
+ * - Larger 16.5.sp Field Heading vertically centered when empty (zero "Tap to enter").
+ * - 13.sp live value subtitle shown only when [summary] is non-blank and collapsed.
+ * - Rotating `>` -> `v` chevron + filled emerald check dot when collapsed & filled.
+ */
+@Composable
+fun GroupedFieldAccordionRow(
+    title: String,
+    summary: String,
+    icon: ImageVector,
+    iconBgColor: Color,
+    isExpanded: Boolean,
+    isFilled: Boolean,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    testTag: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val context = LocalContext.current
+    val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+    }
+    val haptics = rememberHaptics()
+    val isDarkOrAmoled = isDark || isAmoled
+    val vis = LocalFontVisibilityLevel.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !reduceMotion) 0.99f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.78f, stiffness = 540f),
+        label = "GroupedRowPressScale"
+    )
+    val badgeScale by animateFloatAsState(
+        targetValue = if (isExpanded && !reduceMotion) 1.07f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "GroupedRowBadgeScale"
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 90f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.78f, stiffness = 400f),
+        label = "GroupedRowChevronRotation"
+    )
+    val glowRingAlpha by animateFloatAsState(
+        targetValue = if (isExpanded) 0.36f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(200),
+        label = "GroupedRowBadgeGlow"
+    )
+    val innerAlpha by animateFloatAsState(
+        targetValue = if (isExpanded) 1f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(durationMillis = 180, delayMillis = if (isExpanded) 30 else 0),
+        label = "GroupedRowInnerAlpha"
+    )
+    val expandedTintBg by animateColorAsState(
+        targetValue = if (isExpanded) {
+            iconBgColor.copy(alpha = if (isDarkOrAmoled) 0.08f else 0.05f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = if (reduceMotion) tween(0) else tween(200),
+        label = "GroupedRowTintBg"
+    )
+
+    val checkColor = if (isDarkOrAmoled) InsetEmeraldDark else Color(0xFF059669)
+    val hasLiveSummary = summary.isNotBlank()
+    val subtitleColor = when (vis) {
+        FontVisibilityLevel.HIGH_CONTRAST -> if (isDarkOrAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+        FontVisibilityLevel.CRISP -> insetSecondaryTextColor(isDarkOrAmoled).copy(alpha = 0.94f)
+        FontVisibilityLevel.NORMAL -> insetSecondaryTextColor(isDarkOrAmoled)
+    }
+    val iconShape = remember { RoundedCornerShape(10.dp) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(expandedTintBg)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current
+                ) {
+                    if (isExpanded) {
+                        haptics.play(Haptic.ToggleOff)
+                    } else {
+                        haptics.play(Haptic.ToggleOn)
+                    }
+                    onToggle()
+                }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 36.dp Multi-color iOS rounded-square icon badge with subtle micro-pop on expand
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .graphicsLayer {
+                        scaleX = badgeScale
+                        scaleY = badgeScale
+                    }
+                    .drawBehind {
+                        if (glowRingAlpha > 0.01f) {
+                            val pad = 3.dp.toPx()
+                            val r = 13.dp.toPx()
+                            drawRoundRect(
+                                color = iconBgColor.copy(alpha = glowRingAlpha * 0.42f),
+                                topLeft = Offset(-pad, -pad),
+                                size = Size(size.width + pad * 2f, size.height + pad * 2f),
+                                cornerRadius = CornerRadius(r, r)
+                            )
+                        }
+                    }
+                    .clip(iconShape)
+                    .background(iconBgColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 16.5.sp,
+                    fontWeight = boostTextWeight(FontWeight.SemiBold, vis),
+                    color = when (vis) {
+                        FontVisibilityLevel.HIGH_CONTRAST -> if (isDarkOrAmoled) Color.White else Color.Black
+                        else -> insetPrimaryTextColor(isDarkOrAmoled)
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = legibilityTextShadow(vis, isDarkOrAmoled))
+                )
+                AnimatedVisibility(
+                    visible = !isExpanded && hasLiveSummary,
+                    enter = if (reduceMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + expandVertically(
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f)
+                    ),
+                    exit = if (reduceMotion) fadeOut(tween(0)) else fadeOut(tween(110)) + shrinkVertically(
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 450f)
+                    )
+                ) {
+                    Text(
+                        text = summary,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = boostTextWeight(FontWeight.Normal, vis),
+                        color = subtitleColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (isFilled && !isExpanded) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "Filled",
+                        tint = checkColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = if (isExpanded) "Collapse $title" else "Expand $title",
+                    tint = if (isExpanded) {
+                        iconBgColor
+                    } else {
+                        insetSecondaryTextColor(isDarkOrAmoled).copy(
+                            alpha = boostMutedAlpha(0.72f, vis)
+                        )
+                    },
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer {
+                            rotationZ = chevronRotation
+                        }
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = if (reduceMotion) {
+                fadeIn(tween(0))
+            } else {
+                expandVertically(
+                    expandFrom = Alignment.Top,
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f)
+                ) + fadeIn(tween(180, delayMillis = 30))
+            },
+            exit = if (reduceMotion) {
+                fadeOut(tween(0))
+            } else {
+                shrinkVertically(
+                    shrinkTowards = Alignment.Top,
+                    animationSpec = spring(dampingRatio = 0.90f, stiffness = 440f)
+                ) + fadeOut(tween(120))
+            }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = if (reduceMotion) 1f else innerAlpha
+                    }
+                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp, top = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content
             )
         }
     }
