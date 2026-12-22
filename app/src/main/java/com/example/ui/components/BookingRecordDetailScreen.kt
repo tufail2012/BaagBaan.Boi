@@ -616,6 +616,34 @@ fun BookingRecordDetailDialog(
 
                 // 3. Modern 2-Column Spec Grid + Itemized Variety Table + Notes Callout
                 val qtyUnitLabel = if (isImportedRootstocks) "Roots" else "Trees"
+                val isRootstockBooking = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
+                        record.serviceType.contains("Rootstock", ignoreCase = true)
+                val graftTotalAmount = if (isRootstockBooking) {
+                    Regex("Grafting Charges:\\s*₹?\\s*([0-9,]+(?:\\.[0-9]+)?)")
+                        .find(record.notes)
+                        ?.groupValues
+                        ?.getOrNull(1)
+                        ?.replace(",", "")
+                        ?.toDoubleOrNull() ?: 0.0
+                } else {
+                    0.0
+                }
+                val effectiveQty = if (parsedVarietyLines.isNotEmpty()) {
+                    parsedVarietyLines.sumOf { it.effectiveQuantity }
+                } else {
+                    record.quantity
+                }
+                val graftChargePerUnit = if (graftTotalAmount > 0.0 && effectiveQty > 0) {
+                    graftTotalAmount / effectiveQty.toDouble()
+                } else {
+                    0.0
+                }
+                val roundedGraftChargePerUnit = kotlin.math.round(graftChargePerUnit * 100.0) / 100.0
+                val graftChargePerUnitFormatted = if (roundedGraftChargePerUnit % 1.0 == 0.0) {
+                    AppFormatter.formatMoneyWhole(roundedGraftChargePerUnit)
+                } else {
+                    "₹${AppFormatter.formatNumber(roundedGraftChargePerUnit, minFractionDigits = 0, maxFractionDigits = 2)}"
+                }
                 val cropSpecTiles = buildList {
                     add(SpecGridTile("Service", record.serviceType.ifBlank { "Local Plants" }))
                     add(
@@ -648,6 +676,9 @@ fun BookingRecordDetailDialog(
                         if (record.landAreaAcres > 0.0) {
                             add(SpecGridTile("Rate / Unit", AppFormatter.formatMoneyWhole(record.landAreaAcres)))
                         }
+                        if (isRootstockBooking && graftChargePerUnit > 0.0) {
+                            add(SpecGridTile("Graft Charge / Unit", graftChargePerUnitFormatted))
+                        }
                         if (record.feathers.isNotBlank()) {
                             add(
                                 SpecGridTile(
@@ -659,6 +690,8 @@ fun BookingRecordDetailDialog(
                         if (!isImportedRootstocks && record.healthStage.isNotBlank()) {
                             add(SpecGridTile("Sapling Age", record.healthStage))
                         }
+                    } else if (isRootstockBooking && graftChargePerUnit > 0.0) {
+                        add(SpecGridTile("Graft Charge / Unit", graftChargePerUnitFormatted))
                     }
                     if (record.location.isNotBlank() && !MapHelper.isGoogleMapsUrl(record.location)) {
                         add(SpecGridTile(if (isSiteVisit) "Site Location" else "Orchard Location", record.location))
