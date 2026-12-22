@@ -635,8 +635,20 @@ object DisplayPreferences {
         dialogScrimAlpha = prefs.getFloat(KEY_DIALOG_SCRIM_ALPHA, DEFAULT_DIALOG_SCRIM_ALPHA)
             .coerceIn(MIN_DIALOG_SCRIM_ALPHA, MAX_DIALOG_SCRIM_ALPHA)
         customTextColorArgb = prefs.getInt(KEY_CUSTOM_TEXT_COLOR_ARGB, 0)
-        activeAppearanceProfileId = prefs.getString(KEY_ACTIVE_PROFILE_ID, null)
-        activeLookId = prefs.getString(KEY_ACTIVE_LOOK_ID, null)
+        val rawProfileId = prefs.getString(KEY_ACTIVE_PROFILE_ID, null)
+        val rawLookId = prefs.getString(KEY_ACTIVE_LOOK_ID, null)
+        val legacyLookIds = setOf("morning_dew", "field_sunlight", "night_studio")
+        if (rawProfileId in legacyLookIds) {
+            activeLookId = rawProfileId
+            activeAppearanceProfileId = null
+            prefs.edit()
+                .putString(KEY_ACTIVE_LOOK_ID, rawProfileId)
+                .remove(KEY_ACTIVE_PROFILE_ID)
+                .apply()
+        } else {
+            activeAppearanceProfileId = rawProfileId
+            activeLookId = rawLookId
+        }
         hasSavedCustomProfile = prefs.getBoolean(KEY_HAS_SAVED_CUSTOM_PROFILE, false)
         savedCustomProfile = if (hasSavedCustomProfile) {
             SavedCustomAppearanceProfile(

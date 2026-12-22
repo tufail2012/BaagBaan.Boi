@@ -254,8 +254,14 @@ fun MyApplicationTheme(
         }
     }
 
+    val isLiquidGlass = LiquidGlassPreference.enabled
     val activeLook = ThemePresets.fromId(DisplayPreferences.activeLookId)
-    val activeLookColors = activeLook?.let { if (isDark) it.dark else it.light }
+    val useDynamicForLook = isMaterialLook && !isLiquidGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val activeLookColors = if (activeLook != null && !useDynamicForLook) {
+        if (isDark) activeLook.dark else activeLook.light
+    } else {
+        null
+    }
 
     val effectiveColorScheme = if (activeLookColors != null) {
         val lookAccent = Color(activeLookColors.accentArgb)
@@ -293,7 +299,7 @@ fun MyApplicationTheme(
     }
 
     val localPalette = when {
-        activeLookColors != null -> {
+        activeLook != null && activeLookColors != null -> {
             val lookAccentHex = Color(activeLookColors.accentArgb).toHexRgb()
             AppPalette(
                 id = "look_${activeLook.id}",

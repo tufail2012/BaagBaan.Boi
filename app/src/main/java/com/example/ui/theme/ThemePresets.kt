@@ -61,9 +61,17 @@ data class LookColors(
 )
 
 /**
+ * Surface/colour engine used when a look is applied.
+ */
+enum class LookEngine {
+    MATERIAL_3,
+    LIQUID_GLASS,
+    FLAT
+}
+
+/**
  * Complete visual look defining typography, shapes, motion, cards, navigation, density,
- * input style, section accents, and paired [light] / [dark] colour sets.
- * Every look forces Material 3 OFF and Liquid Glass OFF when applied.
+ * input style, section accents, engine, and paired [light] / [dark] colour sets.
  */
 data class AppLook(
     val id: String,
@@ -80,6 +88,10 @@ data class AppLook(
     val densityLevel: UiDensity,
     val inputFieldStyle: InputFieldStyleOption,
     val sectionAccentEnabled: Boolean,
+    val engine: LookEngine,
+    val fontVisibilityLevel: FontVisibilityLevel = FontVisibilityLevel.NORMAL,
+    val fontScaleMultiplier: Float = 1.0f,
+    val animationSpeed: Float = 1.0f,
     val light: LookColors,
     val dark: LookColors
 )
@@ -112,6 +124,7 @@ object ThemePresets {
         densityLevel = UiDensity.COMFORTABLE,
         inputFieldStyle = InputFieldStyleOption.OUTLINED,
         sectionAccentEnabled = false,
+        engine = LookEngine.FLAT,
         light = LookColors(
             accentArgb = 0xFFD71921.toInt(),
             backgroundArgb = 0xFFF4F4F4.toInt(),
@@ -145,6 +158,7 @@ object ThemePresets {
         densityLevel = UiDensity.COMFORTABLE,
         inputFieldStyle = InputFieldStyleOption.OUTLINED,
         sectionAccentEnabled = false,
+        engine = LookEngine.FLAT,
         light = LookColors(
             accentArgb = 0xFF007AFF.toInt(),
             backgroundArgb = 0xFFF2F2F7.toInt(),
@@ -178,6 +192,7 @@ object ThemePresets {
         densityLevel = UiDensity.COMFORTABLE,
         inputFieldStyle = InputFieldStyleOption.FILLED,
         sectionAccentEnabled = true,
+        engine = LookEngine.MATERIAL_3,
         light = LookColors(
             accentArgb = 0xFF6750A4.toInt(),
             backgroundArgb = 0xFFFEF7FF.toInt(),
@@ -211,6 +226,7 @@ object ThemePresets {
         densityLevel = UiDensity.COMPACT,
         inputFieldStyle = InputFieldStyleOption.UNDERLINED,
         sectionAccentEnabled = false,
+        engine = LookEngine.FLAT,
         light = LookColors(
             accentArgb = 0xFF8A6D1E.toInt(),
             backgroundArgb = 0xFFF6F1E4.toInt(),
@@ -244,6 +260,7 @@ object ThemePresets {
         densityLevel = UiDensity.COMFORTABLE,
         inputFieldStyle = InputFieldStyleOption.OUTLINED,
         sectionAccentEnabled = false,
+        engine = LookEngine.FLAT,
         light = LookColors(
             accentArgb = 0xFF1F4D3A.toInt(),
             backgroundArgb = 0xFFF7F3E8.toInt(),
@@ -277,6 +294,7 @@ object ThemePresets {
         densityLevel = UiDensity.COMFORTABLE,
         inputFieldStyle = InputFieldStyleOption.FILLED,
         sectionAccentEnabled = false,
+        engine = LookEngine.FLAT,
         light = LookColors(
             accentArgb = 0xFFB23A2B.toInt(),
             backgroundArgb = 0xFFFBF3E6.toInt(),
@@ -295,13 +313,127 @@ object ThemePresets {
         )
     )
 
+    val MORNING_DEW = AppLook(
+        id = "morning_dew",
+        name = "Morning Dew",
+        description = "Soft daylight with calm glide. Material 3 by default.",
+        fontFamily = AppFontFamilyOption.MODERN,
+        cornerPreset = CornerRoundnessPreset.SOFT,
+        motionStyle = MotionStyle.GENTLE,
+        tabTransitionStyle = TabTransitionStyle.DEPTH_GLIDE,
+        cardShadowLevel = CardShadowLevel.SOFT,
+        cardBorderEnabled = false,
+        navShowLabels = true,
+        navIndicatorStyle = NavIndicatorStyle.PILL,
+        densityLevel = UiDensity.COMFORTABLE,
+        inputFieldStyle = InputFieldStyleOption.AUTO,
+        sectionAccentEnabled = false,
+        engine = LookEngine.MATERIAL_3,
+        fontVisibilityLevel = FontVisibilityLevel.CRISP,
+        fontScaleMultiplier = 1.0f,
+        animationSpeed = 1.0f,
+        light = LookColors(
+            accentArgb = 0xFF4C7A5B.toInt(),
+            backgroundArgb = 0xFFF6F4EE.toInt(),
+            surfaceArgb = 0xFFFFFFFF.toInt(),
+            onSurfaceArgb = 0xFF1C1B1F.toInt(),
+            secondaryTextArgb = 0xFF5F5B66.toInt(),
+            outlineArgb = 0xFFD8D3C8.toInt()
+        ),
+        dark = LookColors(
+            accentArgb = 0xFF9CCBAA.toInt(),
+            backgroundArgb = 0xFF121412.toInt(),
+            surfaceArgb = 0xFF1C201D.toInt(),
+            onSurfaceArgb = 0xFFE4E8E2.toInt(),
+            secondaryTextArgb = 0xFFA5ADA3.toInt(),
+            outlineArgb = 0xFF3A4239.toInt()
+        )
+    )
+
+    val FIELD_SUNLIGHT = AppLook(
+        id = "field_sunlight",
+        name = "Field Sunlight",
+        description = "Outdoor high contrast. Flat surfaces, snappy speed.",
+        fontFamily = AppFontFamilyOption.MODERN,
+        cornerPreset = CornerRoundnessPreset.CRISP,
+        motionStyle = MotionStyle.SNAPPY,
+        tabTransitionStyle = TabTransitionStyle.DEPTH_GLIDE,
+        cardShadowLevel = CardShadowLevel.FLAT,
+        cardBorderEnabled = true,
+        navShowLabels = true,
+        navIndicatorStyle = NavIndicatorStyle.PILL,
+        densityLevel = UiDensity.COMFORTABLE,
+        inputFieldStyle = InputFieldStyleOption.OUTLINED,
+        sectionAccentEnabled = false,
+        engine = LookEngine.FLAT,
+        fontVisibilityLevel = FontVisibilityLevel.HIGH_CONTRAST,
+        fontScaleMultiplier = 1.05f,
+        animationSpeed = 1.25f,
+        light = LookColors(
+            accentArgb = 0xFFE65100.toInt(),
+            backgroundArgb = 0xFFFFFFFF.toInt(),
+            surfaceArgb = 0xFFFFFFFF.toInt(),
+            onSurfaceArgb = 0xFF000000.toInt(),
+            secondaryTextArgb = 0xFF333333.toInt(),
+            outlineArgb = 0xFF5C5C5C.toInt()
+        ),
+        dark = LookColors(
+            accentArgb = 0xFFFFB300.toInt(),
+            backgroundArgb = 0xFF000000.toInt(),
+            surfaceArgb = 0xFF111111.toInt(),
+            onSurfaceArgb = 0xFFFFFFFF.toInt(),
+            secondaryTextArgb = 0xFFE0E0E0.toInt(),
+            outlineArgb = 0xFFBDBDBD.toInt()
+        )
+    )
+
+    val NIGHT_STUDIO = AppLook(
+        id = "night_studio",
+        name = "Night Studio",
+        description = "Pure black AMOLED with liquid glass. Expressive feel.",
+        fontFamily = AppFontFamilyOption.MODERN,
+        cornerPreset = CornerRoundnessPreset.EXPRESSIVE,
+        motionStyle = MotionStyle.EXPRESSIVE,
+        tabTransitionStyle = TabTransitionStyle.DEPTH_GLIDE,
+        cardShadowLevel = CardShadowLevel.SOFT,
+        cardBorderEnabled = false,
+        navShowLabels = true,
+        navIndicatorStyle = NavIndicatorStyle.PILL,
+        densityLevel = UiDensity.COMFORTABLE,
+        inputFieldStyle = InputFieldStyleOption.AUTO,
+        sectionAccentEnabled = false,
+        engine = LookEngine.LIQUID_GLASS,
+        fontVisibilityLevel = FontVisibilityLevel.NORMAL,
+        fontScaleMultiplier = 1.0f,
+        animationSpeed = 1.0f,
+        light = LookColors(
+            accentArgb = 0xFF5B5BD6.toInt(),
+            backgroundArgb = 0xFFF3F3F6.toInt(),
+            surfaceArgb = 0xFFFFFFFF.toInt(),
+            onSurfaceArgb = 0xFF111114.toInt(),
+            secondaryTextArgb = 0xFF5A5A66.toInt(),
+            outlineArgb = 0xFFD0D0D8.toInt()
+        ),
+        dark = LookColors(
+            accentArgb = 0xFF8F8CFF.toInt(),
+            backgroundArgb = 0xFF000000.toInt(),
+            surfaceArgb = 0xFF0E0E12.toInt(),
+            onSurfaceArgb = 0xFFF2F2F7.toInt(),
+            secondaryTextArgb = 0xFFA0A0AD.toInt(),
+            outlineArgb = 0xFF2A2A33.toInt()
+        )
+    )
+
     val all: List<AppLook> = listOf(
         MONOCHROME_DOT,
         GROUPED,
         MATERIAL_EXPRESSIVE,
         FIELD_LEDGER,
         BAAGBAAN_GREEN,
-        CHINAR_AUTUMN
+        CHINAR_AUTUMN,
+        MORNING_DEW,
+        FIELD_SUNLIGHT,
+        NIGHT_STUDIO
     )
 
     fun fromId(id: String?): AppLook? =
@@ -310,7 +442,7 @@ object ThemePresets {
     /**
      * Applies every setting defined by [look] in [mode] (LIGHT or DARK) atomically inside a
      * Compose mutable snapshot so the UI updates once with no half-applied intermediate state.
-     * Forces Material 3 OFF, Liquid Glass OFF, customAccentArgb = 0, and sets activeLookId = look.id.
+     * Sets Material 3 / Liquid Glass from [look.engine], clears customAccentArgb, and sets activeLookId = look.id.
      */
     fun applyLook(
         context: Context,
@@ -340,11 +472,14 @@ object ThemePresets {
                     .apply()
             }
 
-            MaterialLookPreference.setEnabled(context, false)
-            LiquidGlassPreference.setEnabled(context, false)
+            MaterialLookPreference.setEnabled(context, look.engine == LookEngine.MATERIAL_3)
+            LiquidGlassPreference.setEnabled(context, look.engine == LookEngine.LIQUID_GLASS)
             DisplayPreferences.setFontFamily(context, look.fontFamily)
+            DisplayPreferences.setFontVisibilityLevel(context, look.fontVisibilityLevel)
+            DisplayPreferences.setFontScaleMultiplier(context, look.fontScaleMultiplier)
             DisplayPreferences.setCornerRoundnessPreset(context, look.cornerPreset)
             DisplayPreferences.setMotionStyle(context, look.motionStyle)
+            DisplayPreferences.setAnimationSpeed(context, look.animationSpeed)
             DisplayPreferences.setTabTransitionStyle(context, look.tabTransitionStyle)
             DisplayPreferences.setCardShadowLevel(context, look.cardShadowLevel)
             DisplayPreferences.setCardBorderEnabled(context, look.cardBorderEnabled)

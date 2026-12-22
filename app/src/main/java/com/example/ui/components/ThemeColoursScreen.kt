@@ -700,10 +700,6 @@ fun ThemeColoursContent(
                         val next = !isMaterialLook
                         MaterialLookPreference.setEnabled(context, next)
                         if (next) {
-                            if (DisplayPreferences.activeLookId != null) {
-                                DisplayPreferences.setActiveLookId(context, null)
-                                Toast.makeText(context, "Look turned off", Toast.LENGTH_SHORT).show()
-                            }
                             onSelectPaletteId(null)
                         }
                     },
@@ -724,10 +720,6 @@ fun ThemeColoursContent(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         val next = !isLiquidGlass
                         LiquidGlassPreference.setEnabled(context, next)
-                        if (next && DisplayPreferences.activeLookId != null) {
-                            DisplayPreferences.setActiveLookId(context, null)
-                            Toast.makeText(context, "Look turned off", Toast.LENGTH_SHORT).show()
-                        }
                     },
                     modifier = Modifier
                         .weight(1f)

@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,18 +38,13 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -1590,148 +1583,6 @@ fun DeliveryQuickDateChipsRow(
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = fg,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-/**
- * Floating Sticky Bottom Save Dock anchored cleanly above AgriBottomNav.
- */
-@Composable
-fun StudioStickySaveDock(
-    totalAmount: Double,
-    dueAmount: Double,
-    completedCount: Int,
-    totalCount: Int,
-    isEditing: Boolean,
-    isSaving: Boolean,
-    accentColor: Color,
-    isDark: Boolean,
-    isAmoled: Boolean,
-    backdrop: Backdrop? = null,
-    onSaveClick: () -> Unit,
-    saveButtonTestTag: String = "sticky_save_booking_button",
-    modifier: Modifier = Modifier
-) {
-    val haptics = rememberHaptics()
-    val dockShape = appCardShape()
-    val isAllReady = completedCount >= totalCount.coerceAtLeast(1)
-    val dockBg = when {
-        isAmoled -> Color(0xFF141418)
-        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceContainerLowest
-    }
-    val dockBorder = when {
-        isAmoled -> Color(0xFF2E2E35)
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-    }
-    val dueText = when {
-        dueAmount > 0.0 -> "Due ${AppFormatter.formatMoneyWhole(dueAmount)}"
-        totalAmount > 0.0 -> "Fully Paid ✓"
-        else -> "Due ₹0"
-    }
-    val dueColor = when {
-        dueAmount > 0.0 -> if (isDark) StudioDueRedDark else StudioDueRedLight
-        totalAmount > 0.0 -> if (isDark) StudioEmeraldDarkText else StudioEmeraldLightText
-        else -> matteStudioSecondaryText(isDark)
-    }
-
-    Surface(
-        shape = dockShape,
-        color = dockBg,
-        border = BorderStroke(0.75.dp, dockBorder),
-        shadowElevation = if (isAmoled) 0.dp else 10.dp,
-        tonalElevation = 0.dp,
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("sticky_bottom_save_dock")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Total ${AppFormatter.formatMoneyWhole(totalAmount)}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = matteStudioPrimaryText(isDark),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = dueText,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = dueColor,
-                        maxLines = 1,
-                        style = TextStyle(fontFeatureSettings = "tnum")
-                    )
-                    Text(
-                        text = "· $completedCount/$totalCount Ready",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isAllReady) {
-                            if (isDark) StudioEmeraldDarkText else StudioEmeraldLightText
-                        } else {
-                            matteStudioSecondaryText(isDark)
-                        },
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Button(
-                onClick = {
-                    if (!isSaving) {
-                        haptics.play(Haptic.Tap)
-                        onSaveClick()
-                    }
-                },
-                enabled = !isSaving,
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accentColor,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag(saveButtonTestTag)
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp)
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (isEditing) "Update Entry" else "Save Booking",
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
             }

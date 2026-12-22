@@ -73,13 +73,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1062,48 +1058,6 @@ fun GardenPlanningFormTab(
         }
     }
     val displayUnitRate = costPerPlant.toDoubleOrNull() ?: 0.0
-    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
-    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val gardenDockHaptics = com.example.ui.haptics.rememberHaptics()
-    val handleStickyGardenSave: () -> Unit = {
-        val cleanDigits = contactNumber.replace("[^0-9]".toRegex(), "")
-        when {
-            farmerName.isBlank() -> {
-                Toast.makeText(context, "Please enter Farmer Name", Toast.LENGTH_SHORT).show()
-                scrollToSectionKey("section_farmer_details")
-            }
-            cleanDigits.length < 10 -> {
-                Toast.makeText(context, "Please enter a valid Contact Number", Toast.LENGTH_SHORT).show()
-                scrollToSectionKey("section_farmer_details")
-            }
-            !specsComplete -> {
-                Toast.makeText(context, "Please complete orchard specifications", Toast.LENGTH_SHORT).show()
-                scrollToSectionKey("section_garden_planning_specification")
-            }
-            !orchardComplete -> {
-                Toast.makeText(context, "Please enter orchard scale and cost per plant", Toast.LENGTH_SHORT).show()
-                scrollToSectionKey("section_cost_quantity_details")
-            }
-            !datesComplete -> {
-                Toast.makeText(context, "Please enter Booking Date", Toast.LENGTH_SHORT).show()
-                scrollToSectionKey("section_schedule_dates")
-            }
-            !isSaving -> {
-                gardenDockHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
-                isSaving = true
-                scope.launch {
-                    val success = viewModel.saveEntrySync()
-                    isSaving = false
-                    if (success) {
-                        gardenDockHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
-                        onSaved()
-                    } else {
-                        gardenDockHaptics.play(com.example.ui.haptics.Haptic.Error, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
-                    }
-                }
-            }
-        }
-    }
 
     val scaleDisplayText = remember(isMultiVarietyEnabled, varietyLines, totalKanalArea, totalPlants) {
         val multiPlants = varietyLines.sumOf { if (it.totalPlants > 0) it.totalPlants else it.quantity }
@@ -1210,7 +1164,7 @@ fun GardenPlanningFormTab(
                 start = 16.dp,
                 end = 16.dp,
                 top = (if (!showHeader) rememberScrollUnderHeaderTopPadding() else 12.dp) + floatingControlsHeightDp + 6.dp,
-                bottom = 186.dp + navBarBottomPadding
+                bottom = 110.dp
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -2812,33 +2766,6 @@ fun GardenPlanningFormTab(
             accentColor = gardenAccent,
             backdrop = newEntryPageBackdrop,
             modifier = Modifier.fillMaxWidth()
-        )
-    }
-
-    // Sticky Floating Bottom Live Save Dock (hidden when IME keyboard is open)
-    AnimatedVisibility(
-        visible = !isImeVisible,
-        enter = fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(220)) { it / 2 },
-        exit = fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically(tween(150)) { it / 2 },
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp)
-            .padding(bottom = 80.dp)
-    ) {
-        StudioStickySaveDock(
-            totalAmount = calculatedCost,
-            dueAmount = remainingBalance,
-            completedCount = completedRequiredCount,
-            totalCount = totalRequiredCount,
-            isEditing = isEditingGarden,
-            isSaving = isSaving,
-            accentColor = gardenAccent,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            backdrop = backdrop,
-            onSaveClick = handleStickyGardenSave,
-            saveButtonTestTag = "garden_sticky_save_button"
         )
     }
 }

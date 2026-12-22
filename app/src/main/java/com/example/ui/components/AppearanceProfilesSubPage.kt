@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +56,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -92,23 +90,11 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
-private data class ProfileCardSpec(
-    val id: AppearanceProfileId,
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val iconTint: Color,
-    val previewBg: Color,
-    val previewCard: Color,
-    val previewAccent: Color,
-    val chips: List<String>
-)
-
 /**
  * Dedicated 1-Tap Appearance Profiles Studio sub-page matching ColorPalettesSubPage:
  * - Zero custom wallpaper (solid matte background)
  * - Floating pill header with back arrow + subtitle
- * - 3 curated full-look presets (Morning Dew, Field Sunlight, Night Studio)
+ * - Built-in full-look presets (with Light / Dark buttons and confirm dialog)
  * - 1 user-saved slot (My Custom Look) with "Save Current Look" action
  */
 @Composable
@@ -149,118 +135,29 @@ fun AppearanceProfilesSubPage(
     val savedCustom = DisplayPreferences.savedCustomProfile
     var pendingLookApply by remember { mutableStateOf<Pair<AppLook, AppThemeMode>?>(null) }
 
-    val presetCards = remember {
-        listOf(
-            ProfileCardSpec(
-                id = AppearanceProfileId.MORNING_DEW,
-                title = "Morning Dew",
-                subtitle = "Soft daylight · Material 3 Soft Blur · Calm glide",
-                icon = Icons.Default.LightMode,
-                iconTint = Color(0xFF34A853),
-                previewBg = Color(0xFFF3F6F4),
-                previewCard = Color(0xFFFFFFFF),
-                previewAccent = Color(0xFF2E7D32),
-                chips = listOf("Light", "Soft Blur", "Soft 20dp", "Crisp", "Gentle 1.0x")
-            ),
-            ProfileCardSpec(
-                id = AppearanceProfileId.FIELD_SUNLIGHT,
-                title = "Field Sunlight",
-                subtitle = "Outdoor high contrast · Pure Flat · Snappy speed",
-                icon = Icons.Default.WbSunny,
-                iconTint = Color(0xFFF59E0B),
-                previewBg = Color(0xFFFFFFFF),
-                previewCard = Color(0xFFF1F5F9),
-                previewAccent = Color(0xFFD97706),
-                chips = listOf("Light", "Pure Flat", "Crisp 12dp", "Max 105%", "Snappy 1.25x")
-            ),
-            ProfileCardSpec(
-                id = AppearanceProfileId.NIGHT_STUDIO,
-                title = "Night Studio",
-                subtitle = "Pure black AMOLED · Liquid Glass · Expressive feel",
-                icon = Icons.Default.DarkMode,
-                iconTint = Color(0xFF60A5FA),
-                previewBg = Color(0xFF000000),
-                previewCard = Color(0xFF141418),
-                previewAccent = Color(0xFF38BDF8),
-                chips = listOf("AMOLED", "Liquid Glass", "Expressive 28dp", "Normal", "Expressive 1.0x")
-            )
-        )
-    }
-
     fun applyProfile(id: AppearanceProfileId) {
+        if (id != AppearanceProfileId.CUSTOM) return
         customHaptics.play(Haptic.Select)
-        when (id) {
-            AppearanceProfileId.MORNING_DEW -> {
-                onSelectThemeMode(AppThemeMode.LIGHT)
-                onSetPureBlackEnabled(false)
-                MaterialLookPreference.setEnabled(context, true)
-                LiquidGlassPreference.setEnabled(context, false)
-                DisplayPreferences.setCornerRoundnessPreset(context, CornerRoundnessPreset.SOFT)
-                DisplayPreferences.setFontVisibilityLevel(context, FontVisibilityLevel.CRISP)
-                DisplayPreferences.setFontScaleMultiplier(context, 1.0f)
-                DisplayPreferences.resetCustomTextColor(context)
-                DisplayPreferences.setMotionStyle(context, MotionStyle.GENTLE)
-                DisplayPreferences.setAnimationSpeed(context, 1.0f)
-                DisplayPreferences.setAnimationsEnabled(context, true)
-                DisplayPreferences.setActiveLookId(context, null)
-                DisplayPreferences.setActiveAppearanceProfileId(context, id.id)
-                Toast.makeText(context, "Applied Morning Dew profile", Toast.LENGTH_SHORT).show()
-            }
-            AppearanceProfileId.FIELD_SUNLIGHT -> {
-                onSelectThemeMode(AppThemeMode.LIGHT)
-                onSetPureBlackEnabled(false)
-                MaterialLookPreference.setEnabled(context, false)
-                LiquidGlassPreference.setEnabled(context, false)
-                DisplayPreferences.setCornerRoundnessPreset(context, CornerRoundnessPreset.CRISP)
-                DisplayPreferences.setFontVisibilityLevel(context, FontVisibilityLevel.HIGH_CONTRAST)
-                DisplayPreferences.setFontScaleMultiplier(context, 1.05f)
-                DisplayPreferences.resetCustomTextColor(context)
-                DisplayPreferences.setMotionStyle(context, MotionStyle.SNAPPY)
-                DisplayPreferences.setAnimationSpeed(context, 1.25f)
-                DisplayPreferences.setAnimationsEnabled(context, true)
-                DisplayPreferences.setActiveLookId(context, null)
-                DisplayPreferences.setActiveAppearanceProfileId(context, id.id)
-                Toast.makeText(context, "Applied Field Sunlight profile", Toast.LENGTH_SHORT).show()
-            }
-            AppearanceProfileId.NIGHT_STUDIO -> {
-                onSelectThemeMode(AppThemeMode.DARK)
-                onSetPureBlackEnabled(true)
-                MaterialLookPreference.setEnabled(context, false)
-                LiquidGlassPreference.setEnabled(context, true)
-                DisplayPreferences.setCornerRoundnessPreset(context, CornerRoundnessPreset.EXPRESSIVE)
-                DisplayPreferences.setFontVisibilityLevel(context, FontVisibilityLevel.NORMAL)
-                DisplayPreferences.setFontScaleMultiplier(context, 1.0f)
-                DisplayPreferences.resetCustomTextColor(context)
-                DisplayPreferences.setMotionStyle(context, MotionStyle.EXPRESSIVE)
-                DisplayPreferences.setAnimationSpeed(context, 1.0f)
-                DisplayPreferences.setAnimationsEnabled(context, true)
-                DisplayPreferences.setActiveLookId(context, null)
-                DisplayPreferences.setActiveAppearanceProfileId(context, id.id)
-                Toast.makeText(context, "Applied Night Studio profile", Toast.LENGTH_SHORT).show()
-            }
-            AppearanceProfileId.CUSTOM -> {
-                val p = DisplayPreferences.savedCustomProfile ?: return
-                val mode = AppThemeMode.entries.firstOrNull { it.name == p.themeModeName } ?: AppThemeMode.SYSTEM
-                onSelectThemeMode(mode)
-                onSetPureBlackEnabled(p.pureBlackEnabled)
-                MaterialLookPreference.setEnabled(context, p.materialLookEnabled)
-                LiquidGlassPreference.setEnabled(context, p.liquidGlassEnabled)
-                onSelectPaletteId(p.selectedPaletteId)
-                DisplayPreferences.setFontFamily(context, AppFontFamilyOption.fromId(p.fontFamilyId))
-                DisplayPreferences.setFontScaleMultiplier(context, p.fontScale)
-                DisplayPreferences.setFontVisibilityLevel(context, FontVisibilityLevel.fromId(p.fontVisibilityId))
-                DisplayPreferences.setCustomTextColor(context, p.customTextColorArgb)
-                DisplayPreferences.setCornerRoundnessPreset(context, CornerRoundnessPreset.fromId(p.cornerPresetId))
-                DisplayPreferences.setCustomCornerDp(context, p.customCornerDp)
-                DisplayPreferences.setStandardMaterialShapes(context, p.standardMaterialShapes)
-                DisplayPreferences.setMotionStyle(context, MotionStyle.fromId(p.motionStyleId))
-                DisplayPreferences.setAnimationSpeed(context, p.animationSpeed)
-                DisplayPreferences.setAnimationsEnabled(context, p.animationsEnabled)
-                DisplayPreferences.setActiveLookId(context, null)
-                DisplayPreferences.setActiveAppearanceProfileId(context, id.id)
-                Toast.makeText(context, "Restored My Custom Look", Toast.LENGTH_SHORT).show()
-            }
-        }
+        val p = DisplayPreferences.savedCustomProfile ?: return
+        val mode = AppThemeMode.entries.firstOrNull { it.name == p.themeModeName } ?: AppThemeMode.SYSTEM
+        onSelectThemeMode(mode)
+        onSetPureBlackEnabled(p.pureBlackEnabled)
+        MaterialLookPreference.setEnabled(context, p.materialLookEnabled)
+        LiquidGlassPreference.setEnabled(context, p.liquidGlassEnabled)
+        onSelectPaletteId(p.selectedPaletteId)
+        DisplayPreferences.setFontFamily(context, AppFontFamilyOption.fromId(p.fontFamilyId))
+        DisplayPreferences.setFontScaleMultiplier(context, p.fontScale)
+        DisplayPreferences.setFontVisibilityLevel(context, FontVisibilityLevel.fromId(p.fontVisibilityId))
+        DisplayPreferences.setCustomTextColor(context, p.customTextColorArgb)
+        DisplayPreferences.setCornerRoundnessPreset(context, CornerRoundnessPreset.fromId(p.cornerPresetId))
+        DisplayPreferences.setCustomCornerDp(context, p.customCornerDp)
+        DisplayPreferences.setStandardMaterialShapes(context, p.standardMaterialShapes)
+        DisplayPreferences.setMotionStyle(context, MotionStyle.fromId(p.motionStyleId))
+        DisplayPreferences.setAnimationSpeed(context, p.animationSpeed)
+        DisplayPreferences.setAnimationsEnabled(context, p.animationsEnabled)
+        DisplayPreferences.setActiveLookId(context, null)
+        DisplayPreferences.setActiveAppearanceProfileId(context, id.id)
+        Toast.makeText(context, "Restored My Custom Look", Toast.LENGTH_SHORT).show()
     }
 
     val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
@@ -308,143 +205,7 @@ fun AppearanceProfilesSubPage(
                     modifier = Modifier.padding(horizontal = 6.dp)
                 )
 
-                // 3 Curated 1-Tap Profiles
-                presetCards.forEach { spec ->
-                    val isSelected = activeProfileId == spec.id.id
-                    val borderColor by animateColorAsState(
-                        targetValue = if (isSelected) currentAccentColor.copy(alpha = 0.85f)
-                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isAmoled) 0.36f else 0.30f),
-                        animationSpec = tween(200),
-                        label = "ProfileCardBorder_${spec.id.id}"
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = cardFill,
-                        border = BorderStroke(if (isSelected) 1.5.dp else 0.75.dp, borderColor),
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { applyProfile(spec.id) }
-                            .testTag("appearance_profile_card_${spec.id.id}")
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                // Mini visual theme preview swatch
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = 58.dp, height = 46.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(spec.previewBg)
-                                        .border(
-                                            0.75.dp,
-                                            Color.Gray.copy(alpha = 0.25f),
-                                            RoundedCornerShape(14.dp)
-                                        )
-                                        .padding(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(16.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(spec.previewCard)
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .size(width = 22.dp, height = 10.dp)
-                                            .clip(RoundedCornerShape(percent = 50))
-                                            .background(spec.previewAccent)
-                                    )
-                                    Icon(
-                                        imageVector = spec.icon,
-                                        contentDescription = null,
-                                        tint = spec.iconTint,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomStart)
-                                            .size(13.dp)
-                                    )
-                                }
-
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = spec.title,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = primaryTextColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = spec.subtitle,
-                                        fontSize = 12.sp,
-                                        color = secondaryTextColor,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                if (isSelected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(CircleShape)
-                                            .background(currentAccentColor, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = "Active profile",
-                                            tint = if (currentAccentColor.luminance() > 0.55f) Color.Black else Color.White,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                spec.chips.take(4).forEach { chipLabel ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(percent = 50))
-                                            .background(
-                                                if (isDark || isAmoled) Color.White.copy(alpha = 0.08f)
-                                                else Color(0xFFF3F4F6)
-                                            )
-                                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = chipLabel,
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = secondaryTextColor,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 6 Full-Style Looks (each with paired Light and Dark colour sets)
+                // Full-Style Looks (each with paired Light and Dark colour sets)
                 ThemePresets.all.forEach { look ->
                     AppLookCard(
                         look = look,

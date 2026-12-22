@@ -42,14 +42,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1039,42 +1034,6 @@ fun FarmerFormScreen(
         val qtyChipOptions = remember(isSiteVisit) {
             if (isSiteVisit) listOf(1, 2, 3, 5) else listOf(50, 100, 200, 500, 1000)
         }
-        val isImeVisible = WindowInsets.ime.getBottom(density) > 0
-        val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val handleStickySave: () -> Unit = {
-            val cleanDigits = contactNumber.replace("[^0-9]".toRegex(), "")
-            when {
-                serialNumber.isBlank() -> {
-                    Toast.makeText(context, "Please enter and save a Serial Number", Toast.LENGTH_SHORT).show()
-                    scrollToSectionKey("serial_number_field")
-                }
-                farmerName.isBlank() -> {
-                    Toast.makeText(context, "Please enter Farmer Name", Toast.LENGTH_SHORT).show()
-                    scrollToSectionKey("section_farmer_details")
-                }
-                farmerAddress.isBlank() -> {
-                    Toast.makeText(context, "Please enter Farmer Address", Toast.LENGTH_SHORT).show()
-                    scrollToSectionKey("section_farmer_details")
-                }
-                cleanDigits.length < 10 -> {
-                    Toast.makeText(context, "Please enter a valid Contact Number", Toast.LENGTH_SHORT).show()
-                    scrollToSectionKey("section_farmer_details")
-                }
-                !specsComplete -> {
-                    Toast.makeText(context, "Please complete specification details", Toast.LENGTH_SHORT).show()
-                    scrollToSectionKey("section_crop_specification")
-                }
-                !pricingComplete -> {
-                    Toast.makeText(context, "Please enter quantity and unit price", Toast.LENGTH_SHORT).show()
-                    scrollToSectionKey("section_pricing_details")
-                }
-                !datesComplete -> {
-                    Toast.makeText(context, "Please enter Booking Date", Toast.LENGTH_SHORT).show()
-                    scrollToSectionKey("section_schedule_dates")
-                }
-                else -> viewModel.saveRecord()
-            }
-        }
 
         val generateReceipt = {
             val isRootstockForm = selectedService.equals("Rootstocks", ignoreCase = true) || selectedService.contains("Rootstock", ignoreCase = true)
@@ -1252,7 +1211,7 @@ fun FarmerFormScreen(
                             start = 16.dp,
                             end = 16.dp,
                             top = rememberScrollUnderHeaderTopPadding() + floatingControlsHeightDp + 6.dp,
-                            bottom = 186.dp + navBarBottomPadding
+                            bottom = 110.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -4011,33 +3970,6 @@ fun FarmerFormScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-    }
-
-    // Sticky Floating Bottom Live Save Dock (hidden when IME keyboard is open)
-    AnimatedVisibility(
-        visible = !isImeVisible,
-        enter = fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(tween(220)) { it / 2 },
-        exit = fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically(tween(150)) { it / 2 },
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp)
-            .padding(bottom = 80.dp)
-    ) {
-        StudioStickySaveDock(
-            totalAmount = totalPayment,
-            dueAmount = remainingBalance,
-            completedCount = completedRequiredCount,
-            totalCount = totalRequiredCount,
-            isEditing = isEditing,
-            isSaving = false,
-            accentColor = formAccent,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            backdrop = backdrop,
-            onSaveClick = handleStickySave,
-            saveButtonTestTag = "sticky_save_booking_button"
-        )
     }
 }
 
