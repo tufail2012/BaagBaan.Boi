@@ -1081,13 +1081,12 @@ fun GardenPlanningFormTab(
 
     lazyListState.rememberScrollHapticFeedback()
 
-    val settingsPageBg = newEntrySettingsPageBg(isDark = isDark, isAmoled = isAmoled)
-    val newEntryPageBackdrop = rememberLayerBackdrop(
-        onDraw = {
-            drawRect(settingsPageBg)
-            drawContent()
-        }
-    )
+    val newEntryPageBackdrop = rememberLayerBackdrop()
+    val floatingControlsBackdrop: Backdrop? = if (backdrop != null) {
+        rememberCombinedBackdrop(backdrop, newEntryPageBackdrop)
+    } else {
+        newEntryPageBackdrop
+    }
     var additionalDetailsExpanded by remember(editingEntryId) {
         mutableStateOf(false)
     }
@@ -1103,11 +1102,6 @@ fun GardenPlanningFormTab(
                 .fillMaxSize()
                 .layerBackdrop(newEntryPageBackdrop)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(settingsPageBg)
-            )
             CompositionLocalProvider(
                 LocalMatteStudioForm provides true,
                 LocalNewEntryGlassBackdrop provides null
@@ -1196,11 +1190,12 @@ fun GardenPlanningFormTab(
                             onToggle = {
                                 expandedSection = if (expandedSection == "farmer") "" else "farmer"
                             },
+                            backdrop = backdrop,
                             testTag = "garden_row_farmer_details"
                         ) {
                             val innerShape = RoundedCornerShape(14.dp)
                             val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1374,12 +1369,13 @@ fun GardenPlanningFormTab(
                             onToggle = {
                                 expandedSection = if (expandedSection == "order") "" else "order"
                             },
+                            backdrop = backdrop,
                             testTag = "garden_row_order_varieties"
                         ) {
                             val orderAccent = NewEntryAccordionColors.Order
                             val innerShape = RoundedCornerShape(14.dp)
                             val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
 
                             if (isMultiVarietyEnabled) {
                                 Row(
@@ -1877,12 +1873,13 @@ fun GardenPlanningFormTab(
                             onToggle = {
                                 expandedSection = if (expandedSection == "payment") "" else "payment"
                             },
+                            backdrop = backdrop,
                             testTag = "garden_row_payment_billing"
                         ) {
                             val payAccent = NewEntryAccordionColors.Payment
                             val innerShape = RoundedCornerShape(14.dp)
                             val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2003,12 +2000,13 @@ fun GardenPlanningFormTab(
                             onToggle = {
                                 expandedSection = if (expandedSection == "delivery") "" else "delivery"
                             },
+                            backdrop = backdrop,
                             testTag = "garden_row_delivery_dates"
                         ) {
                             val dateAccent = NewEntryAccordionColors.Delivery
                             val innerShape = RoundedCornerShape(14.dp)
                             val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2124,12 +2122,13 @@ fun GardenPlanningFormTab(
                             onToggle = {
                                 expandedSection = if (expandedSection == "notes") "" else "notes"
                             },
+                            backdrop = backdrop,
                             testTag = "garden_row_additional_details"
                         ) {
                             val notesAccent = NewEntryAccordionColors.Notes
                             val innerShape = RoundedCornerShape(14.dp)
                             val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                            val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                            val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2211,7 +2210,8 @@ fun GardenPlanningFormTab(
                                 paidAmount = amountPaidDouble,
                                 dueAmount = remainingBalance,
                                 isDark = isDark,
-                                isAmoled = isAmoled
+                                isAmoled = isAmoled,
+                                backdrop = backdrop
                             )
 
                             Button(
@@ -2459,7 +2459,7 @@ fun GardenPlanningFormTab(
             newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
             recordsLabel = "Records (${allEntriesList.size})",
             accentColor = gardenAccent,
-            backdrop = newEntryPageBackdrop,
+            backdrop = floatingControlsBackdrop,
             modifier = Modifier.fillMaxWidth()
         )
     }

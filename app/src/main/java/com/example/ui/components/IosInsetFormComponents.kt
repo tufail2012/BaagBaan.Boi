@@ -102,7 +102,12 @@ import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
+import com.kyant.backdrop.Backdrop
 
 private val InsetEmeraldDark = Color(0xFF34D399)
 private val InsetEmeraldLight = Color(0xFF047857)
@@ -176,12 +181,62 @@ fun accordionCardBackgroundColor(isDark: Boolean, isAmoled: Boolean): Color = wh
 }
 
 /**
- * Recessed inner input surface color for AccordionInputField.
+ * Helper: true when New Entry cards should render real optical Liquid Glass.
  */
-fun accordionInputBackgroundColor(isDark: Boolean, isAmoled: Boolean): Color = when {
-    isAmoled -> Color(0xFF0A0C10)
-    isDark -> Color(0xFF0F1219)
-    else -> Color(0xFFF6F7FA)
+@Composable
+private fun isNewEntryLiquidGlassActive(backdrop: Backdrop?): Boolean =
+    LiquidGlassPreference.enabled &&
+        !MaterialLookPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS) &&
+        backdrop != null &&
+        isGlassSupported()
+
+/**
+ * Helper: true when New Entry inputs should use translucent frosted wells.
+ */
+@Composable
+fun isNewEntryTranslucentSurfaceActive(): Boolean =
+    MaterialLookPreference.enabled ||
+        (LiquidGlassPreference.enabled &&
+            LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS) &&
+            isGlassSupported())
+
+/**
+ * Recessed inner input surface color for AccordionInputField and inner accordion groups.
+ * Uses a legible semi-translucent frosted well in Liquid Glass / Material 3 Soft Blur modes
+ * and a solid recessed surface in Pure Flat mode.
+ */
+@Composable
+fun accordionInputBackgroundColor(
+    isDark: Boolean,
+    isAmoled: Boolean,
+    useTranslucentWell: Boolean = isNewEntryTranslucentSurfaceActive()
+): Color = if (useTranslucentWell) {
+    when {
+        isAmoled -> Color.Black.copy(alpha = 0.34f)
+        isDark -> Color.Black.copy(alpha = 0.24f)
+        else -> Color.White.copy(alpha = 0.55f)
+    }
+} else {
+    when {
+        isAmoled -> Color(0xFF0A0C10)
+        isDark -> Color(0xFF0F1219)
+        else -> Color(0xFFF6F7FA)
+    }
+}
+
+/**
+ * Hairline border color for recessed inner input containers inside accordion cards.
+ */
+@Composable
+fun accordionInnerBorderColor(
+    isDark: Boolean,
+    isAmoled: Boolean,
+    useTranslucentWell: Boolean = isNewEntryTranslucentSurfaceActive()
+): Color = if (useTranslucentWell) {
+    if (isDark || isAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+} else {
+    insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
 }
 
 /**
@@ -223,6 +278,7 @@ fun NewEntryAccordionCard(
     isAmoled: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    backdrop: Backdrop? = null,
     testTag: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -233,12 +289,17 @@ fun NewEntryAccordionCard(
     val haptics = rememberHaptics()
     val isDarkOrAmoled = isDark || isAmoled
     val cardShape = remember { RoundedCornerShape(20.dp) }
+    val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
+    val isMaterialBlur = MaterialLookPreference.enabled
     val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val borderTarget = when {
-        isExpanded -> iconBgColor.copy(alpha = 0.34f)
+        isExpanded -> iconBgColor.copy(alpha = if (isLiquidGlass) 0.42f else 0.34f)
+        isLiquidGlass || isMaterialBlur -> {
+            if (isDarkOrAmoled) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
+        }
         isDarkOrAmoled -> Color.White.copy(alpha = 0.08f)
         else -> Color.Black.copy(alpha = 0.06f)
     }
@@ -286,6 +347,22 @@ fun NewEntryAccordionCard(
         insetPlaceholderTextColor(isDarkOrAmoled)
     }
 
+    val surfaceModifier = when {
+        isLiquidGlass -> Modifier.recordsLiquidGlass(
+            backdrop = backdrop,
+            shape = cardShape,
+            area = LiquidGlassArea.RECORDS_AND_CARDS
+        )
+        isMaterialBlur -> Modifier.material3SoftBlurCard(
+            backdrop = backdrop,
+            shape = cardShape
+        )
+        else -> Modifier
+            .clip(cardShape)
+            .background(containerColor, cardShape)
+    }
+    val borderWidth = if (isExpanded) 1.dp else if (isLiquidGlass || isMaterialBlur) 0.75.dp else 0.5.dp
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -293,9 +370,8 @@ fun NewEntryAccordionCard(
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .clip(cardShape)
-            .background(containerColor, cardShape)
-            .border(if (isExpanded) 1.dp else 0.5.dp, borderColor, cardShape)
+            .then(surfaceModifier)
+            .border(borderWidth, borderColor, cardShape)
             .animateContentSize(
                 animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.84f, stiffness = 360f)
             )
@@ -489,16 +565,35 @@ fun AccordionInputField(
         IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
     }
     val isDarkOrAmoled = isDark || isAmoled
+    val useTranslucentWell = isNewEntryTranslucentSurfaceActive()
     var isFocused by remember { mutableStateOf(false) }
     val pulseScale = rememberTypingPulseScale(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
     val boxShape = remember { RoundedCornerShape(14.dp) }
-    val recessedBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+    val recessedBg = accordionInputBackgroundColor(
+        isDark = isDark,
+        isAmoled = isAmoled,
+        useTranslucentWell = useTranslucentWell
+    )
+    val inputTextColor = if (useTranslucentWell) {
+        if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+    } else {
+        insetPrimaryTextColor(isDarkOrAmoled)
+    }
+    val placeholderTextColor = if (useTranslucentWell) {
+        if (isDarkOrAmoled) Color(0xFFCBD5E1).copy(alpha = 0.72f) else Color(0xFF64748B)
+    } else {
+        insetPlaceholderTextColor(isDarkOrAmoled)
+    }
+    val unfocusedBorder = if (useTranslucentWell) {
+        if (isDarkOrAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+    } else {
+        if (isDarkOrAmoled) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    }
     val borderColor by animateColorAsState(
         targetValue = when {
             isError -> if (isDarkOrAmoled) InsetDueDark else InsetDueLight
             isFocused -> sectionAccentColor
-            isDarkOrAmoled -> Color.White.copy(alpha = 0.08f)
-            else -> Color.Black.copy(alpha = 0.08f)
+            else -> unfocusedBorder
         },
         animationSpec = if (reduceMotion) tween(0) else tween(180),
         label = "AccordionInputBorder"
@@ -512,6 +607,8 @@ fun AccordionInputField(
         targetValue = when {
             isError -> if (isDarkOrAmoled) InsetDueDark else InsetDueLight
             isFocused -> sectionAccentColor
+            useTranslucentWell && isDarkOrAmoled -> Color(0xFFCBD5E1)
+            useTranslucentWell -> Color(0xFF475569)
             else -> insetSecondaryTextColor(isDarkOrAmoled)
         },
         animationSpec = if (reduceMotion) tween(0) else tween(160),
@@ -594,7 +691,7 @@ fun AccordionInputField(
                     textStyle = TextStyle(
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = insetPrimaryTextColor(isDarkOrAmoled)
+                        color = inputTextColor
                     ),
                     cursorBrush = SolidColor(sectionAccentColor),
                     modifier = Modifier
@@ -608,7 +705,7 @@ fun AccordionInputField(
                                 Text(
                                     text = placeholder,
                                     fontSize = 15.sp,
-                                    color = insetPlaceholderTextColor(isDarkOrAmoled),
+                                    color = placeholderTextColor,
                                     maxLines = if (singleLine) 1 else 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -805,12 +902,21 @@ fun NewEntrySettingsSummaryCard(
     dueAmount: Double,
     isDark: Boolean,
     isAmoled: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: Backdrop? = null
 ) {
     val isDarkOrAmoled = isDark || isAmoled
     val cardShape = remember { RoundedCornerShape(18.dp) }
+    val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
+    val isMaterialBlur = MaterialLookPreference.enabled
     val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-    val borderColor = if (isDarkOrAmoled) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val borderColor = when {
+        isLiquidGlass || isMaterialBlur -> {
+            if (isDarkOrAmoled) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
+        }
+        isDarkOrAmoled -> Color.White.copy(alpha = 0.08f)
+        else -> Color.Black.copy(alpha = 0.06f)
+    }
     val dividerColor = insetDividerColor(isDark = isDark, isAmoled = isAmoled)
     val dueColor = when {
         dueAmount > 0.0 -> if (isDarkOrAmoled) Color(0xFFFF6B6B) else Color(0xFFD93829)
@@ -821,13 +927,27 @@ fun NewEntrySettingsSummaryCard(
         paidAmount > 0.0 -> if (isDarkOrAmoled) InsetEmeraldDark else InsetEmeraldLight
         else -> insetSecondaryTextColor(isDarkOrAmoled)
     }
+    val surfaceModifier = when {
+        isLiquidGlass -> Modifier.recordsLiquidGlass(
+            backdrop = backdrop,
+            shape = cardShape,
+            area = LiquidGlassArea.RECORDS_AND_CARDS
+        )
+        isMaterialBlur -> Modifier.material3SoftBlurCard(
+            backdrop = backdrop,
+            shape = cardShape
+        )
+        else -> Modifier
+            .clip(cardShape)
+            .background(containerColor, cardShape)
+    }
+    val borderWidth = if (isLiquidGlass || isMaterialBlur) 0.75.dp else 0.5.dp
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(cardShape)
-            .background(containerColor, cardShape)
-            .border(0.5.dp, borderColor, cardShape)
+            .then(surfaceModifier)
+            .border(borderWidth, borderColor, cardShape)
             .padding(horizontal = 14.dp, vertical = 14.dp)
             .testTag("new_entry_summary_card"),
         verticalAlignment = Alignment.CenterVertically
@@ -849,20 +969,20 @@ fun NewEntrySettingsSummaryCard(
             label = "PAID",
             amount = paidAmount,
             valueColor = paidColor,
-            isDark = isDark,
+            isDark = isDarkOrAmoled,
             modifier = Modifier.weight(1f)
         )
         Box(
             modifier = Modifier
                 .width(0.5.dp)
                 .height(30.dp)
-                .background(borderColor)
+                .background(dividerColor)
         )
         SummaryColumn(
             label = "DUE",
             amount = dueAmount,
             valueColor = dueColor,
-            isDark = isDark,
+            isDark = isDarkOrAmoled,
             modifier = Modifier.weight(1f)
         )
     }

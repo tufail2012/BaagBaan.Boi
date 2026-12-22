@@ -903,7 +903,7 @@ fun AgriCropMainScreen(
                     com.example.ui.theme.EnsureLegibleStatusBarIcons(
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        forceSolidLightCanvas = isCurrentPageNewEntry && !isDark && !isAmoled
+                        forceSolidLightCanvas = false
                     )
 
                     Box(
@@ -1050,36 +1050,20 @@ fun AgriCropMainScreen(
                                 } else if (selectedService.equals("Attendance", ignoreCase = true)) {
                                     UserAttendanceSection(viewModel = userDashboardViewModel)
                                 } else {
-                                    val studioCanvasColor = com.example.ui.components.matteStudioCanvasColor(isDark = isDark, isAmoled = isAmoled)
                                     Box(modifier = Modifier.fillMaxSize()) {
-                                        // Dedicated Records & Garden Planning backdrop source boundary:
-                                        // Captures solid Studio Matte canvas on New Entry (zero custom wallpaper)
-                                        // and the ambient wallpaper/gradient backdrop on Records.
+                                        // Dedicated Records & New Entry backdrop source boundary:
+                                        // Always captures the user's wallpaper / ambient backdrop so both
+                                        // New Entry accordion cards and Records cards sample real optical glass.
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .layerBackdrop(recordsBackdrop)
                                         ) {
-                                            if (isNewEntryActive) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .background(
-                                                            com.example.ui.components.newEntrySettingsPageBg(
-                                                                isDark = isDark,
-                                                                isAmoled = isAmoled
-                                                            )
-                                                        )
-                                                )
-                                            } else {
-                                                // Ambient background canvas: provides rich texture, ambient lighting, and depth
-                                                // for the glass surfaces to blur, refract, and softly diffuse.
-                                                PremiumGlassAmbientBackdrop(
-                                                    accentColor = sectionAccentColor ?: Color(0xFF4CAF50),
-                                                    isDark = isDark,
-                                                    isAmoled = isAmoled
-                                                )
-                                            }
+                                            PremiumGlassAmbientBackdrop(
+                                                accentColor = sectionAccentColor ?: Color(0xFF4CAF50),
+                                                isDark = isDark,
+                                                isAmoled = isAmoled
+                                            )
                                         }
 
                                         HorizontalPager(

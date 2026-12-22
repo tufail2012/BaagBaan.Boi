@@ -220,7 +220,9 @@ import com.example.ui.CropViewModel
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.ui.theme.getAppDimBackgroundColor
 import com.example.ui.theme.getSectionAccentColor
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.datastore.core.DataStore
@@ -1116,13 +1118,12 @@ fun FarmerFormScreen(
             }
         }
 
-        val settingsPageBg = newEntrySettingsPageBg(isDark = isDark, isAmoled = isAmoled)
-        val newEntryPageBackdrop = rememberLayerBackdrop(
-            onDraw = {
-                drawRect(settingsPageBg)
-                drawContent()
-            }
-        )
+        val newEntryPageBackdrop = rememberLayerBackdrop()
+        val floatingControlsBackdrop: Backdrop? = if (backdrop != null) {
+            rememberCombinedBackdrop(backdrop, newEntryPageBackdrop)
+        } else {
+            newEntryPageBackdrop
+        }
 
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -1130,11 +1131,6 @@ fun FarmerFormScreen(
                     .fillMaxSize()
                     .layerBackdrop(newEntryPageBackdrop)
             ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(settingsPageBg)
-            )
             CompositionLocalProvider(
                 LocalMatteStudioForm provides true,
                 LocalNewEntryGlassBackdrop provides null,
@@ -1303,12 +1299,13 @@ fun FarmerFormScreen(
                     onToggle = {
                         expandedSection = if (expandedSection == "farmer") "" else "farmer"
                     },
+                    backdrop = backdrop,
                     testTag = "row_farmer_details"
                 ) {
                     val farmerAccent = NewEntryAccordionColors.Farmer
                     val innerShape = RoundedCornerShape(14.dp)
                     val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1503,12 +1500,13 @@ fun FarmerFormScreen(
                     onToggle = {
                         expandedSection = if (expandedSection == "order") "" else "order"
                     },
+                    backdrop = backdrop,
                     testTag = "row_order_varieties"
                 ) {
                     val orderAccent = NewEntryAccordionColors.Order
                     val innerShape = RoundedCornerShape(14.dp)
                     val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
 
                     if (isMultiVarietyApplicable && varietyLines.isNotEmpty()) {
                         Row(
@@ -2228,12 +2226,13 @@ fun FarmerFormScreen(
                     onToggle = {
                         expandedSection = if (expandedSection == "payment") "" else "payment"
                     },
+                    backdrop = backdrop,
                     testTag = "row_payment_billing"
                 ) {
                     val payAccent = NewEntryAccordionColors.Payment
                     val innerShape = RoundedCornerShape(14.dp)
                     val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2355,12 +2354,13 @@ fun FarmerFormScreen(
                     onToggle = {
                         expandedSection = if (expandedSection == "delivery") "" else "delivery"
                     },
+                    backdrop = backdrop,
                     testTag = "row_delivery_dates"
                 ) {
                     val dateAccent = NewEntryAccordionColors.Delivery
                     val innerShape = RoundedCornerShape(14.dp)
                     val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2486,12 +2486,13 @@ fun FarmerFormScreen(
                     onToggle = {
                         expandedSection = if (expandedSection == "notes") "" else "notes"
                     },
+                    backdrop = backdrop,
                     testTag = "row_additional_details"
                 ) {
                     val notesAccent = NewEntryAccordionColors.Notes
                     val innerShape = RoundedCornerShape(14.dp)
                     val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                    val innerBorder = insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+                    val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2779,7 +2780,8 @@ fun FarmerFormScreen(
                         paidAmount = paidAmountNum,
                         dueAmount = remainingBalance,
                         isDark = isDark,
-                        isAmoled = isAmoled
+                        isAmoled = isAmoled,
+                        backdrop = backdrop
                     )
 
                     Button(
@@ -2949,7 +2951,7 @@ fun FarmerFormScreen(
                 newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                 recordsLabel = "Records ($cropRecordsCount)",
                 accentColor = formAccent,
-                backdrop = newEntryPageBackdrop,
+                backdrop = floatingControlsBackdrop,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -2959,7 +2961,7 @@ fun FarmerFormScreen(
                 onSelectSubTab = { viewModel.selectPruningSubTab(it) },
                 accentColor = formAccent,
                 hazeState = hazeState,
-                backdrop = newEntryPageBackdrop,
+                backdrop = floatingControlsBackdrop,
                 modifier = Modifier.fillMaxWidth()
             )
         } else if (effectiveCategory.equals("Rootstocks", ignoreCase = true)) {
@@ -2971,7 +2973,7 @@ fun FarmerFormScreen(
                 },
                 accentColor = formAccent,
                 hazeState = hazeState,
-                backdrop = newEntryPageBackdrop,
+                backdrop = floatingControlsBackdrop,
                 modifier = Modifier.fillMaxWidth()
             )
         }
