@@ -31,11 +31,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -328,7 +330,13 @@ fun NotificationCenterSheet(
         }
     }
 
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val sheetShape = RoundedCornerShape(
+        topStart = 28.dp,
+        topEnd = 28.dp,
+        bottomStart = 0.dp,
+        bottomEnd = 0.dp
+    )
+    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val notifIsDark = isAppInDarkMode()
     val notifIsAmoled = isAppInAmoledMode()
     val isMaterialLook = MaterialLookPreference.enabled
@@ -361,10 +369,11 @@ fun NotificationCenterSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.Transparent,
+        containerColor = if (isMenusGlassActive) Color.Transparent else sheetBaseBg,
         tonalElevation = 0.dp,
         shape = sheetShape,
-        dragHandle = null
+        dragHandle = null,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Box(
             modifier = Modifier
@@ -405,9 +414,7 @@ fun NotificationCenterSheet(
             }
 
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
+                modifier = Modifier.fillMaxSize()
             ) {
                 // Sleek Drag Handle
                 Box(
@@ -875,7 +882,7 @@ fun NotificationCenterSheet(
                                 start = 16.dp,
                                 end = 16.dp,
                                 top = 4.dp,
-                                bottom = if (pendingUndoNotification != null) 84.dp else 20.dp
+                                bottom = (if (pendingUndoNotification != null) 84.dp else 20.dp) + navBarBottomPadding
                             ),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -949,7 +956,12 @@ fun NotificationCenterSheet(
                         exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 14.dp,
+                                bottom = 14.dp + navBarBottomPadding
+                            )
                     ) {
                         val undone = pendingUndoNotification
                         if (undone != null) {
