@@ -17,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -38,11 +39,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -67,6 +71,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosPressable
+import com.example.ui.animation.iosSwipeBack
 import com.example.ui.components.pressScale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -733,7 +738,7 @@ fun ContactDirectoryDialog(
     contactListState.rememberScrollHapticFeedback()
     val isContactsCollapsed by rememberIsLargeTitleCollapsed(contactListState)
 
-    BackHandler {
+    BackHandler(enabled = selectedContactForDetails == null) {
         if (isSearchExpanded) {
             isSearchExpanded = false
         } else {
@@ -741,7 +746,21 @@ fun ContactDirectoryDialog(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize().background(contactsSurfaceBg)) {
+    AnimatedContent(
+        targetState = selectedContactForDetails,
+        contentKey = { it?.let { c -> "${c.isDbBacked}_${c.id}_${c.phone}_${c.name}" } ?: "contacts_list" },
+        transitionSpec = {
+            if (targetState != null) {
+                IosMotion.forwardTransition(contactsReduceMotion)
+            } else {
+                IosMotion.backTransition(contactsReduceMotion)
+            }
+        },
+        label = "ContactDirectoryDetailTransition",
+        modifier = modifier.fillMaxSize().background(contactsSurfaceBg)
+    ) { activeContact ->
+        if (activeContact == null) {
+    Box(modifier = Modifier.fillMaxSize().background(contactsSurfaceBg)) {
         // Single parent Box capturing clean utility surface + scrolling content for floating header, FAB, and scroll scrim (NO wallpaper).
         Box(
             modifier = Modifier
@@ -1597,32 +1616,31 @@ fun ContactDirectoryDialog(
             }
         }
     }
-
-    // Expanded 360° Farmer Profile Dialog on Tap
-    selectedContactForDetails?.let { contactItem ->
-        val liveContact = remember(contactItem, baseContactsList) {
-            baseContactsList.firstOrNull { candidate ->
-                (contactItem.isDbBacked && candidate.isDbBacked && candidate.id == contactItem.id) ||
-                    matchesFarmerIdentity(contactItem.phone, contactItem.name, candidate.phone, candidate.name)
-            } ?: contactItem
-        }
-        val isContactSavedInPhone = getContactKeys(liveContact.name, liveContact.phone, liveContact.serialNumber).any { savedPhoneKeys.contains(it) }
-        ContactDetailsDialog(
-            contact = liveContact,
-            cropRecords = cropRecords,
-            gardenPlanningEntries = gardenPlanningEntries,
-            payFlowParties = payFlowParties,
-            payFlowTransactions = payFlowTransactions,
-            db = db,
-            isSavedInPhone = isContactSavedInPhone,
-            onDismiss = { selectedContactForDetails = null },
-            onMakeCall = { makePhoneCall(liveContact.phone) },
-            onSaveToPhone = { saveToSystemPhoneContacts(liveContact.name, liveContact.phone, liveContact.address, liveContact.serialNumber) },
-            onDeleteContact = {
-                contactToDelete = liveContact
-                selectedContactForDetails = null
+        } else {
+            val liveContact = remember(activeContact, baseContactsList) {
+                baseContactsList.firstOrNull { candidate ->
+                    (activeContact.isDbBacked && candidate.isDbBacked && candidate.id == activeContact.id) ||
+                        matchesFarmerIdentity(activeContact.phone, activeContact.name, candidate.phone, candidate.name)
+                } ?: activeContact
             }
-        )
+            val isContactSavedInPhone = getContactKeys(liveContact.name, liveContact.phone, liveContact.serialNumber).any { savedPhoneKeys.contains(it) }
+            ContactDetailsDialog(
+                contact = liveContact,
+                cropRecords = cropRecords,
+                gardenPlanningEntries = gardenPlanningEntries,
+                payFlowParties = payFlowParties,
+                payFlowTransactions = payFlowTransactions,
+                db = db,
+                isSavedInPhone = isContactSavedInPhone,
+                onDismiss = { selectedContactForDetails = null },
+                onMakeCall = { makePhoneCall(liveContact.phone) },
+                onSaveToPhone = { saveToSystemPhoneContacts(liveContact.name, liveContact.phone, liveContact.address, liveContact.serialNumber) },
+                onDeleteContact = {
+                    contactToDelete = liveContact
+                    selectedContactForDetails = null
+                }
+            )
+        }
     }
 }
 
@@ -1854,45 +1872,49 @@ fun ContactDetailsDialog(
         }
     }
 
-    MorphDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    val detailNavBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    BackHandler(enabled = !showStatementSheet) {
+        onDismiss()
+    }
+
+    // Rendered in-window as a true edge-to-edge full-screen page (zero Dialog clipping)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(detailSurfaceBg)
+            .iosSwipeBack(enabled = !showStatementSheet, onBack = onDismiss)
+            .imePadding()
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(detailSurfaceBg)
-                .imePadding()
+                .hazeSource(state = detailHazeState)
+                .layerBackdrop(detailOverlayBackdrop)
         ) {
+            // Clean utility surface only — NO wallpaper
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(detailSurfaceBg)
-                    .hazeSource(state = detailHazeState)
-                    .layerBackdrop(detailOverlayBackdrop)
-            ) {
-                // Clean utility surface only — NO wallpaper
-                Box(
+                    .layerBackdrop(detailAmbientBackdrop)
+            )
+
+            DisablePlatformOverscroll {
+                LazyColumn(
+                    state = detailListState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(detailSurfaceBg)
-                        .layerBackdrop(detailAmbientBackdrop)
-                )
-
-                DisablePlatformOverscroll {
-                    LazyColumn(
-                        state = detailListState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .iosElasticOverscroll(allowTopPull = false),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = rememberIosLargeTitleContentTopPadding(),
-                            bottom = 36.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
+                        .iosElasticOverscroll(allowTopPull = false),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = rememberIosLargeTitleContentTopPadding(),
+                        bottom = 36.dp + detailNavBarBottom
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                         item(key = "detail_large_title") {
                             IosLargeTitleBlock(
                                 title = contact.name.ifBlank { "Contact Profile" },
@@ -2719,7 +2741,6 @@ fun ContactDetailsDialog(
                     }
                 }
             )
-        }
     }
 
     // 1-Tap Combined Farmer Statement Bottom Sheet (WhatsApp + PDF)

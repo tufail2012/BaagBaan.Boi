@@ -1,23 +1,37 @@
 package com.example.ui.components.attendance
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,28 +44,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.HowToReg
-import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PersonAddAlt1
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -59,8 +69,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,11 +79,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -85,23 +101,31 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AttendanceStatus
+import com.example.data.BusinessInfoRepository
 import com.example.data.Worker
 import com.example.ui.AttendanceViewModel
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.IosMotion
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
-import com.example.ui.components.AgriHeader
 import com.example.ui.components.AppDefaultWordKeyboardOptions
+import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.components.CountUpText
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
-import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.StaggeredEntranceWrapper
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.VoiceSearchIconButton
 import com.example.ui.components.capitalizeWordsNaturally
+import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LocalFontVisibilityLevel
+import com.example.ui.theme.boostTextWeight
 import com.example.util.rememberScrollHapticFeedback
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -114,9 +138,7 @@ import kotlinx.coroutines.launch
 private enum class WorkerFilter(val label: String) {
     ALL("All"),
     PRESENT_TODAY("Present Today"),
-    HALF_DAY_TODAY("Half-Day"),
-    ABSENT_TODAY("Absent"),
-    UNMARKED_TODAY("Unmarked"),
+    ABSENT_TODAY("Absent Today"),
     BALANCE_DUE("Balance Due")
 }
 
@@ -175,21 +197,49 @@ fun AttendanceHomeScreen(
     val selectedMonthYear by viewModel.selectedMonthYear.collectAsState()
     val monthRecords by viewModel.attendanceForSelectedMonth.collectAsState()
     val todayRecords by viewModel.todayAttendanceRecords.collectAsState()
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
     val palette = rememberAttendancePalette()
     val isDark = palette.isDark
     val isAmoled = palette.isAmoled
-    val materialAttPrimary = MaterialTheme.colorScheme.primary
-    val accentColor = materialAttPrimary
+    val fontVis = LocalFontVisibilityLevel.current
+    val accentColor = MaterialTheme.colorScheme.primary
+    val canvasBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
 
     var showAddWorkerDialog by remember { mutableStateOf(false) }
     var workerToEdit by remember { mutableStateOf<Worker?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var isGeneratingPdf by remember { mutableStateOf(false) }
     var workerSearchQuery by remember { mutableStateOf("") }
+    var isSearchExpanded by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf(WorkerFilter.ALL) }
     var selectedSort by remember { mutableStateOf(WorkerSort.NAME) }
+
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        BusinessInfoRepository.startListening(context)
+    }
+
+    LaunchedEffect(isSearchExpanded) {
+        if (isSearchExpanded) {
+            delay(140)
+            try {
+                searchFocusRequester.requestFocus()
+            } catch (_: Exception) {
+            }
+        } else {
+            focusManager.clearFocus()
+        }
+    }
+
+    BackHandler(enabled = isSearchExpanded) {
+        isSearchExpanded = false
+    }
 
     val currentMonthStr = viewModel.getCurrentMonthString()
     val isCurrentMonth = selectedMonthYear == currentMonthStr
@@ -220,13 +270,23 @@ fun AttendanceHomeScreen(
     }
 
     val totalWorkers = activeWorkers.size
-    val todayPresentCount = workerMetricsList.count {
-        it.todayStatus == AttendanceStatus.PRESENT || it.todayStatus == AttendanceStatus.HALF_DAY
+    val todayPresentCount = remember(workerMetricsList) {
+        workerMetricsList.count { it.todayStatus == AttendanceStatus.PRESENT }
     }
-    val todayFullPresent = workerMetricsList.count { it.todayStatus == AttendanceStatus.PRESENT }
-    val totalEarnedMonth = workerMetricsList.sumOf { it.totalEarnings }
-    val totalAdvances = workerMetricsList.sumOf { it.worker.advancePaid }
-    val totalNetPayable = workerMetricsList.sumOf { it.remainingDue }
+    val todayHalfDayCount = remember(workerMetricsList) {
+        workerMetricsList.count { it.todayStatus == AttendanceStatus.HALF_DAY }
+    }
+    val todayAbsentCount = remember(workerMetricsList) {
+        workerMetricsList.count { it.todayStatus == AttendanceStatus.ABSENT }
+    }
+    val todayUnmarkedCount = (totalWorkers - todayPresentCount - todayHalfDayCount - todayAbsentCount).coerceAtLeast(0)
+    val balanceDueCount = remember(workerMetricsList) {
+        workerMetricsList.count { it.remainingDue > 0.0 }
+    }
+
+    val totalEarnedMonth = remember(workerMetricsList) { workerMetricsList.sumOf { it.totalEarnings } }
+    val totalAdvances = remember(workerMetricsList) { workerMetricsList.sumOf { it.worker.advancePaid } }
+    val totalNetPayable = remember(workerMetricsList) { workerMetricsList.sumOf { it.remainingDue } }
 
     val displayedWorkers = remember(workerMetricsList, workerSearchQuery, selectedFilter, selectedSort) {
         val q = workerSearchQuery.trim().lowercase()
@@ -236,10 +296,8 @@ fun AttendanceHomeScreen(
                 m.worker.phoneNumber.contains(q)
             val matchesFilter = when (selectedFilter) {
                 WorkerFilter.ALL -> true
-                WorkerFilter.PRESENT_TODAY -> m.todayStatus == AttendanceStatus.PRESENT
-                WorkerFilter.HALF_DAY_TODAY -> m.todayStatus == AttendanceStatus.HALF_DAY
+                WorkerFilter.PRESENT_TODAY -> m.todayStatus == AttendanceStatus.PRESENT || m.todayStatus == AttendanceStatus.HALF_DAY
                 WorkerFilter.ABSENT_TODAY -> m.todayStatus == AttendanceStatus.ABSENT
-                WorkerFilter.UNMARKED_TODAY -> m.todayStatus == null
                 WorkerFilter.BALANCE_DUE -> m.remainingDue > 0.0
             }
             matchesQuery && matchesFilter
@@ -256,34 +314,65 @@ fun AttendanceHomeScreen(
     attendanceHomeListState.rememberScrollHapticFeedback()
     val animatedWorkerIds = remember { mutableSetOf<Any>() }
 
-    val attendanceWindowBackground = MaterialTheme.colorScheme.surface
-    val attendancePaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(attendanceWindowBackground) {
-            {
-                drawRect(attendanceWindowBackground)
-                drawContent()
-            }
+    val attendancePaintBackdrop: ContentDrawScope.() -> Unit = remember(canvasBg) {
+        {
+            drawRect(canvasBg)
+            drawContent()
         }
+    }
     val attendanceBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
     val headerBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(attendanceHomeListState)
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Single non-cyclic hazeSource + headerBackdrop wrapping BOTH wallpaper backdrop and scrollable content
+    val exportPayrollPdf: () -> Unit = {
+        if (!isGeneratingPdf) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            isGeneratingPdf = true
+            scope.launch {
+                try {
+                    val rows = workerMetricsList
+                        .sortedBy { it.worker.name.lowercase() }
+                        .map {
+                            AttendancePayrollRowData(
+                                worker = it.worker,
+                                presentCount = it.presentCount,
+                                halfDayCount = it.halfDayCount,
+                                absentCount = it.absentCount,
+                                effectiveDays = it.effectiveDays,
+                                totalEarnings = it.totalEarnings,
+                                remainingDue = it.remainingDue
+                            )
+                        }
+                    generateAndShareMonthlyPayrollPdf(
+                        context = context,
+                        businessInfo = businessInfo,
+                        monthDisplayName = monthDisplayName,
+                        yearMonth = selectedMonthYear,
+                        rows = rows
+                    )
+                } finally {
+                    isGeneratingPdf = false
+                }
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(canvasBg)) {
+        // Clean utility surface + scrollable content captured for floating header & bottom progressive blur (NO wallpaper)
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(canvasBg)
                 .hazeSource(state = hazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            // Dedicated non-cyclic backdrop source for in-page cards, buttons, and chips
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(canvasBg)
                     .layerBackdrop(attendanceBackdrop)
-            ) {
-                PremiumGlassAmbientBackdrop(accentColor = accentColor, isDark = isDark, isAmoled = isAmoled)
-            }
+            )
 
             BrandedPullToRefreshBox(
                 isRefreshing = isRefreshing,
@@ -292,8 +381,7 @@ fun AttendanceHomeScreen(
                     isRefreshing = true
                     scope.launch {
                         try {
-                            delay(500)
-                        } catch (_: Exception) {
+                            delay(420)
                         } finally {
                             isRefreshing = false
                         }
@@ -301,562 +389,74 @@ fun AttendanceHomeScreen(
                 },
                 modifier = Modifier.fillMaxSize()
             ) {
-            LazyColumn(
-                state = attendanceHomeListState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = rememberIosLargeTitleContentTopPadding(),
-                    bottom = 36.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item(key = "large_title") {
-                    IosLargeTitleBlock(
-                        title = "Worker Attendance",
-                        subtitle = "$monthDisplayName • $totalWorkers active",
-                        isCollapsed = isLargeTitleCollapsed
-                    )
-                }
-
-                // 1. Month Selector Pill + Today Jump Chip
-                item(key = "month_selector") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                DisablePlatformOverscroll {
+                    LazyColumn(
+                        state = attendanceHomeListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .iosElasticOverscroll(allowTopPull = false),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = rememberIosLargeTitleContentTopPadding(),
+                            bottom = 164.dp + navBarBottom
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .attendanceCardSurface(
-                                    backdrop = attendanceBackdrop,
-                                    cornerRadius = 50.dp,
-                                    accentColor = accentColor
-                                )
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    viewModel.setSelectedMonthYear(attendancePreviousMonth(selectedMonthYear))
-                                }
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Rounded.ChevronLeft,
-                                    contentDescription = "Previous Month",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-
-                            Text(
-                                text = monthDisplayName,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.5.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        item(key = "large_title") {
+                            IosLargeTitleBlock(
+                                title = "Worker Attendance",
+                                subtitle = "$monthDisplayName • $totalWorkers active",
+                                isCollapsed = isLargeTitleCollapsed
                             )
-
-                            IconButton(
-                                onClick = {
-                                    viewModel.setSelectedMonthYear(attendanceNextMonth(selectedMonthYear))
-                                }
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Rounded.ChevronRight,
-                                    contentDescription = "Next Month",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .height(48.dp)
-                                .attendanceButtonSurface(
-                                    backdrop = attendanceBackdrop,
-                                    shape = RoundedCornerShape(percent = 50),
-                                    isSelected = !isCurrentMonth,
-                                    accentColor = if (!isCurrentMonth) MaterialTheme.colorScheme.primary else null
-                                )
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable { viewModel.jumpToToday() }
-                                .padding(horizontal = 14.dp)
-                                .testTag("attendance_jump_today_chip"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Rounded.Today,
-                                    contentDescription = null,
-                                    tint = if (isCurrentMonth) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Today",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isCurrentMonth) {
-                                        MaterialTheme.colorScheme.onSurface
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 2. Primary Action Hero Row (2 balanced pill buttons)
-                item(key = "hero_actions") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1.35f)
-                                .height(50.dp)
-                                .attendanceButtonSurface(
-                                    backdrop = attendanceBackdrop,
-                                    shape = RoundedCornerShape(percent = 50),
-                                    isPrimary = true,
-                                    accentColor = MaterialTheme.colorScheme.primary
-                                )
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable(onClick = onOpenDailyMarking)
-                                .padding(horizontal = 14.dp)
-                                .testTag("daily_marking_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Rounded.HowToReg,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Mark Daily Attendance",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .weight(0.85f)
-                                .height(50.dp)
-                                .attendanceButtonSurface(
-                                    backdrop = attendanceBackdrop,
-                                    shape = RoundedCornerShape(percent = 50),
-                                    accentColor = MaterialTheme.colorScheme.secondary
-                                )
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable { showAddWorkerDialog = true }
-                                .padding(horizontal = 12.dp)
-                                .testTag("add_worker_hero_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Rounded.PersonAddAlt1,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Add Worker",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 3. 2×2 Monthly Payroll & Attendance KPI Bento Grid
-                item(key = "kpi_bento_grid") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            val progress = if (totalWorkers > 0) todayPresentCount.toFloat() / totalWorkers.toFloat() else 0f
-                            val animatedProgress by animateFloatAsState(
-                                targetValue = progress,
-                                animationSpec = tween(420),
-                                label = "TodayAttendanceProgress"
-                            )
-                            AttendanceKpiTile(
-                                title = "Today's Attendance",
-                                icon = Icons.Rounded.Groups,
-                                iconTint = palette.presentColor,
-                                iconBg = palette.presentContainer,
+                        // 1. Flagship 28.dp Workforce & Payroll Hero Card
+                        item(key = "workforce_hero_card") {
+                            WorkforcePayrollHeroCard(
+                                monthDisplayName = monthDisplayName,
+                                isCurrentMonth = isCurrentMonth,
+                                totalWorkers = totalWorkers,
+                                presentCount = todayPresentCount,
+                                halfDayCount = todayHalfDayCount,
+                                absentCount = todayAbsentCount,
+                                unmarkedCount = todayUnmarkedCount,
+                                totalEarnedMonth = totalEarnedMonth,
+                                totalAdvances = totalAdvances,
+                                totalNetPayable = totalNetPayable,
+                                palette = palette,
                                 backdrop = attendanceBackdrop,
                                 accentColor = accentColor,
-                                modifier = Modifier.weight(1f)
-                            ) {
+                                isGeneratingPdf = isGeneratingPdf,
+                                onPrevMonth = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.setSelectedMonthYear(attendancePreviousMonth(selectedMonthYear))
+                                },
+                                onNextMonth = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.setSelectedMonthYear(attendanceNextMonth(selectedMonthYear))
+                                },
+                                onJumpToday = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.jumpToToday()
+                                },
+                                onMarkToday = onOpenDailyMarking,
+                                onAddWorker = { showAddWorkerDialog = true },
+                                onExportPdf = exportPayrollPdf
+                            )
+                        }
+
+                        // 2. Smart Filter Chips with live counts + Sort cycle
+                        if (activeWorkers.isNotEmpty()) {
+                            item(key = "smart_filters") {
                                 Row(
-                                    verticalAlignment = Alignment.Bottom,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = "$todayPresentCount / $totalWorkers",
-                                        fontSize = 19.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "present",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(bottom = 2.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                LinearProgressIndicator(
-                                    progress = { animatedProgress },
-                                    color = palette.presentColor,
-                                    trackColor = palette.presentContainer,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(CircleShape)
-                                )
-                                if (todayPresentCount > todayFullPresent) {
-                                    Text(
-                                        text = "${todayPresentCount - todayFullPresent} half-day included",
-                                        fontSize = 10.sp,
-                                        color = palette.halfDayColor,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.padding(top = 3.dp)
-                                    )
-                                }
-                            }
-
-                            AttendanceKpiTile(
-                                title = "Total Earned",
-                                icon = Icons.Rounded.Payments,
-                                iconTint = MaterialTheme.colorScheme.primary,
-                                iconBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                                backdrop = attendanceBackdrop,
-                                accentColor = accentColor,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                CountUpText(
-                                    targetValue = totalEarnedMonth,
-                                    formatter = { formatRupees(it) },
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = monthDisplayName,
-                                    fontSize = 10.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            AttendanceKpiTile(
-                                title = "Advances Paid",
-                                icon = Icons.Rounded.AccountBalanceWallet,
-                                iconTint = palette.halfDayColor,
-                                iconBg = palette.halfDayContainer,
-                                backdrop = attendanceBackdrop,
-                                accentColor = accentColor,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                CountUpText(
-                                    targetValue = totalAdvances,
-                                    formatter = { formatRupees(it) },
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Total installments",
-                                    fontSize = 10.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
-                            }
-
-                            AttendanceKpiTile(
-                                title = "Net Payable",
-                                icon = Icons.Rounded.TaskAlt,
-                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                iconBg = MaterialTheme.colorScheme.primaryContainer,
-                                backdrop = attendanceBackdrop,
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                highlightBorder = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                CountUpText(
-                                    targetValue = totalNetPayable,
-                                    formatter = { formatRupees(it) },
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = if (totalNetPayable > 0) "Due across roster" else "All settled",
-                                    fontSize = 10.5.sp,
-                                    color = if (totalNetPayable > 0) MaterialTheme.colorScheme.primary else palette.presentColor,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 4. Empty State or Search + Filter + Worker Cards
-                if (activeWorkers.isEmpty()) {
-                    item(key = "empty_roster") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp)
-                                .attendanceCardSurface(
-                                    backdrop = attendanceBackdrop,
-                                    cornerRadius = 22.dp,
-                                    accentColor = accentColor
-                                )
-                                .padding(28.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Rounded.Groups,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(32.dp),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                                Text(
-                                    text = "No Active Workers Yet",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Add your orchard & nursery workers to track daily attendance, half-days, advances, and monthly wages.",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .attendanceButtonSurface(
-                                            backdrop = attendanceBackdrop,
-                                            shape = RoundedCornerShape(percent = 50),
-                                            isPrimary = true,
-                                            accentColor = MaterialTheme.colorScheme.primary
-                                        )
-                                        .clip(RoundedCornerShape(percent = 50))
-                                        .clickable { showAddWorkerDialog = true }
-                                        .padding(horizontal = 20.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Rounded.PersonAddAlt1,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            "Add First Worker",
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimary
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    item(key = "search_and_filters") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            // Pill Search Bar
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .attendanceCardSurface(
-                                        backdrop = attendanceBackdrop,
-                                        cornerRadius = 50.dp,
-                                        accentColor = accentColor
-                                    )
-                                    .padding(start = 16.dp, end = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Box(
-                                    modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    if (workerSearchQuery.isEmpty()) {
-                                        Text(
-                                            text = "Search worker by name or phone...",
-                                            fontSize = 13.5.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = workerSearchQuery,
-                                        onValueChange = { workerSearchQuery = it },
-                                        singleLine = true,
-                                        textStyle = TextStyle(
-                                            fontSize = 14.sp,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            fontWeight = FontWeight.Medium
-                                        ),
-                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("worker_search_input")
-                                    )
-                                }
-                                if (workerSearchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { workerSearchQuery = "" }) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Rounded.Clear,
-                                            contentDescription = "Clear search",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                VoiceSearchIconButton(
-                                    onQueryChange = { workerSearchQuery = it },
-                                    accentColor = MaterialTheme.colorScheme.primary,
-                                    buttonSize = 36.dp,
-                                    iconSize = 18.dp,
-                                    testTag = "worker_voice_search_btn"
-                                )
-                            }
-
-                            // Filter Chips + Sort Toggle
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Sort Cycle Chip
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .height(38.dp)
-                                        .attendanceButtonSurface(
-                                            backdrop = attendanceBackdrop,
-                                            shape = RoundedCornerShape(percent = 50),
-                                            accentColor = MaterialTheme.colorScheme.tertiary
-                                        )
-                                        .clip(RoundedCornerShape(percent = 50))
-                                        .clickable {
-                                            val entries = WorkerSort.entries
-                                            selectedSort = entries[(entries.indexOf(selectedSort) + 1) % entries.size]
-                                        }
-                                        .padding(horizontal = 13.dp)
-                                        .testTag("worker_sort_chip"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Rounded.Tune,
-                                            contentDescription = "Sort workers",
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = selectedSort.label,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-
-                                WorkerFilter.entries.forEach { filter ->
-                                    val isSelected = selectedFilter == filter
-                                    val chipFg by animateColorAsState(
-                                        targetValue = if (isSelected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        label = "FilterChipFg"
-                                    )
+                                    // Sort Cycle Pill
                                     Box(
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
@@ -864,114 +464,307 @@ fun AttendanceHomeScreen(
                                             .attendanceButtonSurface(
                                                 backdrop = attendanceBackdrop,
                                                 shape = RoundedCornerShape(percent = 50),
-                                                isSelected = isSelected,
-                                                accentColor = if (isSelected) MaterialTheme.colorScheme.primary else null
+                                                accentColor = MaterialTheme.colorScheme.tertiary
                                             )
                                             .clip(RoundedCornerShape(percent = 50))
-                                            .clickable { selectedFilter = filter }
-                                            .padding(horizontal = 14.dp)
-                                            .testTag("worker_filter_${filter.name.lowercase()}"),
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                val entries = WorkerSort.entries
+                                                selectedSort = entries[(entries.indexOf(selectedSort) + 1) % entries.size]
+                                            }
+                                            .padding(horizontal = 13.dp)
+                                            .testTag("worker_sort_chip"),
                                         contentAlignment = Alignment.Center
                                     ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.Tune,
+                                                contentDescription = "Sort workers",
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = selectedSort.label,
+                                                fontSize = 12.sp,
+                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+
+                                    WorkerFilter.entries.forEach { filter ->
+                                        val isSelected = selectedFilter == filter
+                                        val count = when (filter) {
+                                            WorkerFilter.ALL -> totalWorkers
+                                            WorkerFilter.PRESENT_TODAY -> todayPresentCount + todayHalfDayCount
+                                            WorkerFilter.ABSENT_TODAY -> todayAbsentCount
+                                            WorkerFilter.BALANCE_DUE -> balanceDueCount
+                                        }
+                                        val filterAccent = when (filter) {
+                                            WorkerFilter.ALL -> accentColor
+                                            WorkerFilter.PRESENT_TODAY -> palette.presentColor
+                                            WorkerFilter.ABSENT_TODAY -> palette.absentColor
+                                            WorkerFilter.BALANCE_DUE -> palette.halfDayColor
+                                        }
+                                        val chipFg by animateColorAsState(
+                                            targetValue = if (isSelected) filterAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            animationSpec = tween(220),
+                                            label = "WorkerFilterFg"
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .height(38.dp)
+                                                .attendanceButtonSurface(
+                                                    backdrop = attendanceBackdrop,
+                                                    shape = RoundedCornerShape(percent = 50),
+                                                    isSelected = isSelected,
+                                                    accentColor = if (isSelected) filterAccent else null
+                                                )
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    selectedFilter = filter
+                                                }
+                                                .padding(horizontal = 13.dp)
+                                                .testTag("worker_filter_${filter.name.lowercase()}"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Text(
+                                                    text = filter.label,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = boostTextWeight(
+                                                        if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        fontVis
+                                                    ),
+                                                    color = chipFg,
+                                                    maxLines = 1
+                                                )
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = chipFg.copy(alpha = if (isSelected) 0.16f else 0.10f)
+                                                ) {
+                                                    Text(
+                                                        text = "$count",
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = chipFg,
+                                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 3. Roster Section Header / Empty State / Worker Cards
+                        if (activeWorkers.isEmpty()) {
+                            item(key = "empty_roster") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp)
+                                        .attendanceWalletCardSurface(
+                                            backdrop = attendanceBackdrop,
+                                            cornerRadius = 26.dp,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            tintAccent = accentColor,
+                                            elevateSpecular = false
+                                        )
+                                        .padding(28.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(64.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.Groups,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(32.dp),
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
                                         Text(
-                                            text = filter.label,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = chipFg,
-                                            maxLines = 1
+                                            text = "No Active Workers Yet",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Add your orchard & nursery workers to track daily attendance, half-days, advances, and monthly payroll.",
+                                            fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .attendanceButtonSurface(
+                                                    backdrop = attendanceBackdrop,
+                                                    shape = RoundedCornerShape(percent = 50),
+                                                    isPrimary = true,
+                                                    accentColor = accentColor
+                                                )
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .clickable { showAddWorkerDialog = true }
+                                                .padding(horizontal = 20.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Rounded.PersonAddAlt1,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    "Add First Worker",
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onPrimary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            item(key = "roster_count") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (workerSearchQuery.isNotBlank()) {
+                                            "Results (${displayedWorkers.size})"
+                                        } else {
+                                            "Workforce Roster (${displayedWorkers.size})"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis)
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Tap for calendar & payslip",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            if (displayedWorkers.isEmpty()) {
+                                item(key = "no_match") {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .attendanceWalletCardSurface(
+                                                backdrop = attendanceBackdrop,
+                                                cornerRadius = 22.dp,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                tintAccent = accentColor,
+                                                elevateSpecular = false
+                                            )
+                                            .padding(24.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "No matching workers found",
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            TextButton(
+                                                onClick = {
+                                                    workerSearchQuery = ""
+                                                    isSearchExpanded = false
+                                                    selectedFilter = WorkerFilter.ALL
+                                                }
+                                            ) {
+                                                Text("Reset filters", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                itemsIndexed(displayedWorkers, key = { _, item -> item.worker.workerId }) { idx, metrics ->
+                                    StaggeredEntranceWrapper(
+                                        itemId = metrics.worker.workerId,
+                                        index = idx,
+                                        animatedItemIds = animatedWorkerIds,
+                                        modifier = Modifier.animateItem()
+                                    ) {
+                                        WorkerSummaryCard(
+                                            metrics = metrics,
+                                            palette = palette,
+                                            backdrop = attendanceBackdrop,
+                                            accentColor = accentColor,
+                                            onClick = { onSelectWorker(metrics.worker) },
+                                            onCallClick = { openWorkerDialer(context, metrics.worker.phoneNumber) },
+                                            onWhatsAppClick = {
+                                                val msg = buildWorkerWhatsAppSlipText(
+                                                    businessInfo = businessInfo,
+                                                    worker = metrics.worker,
+                                                    monthDisplayName = monthDisplayName,
+                                                    presentDays = metrics.presentCount,
+                                                    halfDays = metrics.halfDayCount,
+                                                    absentDays = metrics.absentCount,
+                                                    effectiveDays = metrics.effectiveDays,
+                                                    totalEarnings = metrics.totalEarnings,
+                                                    advancePaid = metrics.worker.advancePaid,
+                                                    remainingBalance = metrics.remainingDue
+                                                )
+                                                openWorkerWhatsApp(context, metrics.worker.phoneNumber, msg)
+                                            },
+                                            onEditClick = { workerToEdit = metrics.worker }
                                         )
                                     }
                                 }
                             }
                         }
                     }
-
-                    // Roster Header Label
-                    item(key = "roster_count") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Active Roster (${displayedWorkers.size})",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Tap a worker for calendar & receipt",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    if (displayedWorkers.isEmpty()) {
-                        item(key = "no_match") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .attendanceCardSurface(
-                                        backdrop = attendanceBackdrop,
-                                        cornerRadius = 22.dp,
-                                        accentColor = accentColor
-                                    )
-                                    .padding(24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = "No matching workers found",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            workerSearchQuery = ""
-                                            selectedFilter = WorkerFilter.ALL
-                                        }
-                                    ) {
-                                        Text("Reset filters", fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        itemsIndexed(displayedWorkers, key = { _, item -> item.worker.workerId }) { idx, metrics ->
-                            StaggeredEntranceWrapper(
-                                itemId = metrics.worker.workerId,
-                                index = idx,
-                                animatedItemIds = animatedWorkerIds,
-                                modifier = Modifier.animateItem()
-                            ) {
-                                WorkerSummaryCard(
-                                    metrics = metrics,
-                                    palette = palette,
-                                    backdrop = attendanceBackdrop,
-                                    accentColor = accentColor,
-                                    onClick = { onSelectWorker(metrics.worker) },
-                                    onCallClick = { openWorkerDialer(context, metrics.worker.phoneNumber) },
-                                    onWhatsAppClick = {
-                                        val msg = "Hello ${metrics.worker.name}, your $monthDisplayName attendance summary: " +
-                                            "${metrics.presentCount} Present, ${metrics.halfDayCount} Half-Day, " +
-                                            "${metrics.absentCount} Absent. Earned: ${formatRupees(metrics.totalEarnings)}, " +
-                                            "Advance: ${formatRupees(metrics.worker.advancePaid)}, Due: ${formatRupees(metrics.remainingDue)}."
-                                        openWorkerWhatsApp(context, metrics.worker.phoneNumber, msg)
-                                    },
-                                    onEditClick = { workerToEdit = metrics.worker }
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }
-        }
+
+        // Bottom Progressive Edge Blur under floating FAB & bottom-expanding Search pill
+        BottomEdgeProgressiveScrim(
+            hazeState = hazeState,
+            height = 112.dp + navBarBottom,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            pageColorOverride = canvasBg,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
 
         // iOS 27 lineless floating compact top bar with seamless progressive blur scrim
         IosCompactFloatingTopBar(
@@ -985,6 +778,194 @@ fun AttendanceHomeScreen(
             backButtonTestTag = "attendance_home_back_button",
             modifier = Modifier.align(Alignment.TopCenter)
         )
+
+        // Floating Bottom-Right Control Cluster: + Add Worker FAB stacked above bottom-expanding Search pill
+        BoxWithConstraints(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp + navBarBottom)
+                .imePadding()
+        ) {
+            val maxSearchWidth = maxWidth
+            val targetSearchWidth by animateDpAsState(
+                targetValue = if (isSearchExpanded) maxSearchWidth else 52.dp,
+                animationSpec = if (IosMotion.isReducedMotion(context)) {
+                    tween(0)
+                } else {
+                    spring(dampingRatio = 0.86f, stiffness = 380f)
+                },
+                label = "AttendanceSearchPillWidth"
+            )
+
+            Column(
+                modifier = Modifier.align(Alignment.BottomEnd),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // + Add Worker FAB
+                AnimatedVisibility(
+                    visible = !isSearchExpanded,
+                    enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.8f),
+                    exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.8f)
+                ) {
+                    val fabInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .iosPressScale(interactionSource = fabInteraction, scaleDown = 0.92f)
+                            .clip(CircleShape)
+                            .background(accentColor, CircleShape)
+                            .border(
+                                1.dp,
+                                Color.White.copy(alpha = if (isDark || isAmoled) 0.24f else 0.45f),
+                                CircleShape
+                            )
+                            .clickable(
+                                interactionSource = fabInteraction,
+                                indication = LocalIndication.current
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showAddWorkerDialog = true
+                            }
+                            .testTag("attendance_add_worker_fab"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Add Worker",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+
+                // Bottom-Expanding Horizontal Search Pill (matches Contacts & PayFlow)
+                val pillShape = RoundedCornerShape(percent = 50)
+                val pillContainerBg = if (isAmoled) {
+                    Color(0xFF141418).copy(alpha = 0.96f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .width(targetSearchWidth)
+                        .height(52.dp)
+                        .liquidGlassNav(
+                            backdrop = headerBackdrop,
+                            shape = pillShape,
+                            area = LiquidGlassArea.NAV_AND_HEADER
+                        )
+                        .background(pillContainerBg, pillShape)
+                        .border(
+                            0.9.dp,
+                            if (isSearchExpanded) accentColor.copy(alpha = 0.55f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            pillShape
+                        )
+                        .clip(pillShape)
+                        .clickable(enabled = !isSearchExpanded) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            isSearchExpanded = true
+                        }
+                        .testTag("attendance_bottom_search_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (isSearchExpanded) Arrangement.Start else Arrangement.Center
+                ) {
+                    if (!isSearchExpanded) {
+                        Box(contentAlignment = Alignment.Center) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = "Search workers",
+                                tint = if (workerSearchQuery.isNotBlank()) accentColor else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            if (workerSearchQuery.isNotBlank()) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(accentColor)
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.width(14.dp))
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (workerSearchQuery.isEmpty()) {
+                                Text(
+                                    text = "Search worker name or phone...",
+                                    fontSize = 13.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BasicTextField(
+                                value = workerSearchQuery,
+                                onValueChange = { workerSearchQuery = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                cursorBrush = SolidColor(accentColor),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(searchFocusRequester)
+                                    .testTag("worker_search_input")
+                            )
+                        }
+                        if (workerSearchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { workerSearchQuery = "" },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.Clear,
+                                    contentDescription = "Clear search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        } else {
+                            VoiceSearchIconButton(
+                                onQueryChange = { workerSearchQuery = it },
+                                accentColor = accentColor,
+                                buttonSize = 36.dp,
+                                iconSize = 18.dp,
+                                testTag = "worker_voice_search_btn"
+                            )
+                        }
+                        IconButton(
+                            onClick = { isSearchExpanded = false },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close search",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showAddWorkerDialog) {
@@ -1014,64 +995,437 @@ fun AttendanceHomeScreen(
 }
 
 @Composable
-private fun AttendanceKpiTile(
-    title: String,
-    icon: ImageVector,
-    iconTint: Color,
-    iconBg: Color,
+private fun WorkforcePayrollHeroCard(
+    monthDisplayName: String,
+    isCurrentMonth: Boolean,
+    totalWorkers: Int,
+    presentCount: Int,
+    halfDayCount: Int,
+    absentCount: Int,
+    unmarkedCount: Int,
+    totalEarnedMonth: Double,
+    totalAdvances: Double,
+    totalNetPayable: Double,
+    palette: AttendancePalette,
     backdrop: LayerBackdrop?,
     accentColor: Color,
-    modifier: Modifier = Modifier,
-    highlightBorder: Color? = null,
-    content: @Composable () -> Unit
+    isGeneratingPdf: Boolean,
+    onPrevMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onJumpToday: () -> Unit,
+    onMarkToday: () -> Unit,
+    onAddWorker: () -> Unit,
+    onExportPdf: () -> Unit
 ) {
+    val fontVis = LocalFontVisibilityLevel.current
+    val isDark = palette.isDark
+    val isAmoled = palette.isAmoled
+    val totalSafe = totalWorkers.coerceAtLeast(1).toFloat()
+
     Column(
-        modifier = modifier
-            .attendanceCardSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .attendanceWalletCardSurface(
                 backdrop = backdrop,
-                cornerRadius = 22.dp,
-                accentColor = accentColor
+                cornerRadius = 28.dp,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                tintAccent = accentColor,
+                elevateSpecular = true
             )
-            .then(
-                if (highlightBorder != null) {
-                    Modifier.border(1.dp, highlightBorder, RoundedCornerShape(22.dp))
-                } else Modifier
-            )
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(16.dp)
+            .testTag("workforce_hero_card"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Top Row: Month Switcher Pill (< Month Year >) + optional Today pill
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = title,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Box(
-                modifier = Modifier.attendanceIconCircleSurface(
-                    backdrop = backdrop,
-                    size = 32.dp,
-                    accentColor = iconTint
-                ),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                            alpha = if (palette.isDarkOrAmoled) 0.45f else 0.72f
+                        )
+                    )
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                ThemedIcon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(17.dp)
+                IconButton(
+                    onClick = onPrevMonth,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.ChevronLeft,
+                        contentDescription = "Previous Month",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Text(
+                    text = monthDisplayName,
+                    fontSize = 13.5.sp,
+                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+                IconButton(
+                    onClick = onNextMonth,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Next Month",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            if (!isCurrentMonth) {
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(accentColor.copy(alpha = if (palette.isDarkOrAmoled) 0.22f else 0.12f))
+                        .border(0.75.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
+                        .clickable(onClick = onJumpToday)
+                        .padding(horizontal = 12.dp)
+                        .testTag("attendance_jump_today_chip"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Today,
+                            contentDescription = "Jump to Today",
+                            tint = accentColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Today",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = palette.presentContainer
+                ) {
+                    Text(
+                        text = "$totalWorkers Active",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.presentColor,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+        }
+
+        // Live Today Attendance Pulse Bar
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "TODAY'S ATTENDANCE PULSE",
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.6.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "${presentCount + halfDayCount} / $totalWorkers working",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+            }
+
+            // Segmented Pulse Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(CircleShape)
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                            alpha = if (palette.isDarkOrAmoled) 0.55f else 0.78f
+                        )
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (totalWorkers > 0) {
+                    val pW by animateFloatAsState(presentCount / totalSafe, tween(380), label = "pBar")
+                    val hW by animateFloatAsState(halfDayCount / totalSafe, tween(380), label = "hBar")
+                    val aW by animateFloatAsState(absentCount / totalSafe, tween(380), label = "aBar")
+                    val uW by animateFloatAsState(unmarkedCount / totalSafe, tween(380), label = "uBar")
+                    if (pW > 0.001f) {
+                        Box(
+                            modifier = Modifier
+                                .weight(pW)
+                                .fillMaxHeight()
+                                .background(palette.presentColor)
+                        )
+                    }
+                    if (hW > 0.001f) {
+                        Box(
+                            modifier = Modifier
+                                .weight(hW)
+                                .fillMaxHeight()
+                                .background(palette.halfDayColor)
+                        )
+                    }
+                    if (aW > 0.001f) {
+                        Box(
+                            modifier = Modifier
+                                .weight(aW)
+                                .fillMaxHeight()
+                                .background(palette.absentColor)
+                        )
+                    }
+                    if (uW > 0.001f) {
+                        Box(
+                            modifier = Modifier
+                                .weight(uW)
+                                .fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                PulseLegendChip("Present", presentCount, palette.presentColor)
+                PulseLegendChip("Half", halfDayCount, palette.halfDayColor)
+                PulseLegendChip("Absent", absentCount, palette.absentColor)
+                PulseLegendChip("Unmarked", unmarkedCount, MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        // 3 KPI Stat Tiles: Total Earned | Advances Paid | Net Payable
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HeroKpiMiniTile(
+                label = "Earned Wages",
+                valueColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                    alpha = if (palette.isDarkOrAmoled) 0.38f else 0.62f
+                ),
+                modifier = Modifier.weight(1f)
+            ) {
+                CountUpText(
+                    targetValue = totalEarnedMonth,
+                    formatter = { formatRupees(it) },
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            HeroKpiMiniTile(
+                label = "Advances",
+                valueColor = palette.halfDayColor,
+                containerColor = palette.halfDayContainer.copy(alpha = if (palette.isDarkOrAmoled) 0.48f else 0.65f),
+                modifier = Modifier.weight(1f)
+            ) {
+                CountUpText(
+                    targetValue = totalAdvances,
+                    formatter = { formatRupees(it) },
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = palette.halfDayColor
+                )
+            }
+
+            HeroKpiMiniTile(
+                label = "Net Payable",
+                valueColor = if (totalNetPayable > 0.0) accentColor else palette.presentColor,
+                containerColor = if (totalNetPayable > 0.0) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (palette.isDarkOrAmoled) 0.46f else 0.68f)
+                } else {
+                    palette.presentContainer
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                CountUpText(
+                    targetValue = totalNetPayable,
+                    formatter = { formatRupees(it) },
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (totalNetPayable > 0.0) accentColor else palette.presentColor
                 )
             }
         }
-        Column {
-            content()
+
+        // 3 1-Tap Quick-Action Pills inside bottom of Hero Card
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            HeroQuickActionPill(
+                icon = Icons.Rounded.HowToReg,
+                label = "Mark Today",
+                isPrimary = true,
+                accentColor = accentColor,
+                onClick = onMarkToday,
+                testTag = "daily_marking_button",
+                modifier = Modifier.weight(1.1f)
+            )
+            HeroQuickActionPill(
+                icon = Icons.Rounded.PersonAddAlt1,
+                label = "Add Worker",
+                isPrimary = false,
+                accentColor = accentColor,
+                onClick = onAddWorker,
+                testTag = "add_worker_hero_button",
+                modifier = Modifier.weight(1f)
+            )
+            HeroQuickActionPill(
+                icon = Icons.Rounded.PictureAsPdf,
+                label = if (isGeneratingPdf) "Saving..." else "Payroll PDF",
+                isPrimary = false,
+                accentColor = palette.presentColor,
+                isLoading = isGeneratingPdf,
+                onClick = onExportPdf,
+                testTag = "attendance_payroll_pdf_button",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PulseLegendChip(label: String, count: Int, dotColor: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Text(
+            text = "$label $count",
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun HeroKpiMiniTile(
+    label: String,
+    valueColor: Color,
+    containerColor: Color,
+    modifier: Modifier = Modifier,
+    valueContent: @Composable () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(containerColor)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor.copy(alpha = 0.78f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        valueContent()
+    }
+}
+
+@Composable
+private fun HeroQuickActionPill(
+    icon: ImageVector,
+    label: String,
+    isPrimary: Boolean,
+    accentColor: Color,
+    isLoading: Boolean = false,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val bg = if (isPrimary) accentColor else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
+    val fg = if (isPrimary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val borderColor = if (isPrimary) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .iosPressScale(interactionSource = interactionSource, scaleDown = 0.95f, enabled = !isLoading)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(bg, RoundedCornerShape(percent = 50))
+            .border(0.75.dp, borderColor, RoundedCornerShape(percent = 50))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = !isLoading,
+                onClick = onClick
+            )
+            .padding(horizontal = 8.dp)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(15.dp),
+                    strokeWidth = 2.dp,
+                    color = fg
+                )
+            } else {
+                ThemedIcon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (isPrimary) fg else accentColor,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -1088,296 +1442,245 @@ private fun WorkerSummaryCard(
     onEditClick: () -> Unit
 ) {
     val worker = metrics.worker
+    val fontVis = LocalFontVisibilityLevel.current
     val todayDotColor = when (metrics.todayStatus) {
         AttendanceStatus.PRESENT -> palette.presentColor
         AttendanceStatus.HALF_DAY -> palette.halfDayColor
         AttendanceStatus.ABSENT -> palette.absentColor
         null -> MaterialTheme.colorScheme.outlineVariant
     }
+    val todayLabel = when (metrics.todayStatus) {
+        AttendanceStatus.PRESENT -> "Present"
+        AttendanceStatus.HALF_DAY -> "Half-Day"
+        AttendanceStatus.ABSENT -> "Absent"
+        null -> "Unmarked"
+    }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .attendanceCardSurface(
+            .attendanceWalletCardSurface(
                 backdrop = backdrop,
                 cornerRadius = 22.dp,
-                accentColor = accentColor
+                isDark = palette.isDark,
+                isAmoled = palette.isAmoled,
+                tintAccent = accentColor,
+                elevateSpecular = false
             )
             .iosPressable { onClick() }
-            .padding(14.dp)
+            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
             .testTag("worker_card_${worker.workerId}"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Zone 1: Avatar with today dot + Name/Rate + Quick Actions
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(modifier = Modifier.size(48.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
-                                    MaterialTheme.colorScheme.secondaryContainer
-                                )
+        // Circular gradient initials avatar with live today status dot
+        Box(modifier = Modifier.size(48.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                accentColor.copy(alpha = if (palette.isDarkOrAmoled) 0.34f else 0.20f),
+                                MaterialTheme.colorScheme.secondaryContainer
                             )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = workerInitials(worker.name),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(2.dp)
-                        .clip(CircleShape)
-                        .background(todayDotColor)
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = worker.name,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(percent = 50),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
-                    ) {
-                        Text(
-                            text = if (worker.dailyRate > 0) "${formatRupees(worker.dailyRate)}/day" else "Set Rate",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
-                    }
-                    val todayLabel = when (metrics.todayStatus) {
-                        AttendanceStatus.PRESENT -> "Present"
-                        AttendanceStatus.HALF_DAY -> "Half-Day"
-                        AttendanceStatus.ABSENT -> "Absent"
-                        null -> "Unmarked"
-                    }
-                    Text(
-                        text = "• $todayLabel",
-                        fontSize = 11.sp,
-                        fontWeight = if (metrics.todayStatus != null) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (metrics.todayStatus != null) todayDotColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = workerInitials(worker.name),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
             }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(2.dp)
+                    .clip(CircleShape)
+                    .background(todayDotColor)
+            )
+        }
+
+        // Middle Identity + Chips + Today status
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = worker.name,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                    fontSize = 15.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(0.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                if (worker.phoneNumber.isNotBlank()) {
-                    IconButton(onClick = onCallClick) {
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                ) {
+                    Text(
+                        text = if (worker.dailyRate > 0) "${formatRupees(worker.dailyRate)}/day" else "Set Rate",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = palette.presentContainer
+                ) {
+                    Text(
+                        text = "${formatEffectiveDays(metrics.effectiveDays)}d",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.presentColor,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+                Text(
+                    text = todayLabel,
+                    fontSize = 10.5.sp,
+                    fontWeight = if (metrics.todayStatus != null) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (metrics.todayStatus != null) todayDotColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (worker.phoneNumber.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    IconButton(
+                        onClick = onCallClick,
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Box(
-                            modifier = Modifier.attendanceIconCircleSurface(
-                                backdrop = backdrop,
-                                size = 34.dp,
-                                accentColor = MaterialTheme.colorScheme.primary
-                            ),
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(accentColor.copy(alpha = if (palette.isDarkOrAmoled) 0.16f else 0.10f)),
                             contentAlignment = Alignment.Center
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Rounded.Phone,
                                 contentDescription = "Call ${worker.name}",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(17.dp)
+                                tint = accentColor,
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
-                    IconButton(onClick = onWhatsAppClick) {
+                    IconButton(
+                        onClick = onWhatsAppClick,
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Box(
-                            modifier = Modifier.attendanceIconCircleSurface(
-                                backdrop = backdrop,
-                                size = 34.dp,
-                                accentColor = palette.whatsappColor
-                            ),
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(palette.whatsappColor.copy(alpha = if (palette.isDarkOrAmoled) 0.18f else 0.11f)),
                             contentAlignment = Alignment.Center
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Rounded.Chat,
                                 contentDescription = "WhatsApp ${worker.name}",
                                 tint = palette.whatsappColor,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onEditClick,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Edit ${worker.name}",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
                 }
-                IconButton(onClick = onEditClick) {
-                    Box(
-                        modifier = Modifier.attendanceIconCircleSurface(
-                            backdrop = backdrop,
-                            size = 34.dp
-                        ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Edit ${worker.name}",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
             }
         }
 
-        // Zone 2: 3 Clean Pill Stat Badges
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Right-aligned tabular-nums Net Payable + Chevron
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.padding(end = 6.dp)
         ) {
-            AttendanceStatPill(
-                icon = Icons.Rounded.TaskAlt,
-                label = "Present (${metrics.presentCount})",
-                fg = palette.presentColor,
-                backdrop = backdrop,
-                modifier = Modifier.weight(1f)
-            )
-            AttendanceStatPill(
-                icon = Icons.Rounded.Timelapse,
-                label = "Half (${metrics.halfDayCount})",
-                fg = palette.halfDayColor,
-                backdrop = backdrop,
-                modifier = Modifier.weight(1f)
-            )
-            AttendanceStatPill(
-                icon = Icons.Rounded.Cancel,
-                label = "Absent (${metrics.absentCount})",
-                fg = palette.absentColor,
-                backdrop = backdrop,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        // Zone 3: Payroll Strip
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-                        alpha = if (palette.isDarkOrAmoled) 0.42f else 0.58f
-                    )
+            if (metrics.remainingDue > 0.0) {
+                Text(
+                    text = formatRupees(metrics.remainingDue),
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accentColor,
+                    style = TextStyle(fontFeatureSettings = "tnum")
                 )
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Earned ${formatRupees(metrics.totalEarnings)}  •  Adv ${formatRupees(worker.advancePaid)}",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (metrics.remainingDue > 0.0) {
+                Text(
+                    text = "net payable",
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = palette.presentContainer
+                ) {
                     Text(
-                        text = "Due: ${formatRupees(metrics.remainingDue)}",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary
+                        text = "Settled",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.presentColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(percent = 50),
-                        color = palette.presentContainer
-                    ) {
-                        Text(
-                            text = "Settled",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.presentColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
                 }
-                ThemedIcon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = "Open calendar and receipt",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+            }
+            if (worker.phoneNumber.isBlank()) {
+                IconButton(
+                    onClick = onEditClick,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "Edit ${worker.name}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
         }
     }
 }
 
-@Composable
-private fun AttendanceStatPill(
-    icon: ImageVector,
-    label: String,
-    fg: Color,
-    backdrop: LayerBackdrop?,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .attendanceButtonSurface(
-                backdrop = backdrop,
-                shape = RoundedCornerShape(percent = 50),
-                accentColor = fg
-            )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            ThemedIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = fg,
-                modifier = Modifier.size(13.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = fg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
 
 @Composable
 fun AddWorkerDialog(

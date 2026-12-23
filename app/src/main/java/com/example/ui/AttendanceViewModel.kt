@@ -76,6 +76,22 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // Attendance records for the last 7 days ending today (for 7-day quick strip status dots)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val recent7DaysAttendance: StateFlow<List<AttendanceRecord>> = _todayDate
+        .flatMapLatest { today ->
+            val start = try {
+                val cal = Calendar.getInstance()
+                cal.time = dateFormat.parse(today) ?: Date()
+                cal.add(Calendar.DAY_OF_MONTH, -6)
+                dateFormat.format(cal.time)
+            } catch (_: Exception) {
+                today
+            }
+            repository.getAttendanceInRange(start, today)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     // Individual advance payments for the selected worker
     @OptIn(ExperimentalCoroutinesApi::class)
     val selectedWorkerAdvancePayments: StateFlow<List<AdvancePayment>> = _selectedWorker
@@ -282,6 +298,28 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
                 repository.deleteAttendanceForWorkerAndDate(worker.workerId, date)
             }
             _userMessage.value = "Cleared attendance for $date"
+        }
+    }
+
+    fun restoreAttendanceForDate(
+        date: String,
+        previousRecords: List<AttendanceRecord>,
+        workers: List<Worker>
+    ) {
+        viewModelScope.launch {
+            val prevByWorker = previousRecords.associateBy { it.workerId }
+            val toUpsert = mutableListOf<AttendanceRecord>()
+            workers.forEach { worker ->
+                val prev = prevByWorker[worker.workerId]
+                if (prev != null) {
+                    toUpsert.add(prev)
+                } else {
+                    repository.deleteAttendanceForWorkerAndDate(worker.workerId, date)
+                }
+            }
+            if (toUpsert.isNotEmpty()) {
+                repository.insertOrUpdateAttendanceList(toUpsert)
+            }
         }
     }
 

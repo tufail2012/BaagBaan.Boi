@@ -2,9 +2,11 @@ package com.example.ui.components.attendance
 
 import android.app.DatePickerDialog
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,40 +14,37 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Chat
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,8 +54,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,11 +65,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -79,17 +79,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AdvancePayment
 import com.example.data.AttendanceStatus
+import com.example.data.BusinessInfoRepository
 import com.example.data.Worker
 import com.example.ui.AttendanceViewModel
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.CountUpText
-import com.example.ui.components.MorphAlertDialog
-import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
+import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.example.ui.theme.LocalFontVisibilityLevel
+import com.example.ui.theme.boostTextWeight
+import com.example.util.rememberScrollHapticFeedback
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -108,18 +113,31 @@ fun WorkerDetailCalendarScreen(
     val selectedMonthYear by viewModel.selectedMonthYear.collectAsState()
     val monthRecords by viewModel.attendanceForSelectedMonth.collectAsState()
     val advancePayments by viewModel.selectedWorkerAdvancePayments.collectAsState()
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
     val todayDate = viewModel.getTodayString()
     val isCurrentMonth = selectedMonthYear == viewModel.getCurrentMonthString()
 
     val palette = rememberAttendancePalette()
+    val isDark = palette.isDark
+    val isAmoled = palette.isAmoled
+    val fontVis = LocalFontVisibilityLevel.current
+    val accentColor = MaterialTheme.colorScheme.primary
+    val canvasBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    listState.rememberScrollHapticFeedback()
 
-    var selectedMarkMode by remember { mutableStateOf(AttendanceStatus.PRESENT) }
+    LaunchedEffect(Unit) {
+        BusinessInfoRepository.startListening(context)
+    }
+
     var showDigitalReceipt by remember { mutableStateOf(false) }
     var showRecordAdvanceDialog by remember { mutableStateOf(false) }
     var showEditRateDialog by remember { mutableStateOf(false) }
+    var isGeneratingPdf by remember { mutableStateOf(false) }
     var advanceToDelete by remember { mutableStateOf<AdvancePayment?>(null) }
 
     val workerMonthRecords = remember(monthRecords, worker.workerId) {
@@ -133,606 +151,724 @@ fun WorkerDetailCalendarScreen(
     val calendarDays = remember(selectedMonthYear) { getCalendarDaysForMonth(selectedMonthYear) }
     val calendarWeeks = remember(calendarDays) { calendarDays.chunked(7) }
 
-    val presentDays = workerMonthRecords.count { it.status == AttendanceStatus.PRESENT }
-    val halfDays = workerMonthRecords.count { it.status == AttendanceStatus.HALF_DAY }
-    val absentDays = workerMonthRecords.count { it.status == AttendanceStatus.ABSENT }
+    val presentDays = remember(workerMonthRecords) { workerMonthRecords.count { it.status == AttendanceStatus.PRESENT } }
+    val halfDays = remember(workerMonthRecords) { workerMonthRecords.count { it.status == AttendanceStatus.HALF_DAY } }
+    val absentDays = remember(workerMonthRecords) { workerMonthRecords.count { it.status == AttendanceStatus.ABSENT } }
     val effectiveDays = effectiveWorkedDays(presentDays, halfDays)
     val totalEarnings = effectiveDays * worker.dailyRate
     val advancePaid = worker.advancePaid
     val remainingBalance = (totalEarnings - advancePaid).coerceAtLeast(0.0)
+    val advanceRatio = if (totalEarnings > 0.0) {
+        (advancePaid / totalEarnings).toFloat().coerceIn(0f, 1f)
+    } else 0f
+    val animatedAdvanceRatio by animateFloatAsState(
+        targetValue = advanceRatio,
+        animationSpec = tween(420),
+        label = "WorkerAdvanceRatio"
+    )
 
     val hazeState = remember { HazeState() }
-    val windowBackground = MaterialTheme.colorScheme.surface
-    val paintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(windowBackground) {
-            {
-                drawRect(windowBackground)
-                drawContent()
-            }
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(canvasBg) {
+        {
+            drawRect(canvasBg)
+            drawContent()
         }
+    }
     val screenBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    val sendWhatsAppSummary = {
-        val msg = "Hello ${worker.name}, here is your $monthDisplayName payroll summary:\n" +
-            "• Present: $presentDays days\n" +
-            "• Half-Day: $halfDays days\n" +
-            "• Absent: $absentDays days\n" +
-            "• Effective Worked: ${formatEffectiveDays(effectiveDays)} days @ ${formatRupees(worker.dailyRate)}/day\n" +
-            "• Total Earned: ${formatRupees(totalEarnings)}\n" +
-            "• Advances Paid: ${formatRupees(advancePaid)}\n" +
-            "• Net Payable Due: ${formatRupees(remainingBalance)}"
+    val sendWhatsAppSlip = {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        val msg = buildWorkerWhatsAppSlipText(
+            businessInfo = businessInfo,
+            worker = worker,
+            monthDisplayName = monthDisplayName,
+            presentDays = presentDays,
+            halfDays = halfDays,
+            absentDays = absentDays,
+            effectiveDays = effectiveDays,
+            totalEarnings = totalEarnings,
+            advancePaid = advancePaid,
+            remainingBalance = remainingBalance
+        )
         openWorkerWhatsApp(context, worker.phoneNumber, msg)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Single non-cyclic hazeSource + headerBackdrop wrapping BOTH wallpaper backdrop and scrollable content
+    val exportPayslipPdf = {
+        if (!isGeneratingPdf) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            isGeneratingPdf = true
+            scope.launch {
+                try {
+                    generateAndShareWorkerPayslipPdf(
+                        context = context,
+                        businessInfo = businessInfo,
+                        worker = worker,
+                        monthDisplayName = monthDisplayName,
+                        yearMonth = selectedMonthYear,
+                        monthRecords = workerMonthRecords,
+                        advancePayments = advancePayments
+                    )
+                } finally {
+                    isGeneratingPdf = false
+                }
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(canvasBg)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(canvasBg)
                 .hazeSource(state = hazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            // Dedicated non-cyclic ambient backdrop for in-page cards, buttons, and chips
+            // Clean utility surface — NO wallpaper
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(canvasBg)
                     .layerBackdrop(screenBackdrop)
-            ) {
-                PremiumGlassAmbientBackdrop(
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    isDark = palette.isDark,
-                    isAmoled = palette.isAmoled
-                )
-            }
+            )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(
+            DisablePlatformOverscroll {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .iosElasticOverscroll(allowTopPull = false)
+                        .imePadding(),
+                    contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = rememberIosLargeTitleContentTopPadding(),
-                        bottom = 36.dp
+                        bottom = 48.dp + navBarBottom
                     ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                IosLargeTitleBlock(
-                    title = worker.name,
-                    subtitle = worker.phoneNumber.ifBlank { "Attendance & Payroll" },
-                    isCollapsed = isLargeTitleCollapsed
-                )
-
-            // 1. Redesigned Payroll Summary Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .attendanceCardSurface(
-                        backdrop = screenBackdrop,
-                        cornerRadius = 22.dp,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
-                    .padding(16.dp)
-                    .testTag("worker_payroll_summary_card"),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.attendanceIconCircleSurface(
-                                backdrop = screenBackdrop,
-                                size = 40.dp,
-                                accentColor = MaterialTheme.colorScheme.primary
-                            ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.AccountBalanceWallet,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "Payroll Summary",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "$monthDisplayName • ${if (worker.dailyRate > 0) "${formatRupees(worker.dailyRate)}/day" else "Rate not set"}",
-                                fontSize = 11.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                // 3-Metric Row: Days Worked | Total Earned | Advance Paid
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PayrollMetricTile(
-                        label = "Days Worked",
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = formatEffectiveDays(effectiveDays),
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = palette.presentColor
-                        )
-                        Text(
-                            text = "${presentDays}P • ${halfDays}H",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
+                    item(key = "large_title") {
+                        IosLargeTitleBlock(
+                            title = worker.name,
+                            subtitle = worker.phoneNumber.ifBlank { "Workforce Payroll & Calendar" },
+                            isCollapsed = isLargeTitleCollapsed
                         )
                     }
 
-                    PayrollMetricTile(
-                        label = "Total Earned",
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        CountUpText(
-                            targetValue = totalEarnings,
-                            formatter = { formatRupees(it) },
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (worker.dailyRate > 0) "${formatEffectiveDays(effectiveDays)} × ${formatRupees(worker.dailyRate)}" else "Set rate",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    PayrollMetricTile(
-                        label = "Advance Paid",
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        CountUpText(
-                            targetValue = advancePaid,
-                            formatter = { formatRupees(it) },
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = palette.halfDayColor
-                        )
-                        Text(
-                            text = "${advancePayments.size} entries",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Prominent Net Payable Balance Banner
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            if (remainingBalance > 0.0) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(
-                                    alpha = if (palette.isDarkOrAmoled) 0.50f else 0.72f
+                    // 1. Sleek 26.dp Worker Payroll Hero Card
+                    item(key = "worker_hero_card") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .attendanceWalletCardSurface(
+                                    backdrop = screenBackdrop,
+                                    cornerRadius = 26.dp,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    tintAccent = accentColor,
+                                    elevateSpecular = true
                                 )
-                            } else {
-                                palette.presentContainer
-                            }
-                        )
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text(
-                            text = "Net Payable Balance",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (remainingBalance > 0.0) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                palette.presentColor
-                            }
-                        )
-                        Text(
-                            text = if (remainingBalance > 0.0) "Earnings minus advances" else "All dues settled",
-                            fontSize = 10.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    CountUpText(
-                        targetValue = remainingBalance,
-                        formatter = { formatRupees(it) },
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (remainingBalance > 0.0) MaterialTheme.colorScheme.primary else palette.presentColor
-                    )
-                }
-
-                // Clean Action Row: Record Advance | Edit Rate | Receipt
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1.1f)
-                            .height(46.dp)
-                            .attendanceButtonSurface(
-                                backdrop = screenBackdrop,
-                                shape = RoundedCornerShape(percent = 50),
-                                isPrimary = true,
-                                accentColor = MaterialTheme.colorScheme.primary
-                            )
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable { showRecordAdvanceDialog = true }
-                            .padding(horizontal = 10.dp)
-                            .testTag("open_record_advance_button"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                                .padding(18.dp)
+                                .testTag("worker_payroll_summary_card"),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Advance",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                            .attendanceButtonSurface(
-                                backdrop = screenBackdrop,
-                                shape = RoundedCornerShape(percent = 50),
-                                accentColor = MaterialTheme.colorScheme.secondary
-                            )
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable { showEditRateDialog = true }
-                            .padding(horizontal = 10.dp)
-                            .testTag("edit_rate_button"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.Edit,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Edit Rate",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                            .attendanceButtonSurface(
-                                backdrop = screenBackdrop,
-                                shape = RoundedCornerShape(percent = 50),
-                                accentColor = MaterialTheme.colorScheme.tertiary
-                            )
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable { showDigitalReceipt = true }
-                            .padding(horizontal = 10.dp)
-                            .testTag("digital_receipt_button"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.ReceiptLong,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Receipt",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2. Interactive Monthly Calendar Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .attendanceCardSurface(
-                        backdrop = screenBackdrop,
-                        cornerRadius = 22.dp,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Month Switcher
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { viewModel.setSelectedMonthYear(attendancePreviousMonth(selectedMonthYear)) }
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.ChevronLeft,
-                            contentDescription = "Previous Month",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = monthDisplayName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
-                        )
-                        if (!isCurrentMonth) {
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .attendanceButtonSurface(
-                                        backdrop = screenBackdrop,
-                                        shape = RoundedCornerShape(percent = 50),
-                                        isSelected = true,
-                                        accentColor = MaterialTheme.colorScheme.primary
-                                    )
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .clickable { viewModel.jumpToToday() }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Rounded.Today,
-                                        contentDescription = "Jump to Today",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = "NET PAYABLE BALANCE",
+                                        fontSize = 10.5.sp,
+                                        letterSpacing = 0.6.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    CountUpText(
+                                        targetValue = remainingBalance,
+                                        formatter = { formatRupees(it) },
+                                        fontSize = 32.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (remainingBalance > 0.0) accentColor else palette.presentColor
                                     )
                                     Text(
-                                        text = "Today",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        text = if (remainingBalance > 0.0) "$monthDisplayName • Earnings minus advances" else "All dues settled for $monthDisplayName",
+                                        fontSize = 11.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable { showEditRateDialog = true }
+                                        .testTag("edit_rate_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = "Edit daily rate",
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = if (worker.dailyRate > 0) "${formatRupees(worker.dailyRate)}/d" else "Set Rate",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Earned vs Advances Progress Ratio Bar
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Earned ${formatRupees(totalEarnings)}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                    Text(
+                                        text = "Advances ${formatRupees(advancePaid)}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.halfDayColor,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.presentContainer)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(fraction = animatedAdvanceRatio)
+                                            .fillMaxHeight()
+                                            .clip(CircleShape)
+                                            .background(palette.halfDayColor)
+                                    )
+                                }
+                            }
+
+                            // Month Attendance Summary Pill Row
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                                            alpha = if (palette.isDarkOrAmoled) 0.40f else 0.62f
+                                        )
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Present: $presentDays  |  Half: $halfDays  |  Absent: $absentDays",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                )
+                                Text(
+                                    text = "${formatEffectiveDays(effectiveDays)}d",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = palette.presentColor,
+                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                )
+                            }
+                        }
+                    }
+
+                    // 2. 4-Column iOS Circular Action Row
+                    item(key = "circular_action_row") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            AttendanceCircularActionButton(
+                                icon = Icons.Rounded.Phone,
+                                label = "Call",
+                                tint = accentColor,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                enabled = worker.phoneNumber.isNotBlank(),
+                                testTag = "worker_action_call",
+                                onClick = { openWorkerDialer(context, worker.phoneNumber) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            AttendanceCircularActionButton(
+                                icon = Icons.Rounded.Chat,
+                                label = "WhatsApp Slip",
+                                tint = palette.whatsappColor,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                testTag = "worker_action_whatsapp",
+                                onClick = sendWhatsAppSlip,
+                                modifier = Modifier.weight(1f)
+                            )
+                            AttendanceCircularActionButton(
+                                icon = Icons.Rounded.PictureAsPdf,
+                                label = if (isGeneratingPdf) "Saving..." else "PDF Slip",
+                                tint = palette.presentColor,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                isLoading = isGeneratingPdf,
+                                testTag = "worker_action_pdf",
+                                onClick = exportPayslipPdf,
+                                modifier = Modifier.weight(1f)
+                            )
+                            AttendanceCircularActionButton(
+                                icon = Icons.Rounded.Add,
+                                label = "Add Advance",
+                                tint = palette.halfDayColor,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                testTag = "open_record_advance_button",
+                                onClick = { showRecordAdvanceDialog = true },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    // 3. Polished iOS Monthly Calendar Grid (1-Tap Status Cycling)
+                    item(key = "calendar_card") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .attendanceWalletCardSurface(
+                                    backdrop = screenBackdrop,
+                                    cornerRadius = 24.dp,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    tintAccent = accentColor,
+                                    elevateSpecular = false
+                                )
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Month Switcher
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = { viewModel.setSelectedMonthYear(attendancePreviousMonth(selectedMonthYear)) },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.ChevronLeft,
+                                        contentDescription = "Previous Month",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = monthDisplayName,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis)
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                    if (!isCurrentMonth) {
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .background(accentColor.copy(alpha = 0.14f))
+                                                .clickable { viewModel.jumpToToday() }
+                                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Rounded.Today,
+                                                    contentDescription = "Jump to Today",
+                                                    tint = accentColor,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                Text(
+                                                    text = "Today",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = accentColor
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = { viewModel.setSelectedMonthYear(attendanceNextMonth(selectedMonthYear)) },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = "Next Month",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "Tap any day to cycle: Present → Half-Day → Absent → Clear",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            // Days of week header
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { dayLabel ->
+                                    Text(
+                                        text = dayLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+
+                            // Calendar Week Rows
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                calendarWeeks.forEach { week ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        for (i in 0 until 7) {
+                                            val calDay = week.getOrNull(i)
+                                            if (calDay?.dateStr == null) {
+                                                Spacer(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .aspectRatio(1f)
+                                                )
+                                            } else {
+                                                val dateStr = calDay.dateStr
+                                                val status = recordsByDate[dateStr]?.status
+                                                val isToday = dateStr == todayDate
+                                                val isFuture = dateStr > todayDate
+
+                                                val targetBg = when (status) {
+                                                    AttendanceStatus.PRESENT -> palette.presentContainer
+                                                    AttendanceStatus.HALF_DAY -> palette.halfDayContainer
+                                                    AttendanceStatus.ABSENT -> palette.absentContainer
+                                                    null -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                                                        alpha = if (isFuture) 0.22f else 0.44f
+                                                    )
+                                                }
+                                                val cellBg by animateColorAsState(
+                                                    targetValue = targetBg,
+                                                    animationSpec = tween(180),
+                                                    label = "CalendarCellBg"
+                                                )
+                                                val cellFg = when (status) {
+                                                    AttendanceStatus.PRESENT -> palette.presentColor
+                                                    AttendanceStatus.HALF_DAY -> palette.halfDayColor
+                                                    AttendanceStatus.ABSENT -> palette.absentColor
+                                                    null -> if (isFuture) {
+                                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f)
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    }
+                                                }
+                                                val cellBorder = when {
+                                                    isToday -> BorderStroke(2.dp, accentColor)
+                                                    status == AttendanceStatus.PRESENT -> BorderStroke(1.dp, palette.presentBorder)
+                                                    status == AttendanceStatus.HALF_DAY -> BorderStroke(1.dp, palette.halfDayBorder)
+                                                    status == AttendanceStatus.ABSENT -> BorderStroke(1.dp, palette.absentBorder)
+                                                    else -> null
+                                                }
+
+                                                Surface(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .aspectRatio(1f)
+                                                        .clip(RoundedCornerShape(13.dp))
+                                                        .clickable(enabled = !isFuture) {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            when (status) {
+                                                                null -> viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.PRESENT)
+                                                                AttendanceStatus.PRESENT -> viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.HALF_DAY)
+                                                                AttendanceStatus.HALF_DAY -> viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.ABSENT)
+                                                                AttendanceStatus.ABSENT -> viewModel.deleteAttendanceRecord(worker.workerId, dateStr)
+                                                            }
+                                                        },
+                                                    color = cellBg,
+                                                    shape = RoundedCornerShape(13.dp),
+                                                    border = cellBorder
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.Center
+                                                    ) {
+                                                        Text(
+                                                            text = "${calDay.dayOfMonth}",
+                                                            fontSize = 12.5.sp,
+                                                            fontWeight = if (isToday || status != null) FontWeight.ExtraBold else FontWeight.Medium,
+                                                            color = cellFg,
+                                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                                        )
+                                                        if (status != null) {
+                                                            Text(
+                                                                text = when (status) {
+                                                                    AttendanceStatus.PRESENT -> "P"
+                                                                    AttendanceStatus.HALF_DAY -> "H"
+                                                                    AttendanceStatus.ABSENT -> "A"
+                                                                },
+                                                                fontSize = 9.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = cellFg,
+                                                                lineHeight = 10.sp
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Compact Legend + Digital Receipt chip
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    AttendanceLegendDot("P", palette.presentColor)
+                                    AttendanceLegendDot("H", palette.halfDayColor)
+                                    AttendanceLegendDot("A", palette.absentColor)
+                                    AttendanceLegendDot("Today", accentColor)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable { showDigitalReceipt = true }
+                                        .testTag("digital_receipt_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.ReceiptLong,
+                                            contentDescription = "View Receipt",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "Receipt",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
-                    IconButton(
-                        onClick = { viewModel.setSelectedMonthYear(attendanceNextMonth(selectedMonthYear)) }
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Next Month",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                // 3 Selectable Brush Chips
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CalendarBrushChip(
-                        label = "Present",
-                        count = presentDays,
-                        icon = Icons.Rounded.TaskAlt,
-                        isSelected = selectedMarkMode == AttendanceStatus.PRESENT,
-                        fg = palette.presentColor,
-                        backdrop = screenBackdrop,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            selectedMarkMode = AttendanceStatus.PRESENT
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("indicator_days_present")
-                    )
-                    CalendarBrushChip(
-                        label = "Half-Day",
-                        count = halfDays,
-                        icon = Icons.Rounded.Timelapse,
-                        isSelected = selectedMarkMode == AttendanceStatus.HALF_DAY,
-                        fg = palette.halfDayColor,
-                        backdrop = screenBackdrop,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            selectedMarkMode = AttendanceStatus.HALF_DAY
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("indicator_days_half_day")
-                    )
-                    CalendarBrushChip(
-                        label = "Absent",
-                        count = absentDays,
-                        icon = Icons.Rounded.Cancel,
-                        isSelected = selectedMarkMode == AttendanceStatus.ABSENT,
-                        fg = palette.absentColor,
-                        backdrop = screenBackdrop,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            selectedMarkMode = AttendanceStatus.ABSENT
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("indicator_days_absent")
-                    )
-                }
-
-                Text(
-                    text = "Tap any past or today date to apply ${
-                        when (selectedMarkMode) {
-                            AttendanceStatus.PRESENT -> "Present"
-                            AttendanceStatus.HALF_DAY -> "Half-Day"
-                            AttendanceStatus.ABSENT -> "Absent"
-                        }
-                    } • Tap again to clear",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Days of week header
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { dayLabel ->
-                        Text(
-                            text = dayLabel,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-
-                // Dynamic week rows (never clips 6-week months!)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    calendarWeeks.forEach { week ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    // 4. Grouped Advances & Payments History Card
+                    item(key = "advances_history_card") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .attendanceWalletCardSurface(
+                                    backdrop = screenBackdrop,
+                                    cornerRadius = 24.dp,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    tintAccent = palette.halfDayColor,
+                                    elevateSpecular = false
+                                )
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            for (i in 0 until 7) {
-                                val calDay = week.getOrNull(i)
-                                if (calDay?.dateStr == null) {
-                                    Spacer(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Advances & Payments History",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis)
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
-                                } else {
-                                    val dateStr = calDay.dateStr
-                                    val status = recordsByDate[dateStr]?.status
-                                    val isToday = dateStr == todayDate
-                                    val isFuture = dateStr > todayDate
-
-                                    val cellBg = when (status) {
-                                        AttendanceStatus.PRESENT -> palette.presentContainer
-                                        AttendanceStatus.HALF_DAY -> palette.halfDayContainer
-                                        AttendanceStatus.ABSENT -> palette.absentContainer
-                                        null -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-                                            alpha = if (isFuture) 0.25f else 0.45f
+                                    Text(
+                                        text = "${advancePayments.size} installments • Total ${formatRupees(advancePaid)}",
+                                        fontSize = 11.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = palette.halfDayContainer,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable { showRecordAdvanceDialog = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = null,
+                                            tint = palette.halfDayColor,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = "Add",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.halfDayColor
                                         )
                                     }
-                                    val cellFg = when (status) {
-                                        AttendanceStatus.PRESENT -> palette.presentColor
-                                        AttendanceStatus.HALF_DAY -> palette.halfDayColor
-                                        AttendanceStatus.ABSENT -> palette.absentColor
-                                        null -> if (isFuture) {
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f)
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        }
-                                    }
-                                    val cellBorder = when {
-                                        isToday -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                                        status == AttendanceStatus.PRESENT -> BorderStroke(1.dp, palette.presentBorder)
-                                        status == AttendanceStatus.HALF_DAY -> BorderStroke(1.dp, palette.halfDayBorder)
-                                        status == AttendanceStatus.ABSENT -> BorderStroke(1.dp, palette.absentBorder)
-                                        else -> null
-                                    }
+                                }
+                            }
 
-                                    Surface(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable(enabled = !isFuture) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                if (status == selectedMarkMode) {
-                                                    viewModel.deleteAttendanceRecord(worker.workerId, dateStr)
-                                                } else {
-                                                    viewModel.setAttendanceStatus(worker.workerId, dateStr, selectedMarkMode)
-                                                }
-                                            },
-                                        color = cellBg,
-                                        shape = RoundedCornerShape(12.dp),
-                                        border = cellBorder
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.fillMaxSize(),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Text(
-                                                text = "${calDay.dayOfMonth}",
-                                                fontSize = 12.5.sp,
-                                                fontWeight = if (isToday || status != null) FontWeight.ExtraBold else FontWeight.Medium,
-                                                color = cellFg
-                                            )
-                                            if (status != null) {
-                                                Text(
-                                                    text = when (status) {
-                                                        AttendanceStatus.PRESENT -> "P"
-                                                        AttendanceStatus.HALF_DAY -> "½"
-                                                        AttendanceStatus.ABSENT -> "A"
-                                                    },
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = cellFg,
-                                                    lineHeight = 10.sp
+                            if (advancePayments.isEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f))
+                                        .padding(vertical = 22.dp, horizontal = 16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                    Text(
+                                        text = "No advances recorded yet",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "Tap Add Advance above to log an installment or cash payout.",
+                                        fontSize = 11.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    advancePayments.forEach { payment ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(
+                                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                                                        alpha = if (palette.isDarkOrAmoled) 0.40f else 0.58f
+                                                    )
                                                 )
+                                                .padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Text(
+                                                    text = payment.date,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                                )
+                                                if (payment.note.isNotBlank()) {
+                                                    Text(
+                                                        text = payment.note,
+                                                        fontSize = 11.5.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Text(
+                                                    text = formatRupees(payment.amount),
+                                                    fontSize = 14.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = palette.halfDayColor,
+                                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                                )
+                                                IconButton(
+                                                    onClick = { advanceToDelete = payment },
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .testTag("delete_advance_${payment.paymentId}")
+                                                ) {
+                                                    ThemedIcon(
+                                                        imageVector = Icons.Rounded.DeleteOutline,
+                                                        contentDescription = "Delete Advance",
+                                                        tint = MaterialTheme.colorScheme.error,
+                                                        modifier = Modifier.size(19.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -741,234 +877,30 @@ fun WorkerDetailCalendarScreen(
                         }
                     }
                 }
-
-                // Compact Legend
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AttendanceLegendDot("Present", palette.presentColor)
-                    AttendanceLegendDot("Half-Day", palette.halfDayColor)
-                    AttendanceLegendDot("Absent", palette.absentColor)
-                    AttendanceLegendDot("Today", MaterialTheme.colorScheme.primary)
-                }
-            }
-
-            // 3. Advance Payment Ledger Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .attendanceCardSurface(
-                        backdrop = screenBackdrop,
-                        cornerRadius = 22.dp,
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Advance Payment Ledger",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${advancePayments.size} recorded installments • Total ${formatRupees(advancePaid)}",
-                            fontSize = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .attendanceButtonSurface(
-                                backdrop = screenBackdrop,
-                                shape = RoundedCornerShape(percent = 50),
-                                isSelected = true,
-                                accentColor = MaterialTheme.colorScheme.primary
-                            )
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable { showRecordAdvanceDialog = true }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "Add",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-
-                if (advancePayments.isEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f))
-                            .padding(vertical = 22.dp, horizontal = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                            modifier = Modifier.size(30.dp)
-                        )
-                        Text(
-                            text = "No advance payments yet",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Tap + Add to log an installment or cash advance.",
-                            fontSize = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        advancePayments.forEach { payment ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-                                            alpha = if (palette.isDarkOrAmoled) 0.42f else 0.58f
-                                        )
-                                    )
-                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(percent = 50),
-                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            ThemedIcon(
-                                                imageVector = Icons.Rounded.CalendarMonth,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Text(
-                                                text = payment.date,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                        }
-                                    }
-                                    if (payment.note.isNotBlank()) {
-                                        Text(
-                                            text = payment.note,
-                                            fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = formatRupees(payment.amount),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = palette.halfDayColor
-                                    )
-                                    IconButton(
-                                        onClick = { advanceToDelete = payment },
-                                        modifier = Modifier.testTag("delete_advance_${payment.paymentId}")
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = "Delete Advance",
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
-        }
 
-        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        BottomEdgeProgressiveScrim(
+            hazeState = hazeState,
+            height = 48.dp + navBarBottom,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            pageColorOverride = canvasBg,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
+        // iOS 27 lineless floating compact top bar
         IosCompactFloatingTopBar(
             title = worker.name,
             isCollapsed = isLargeTitleCollapsed,
             onBack = onNavigateBack,
             hazeState = hazeState,
             backdrop = headerBackdrop,
-            isDark = palette.isDark,
-            isAmoled = palette.isAmoled,
+            isDark = isDark,
+            isAmoled = isAmoled,
             backButtonTestTag = "worker_detail_back_button",
             modifier = Modifier.align(Alignment.TopCenter),
             trailingContent = {
-                if (worker.phoneNumber.isNotBlank()) {
-                    IconButton(
-                        onClick = { openWorkerDialer(context, worker.phoneNumber) },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.Phone,
-                            contentDescription = "Call Worker",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = sendWhatsAppSummary,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Rounded.Chat,
-                        contentDescription = "WhatsApp Summary",
-                        tint = palette.whatsappColor,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
                 IconButton(
                     onClick = { showDigitalReceipt = true },
                     modifier = Modifier.size(48.dp)
@@ -977,7 +909,7 @@ fun WorkerDetailCalendarScreen(
                         imageVector = Icons.Rounded.ReceiptLong,
                         contentDescription = "Salary Receipt",
                         tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -1073,101 +1005,21 @@ fun WorkerDetailCalendarScreen(
 }
 
 @Composable
-private fun PayrollMetricTile(
-    label: String,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Text(
-            text = label,
-            fontSize = 10.5.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        content()
-    }
-}
-
-@Composable
-private fun CalendarBrushChip(
-    label: String,
-    count: Int,
-    icon: ImageVector,
-    isSelected: Boolean,
-    fg: Color,
-    backdrop: LayerBackdrop?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .attendanceButtonSurface(
-                backdrop = backdrop,
-                shape = RoundedCornerShape(14.dp),
-                isSelected = isSelected,
-                accentColor = fg
-            )
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                ThemedIcon(
-                    imageVector = if (isSelected) Icons.Rounded.CheckCircle else icon,
-                    contentDescription = null,
-                    tint = fg,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "$count",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = fg
-                )
-            }
-            Text(
-                text = label,
-                fontSize = 10.5.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = fg,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
 private fun AttendanceLegendDot(label: String, color: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(8.dp)
                 .clip(CircleShape)
                 .background(color)
         )
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -1198,7 +1050,8 @@ private fun RecordAdvanceDialog(
                     cal.set(Calendar.YEAR, parts[2].toInt())
                 }
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
         DatePickerDialog(
             context,
             { _, year, month, dayOfMonth ->
@@ -1215,7 +1068,11 @@ private fun RecordAdvanceDialog(
         title = { Text("Record Advance", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Log an advance or installment paid to $workerName.", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Log an advance or installment paid to $workerName.",
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 OutlinedTextField(
                     value = dateText,
                     onValueChange = { dateText = it },
@@ -1311,7 +1168,6 @@ private fun getCalendarDaysForMonth(yearMonthStr: String): List<CalendarDay> {
         val month = parts[1].toInt() - 1
         cal.set(year, month, 1)
 
-        // Monday = 0 .. Sunday = 6
         var firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - 2
         if (firstDayOfWeek < 0) firstDayOfWeek += 7
         repeat(firstDayOfWeek) { list.add(CalendarDay(0, null)) }
@@ -1321,6 +1177,7 @@ private fun getCalendarDaysForMonth(yearMonthStr: String): List<CalendarDay> {
             cal.set(year, month, day)
             list.add(CalendarDay(day, sdf.format(cal.time)))
         }
-    } catch (_: Exception) {}
+    } catch (_: Exception) {
+    }
     return list
 }
