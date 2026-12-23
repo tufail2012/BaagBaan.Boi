@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -61,11 +62,12 @@ import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
 import dev.chrisbanes.haze.HazeState
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private const val MORPH_BLOB_SCALE = 0.12f
+private const val MORPH_BLOB_SCALE = 0.20f
 
 /**
  * Provides the sibling backdrop layer (such as the chat screen's `chatGlass`)
@@ -109,6 +111,8 @@ private data class MorphMenuPlacement(
     val leftPx: Float,
     val topPx: Float,
     val transformOrigin: TransformOrigin,
+    val originDeltaX: Float = 0f,
+    val originDeltaY: Float = 0f,
 )
 
 private fun computeMorphMenuPlacement(
@@ -180,10 +184,26 @@ private fun computeMorphMenuPlacement(
     } else {
         0f
     }
+    // Offset the shrinking/expanding blob so its pivot meets the exact trigger center despite the resting gap.
+    val maxDeltaPx = with(density) { 64.dp.toPx() }
+    val originDeltaX = if (panelWidthPx > 0 && hasValidAnchor) {
+        val pivotScreenX = panelLeftPx + originX * panelWidthPx
+        (localAnchor.center.x - pivotScreenX).coerceIn(-maxDeltaPx, maxDeltaPx)
+    } else {
+        0f
+    }
+    val originDeltaY = if (panelHeightPx > 0 && hasValidAnchor) {
+        val pivotScreenY = panelTopPx + originY * panelHeightPx
+        (localAnchor.center.y - pivotScreenY).coerceIn(-maxDeltaPx, maxDeltaPx)
+    } else {
+        0f
+    }
     return MorphMenuPlacement(
         leftPx = panelLeftPx,
         topPx = panelTopPx,
         transformOrigin = TransformOrigin(originX, originY),
+        originDeltaX = originDeltaX,
+        originDeltaY = originDeltaY,
     )
 }
 
@@ -273,6 +293,8 @@ fun MorphPopupMenu(
                     MorphPanel(
                         expanded = overlayShouldBeOpen,
                         transformOrigin = placement.transformOrigin,
+                        originDeltaX = placement.originDeltaX,
+                        originDeltaY = placement.originDeltaY,
                         onCloseFinished = {
                             isPresent = false
                             closeRequested = false
@@ -356,6 +378,8 @@ fun MorphPopupMenu(
             MorphPanel(
                 expanded = shouldBeOpen,
                 transformOrigin = placement.transformOrigin,
+                originDeltaX = placement.originDeltaX,
+                originDeltaY = placement.originDeltaY,
                 onCloseFinished = {
                     isPresent = false
                     closeRequested = false
@@ -414,68 +438,14 @@ fun MorphMenu(
     var hostSize by remember { mutableStateOf(IntSize.Zero) }
     var panelSize by remember { mutableStateOf(IntSize.Zero) }
 
-    val panelWidthPx = if (panelSize.width > 0) {
-        panelSize.width
-    } else {
-        with(density) { width.roundToPx() }
-    }
-    val panelHeightPx = panelSize.height
-    val gapPx = with(density) { 8.dp.toPx() }
-    val marginPx = with(density) { 10.dp.toPx() }
-
-    val hasValidAnchor = anchorBounds.width > 0f && anchorBounds.height > 0f
-    val localAnchor = if (hasValidAnchor) {
-        anchorBounds.translate(-hostWindowOffset.x, -hostWindowOffset.y)
-    } else {
-        Rect.Zero
-    }
-
-    val minX = marginPx
-    val maxX = if (hostSize.width > 0) {
-        (hostSize.width - panelWidthPx - marginPx).coerceAtLeast(minX)
-    } else {
-        Float.MAX_VALUE
-    }
-    val panelLeftPx = if (hasValidAnchor) {
-        (localAnchor.right - panelWidthPx).coerceIn(minX, maxX)
-    } else if (hostSize.width > 0) {
-        maxX
-    } else {
-        minX
-    }
-
-    val minY = marginPx
-    val maxY = if (hostSize.height > 0 && panelHeightPx > 0) {
-        (hostSize.height - panelHeightPx - marginPx).coerceAtLeast(minY)
-    } else {
-        Float.MAX_VALUE
-    }
-    val panelTopPx = if (hasValidAnchor) {
-        val belowTop = localAnchor.bottom + gapPx
-        val runsPastBottom = hostSize.height > 0 &&
-            panelHeightPx > 0 &&
-            belowTop + panelHeightPx > hostSize.height - marginPx
-        val desiredTop = if (runsPastBottom) {
-            localAnchor.top - gapPx - panelHeightPx
-        } else {
-            belowTop
-        }
-        desiredTop.coerceIn(minY, maxY)
-    } else {
-        minY
-    }
-
-    val originX = if (panelWidthPx > 0 && hasValidAnchor) {
-        ((localAnchor.center.x - panelLeftPx) / panelWidthPx.toFloat()).coerceIn(0f, 1f)
-    } else {
-        1f
-    }
-    val originY = if (panelHeightPx > 0 && hasValidAnchor) {
-        ((localAnchor.center.y - panelTopPx) / panelHeightPx.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val menuTransformOrigin = TransformOrigin(originX, originY)
+    val placement = computeMorphMenuPlacement(
+        density = density,
+        width = width,
+        anchorBounds = anchorBounds,
+        hostWindowOffset = hostWindowOffset,
+        hostSize = hostSize,
+        panelSize = panelSize,
+    )
 
     Box(
         modifier = Modifier
@@ -499,14 +469,16 @@ fun MorphMenu(
 
         MorphPanel(
             expanded = shouldBeOpen,
-            transformOrigin = menuTransformOrigin,
+            transformOrigin = placement.transformOrigin,
+            originDeltaX = placement.originDeltaX,
+            originDeltaY = placement.originDeltaY,
             onCloseFinished = {
                 isPresent = false
                 closeRequested = false
                 currentOnDismissRequest()
             },
             modifier = modifier
-                .offset { IntOffset(panelLeftPx.roundToInt(), panelTopPx.roundToInt()) },
+                .offset { IntOffset(placement.leftPx.roundToInt(), placement.topPx.roundToInt()) },
             panelModifier = panelModifier,
             width = width,
             isInSeparatePopupWindow = false,
@@ -523,6 +495,8 @@ private fun MorphPanel(
     onCloseFinished: () -> Unit,
     modifier: Modifier = Modifier,
     panelModifier: Modifier = Modifier,
+    originDeltaX: Float = 0f,
+    originDeltaY: Float = 0f,
     width: Dp = 220.dp,
     useGlassBackdrop: Boolean = true,
     requireChatGlass: Boolean = true,
@@ -535,16 +509,29 @@ private fun MorphPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
     // Skip popup open and close animations when global or popup animations are disabled.
     val skipAnim = reduceMotion || !DisplayPreferences.animationsEnabled || (respectPopupPref && !DisplayPreferences.popupAnimationsEnabled)
     val currentOnCloseFinished by rememberUpdatedState(onCloseFinished)
+
+    val initialContentOffsetYPx = with(density) { (-6).dp.toPx() }
+    val exitContentOffsetYPx = with(density) { (-4).dp.toPx() }
 
     var isMeasured by remember { mutableStateOf(false) }
 
     val scaleX = remember { Animatable(MORPH_BLOB_SCALE) }
     val scaleY = remember { Animatable(MORPH_BLOB_SCALE) }
     val alpha = remember { Animatable(0f) }
+    val cornerProgress = remember { Animatable(0f) }
+    val contentAlpha = remember { Animatable(0f) }
+    val contentOffsetY = remember(initialContentOffsetYPx) { Animatable(initialContentOffsetYPx) }
+    val cornerShapeCache = remember {
+        object {
+            var lastRadiusPx: Float = -1f
+            var shape: RoundedCornerShape = RoundedCornerShape(0f)
+        }
+    }
 
     LaunchedEffect(expanded, isMeasured, skipAnim) {
         if (expanded) {
@@ -552,33 +539,60 @@ private fun MorphPanel(
                 scaleX.snapTo(MORPH_BLOB_SCALE)
                 scaleY.snapTo(MORPH_BLOB_SCALE)
                 alpha.snapTo(0f)
+                cornerProgress.snapTo(0f)
+                contentAlpha.snapTo(0f)
+                contentOffsetY.snapTo(initialContentOffsetYPx)
                 return@LaunchedEffect
             }
             if (skipAnim) {
                 scaleX.snapTo(1f)
                 scaleY.snapTo(1f)
                 alpha.snapTo(1f)
+                cornerProgress.snapTo(1f)
+                contentAlpha.snapTo(1f)
+                contentOffsetY.snapTo(0f)
             } else {
                 scaleX.snapTo(MORPH_BLOB_SCALE)
                 scaleY.snapTo(MORPH_BLOB_SCALE)
                 alpha.snapTo(0f)
+                cornerProgress.snapTo(0f)
+                contentAlpha.snapTo(0f)
+                contentOffsetY.snapTo(initialContentOffsetYPx)
                 coroutineScope {
                     launch {
                         alpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 90),
+                            animationSpec = tween(durationMillis = 110),
                         )
                     }
                     launch {
                         scaleX.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 700f),
+                            animationSpec = spring(dampingRatio = 0.74f, stiffness = 680f),
                         )
                     }
                     launch {
                         scaleY.animateTo(
                             targetValue = 1f,
                             animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                        )
+                    }
+                    launch {
+                        cornerProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 480f),
+                        )
+                    }
+                    launch {
+                        contentAlpha.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 140, delayMillis = 55),
+                        )
+                    }
+                    launch {
+                        contentOffsetY.animateTo(
+                            targetValue = 0f,
+                            animationSpec = tween(durationMillis = 160, delayMillis = 55),
                         )
                     }
                 }
@@ -588,26 +602,47 @@ private fun MorphPanel(
                 scaleX.snapTo(MORPH_BLOB_SCALE)
                 scaleY.snapTo(MORPH_BLOB_SCALE)
                 alpha.snapTo(0f)
+                cornerProgress.snapTo(0f)
+                contentAlpha.snapTo(0f)
+                contentOffsetY.snapTo(initialContentOffsetYPx)
                 isMeasured = false
                 currentOnCloseFinished()
             } else {
                 coroutineScope {
                     launch {
+                        contentAlpha.animateTo(
+                            targetValue = 0f,
+                            animationSpec = tween(durationMillis = 80, delayMillis = 0),
+                        )
+                    }
+                    launch {
+                        contentOffsetY.animateTo(
+                            targetValue = exitContentOffsetYPx,
+                            animationSpec = tween(durationMillis = 80, delayMillis = 0),
+                        )
+                    }
+                    launch {
                         scaleX.animateTo(
                             targetValue = MORPH_BLOB_SCALE,
-                            animationSpec = spring(dampingRatio = 1f, stiffness = 900f),
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 860f),
                         )
                     }
                     launch {
                         scaleY.animateTo(
                             targetValue = MORPH_BLOB_SCALE,
-                            animationSpec = spring(dampingRatio = 1f, stiffness = 900f),
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 860f),
+                        )
+                    }
+                    launch {
+                        cornerProgress.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 860f),
                         )
                     }
                     launch {
                         alpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(durationMillis = 140, delayMillis = 40),
+                            animationSpec = tween(durationMillis = 130, delayMillis = 35),
                         )
                     }
                 }
@@ -740,10 +775,33 @@ private fun MorphPanel(
                     skipAnim && expanded -> 1f
                     else -> alpha.value
                 }
+                val effectiveCornerProgress = when {
+                    !isMeasured -> 0f
+                    skipAnim && expanded -> 1f
+                    else -> cornerProgress.value.coerceIn(0f, 1f)
+                }
+                val scaleProgressX = ((effectiveScaleX - MORPH_BLOB_SCALE) / (1f - MORPH_BLOB_SCALE)).coerceIn(0f, 1f)
+                val scaleProgressY = ((effectiveScaleY - MORPH_BLOB_SCALE) / (1f - MORPH_BLOB_SCALE)).coerceIn(0f, 1f)
                 this.scaleX = effectiveScaleX
                 this.scaleY = effectiveScaleY
                 this.alpha = effectiveAlpha
+                this.translationX = originDeltaX * (1f - scaleProgressX)
+                this.translationY = originDeltaY * (1f - scaleProgressY)
                 this.transformOrigin = transformOrigin
+                if (effectiveCornerProgress < 0.999f) {
+                    val restCornerPx = panelShape.topStart.toPx(size, this)
+                    val blobCornerPx = minOf(40.dp.toPx(), minOf(size.width, size.height) * 0.5f)
+                        .coerceAtLeast(restCornerPx)
+                    val currentCornerPx = blobCornerPx + (restCornerPx - blobCornerPx) * effectiveCornerProgress
+                    if (abs(currentCornerPx - cornerShapeCache.lastRadiusPx) > 0.5f) {
+                        cornerShapeCache.lastRadiusPx = currentCornerPx
+                        cornerShapeCache.shape = RoundedCornerShape(currentCornerPx)
+                    }
+                    this.shape = cornerShapeCache.shape
+                    this.clip = true
+                } else {
+                    this.clip = false
+                }
             }
             .then(surfaceModifier)
             .clip(panelShape)
@@ -754,8 +812,25 @@ private fun MorphPanel(
             )
             .padding(vertical = 8.dp)
             .testTag("conversation_overflow_glass_menu"),
-        content = content,
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    this.alpha = when {
+                        !isMeasured -> 0f
+                        skipAnim && expanded -> 1f
+                        else -> contentAlpha.value
+                    }
+                    this.translationY = when {
+                        !isMeasured -> initialContentOffsetYPx
+                        skipAnim && expanded -> 0f
+                        else -> contentOffsetY.value
+                    }
+                },
+            content = content,
+        )
+    }
 }
 
 
