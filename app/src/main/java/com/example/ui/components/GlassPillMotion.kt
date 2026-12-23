@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sign
+import kotlin.math.sqrt
 
 /**
  * Liquid selection-pill physics: a tap lifts the pill at once, it overshoots
@@ -46,6 +47,7 @@ class GlassPillMotion(
     /** One tab step in dp — the squash model samples the pill's travel in this. */
     var stepDp: Float = 0f
     var reduceMotion: Boolean = false
+    var stiffnessScale: Float = 1f
 
     private var travelPos = initialIndex.toDouble()
     private var travelVel = 0.0
@@ -165,7 +167,15 @@ class GlassPillMotion(
     private fun tick(dt: Double, now: Double): Boolean {
         var travelSettled = true
         if (travelActive) {
-            val r = springStep(travelPos, travelVel, travelTarget, dt, TRAVEL_STIFFNESS, TRAVEL_DAMPING)
+            val scale = stiffnessScale.toDouble().coerceAtLeast(0.4)
+            val r = springStep(
+                travelPos,
+                travelVel,
+                travelTarget,
+                dt,
+                TRAVEL_STIFFNESS * scale,
+                TRAVEL_DAMPING * sqrt(scale)
+            )
             travelPos = r.first
             travelVel = r.second
             travelSettled = abs(travelPos - travelTarget) < 0.003 && abs(travelVel) < 0.05

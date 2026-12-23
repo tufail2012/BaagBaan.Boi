@@ -78,6 +78,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.example.ui.animation.iosSheetUpwardRubberBand
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -1626,6 +1627,7 @@ fun NewEntryEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .iosSheetUpwardRubberBand()
                 .background(sheetBg)
                 .imePadding()
                 .navigationBarsPadding()

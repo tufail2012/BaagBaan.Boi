@@ -40,6 +40,14 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
 import com.kyant.backdrop.Backdrop
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
+import com.example.ui.theme.DisplayPreferences
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 private val SLIDER_TOUCH_HEIGHT = 48.dp
@@ -70,9 +78,13 @@ fun GlassSlider(
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) } || !DisplayPreferences.animationsEnabled
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val maxOvershootPx = with(density) { 4.dp.toPx() }
+    val edgeOvershootPx = remember { Animatable(0f) }
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0f)
     val targetFraction = if (span > 0f && value.isFinite()) {
         ((value - valueRange.start) / span).coerceIn(0f, 1f)
@@ -153,6 +165,19 @@ fun GlassSlider(
                                 haptics.play(Haptic.Tick, HapticArea.SWITCHES_AND_SLIDERS)
                                 currentOnValueChangeFinished?.invoke()
                                 thumbState.finishRelease(releasedFraction)
+                                scope.launch {
+                                    if (reduceMotion) {
+                                        edgeOvershootPx.snapTo(0f)
+                                    } else {
+                                        edgeOvershootPx.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.68f,
+                                                stiffness = IosMotion.scaledStiffness(480f)
+                                            )
+                                        )
+                                    }
+                                }
                             }
                             break
                         }
@@ -162,6 +187,19 @@ fun GlassSlider(
                                 thumbState.dragging = false
                                 thumbState.resetVelocity()
                                 thumbState.finishRelease(currentTargetFraction)
+                                scope.launch {
+                                    if (reduceMotion) {
+                                        edgeOvershootPx.snapTo(0f)
+                                    } else {
+                                        edgeOvershootPx.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.68f,
+                                                stiffness = IosMotion.scaledStiffness(480f)
+                                            )
+                                        )
+                                    }
+                                }
                             }
                             break
                         }
@@ -187,7 +225,16 @@ fun GlassSlider(
                             }
                         } else {
                             if (width > 0f && width.isFinite()) {
-                                val nextFraction = positionToFraction(change.position.x, width)
+                                val rawLinear = if (isRtl) 1f - (change.position.x / width) else (change.position.x / width)
+                                val nextFraction = rawLinear.coerceIn(0f, 1f)
+                                val overshootPx = when {
+                                    rawLinear < 0f -> ((rawLinear * width) * 0.20f).coerceIn(-maxOvershootPx, 0f)
+                                    rawLinear > 1f -> (((rawLinear - 1f) * width) * 0.20f).coerceIn(0f, maxOvershootPx)
+                                    else -> 0f
+                                }
+                                scope.launch {
+                                    edgeOvershootPx.snapTo(if (reduceMotion) 0f else overshootPx)
+                                }
                                 thumbState.snapValue(nextFraction)
                                 currentOnValueChange(fractionToValue(nextFraction))
                                 if (velocityTracker != null) {
@@ -260,15 +307,31 @@ fun GlassSlider(
                     currentOnValueChangeFinished?.invoke()
                     releasedFraction
                 },
+                extraTranslationX = {
+                    val v = edgeOvershootPx.value
+                    if (isRtl) -v else v
+                },
             )
         } else {
+            val fallbackScale by animateFloatAsState(
+                targetValue = if (thumbState.dragging) 1.14f else 1f,
+                animationSpec = if (reduceMotion) {
+                    snap()
+                } else {
+                    spring(dampingRatio = 0.68f, stiffness = IosMotion.scaledStiffness(480f))
+                },
+                label = "sliderFallbackThumbScale"
+            )
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .size(GLASS_THUMB_SIZE)
                     .graphicsLayer {
                         val ltrOffset = sliderThumbTranslationX(trackWidthPx, thumbState.animatedValue)
-                        translationX = if (isRtl) -ltrOffset else ltrOffset
+                        val extra = edgeOvershootPx.value
+                        translationX = if (isRtl) -(ltrOffset + extra) else (ltrOffset + extra)
+                        scaleX = fallbackScale
+                        scaleY = fallbackScale
                     }
                     .shadow(elevation = 4.dp, shape = capsuleShape)
                     .background(color = Color.White, shape = capsuleShape),

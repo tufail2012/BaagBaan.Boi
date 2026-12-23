@@ -132,6 +132,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.exceptions.ClearCredentialException
 
 import com.example.ui.animation.IosMotion
+import com.example.ui.animation.iosSwipeBack
 import com.example.ui.animation.pageOpenRise
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -540,10 +541,29 @@ fun AgriCropMainScreen(
         modifier = modifier.fillMaxSize()
     ) { targetScreen ->
         val showPushEdgeShadow = transition.isRunning &&
-            targetScreen !in setOf("MAIN", "DASHBOARD", "ATTENDANCE", "LOGIN")
+            targetScreen != "MAIN" && targetScreen != "DASHBOARD" &&
+            targetScreen != "ATTENDANCE" && targetScreen != "LOGIN"
+        val swipeBackAction: (() -> Unit)? = when (targetScreen) {
+            "SETTINGS" -> { { isSettingsActive = false } }
+            "ACCOUNT_SETTINGS" -> { { isAccountSettingsActive = false } }
+            "TEMPLATES" -> { { isMessageTemplatesActive = false } }
+            "BUSINESS_INFO" -> { { showBusinessInfoDialog = false } }
+            "DASHBOARD" -> { { isDashboardActive = false } }
+            "SEARCH" -> { { viewModel.closeGlobalSearch() } }
+            "INVENTORY" -> { { showInventoryDialog = false; viewModel.dismissInventoryManagement() } }
+            "PAYMENT_REMINDERS" -> { { showPaymentRemindersDialog = false; viewModel.dismissPaymentReminders() } }
+            "SEASONAL_REMINDERS" -> { { showSeasonalRemindersDialog = false; viewModel.dismissSeasonalReminders() } }
+            "THEME" -> { { showThemePreferencesDialog = false } }
+            "CONTACTS" -> { { showContactDirectoryDialog = false } }
+            else -> null
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .iosSwipeBack(
+                    enabled = swipeBackAction != null,
+                    onBack = { swipeBackAction?.invoke() }
+                )
                 .drawBehind {
                     if (showPushEdgeShadow) {
                         val shadowWidthPx = 18.dp.toPx()

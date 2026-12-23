@@ -226,6 +226,11 @@ internal fun RealGlassPillBar(
 
     val motion = remember { GlassPillMotion(scope, selectedIndex.coerceIn(0, itemCount - 1)) }
     motion.reduceMotion = reduceMotion
+    val animSpeed = DisplayPreferences.animationSpeed.coerceIn(
+        DisplayPreferences.MIN_ANIMATION_SPEED,
+        DisplayPreferences.MAX_ANIMATION_SPEED
+    )
+    motion.stiffnessScale = (DisplayPreferences.motionStyle.stiffnessMultiplier * animSpeed * animSpeed).coerceAtLeast(0.4f)
     val barGlass = rememberVendoredLayerBackdrop()
     val tabRow = rememberVendoredLayerBackdrop()
 
@@ -246,6 +251,7 @@ internal fun RealGlassPillBar(
     } else {
         restSize
     }
+    val segLiftedSize = Size(restSize.width * 1.03f, restSize.height * 1.03f)
     val pillCenterInRow: (Float) -> Offset = { pos ->
         val x = pos * segWidthPx + segWidthPx / 2f
         Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
@@ -309,7 +315,7 @@ internal fun RealGlassPillBar(
                             .matchParentSize()
                             .pillPlacement(
                                 center = { pillCenterInRow(motion.position) },
-                                size = { motion.liveSize(restSize, liftedSize) },
+                                size = { motion.liveSize(restSize, segLiftedSize) },
                             ),
                     )
                 }

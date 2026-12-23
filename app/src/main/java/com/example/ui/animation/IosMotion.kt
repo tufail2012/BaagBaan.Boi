@@ -84,7 +84,7 @@ object IosMotion {
         }
     }
 
-    private fun scaledStiffness(baseStiffness: Float): Float {
+    internal fun scaledStiffness(baseStiffness: Float): Float {
         val style = DisplayPreferences.motionStyle
         val speed = DisplayPreferences.animationSpeed.coerceIn(
             DisplayPreferences.MIN_ANIMATION_SPEED,
@@ -145,8 +145,8 @@ object IosMotion {
 
     val SheetSpring
         get() = spring<Float>(
-            dampingRatio = DisplayPreferences.motionStyle.dampingRatio,
-            stiffness = scaledStiffness(340f),
+            dampingRatio = DisplayPreferences.motionStyle.dampingRatio.coerceIn(0.88f, 0.92f),
+            stiffness = scaledStiffness(300f),
             visibilityThreshold = 0.0005f
         )
 

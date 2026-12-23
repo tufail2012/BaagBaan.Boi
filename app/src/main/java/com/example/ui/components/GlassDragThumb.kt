@@ -270,6 +270,7 @@ internal fun BoxScope.GlassDragThumb(
     onValueChange: (Float) -> Unit,
     onRelease: (Float) -> Float,
     modifier: Modifier = Modifier,
+    extraTranslationX: () -> Float = { 0f },
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
@@ -340,7 +341,9 @@ internal fun BoxScope.GlassDragThumb(
                     this.scaleY = if (sy.isFinite()) sy else 1f
                     val ltrOffset = translationX(state.value.value.coerceIn(0f, 1f))
                     val safeOffset = if (ltrOffset.isFinite()) ltrOffset else 0f
-                    this.translationX = if (isRtl) -safeOffset else safeOffset
+                    val extraOffset = extraTranslationX()
+                    val safeExtra = if (extraOffset.isFinite()) extraOffset else 0f
+                    this.translationX = (if (isRtl) -safeOffset else safeOffset) + safeExtra
                 },
                 onDrawSurface = {
                     val p = state.pressProgress.value.coerceIn(0f, 1f)

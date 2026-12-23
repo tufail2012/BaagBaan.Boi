@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.example.ui.animation.iosSheetUpwardRubberBand
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -168,6 +169,7 @@ fun AppLockSetupSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .iosSheetUpwardRubberBand()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()

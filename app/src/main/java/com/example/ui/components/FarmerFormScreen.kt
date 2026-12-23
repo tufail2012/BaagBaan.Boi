@@ -1,6 +1,8 @@
 package com.example.ui.components
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.CornerBasedShape
 import dev.chrisbanes.haze.hazeEffect
@@ -1199,10 +1201,12 @@ fun FarmerFormScreen(
                     val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
                     val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
 
+                    DisablePlatformOverscroll {
                     LazyColumn(
                         state = effectiveListState,
                         modifier = Modifier
                             .fillMaxSize()
+                            .iosElasticOverscroll()
                             .imePadding(),
                         contentPadding = PaddingValues(
                             start = 16.dp,
@@ -3455,6 +3459,7 @@ fun FarmerFormScreen(
             item(key = "bottom_spacer") {
                 Spacer(modifier = Modifier.height(8.dp))
             }
+        }
         }
                 }
             }

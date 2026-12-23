@@ -18,6 +18,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosSwipeBack
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -495,6 +498,7 @@ fun BookingRecordDetailDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .iosSwipeBack(onBack = onDismiss)
                 .background(sheetColor)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -530,10 +534,12 @@ fun BookingRecordDetailDialog(
                         }
                     }
 
+                DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .iosElasticOverscroll()
                         .navigationBarsPadding()
                         .imePadding(),
                     contentPadding = PaddingValues(
@@ -1225,6 +1231,7 @@ fun BookingRecordDetailDialog(
                             }
                         }
                     }
+                }
                 }
                 }
 

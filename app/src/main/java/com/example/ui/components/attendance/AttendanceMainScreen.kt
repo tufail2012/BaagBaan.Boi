@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.data.Worker
 import com.example.ui.AttendanceViewModel
 import com.example.ui.animation.IosMotion
+import com.example.ui.animation.iosSwipeBack
 
 enum class AttendanceViewScreen {
     HOME,
@@ -101,6 +102,18 @@ fun AttendanceMainScreen(
             label = "AttendanceScreenTransition",
             modifier = Modifier.fillMaxSize()
         ) { targetViewScreen ->
+            val swipeBackAction: () -> Unit = when (targetViewScreen) {
+                AttendanceViewScreen.DAILY_MARKING,
+                AttendanceViewScreen.WORKER_DETAIL -> {
+                    { currentScreen = AttendanceViewScreen.HOME }
+                }
+                AttendanceViewScreen.HOME -> onNavigateBackToMain
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .iosSwipeBack(enabled = true, onBack = swipeBackAction)
+            ) {
             when (targetViewScreen) {
                 AttendanceViewScreen.HOME -> {
                     AttendanceHomeScreen(
@@ -165,6 +178,7 @@ fun AttendanceMainScreen(
                         }
                     }
                 }
+            }
             }
         }
 

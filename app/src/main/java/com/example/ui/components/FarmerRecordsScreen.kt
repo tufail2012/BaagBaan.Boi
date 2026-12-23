@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -489,10 +491,12 @@ fun FarmerRecordsScreen(
                     .fillMaxSize()
                     .layerBackdrop(localRecordsScrollBackdrop)
             ) {
+                DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .iosElasticOverscroll(allowTopPull = false)
                         .graphicsLayer {
                             translationX = subTabOffsetX.value
                             alpha = subTabAlpha.value
@@ -746,6 +750,7 @@ fun FarmerRecordsScreen(
                                 }
                             }
                         }
+                }
                 }
             }
 

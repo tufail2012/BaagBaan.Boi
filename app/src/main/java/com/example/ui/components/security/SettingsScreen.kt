@@ -36,6 +36,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosSheetUpwardRubberBand
+import com.example.ui.components.GlassToggle
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -245,11 +249,12 @@ fun SettingsScreen(
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surface,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            shape = RoundedCornerShape(topStart = com.example.ui.theme.LocalAppCardCornerDp.current, topEnd = com.example.ui.theme.LocalAppCardCornerDp.current)
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .iosSheetUpwardRubberBand()
                     .navigationBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
@@ -623,9 +628,12 @@ fun SettingsScreen(
                 .hazeSource(state = settingsHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            DisablePlatformOverscroll {
             LazyColumn(
                 state = settingsListState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .iosElasticOverscroll(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -785,7 +793,7 @@ fun SettingsScreen(
                                 title = "App Lock",
                                 subtitle = if (isAppLockEnabled) "Protected with $currentMethodName" else "Protect this app",
                                 trailingContent = {
-                                    Switch(
+                                    GlassToggle(
                                         checked = isAppLockEnabled,
                                         onCheckedChange = { checked ->
                                             if (checked) {
@@ -795,15 +803,8 @@ fun SettingsScreen(
                                                 showDisableAuthDialog = true
                                             }
                                         },
-                                        thumbContent = if (isAppLockEnabled) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                                )
-                                            }
-                                        } else null,
+                                        description = "App Lock",
+                                        activeColor = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.testTag("app_lock_switch")
                                     )
                                 }
@@ -839,12 +840,14 @@ fun SettingsScreen(
                                         tileColor = Color(0xFF5856D6),
                                         title = "Hide in Recent Apps",
                                         trailingContent = {
-                                            Switch(
+                                            GlassToggle(
                                                 checked = hideInRecentApps,
                                                 onCheckedChange = { checked ->
                                                     appLockManager.updateHideInRecentApps(checked)
                                                     if (activity != null) appLockManager.applySecureWindowFlag(activity)
                                                 },
+                                                description = "Hide in Recent Apps",
+                                                activeColor = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.testTag("hide_in_recents_switch")
                                             )
                                         },
@@ -860,11 +863,13 @@ fun SettingsScreen(
                                         tileColor = Color(0xFFFF9F0A),
                                         title = "Protect Notifications",
                                         trailingContent = {
-                                            Switch(
+                                            GlassToggle(
                                                 checked = protectNotifications,
                                                 onCheckedChange = { checked ->
                                                     appLockManager.updateProtectNotifications(checked)
                                                 },
+                                                description = "Protect Notifications",
+                                                activeColor = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.testTag("protect_notifications_switch")
                                             )
                                         },
@@ -937,6 +942,7 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
             }
         }
 

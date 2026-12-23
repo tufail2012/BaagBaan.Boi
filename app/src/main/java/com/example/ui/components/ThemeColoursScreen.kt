@@ -21,6 +21,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosSwipeBack
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -297,7 +300,18 @@ fun ThemeColoursDialog(
         },
         label = "AppearanceSubPageTransition"
     ) { page ->
-        when (page) {
+        val subPageBack: (() -> Unit)? = when (page) {
+            AppearanceSubPage.MAIN -> null
+            AppearanceSubPage.HAPTICS_SOUND -> { { activeSubPage = AppearanceSubPage.DISPLAY_IDENTITY } }
+            else -> { { activeSubPage = AppearanceSubPage.MAIN } }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .iosSwipeBack(enabled = subPageBack != null, onBack = { subPageBack?.invoke() })
+        ) {
+            DisablePlatformOverscroll {
+                when (page) {
             AppearanceSubPage.LIQUID_GLASS -> {
                 LiquidGlassSettingsScreen(
                     isDark = isDark,
@@ -602,6 +616,8 @@ fun ThemeColoursDialog(
             }
         }
     }
+    }
+    }
 }
 
 @Composable
@@ -650,9 +666,11 @@ fun ThemeColoursContent(
     val secondaryTextColor = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant
     val primaryTextColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
 
+    DisablePlatformOverscroll {
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .iosElasticOverscroll()
             .verticalScroll(scrollState)
             .padding(
                 start = 16.dp,
@@ -1257,6 +1275,7 @@ fun ThemeColoursContent(
                 testTag = "reset_all_appearance_row"
             )
         }
+    }
     }
 
     if (showResetDialog) {

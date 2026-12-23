@@ -69,6 +69,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.example.ui.animation.iosSheetUpwardRubberBand
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -244,7 +245,7 @@ fun WhatsAppTemplateDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         modifier = modifier
@@ -255,6 +256,7 @@ fun WhatsAppTemplateDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .iosSheetUpwardRubberBand()
                 .navigationBarsPadding()
                 .imePadding()
                 .padding(horizontal = 20.dp)

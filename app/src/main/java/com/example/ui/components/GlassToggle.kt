@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.animation.IosMotion
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -79,6 +80,7 @@ fun GlassToggle(
     val density = LocalDensity.current
     val context = LocalContext.current
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    val skipMotion = reduceMotion || !DisplayPreferences.animationsEnabled
     val travelPx = with(density) { TRAVEL.toPx() }
     val padPx = with(density) { THUMB_PADDING.toPx() }
     val scope = rememberCoroutineScope()
@@ -97,18 +99,30 @@ fun GlassToggle(
 
     // Follow the checked value with a spring, but not while the thumb is being dragged.
     // If the parent rejects a change, checked stays the same and the thumb springs back.
-    LaunchedEffect(checked, dragging) {
+    LaunchedEffect(checked, dragging, skipMotion) {
         if (!dragging) {
             progress.animateTo(
                 targetValue = if (checked) 1f else 0f,
-                animationSpec = if (reduceMotion) snap<Float>() else spring<Float>(dampingRatio = 1.0f, stiffness = 1000f, visibilityThreshold = 0.001f),
+                animationSpec = if (skipMotion) {
+                    snap<Float>()
+                } else {
+                    spring<Float>(
+                        dampingRatio = 0.72f,
+                        stiffness = IosMotion.scaledStiffness(520f),
+                        visibilityThreshold = 0.001f
+                    )
+                },
             )
         }
     }
 
     val pressAmount by animateFloatAsState(
         targetValue = if (interactive && (isPressed || dragging)) 1f else 0f,
-        animationSpec = if (reduceMotion) snap<Float>() else spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (skipMotion) {
+            snap<Float>()
+        } else {
+            spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium)
+        },
         label = "glassTogglePress",
     )
 
@@ -190,8 +204,8 @@ fun GlassToggle(
                     .offset { IntOffset((padPx + travelPx * progress.value.coerceIn(0f, 1f)).roundToInt(), 0) }
                     .size(THUMB_SIZE)
                     .graphicsLayer {
-                        scaleX = 1f + 0.16f * pressAmount
-                        scaleY = 1f - 0.06f * pressAmount
+                        scaleX = 1f + (4f / 26f) * pressAmount
+                        scaleY = 1f - 0.04f * pressAmount
                     }
                     .shadow(elevation = 4.dp, shape = CircleShape)
                     .background(

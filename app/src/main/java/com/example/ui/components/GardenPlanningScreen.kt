@@ -27,8 +27,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.animation.BaagBaanMotion
+import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.SpringMorphFab
 import com.example.ui.animation.expressiveExpand
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosSwipeBack
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -1105,10 +1108,12 @@ fun GardenPlanningFormTab(
                 val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
                 val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
 
+                DisablePlatformOverscroll {
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .iosElasticOverscroll()
                         .scrollGlassSource()
                         .imePadding(),
                     contentPadding = PaddingValues(
@@ -2709,6 +2714,7 @@ fun GardenPlanningFormTab(
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
+                }
             }
         }
 
@@ -3062,10 +3068,12 @@ fun GardenPlanningRecordsTab(
                     .fillMaxSize()
                     .layerBackdrop(localGardenScrollBackdrop)
             ) {
+                DisablePlatformOverscroll {
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .iosElasticOverscroll(allowTopPull = false)
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
                     contentPadding = PaddingValues(
@@ -3278,6 +3286,7 @@ fun GardenPlanningRecordsTab(
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -5518,6 +5527,7 @@ fun GardenBookingRecordDetailDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .iosSwipeBack(onBack = onDismiss)
                 .background(sheetColor)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -5551,10 +5561,12 @@ fun GardenBookingRecordDetailDialog(
                         }
                     }
 
+                DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .iosElasticOverscroll()
                         .navigationBarsPadding()
                         .imePadding(),
                     contentPadding = PaddingValues(
@@ -6242,6 +6254,7 @@ fun GardenBookingRecordDetailDialog(
                             }
                         }
                     }
+                }
                 }
                 }
 

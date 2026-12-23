@@ -33,6 +33,7 @@ import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
 import com.kyant.backdrop.Backdrop
 
@@ -77,7 +78,7 @@ fun GlassRefractToggle(
     }
 
     val context = LocalContext.current
-    val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) } || !DisplayPreferences.animationsEnabled
     val density = LocalDensity.current
     val dragWidthPx = with(density) { DRAG_WIDTH.toPx() }
     val haptics = rememberHaptics()

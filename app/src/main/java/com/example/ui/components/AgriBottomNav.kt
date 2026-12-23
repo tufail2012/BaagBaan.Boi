@@ -197,6 +197,13 @@ fun AgriBottomNav(
     // --- Pill geometry (reference ExpandedTabs) -------------------------------------
     val motion = remember { GlassPillMotion(coroutineScope, selectedIndex) }
     motion.reduceMotion = skipMotion
+    val navAnimSpeed = com.example.ui.theme.DisplayPreferences.animationSpeed.coerceIn(
+        com.example.ui.theme.DisplayPreferences.MIN_ANIMATION_SPEED,
+        com.example.ui.theme.DisplayPreferences.MAX_ANIMATION_SPEED
+    )
+    motion.stiffnessScale = (
+        com.example.ui.theme.DisplayPreferences.motionStyle.stiffnessMultiplier * navAnimSpeed * navAnimSpeed
+    ).coerceAtLeast(0.4f)
     val barGlass = rememberLayerBackdrop()
     val tabRow = rememberLayerBackdrop()
 
