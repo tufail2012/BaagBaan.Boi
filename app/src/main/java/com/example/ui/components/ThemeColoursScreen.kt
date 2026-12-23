@@ -496,19 +496,7 @@ fun ThemeColoursDialog(
             isAmoled = isAmoled,
             backButtonTestTag = "theme_colours_back_button",
             titleTestTag = "theme_colours_title",
-            modifier = Modifier.align(Alignment.TopCenter),
-            trailingContent = {
-                IconButton(
-                    onClick = onDismissRequest,
-                    modifier = Modifier.testTag("theme_colours_close_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = if (isDark) Color.White.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.65f)
-                    )
-                }
-            }
+            modifier = Modifier.align(Alignment.TopCenter)
         )
             }
         }

@@ -52,8 +52,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
@@ -989,8 +989,8 @@ fun QrScannerDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     ThemedIcon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close Scanner",
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)
                     )

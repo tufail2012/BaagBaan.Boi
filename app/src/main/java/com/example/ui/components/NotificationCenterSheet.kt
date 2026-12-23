@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.AddAlert
 import androidx.compose.material.icons.rounded.Alarm
@@ -445,9 +446,36 @@ fun NotificationCenterSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 6.dp),
+                        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            onDismiss()
+                        },
+                        modifier = Modifier.testTag("close_notification_center_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (notifIsDark) 0.45f else 0.7f)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
                     Box(modifier = Modifier.size(42.dp)) {
                         Box(
                             modifier = Modifier
@@ -577,21 +605,6 @@ fun NotificationCenterSheet(
                         }
                     }
 
-                    // Close Button
-                    IconButton(
-                        onClick = {
-                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                            onDismiss()
-                        },
-                        modifier = Modifier.testTag("close_notification_center_button")
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
                 }
 
                 // Inline Search Bar

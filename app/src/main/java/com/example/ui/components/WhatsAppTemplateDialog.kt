@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -848,18 +849,31 @@ fun WhatsAppTemplateDialog(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        IconButton(onClick = { showFullScreenReceipt = false }) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
                         Text(
                             text = "Digital Receipt Document",
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = WhatsAppDarkGreen
                         )
-                        IconButton(onClick = { showFullScreenReceipt = false }) {
-                            ThemedIcon(imageVector = Icons.Default.Close, contentDescription = "Close")
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))

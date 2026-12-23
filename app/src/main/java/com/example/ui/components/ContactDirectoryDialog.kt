@@ -18,6 +18,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,6 +33,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -73,6 +77,7 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -107,9 +112,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,6 +129,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.animation.IosMotion
+import com.example.ui.theme.DisplayPreferences
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.AppDatabase
@@ -237,8 +250,26 @@ fun ContactDirectoryDialog(
     val db = remember { AppDatabase.getDatabase(context, scope) }
 
     var searchQuery by remember { mutableStateOf("") }
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val contactsReduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+    }
     var showAddDialog by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isSearchExpanded) {
+        if (isSearchExpanded) {
+            delay(140)
+            try {
+                searchFocusRequester.requestFocus()
+            } catch (_: Exception) {
+            }
+        } else {
+            focusManager.clearFocus()
+        }
+    }
 
     // Expanded Contact Detail State
     var selectedContactForDetails by remember { mutableStateOf<ContactDisplayItem?>(null) }
@@ -569,7 +600,13 @@ fun ContactDirectoryDialog(
     contactListState.rememberScrollHapticFeedback()
     val isContactsCollapsed by rememberIsLargeTitleCollapsed(contactListState)
 
-    BackHandler(onBack = onDismiss)
+    BackHandler {
+        if (isSearchExpanded) {
+            isSearchExpanded = false
+        } else {
+            onDismiss()
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize().background(contactsBgBrush)) {
         // Single parent Box capturing ambient background + scrolling content for floating pill header, FAB, and top scroll scrim.
@@ -631,7 +668,7 @@ fun ContactDirectoryDialog(
                         contentPadding = PaddingValues(
                             start = 16.dp, end = 16.dp,
                             top = rememberIosLargeTitleContentTopPadding(),
-                            bottom = 120.dp
+                            bottom = 168.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -640,74 +677,6 @@ fun ContactDirectoryDialog(
                                 title = "Contacts",
                                 subtitle = "${allContactsList.size} Saved Contacts",
                                 isCollapsed = isContactsCollapsed
-                            )
-                        }
-
-                        item(key = "contact_search") {
-                            val searchShape = RoundedCornerShape(percent = 50)
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = capitalizeWordsNaturally(it) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 6.dp)
-                                    .height(54.dp)
-                                    .clip(searchShape)
-                                    .then(
-                                        when {
-                                            isMaterialLookContacts -> Modifier.material3SoftBlurSurface(
-                                                backdrop = contactsBackdrop,
-                                                shape = searchShape,
-                                                blurRadius = 20.dp,
-                                                darkAlpha = 0.58f,
-                                                lightAlpha = 0.70f
-                                            )
-                                            useRealGlassContacts -> Modifier
-                                                .recordsLiquidGlass(
-                                                    backdrop = contactsBackdrop,
-                                                    shape = searchShape,
-                                                    area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
-                                                )
-                                                .glassEdge(searchShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
-                                            else -> Modifier
-                                                .background(color = fallbackCardColor, shape = searchShape)
-                                                .border(width = 0.75.dp, color = fallbackBorderColor, shape = searchShape)
-                                        }
-                                    ),
-                                colors = elevatedInputFieldColors(isDark = isDarkOrAmoled, accentColor = contactAccent),
-                                placeholder = {
-                                    Text(
-                                        text = "Search farmer name, phone, or address...",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                leadingIcon = { ThemedIcon(imageVector = Icons.Default.Search, contentDescription = null) },
-                                trailingIcon = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(0.dp)
-                                    ) {
-                                        if (searchQuery.isNotEmpty()) {
-                                            IconButton(onClick = { searchQuery = "" }) {
-                                                ThemedIcon(imageVector = Icons.Default.Clear, contentDescription = "Clear")
-                                            }
-                                        }
-                                        VoiceSearchIconButton(
-                                            onQueryChange = { searchQuery = capitalizeWordsNaturally(it) },
-                                            accentColor = MaterialTheme.colorScheme.primary,
-                                            isDark = isDarkOrAmoled,
-                                            buttonSize = 34.dp,
-                                            iconSize = 18.dp,
-                                            testTag = "contact_directory_voice_btn"
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                    }
-                                },
-                                shape = searchShape,
-                                singleLine = true,
-                                maxLines = 1,
-                                keyboardOptions = AppDefaultWordKeyboardOptions
                             )
                         }
                         if (allContactsList.isEmpty()) {
@@ -925,59 +894,206 @@ fun ContactDirectoryDialog(
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
-        // Refractive Liquid Glass / Material 3 Soft Blur floating '+' button reading contactsOverlayBackdrop.
+        // Bottom-right vertical stack: + Add Contact FAB on top, expanding Search circle directly below it.
         val fabShape = CircleShape
         val fabInteractionSource = remember { MutableInteractionSource() }
-        Box(
+        val searchBtnInteractionSource = remember { MutableInteractionSource() }
+        val controlSize = 56.dp
+        val controlTint = if (isMaterialLookContacts) MaterialTheme.colorScheme.primary else contactAccent
+
+        val unifiedControlSurface: @Composable (androidx.compose.foundation.shape.CornerBasedShape) -> Modifier = { shape ->
+            when {
+                isMaterialLookContacts -> Modifier.material3SoftBlurSurface(
+                    backdrop = contactsOverlayBackdrop,
+                    shape = shape,
+                    blurRadius = 22.dp,
+                    darkAlpha = 0.68f,
+                    lightAlpha = 0.78f
+                )
+                useRealGlassContacts -> Modifier
+                    .liquidGlassNav(
+                        shape = shape,
+                        backdrop = contactsOverlayBackdrop,
+                        area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
+                    )
+                    .glassEdge(shape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
+                else -> Modifier
+                    .background(
+                        color = if (contactsIsAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = shape
+                    )
+                    .border(
+                        width = 0.75.dp,
+                        color = fallbackBorderColor,
+                        shape = shape
+                    )
+            }
+        }
+
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = 24.dp, end = 16.dp)
-                .pressScale(fabInteractionSource)
-                .size(56.dp)
-                .clip(fabShape)
-                .then(
-                    when {
-                        isMaterialLookContacts -> Modifier.material3SoftBlurSurface(
-                            backdrop = contactsOverlayBackdrop,
-                            shape = fabShape,
-                            blurRadius = 22.dp,
-                            darkAlpha = 0.68f,
-                            lightAlpha = 0.78f
-                        )
-                        useRealGlassContacts -> Modifier
-                            .liquidGlassNav(
-                                shape = fabShape,
-                                backdrop = contactsOverlayBackdrop,
-                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
-                            )
-                            .glassEdge(fabShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
-                        else -> Modifier
-                            .background(
-                                color = if (contactsIsAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = fabShape
-                            )
-                            .border(
-                                width = 0.75.dp,
-                                color = fallbackBorderColor,
-                                shape = fabShape
-                            )
-                    }
-                )
-                .clickable(
-                    interactionSource = fabInteractionSource,
-                    indication = LocalIndication.current,
-                    onClick = { showAddDialog = true }
-                )
-                .testTag("add_contact_fab"),
-            contentAlignment = Alignment.Center
+                .imePadding()
+                .padding(bottom = 24.dp, start = 16.dp, end = 16.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ThemedIcon(
-                imageVector = Icons.Default.Add,
-                contentDescription = "Add Contact",
-                tint = if (isMaterialLookContacts) MaterialTheme.colorScheme.primary else contactAccent,
-                modifier = Modifier.size(28.dp)
-            )
+            // Top: circular + Add Contact FAB
+            Box(
+                modifier = Modifier
+                    .pressScale(fabInteractionSource)
+                    .size(controlSize)
+                    .clip(fabShape)
+                    .then(unifiedControlSurface(fabShape))
+                    .clickable(
+                        interactionSource = fabInteractionSource,
+                        indication = LocalIndication.current,
+                        onClick = { showAddDialog = true }
+                    )
+                    .testTag("add_contact_fab"),
+                contentAlignment = Alignment.Center
+            ) {
+                ThemedIcon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add Contact",
+                    tint = controlTint,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+
+            // Bottom: circular Search button that expands horizontally right-to-left in place
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                val expandedWidth = maxWidth
+                val targetPillWidth = if (isSearchExpanded) expandedWidth else controlSize
+                val animatedPillWidth by animateDpAsState(
+                    targetValue = targetPillWidth,
+                    animationSpec = if (contactsReduceMotion) snap() else spring(
+                        dampingRatio = 0.82f,
+                        stiffness = 380f
+                    ),
+                    label = "ContactsBottomSearchWidth"
+                )
+                val pillShape = RoundedCornerShape(percent = 50)
+
+                Box(
+                    modifier = Modifier
+                        .width(animatedPillWidth)
+                        .height(controlSize)
+                        .clip(pillShape)
+                        .then(unifiedControlSurface(pillShape))
+                        .then(
+                            if (!isSearchExpanded) {
+                                Modifier
+                                    .pressScale(searchBtnInteractionSource)
+                                    .clickable(
+                                        interactionSource = searchBtnInteractionSource,
+                                        indication = LocalIndication.current,
+                                        onClick = { isSearchExpanded = true }
+                                    )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .testTag(if (isSearchExpanded) "contact_search_pill" else "contact_search_fab"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!isSearchExpanded) {
+                        Box(contentAlignment = Alignment.Center) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search Contacts",
+                                tint = controlTint,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            if (searchQuery.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(contactAccent)
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 16.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                tint = controlTint,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "Search farmer, phone, address...",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 15.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = capitalizeWordsNaturally(it) },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 15.sp
+                                    ),
+                                    cursorBrush = SolidColor(controlTint),
+                                    keyboardOptions = AppDefaultWordKeyboardOptions,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(searchFocusRequester)
+                                        .testTag("contact_directory_search_input")
+                                )
+                            }
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { searchQuery = "" },
+                                    modifier = Modifier.testTag("contact_search_clear_btn")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = "Clear search",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    searchQuery = ""
+                                    isSearchExpanded = false
+                                },
+                                modifier = Modifier.testTag("contact_search_collapse_btn")
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Close search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
         // In-window ManualAddContactModal overlay sampling contactsOverlayBackdrop (never separate-window transparent).
         BackHandler(enabled = showAddDialog) { showAddDialog = false }

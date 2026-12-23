@@ -747,23 +747,7 @@ fun BusinessInfoDialog(
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "business_info_back_button",
-            modifier = Modifier.align(Alignment.TopCenter),
-            trailingContent = {
-                IconButton(
-                    onClick = { if (!isSaving) onDismiss() },
-                    enabled = !isSaving,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("business_info_close_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = if (isDark || isAmoled) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
+            modifier = Modifier.align(Alignment.TopCenter)
         )
     }
 }

@@ -92,13 +92,16 @@ import com.example.ui.components.AgriHeader
 import com.example.ui.components.AppDefaultWordKeyboardOptions
 import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.components.CountUpText
+import com.example.ui.components.IosCompactFloatingTopBar
+import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.StaggeredEntranceWrapper
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.VoiceSearchIconButton
 import com.example.ui.components.capitalizeWordsNaturally
-import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import com.example.ui.components.rememberIosLargeTitleContentTopPadding
+import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.util.rememberScrollHapticFeedback
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -263,9 +266,7 @@ fun AttendanceHomeScreen(
         }
     val attendanceBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
     val headerBackdrop = rememberLayerBackdrop(onDraw = attendancePaintBackdrop)
-    val isHeaderScrolled by remember {
-        derivedStateOf { attendanceHomeListState.canScrollBackward }
-    }
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(attendanceHomeListState)
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Single non-cyclic hazeSource + headerBackdrop wrapping BOTH wallpaper backdrop and scrollable content
@@ -308,11 +309,19 @@ fun AttendanceHomeScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                    top = rememberIosLargeTitleContentTopPadding(),
                     bottom = 36.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item(key = "large_title") {
+                    IosLargeTitleBlock(
+                        title = "Worker Attendance",
+                        subtitle = "$monthDisplayName • $totalWorkers active",
+                        isCollapsed = isLargeTitleCollapsed
+                    )
+                }
+
                 // 1. Month Selector Pill + Today Jump Chip
                 item(key = "month_selector") {
                     Row(
@@ -964,41 +973,16 @@ fun AttendanceHomeScreen(
         }
         }
 
-        // Single clean floating top header (no bulky stacked Surface bars)
-        AgriHeader(
+        // iOS 27 lineless floating compact top bar with seamless progressive blur scrim
+        IosCompactFloatingTopBar(
             title = "Worker Attendance",
-            themeMode = themeMode,
-            onSelectThemeMode = onSelectThemeMode,
-            selectedColorHex = selectedColorHex,
-            onSelectColorHex = onSelectColorHex,
-            searchQuery = searchQuery,
-            onSearchQueryChange = onSearchQueryChange,
-            isSearchActive = isSearchActive,
-            onSearchActiveChange = onSearchActiveChange,
-            onToggleSearch = onToggleSearch,
-            onNavigateToAttendance = onNavigateToAttendance,
-            onNavigateToBookings = onNavigateToBookings,
-            onNavigateToBackupRestore = onNavigateToBackupRestore,
-            onNavigateToContactDirectory = onNavigateToContactDirectory,
-            onNavigateToPaymentReminders = onNavigateToPaymentReminders,
-            onNavigateToSeasonalReminders = onNavigateToSeasonalReminders,
-            onNavigateToDashboard = onNavigateToDashboard,
-            onNavigateToInventory = onNavigateToInventory,
-            onOpenRecycleBin = onOpenRecycleBin,
-            onNavigateToLogin = onNavigateToLogin,
-            onNavigateToGardenPlanning = onNavigateToGardenPlanning,
-            onNavigateToSettings = onNavigateToSettings,
-            unreadNotificationCount = unreadNotificationCount,
-            onOpenNotifications = onOpenNotifications,
-            currentUserEmail = currentUserEmail,
-            currentUserPhotoUrl = currentUserPhotoUrl,
-            onLogout = onLogout,
-            onManualSync = onManualSync,
+            isCollapsed = isLargeTitleCollapsed,
             onBack = onNavigateBack,
             hazeState = hazeState,
             backdrop = headerBackdrop,
-            isScrolling = isHeaderScrolled,
-            scrollOffset = 0f,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            backButtonTestTag = "attendance_home_back_button",
             modifier = Modifier.align(Alignment.TopCenter)
         )
     }

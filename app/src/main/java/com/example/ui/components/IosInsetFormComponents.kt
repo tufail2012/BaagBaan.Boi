@@ -333,7 +333,7 @@ fun NewEntryGlassSectionBox(
         isLiquidGlass -> Modifier.recordsLiquidGlass(
             backdrop = backdrop,
             shape = cardShape,
-            area = LiquidGlassArea.RECORDS_AND_CARDS
+            area = LiquidGlassArea.NEW_ENTRY_FORMS
         )
         isMaterialBlur -> Modifier.material3SoftBlurCard(
             backdrop = backdrop,
@@ -652,7 +652,7 @@ fun accordionCardBackgroundColor(isDark: Boolean, isAmoled: Boolean): Color = wh
 private fun isNewEntryLiquidGlassActive(backdrop: Backdrop?): Boolean =
     LiquidGlassPreference.enabled &&
         !MaterialLookPreference.enabled &&
-        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS) &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NEW_ENTRY_FORMS) &&
         backdrop != null &&
         isGlassSupported()
 
@@ -663,7 +663,7 @@ private fun isNewEntryLiquidGlassActive(backdrop: Backdrop?): Boolean =
 fun isNewEntryTranslucentSurfaceActive(): Boolean =
     MaterialLookPreference.enabled ||
         (LiquidGlassPreference.enabled &&
-            LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS) &&
+            LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NEW_ENTRY_FORMS) &&
             isGlassSupported())
 
 /**
@@ -937,7 +937,7 @@ fun NewEntryAccordionCard(
         isLiquidGlass -> Modifier.recordsLiquidGlass(
             backdrop = backdrop,
             shape = cardShape,
-            area = LiquidGlassArea.RECORDS_AND_CARDS
+            area = LiquidGlassArea.NEW_ENTRY_FORMS
         )
         isMaterialBlur -> Modifier.material3SoftBlurCard(
             backdrop = backdrop,
@@ -1526,7 +1526,7 @@ fun NewEntrySettingsSummaryCard(
         isLiquidGlass -> Modifier.recordsLiquidGlass(
             backdrop = backdrop,
             shape = cardShape,
-            area = LiquidGlassArea.RECORDS_AND_CARDS
+            area = LiquidGlassArea.NEW_ENTRY_FORMS
         )
         isMaterialBlur -> Modifier.material3SoftBlurCard(
             backdrop = backdrop,

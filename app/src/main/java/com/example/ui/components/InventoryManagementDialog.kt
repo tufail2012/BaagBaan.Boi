@@ -751,22 +751,7 @@ fun InventoryManagementDialog(
             isDark = isDark,
             isAmoled = inventoryIsAmoled,
             backButtonTestTag = "close_inventory_dialog_button",
-            modifier = Modifier.align(Alignment.TopCenter),
-            trailingContent = {
-                IconButton(
-                    onClick = onDismissRequest,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("close_inventory_header_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
+            modifier = Modifier.align(Alignment.TopCenter)
         )
     }
 
