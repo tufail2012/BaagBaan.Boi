@@ -157,10 +157,8 @@ fun MessageTemplateManagerScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val templateScrollOffset by remember {
-        derivedStateOf {
-            templateListState.firstVisibleItemIndex * 200f + templateListState.firstVisibleItemScrollOffset
-        }
+    val isTemplateScrolled by remember {
+        derivedStateOf { templateListState.canScrollBackward }
     }
     val headerShape = RoundedCornerShape(percent = 50)
     val searchPillShape = RoundedCornerShape(percent = 50)
@@ -405,8 +403,9 @@ fun MessageTemplateManagerScreen(
 
         // Progressive top scroll blur scrim
         TopHeaderScrollScrim(
-            isScrolling = templateListState.canScrollBackward,
-            scrollOffset = templateScrollOffset,
+            isScrolling = isTemplateScrolled,
+            scrollOffset = 0f,
+            scrollOffsetProvider = null,
             hazeState = templateHazeState,
             isDark = isDark,
             isAmoled = isAmoled,

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -52,6 +51,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -656,10 +656,9 @@ fun LiveBookingPassCard(
         secondaryText
     }
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .modernFormCardSurface(
                 shape = cardShape,
                 backdrop = backdrop,
@@ -667,21 +666,16 @@ fun LiveBookingPassCard(
                 isAmoled = isAmoled,
                 accentColor = primaryAccent
             )
+            .drawBehind {
+                drawRect(
+                    color = primaryAccent,
+                    topLeft = Offset.Zero,
+                    size = Size(3.dp.toPx(), size.height)
+                )
+            }
+            .padding(start = 17.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Crisp 3.dp vertical accent stripe in the active curated palette color
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .fillMaxHeight()
-                .background(primaryAccent)
-        )
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
             // Top Row: Service tag pill (+ EDITING badge) | Completion pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -965,7 +959,6 @@ fun LiveBookingPassCard(
                     )
                 }
             }
-        }
     }
 }
 

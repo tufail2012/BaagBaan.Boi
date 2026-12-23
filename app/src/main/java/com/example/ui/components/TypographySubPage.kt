@@ -1103,9 +1103,11 @@ fun TypographySubPage(
             }
         }
 
+        val isScrolled by remember { derivedStateOf { scrollState.value > 0 } }
         TopHeaderScrollScrim(
-            isScrolling = scrollState.value > 0,
-            scrollOffset = scrollState.value.toFloat(),
+            isScrolling = isScrolled,
+            scrollOffset = 0f,
+            scrollOffsetProvider = null,
             hazeState = headerHazeState,
             isDark = isDark,
             isAmoled = isAmoled,

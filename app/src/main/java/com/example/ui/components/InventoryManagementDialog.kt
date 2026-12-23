@@ -237,10 +237,8 @@ fun InventoryManagementDialog(
     val inventoryBackdrop = rememberLayerBackdrop(onDraw = inventoryPaintBackdrop)
     val inventoryHeaderBackdrop = rememberLayerBackdrop(onDraw = inventoryPaintBackdrop)
     val inventoryListState = rememberLazyListState()
-    val inventoryScrollOffset by remember {
-        derivedStateOf {
-            inventoryListState.firstVisibleItemIndex * 200f + inventoryListState.firstVisibleItemScrollOffset
-        }
+    val isInventoryScrolled by remember {
+        derivedStateOf { inventoryListState.canScrollBackward }
     }
 
     Box(
@@ -739,8 +737,9 @@ fun InventoryManagementDialog(
 
         // Progressive top scroll blur scrim above scrollable list and below floating pill header.
         TopHeaderScrollScrim(
-            isScrolling = inventoryListState.canScrollBackward,
-            scrollOffset = inventoryScrollOffset,
+            isScrolling = isInventoryScrolled,
+            scrollOffset = 0f,
+            scrollOffsetProvider = null,
             hazeState = inventoryHazeState,
             isDark = isDark,
             isAmoled = inventoryIsAmoled,

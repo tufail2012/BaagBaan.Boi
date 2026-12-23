@@ -870,11 +870,11 @@ fun GardenPlanningFormTab(
                 }
             }
 
-            if (!displayName.isNullOrBlank()) {
-                viewModel.farmerName.value = displayName!!
+            displayName?.takeIf { it.isNotBlank() }?.let { safeName ->
+                viewModel.farmerName.value = safeName
             }
-            if (!phoneNum.isNullOrBlank()) {
-                val cleanDigits = phoneNum!!.replace("[^0-9]".toRegex(), "")
+            phoneNum?.takeIf { it.isNotBlank() }?.let { safePhone ->
+                val cleanDigits = safePhone.replace("[^0-9]".toRegex(), "")
                 val tenDigits = if (cleanDigits.length > 10) cleanDigits.takeLast(10) else cleanDigits
                 val formatted = prefix + tenDigits
                 viewModel.contactNumber.value = formatted
@@ -2039,8 +2039,8 @@ fun GardenPlanningFormTab(
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         inputTestTag = "garden_cost_per_plant_input",
-                                        belowRowContent = if (isAllCostFieldsFilled) {
-                                            val calcTotalCost = totalPVal!! * costVal!!
+                                        belowRowContent = if (isAllCostFieldsFilled && totalPVal != null && costVal != null) {
+                                            val calcTotalCost = totalPVal * costVal
                                             val calculatedTotalPlants = Math.round(totalPVal).toInt()
                                             val areaDisplay = areaVal?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "—"
                                             val plantsDisplay = plantsVal?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "—"
@@ -2867,7 +2867,7 @@ fun GardenPlanningRecordsTab(
 
     // Scroll to top when search/filter/sort changes
     LaunchedEffect(searchQuery, selectedPaymentFilter, selectedRootstockFilter, extraStatusChip, sortOrder) {
-        if (lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0) {
+        if (lazyListState.canScrollBackward) {
             lazyListState.scrollToItem(0)
         }
     }
@@ -6415,8 +6415,7 @@ fun GardenBookingRecordDetailDialog(
     }
 
     // Delete Installment Confirmation Dialog
-    if (installmentToDeleteIndex != null) {
-        val idx = installmentToDeleteIndex!!
+    installmentToDeleteIndex?.let { idx ->
         MorphAlertDialog(
             onDismissRequest = { installmentToDeleteIndex = null },
             title = { Text("Delete Installment") },
@@ -7193,9 +7192,9 @@ private fun GardenSummaryCardItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (hasSubtitle) {
+                if (hasSubtitle && subtitle != null) {
                     Text(
-                        text = subtitle!!,
+                        text = subtitle,
                         fontSize = 10.sp,
                         lineHeight = 12.sp,
                         fontWeight = FontWeight.Medium,

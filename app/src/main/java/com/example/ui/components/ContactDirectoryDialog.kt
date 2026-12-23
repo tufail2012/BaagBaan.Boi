@@ -382,11 +382,11 @@ fun ContactDirectoryDialog(
 
                 val matchedSerial = when {
                     fc.category.contains("Garden", ignoreCase = true) && !matchingGardenEntry?.serialNumber.isNullOrBlank() ->
-                        matchingGardenEntry!!.serialNumber
+                        matchingGardenEntry?.serialNumber.orEmpty()
                     !matchingRecord?.serialNumber.isNullOrBlank() ->
-                        matchingRecord!!.serialNumber
+                        matchingRecord?.serialNumber.orEmpty()
                     !matchingGardenEntry?.serialNumber.isNullOrBlank() ->
-                        matchingGardenEntry!!.serialNumber
+                        matchingGardenEntry?.serialNumber.orEmpty()
                     else -> ""
                 }
 
@@ -567,10 +567,8 @@ fun ContactDirectoryDialog(
     val contactsOverlayBackdrop = rememberLayerBackdrop(onDraw = contactsPaintBackdrop)
     val contactListState = rememberLazyListState()
     contactListState.rememberScrollHapticFeedback()
-    val contactScrollOffset by remember {
-        derivedStateOf {
-            contactListState.firstVisibleItemIndex * 200f + contactListState.firstVisibleItemScrollOffset
-        }
+    val isContactsScrolled by remember {
+        derivedStateOf { contactListState.canScrollBackward }
     }
 
     BackHandler(onBack = onDismiss)
@@ -909,7 +907,9 @@ fun ContactDirectoryDialog(
         }
 
         TopHeaderScrollScrim(
-            scrollOffset = contactScrollOffset,
+            isScrolling = isContactsScrolled,
+            scrollOffset = 0f,
+            scrollOffsetProvider = null,
             hazeState = contactsHazeState,
             isDark = isDark,
             isAmoled = contactsIsAmoled,
@@ -1418,10 +1418,8 @@ fun ContactDetailsDialog(
     val detailHazeState = remember { HazeState() }
     val detailListState = rememberLazyListState()
     detailListState.rememberScrollHapticFeedback()
-    val detailScrollOffset by remember {
-        derivedStateOf {
-            detailListState.firstVisibleItemIndex * 200f + detailListState.firstVisibleItemScrollOffset
-        }
+    val isDetailScrolled by remember {
+        derivedStateOf { detailListState.canScrollBackward }
     }
 
     val cardModifier: @Composable (RoundedCornerShape) -> Modifier = { shape ->
@@ -1914,7 +1912,9 @@ fun ContactDetailsDialog(
             }
 
             TopHeaderScrollScrim(
-                scrollOffset = detailScrollOffset,
+                isScrolling = isDetailScrolled,
+                scrollOffset = 0f,
+                scrollOffsetProvider = null,
                 hazeState = detailHazeState,
                 isDark = isDark,
                 isAmoled = isAmoled,

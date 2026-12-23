@@ -244,6 +244,7 @@ fun SettingsScreen(
             onDismissRequest = { showLockAfterSheet = false },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surface,
+            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
             shape = RoundedCornerShape(topStart = com.example.ui.theme.LocalAppCardCornerDp.current, topEnd = com.example.ui.theme.LocalAppCardCornerDp.current)
         ) {
             Column(

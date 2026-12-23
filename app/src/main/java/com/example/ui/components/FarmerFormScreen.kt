@@ -389,9 +389,8 @@ fun FarmerFormScreen(
                 }
             }
 
-            // Populate Farmer Name into ViewModel
-            if (!displayName.isNullOrBlank()) {
-                viewModel.farmerName.value = displayName!!
+            displayName?.takeIf { it.isNotBlank() }?.let { safeName ->
+                viewModel.farmerName.value = safeName
             }
 
             // Handle Phone Numbers
@@ -707,17 +706,10 @@ fun FarmerFormScreen(
         }
     }
 
-    var ambientScrollOffset by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(lazyListState.isScrollInProgress) {
-        if (!lazyListState.isScrollInProgress) {
-            ambientScrollOffset = lazyListState.firstVisibleItemIndex * 260f + lazyListState.firstVisibleItemScrollOffset
-        }
-    }
     // Scroll haptic feedback explicitly disabled for FarmerFormScreen per performance and haptic directives
 
     LaunchedEffect(selectedService, selectedPruningSubTab, selectedRootstockSubTab, selectedGenevaOption) {
         lazyListState.scrollToItem(0)
-        ambientScrollOffset = 0f
         expandedFieldKey = null
     }
     LaunchedEffect(editingId) {
@@ -901,8 +893,9 @@ fun FarmerFormScreen(
                         effectiveCategory.equals("Pruning", ignoreCase = true) ->
                             record.plantVariety.equals(selectedPruningSubTab, ignoreCase = true)
                         effectiveCategory.equals("Rootstocks", ignoreCase = true) -> {
-                            if (selectedRootstockSubTab.startsWith("Geneva") && selectedGenevaOption != null) {
-                                record.rootstock.contains(selectedGenevaOption!!, ignoreCase = true)
+                            val genevaOption = selectedGenevaOption
+                            if (selectedRootstockSubTab.startsWith("Geneva") && genevaOption != null) {
+                                record.rootstock.contains(genevaOption, ignoreCase = true)
                             } else {
                                 record.rootstock.contains(selectedRootstockSubTab, ignoreCase = true)
                             }
@@ -2045,7 +2038,8 @@ fun FarmerFormScreen(
                                         .background(innerBg, innerShape)
                                         .border(1.dp, innerBorder, innerShape)
                                 ) {
-                                    if (isStockApplicable && matchedInventoryItem != null) {
+                                    val safeInventoryItem = matchedInventoryItem
+                                    if (isStockApplicable && safeInventoryItem != null) {
                                         val stockBg = if (isInsufficientStock) {
                                             MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
                                         } else {
@@ -2076,7 +2070,7 @@ fun FarmerFormScreen(
                                                     modifier = Modifier.size(15.dp)
                                                 )
                                                 Text(
-                                                    text = "Stock: ${matchedInventoryItem!!.currentQuantity} avail (Init ${matchedInventoryItem!!.initialQuantity})",
+                                                    text = "Stock: ${safeInventoryItem.currentQuantity} avail (Init ${safeInventoryItem.initialQuantity})",
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = stockFg,
@@ -2084,9 +2078,9 @@ fun FarmerFormScreen(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
-                                            if (matchedInventoryItem!!.sku.isNotBlank()) {
+                                            if (safeInventoryItem.sku.isNotBlank()) {
                                                 Text(
-                                                    text = "SKU ${matchedInventoryItem!!.sku}",
+                                                    text = "SKU ${safeInventoryItem.sku}",
                                                     fontSize = 11.sp,
                                                     color = insetSecondaryTextColor(isDark)
                                                 )
@@ -3515,9 +3509,9 @@ fun FarmerFormScreen(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (!selectedContactNameForDialog.isNullOrBlank()) {
+                    selectedContactNameForDialog?.takeIf { it.isNotBlank() }?.let { safeContactName ->
                         Text(
-                            text = selectedContactNameForDialog!!,
+                            text = safeContactName,
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Medium
@@ -3530,7 +3524,7 @@ fun FarmerFormScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    multiplePhoneNumbers!!.forEach { (number, typeLabel) ->
+                    multiplePhoneNumbers?.forEach { (number, typeLabel) ->
                             val phoneOptionShape = appInputShape()
                             Surface(
                                 onClick = {
@@ -3664,11 +3658,13 @@ fun FarmerFormScreen(
                             .clip(receiptPreviewShape)
                             .background(if (isDark) Color(0xFF0F172A).copy(alpha = 0.40f) else Color.White.copy(alpha = 0.60f))
                     ) {
-                        Image(
-                            bitmap = generatedReceiptBitmap!!.asImageBitmap(),
-                            contentDescription = "Official Receipt Image",
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        generatedReceiptBitmap?.let { bmp ->
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = "Official Receipt Image",
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
 
                     // Print and WhatsApp Action Buttons
@@ -3678,8 +3674,9 @@ fun FarmerFormScreen(
                     ) {
                         Button(
                             onClick = {
-                                if (generatedReceiptBitmap != null) {
-                                    ReceiptGenerator.printReceiptBitmap(context, generatedReceiptBitmap!!, serialNumber)
+                                val bmp = generatedReceiptBitmap
+                                if (bmp != null) {
+                                    ReceiptGenerator.printReceiptBitmap(context, bmp, serialNumber)
                                 } else {
                                     Toast.makeText(context, "Receipt image not ready", Toast.LENGTH_SHORT).show()
                                 }
@@ -3894,11 +3891,12 @@ fun FarmerFormScreen(
                         onClick = {
                             showWaFormReceiptConfirmDialog = false
                             val caption = "Dear ${if (farmerName.isBlank()) "Farmer" else farmerName}, here is your official digital receipt from Baagbaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}."
-                            if (generatedReceiptUri != null) {
+                            val safeUri = generatedReceiptUri
+                            if (safeUri != null) {
                                 com.example.util.WhatsAppHelper.sendWhatsAppMedia(
                                     context = context,
                                     rawPhone = contactNumber,
-                                    mediaUri = generatedReceiptUri!!,
+                                    mediaUri = safeUri,
                                     messageText = caption
                                 )
                             } else {

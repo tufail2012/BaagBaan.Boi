@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -243,6 +246,7 @@ fun WhatsAppTemplateDialog(
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         modifier = modifier
     ) {
         val dialogScrollState = rememberScrollState()
@@ -251,6 +255,8 @@ fun WhatsAppTemplateDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
                 .verticalScroll(dialogScrollState)
@@ -491,12 +497,14 @@ fun WhatsAppTemplateDialog(
                                     .clickable { showFullScreenReceipt = true }
                             ) {
                                 Box(modifier = Modifier.fillMaxSize()) {
-                                    Image(
-                                        bitmap = receiptBitmap!!.asImageBitmap(),
-                                        contentDescription = "Digital Receipt Document Image",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+                                    receiptBitmap?.let { bmp ->
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "Digital Receipt Document Image",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
 
                                     // Zoom hint badge
                                     Surface(
@@ -654,10 +662,11 @@ fun WhatsAppTemplateDialog(
                             // Send Receipt Image via WhatsApp Button
                             Button(
                                 onClick = {
-                                    if (receiptUri != null) {
+                                    val safeUri = receiptUri
+                                    if (safeUri != null) {
                                         launchWhatsAppImage(
                                             phone = contactNumber,
-                                            uri = receiptUri!!,
+                                            uri = safeUri,
                                             caption = "Dear $farmerName, here is your official digital receipt from Baagbaan Boi ($effectiveSerialNumber)."
                                         )
                                         onDismiss()
@@ -684,8 +693,9 @@ fun WhatsAppTemplateDialog(
                                 // Print Receipt
                                 OutlinedButton(
                                     onClick = {
-                                        if (receiptBitmap != null) {
-                                            ReceiptGenerator.printReceiptBitmap(context, receiptBitmap!!, effectiveSerialNumber)
+                                        val safeBmp = receiptBitmap
+                                        if (safeBmp != null) {
+                                            ReceiptGenerator.printReceiptBitmap(context, safeBmp, effectiveSerialNumber)
                                         } else {
                                             Toast.makeText(context, "Receipt image still generating...", Toast.LENGTH_SHORT).show()
                                         }
@@ -852,14 +862,16 @@ fun WhatsAppTemplateDialog(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Image(
-                        bitmap = receiptBitmap!!.asImageBitmap(),
-                        contentDescription = "Full Digital Receipt Document",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(480.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                    )
+                    receiptBitmap?.let { bmp ->
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = "Full Digital Receipt Document",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(480.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -869,8 +881,9 @@ fun WhatsAppTemplateDialog(
                     ) {
                         Button(
                             onClick = {
-                                if (receiptBitmap != null) {
-                                    ReceiptGenerator.printReceiptBitmap(context, receiptBitmap!!, effectiveSerialNumber)
+                                val safeBmp = receiptBitmap
+                                if (safeBmp != null) {
+                                    ReceiptGenerator.printReceiptBitmap(context, safeBmp, effectiveSerialNumber)
                                 } else {
                                     Toast.makeText(context, "Receipt image still generating...", Toast.LENGTH_SHORT).show()
                                 }
@@ -890,10 +903,11 @@ fun WhatsAppTemplateDialog(
                         Button(
                             onClick = {
                                 showFullScreenReceipt = false
-                                if (receiptUri != null) {
+                                val safeUri = receiptUri
+                                if (safeUri != null) {
                                     launchWhatsAppImage(
                                         phone = contactNumber,
-                                        uri = receiptUri!!,
+                                        uri = safeUri,
                                         caption = "Dear $farmerName, here is your official digital receipt from Baagbaan Boi ($effectiveSerialNumber)."
                                     )
                                     onDismiss()

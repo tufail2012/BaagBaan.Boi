@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -705,9 +706,11 @@ fun LayoutStyleSubPage(
             }
         }
 
+        val isScrolled by remember { derivedStateOf { scrollState.value > 0 } }
         TopHeaderScrollScrim(
-            isScrolling = scrollState.value > 0,
-            scrollOffset = scrollState.value.toFloat(),
+            isScrolling = isScrolled,
+            scrollOffset = 0f,
+            scrollOffsetProvider = null,
             hazeState = headerHazeState,
             isDark = isDark,
             isAmoled = isAmoled,
