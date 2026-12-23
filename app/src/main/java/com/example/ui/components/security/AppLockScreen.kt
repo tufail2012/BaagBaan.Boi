@@ -63,6 +63,8 @@ import com.example.security.AppLockManager
 import com.example.security.BiometricHelper
 import com.example.security.UnlockMethod
 import com.example.ui.components.MorphPopupMenu
+import com.example.ui.components.morphMenuTriggerRecoil
+import com.example.ui.components.rememberMorphTriggerRecoilController
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
@@ -368,6 +370,7 @@ fun AppLockScreen(
 
             // ── Bottom Switch Unlock Method Translucent Pill ──────────────────
             var methodPickerAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+            val methodPickerRecoil = rememberMorphTriggerRecoilController()
             Box(
                 modifier = Modifier.padding(bottom = 8.dp),
                 contentAlignment = Alignment.Center
@@ -376,6 +379,7 @@ fun AppLockScreen(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .onGloballyPositioned { methodPickerAnchorBounds = it.boundsInWindow() }
+                        .morphMenuTriggerRecoil(controller = methodPickerRecoil)
                         .clip(CircleShape)
                         .background(pillBg, CircleShape)
                         .border(0.6.dp, pillBorder, CircleShape)
@@ -409,7 +413,8 @@ fun AppLockScreen(
                 MorphPopupMenu(
                     expanded = showMethodPicker,
                     anchorBounds = methodPickerAnchorBounds,
-                    onDismissRequest = { showMethodPicker = false }
+                    onDismissRequest = { showMethodPicker = false },
+                    triggerRecoil = methodPickerRecoil
                 ) {
                     if (BiometricHelper.isBiometricAvailable(context)) {
                         DropdownMenuItem(

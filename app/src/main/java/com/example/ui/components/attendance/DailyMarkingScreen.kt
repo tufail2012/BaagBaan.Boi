@@ -74,6 +74,8 @@ import com.example.data.Worker
 import com.example.ui.AttendanceViewModel
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.MorphPopupMenu
+import com.example.ui.components.morphMenuTriggerRecoil
+import com.example.ui.components.rememberMorphTriggerRecoilController
 import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.TopHeaderScrollScrim
@@ -541,12 +543,15 @@ fun DailyMarkingScreen(
                 }
 
                 if (activeWorkers.isNotEmpty()) {
+                    val overflowRecoil = rememberMorphTriggerRecoilController()
                     Box(
                         modifier = Modifier.onGloballyPositioned { overflowAnchor = it.boundsInWindow() }
                     ) {
                         IconButton(
                             onClick = { showOverflowMenu = true },
-                            modifier = Modifier.testTag("daily_roll_call_menu_button")
+                            modifier = Modifier
+                                .morphMenuTriggerRecoil(controller = overflowRecoil)
+                                .testTag("daily_roll_call_menu_button")
                         ) {
                             Box(
                                 modifier = Modifier.attendanceIconCircleSurface(
@@ -566,7 +571,8 @@ fun DailyMarkingScreen(
                         MorphPopupMenu(
                             expanded = showOverflowMenu,
                             anchorBounds = overflowAnchor,
-                            onDismissRequest = { showOverflowMenu = false }
+                            onDismissRequest = { showOverflowMenu = false },
+                            triggerRecoil = overflowRecoil
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Mark All Present", fontWeight = FontWeight.SemiBold) },

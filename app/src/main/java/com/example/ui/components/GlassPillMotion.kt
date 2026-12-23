@@ -258,11 +258,12 @@ class GlassPillMotion(
     }
 
     private companion object {
-        const val TRAVEL_STIFFNESS = 280.0
-        const val TRAVEL_DAMPING = 31.4
-        const val LIFT_STIFFNESS = 250.0
-        const val LIFT_DAMPING_X = 19.0
-        const val LIFT_DAMPING_Y = 22.1
+        // iOS 27 capsule glide: stiffness = 460, dampingRatio = 0.76 (2 * 0.76 * sqrt(460) ≈ 32.6)
+        const val TRAVEL_STIFFNESS = 460.0
+        const val TRAVEL_DAMPING = 32.6
+        const val LIFT_STIFFNESS = 340.0
+        const val LIFT_DAMPING_X = 25.0
+        const val LIFT_DAMPING_Y = 27.6
         const val MATERIAL_STIFFNESS = 1000.0
         const val MATERIAL_DAMPING = 63.3
         const val HANDOVER_START = 0.92
@@ -351,9 +352,9 @@ private class PillSquashModel {
     }
 
     private companion object {
-        const val SAMPLE_WINDOW = 0.3
-        const val SENSITIVITY = 0.00007
-        const val MAX_DEFORMATION = 0.12
-        const val RESPONSE_TIME = 0.18
+        const val SAMPLE_WINDOW = 0.24
+        const val SENSITIVITY = 0.000055
+        const val MAX_DEFORMATION = 0.11
+        const val RESPONSE_TIME = 0.16
     }
 }

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -65,9 +67,219 @@ import dev.chrisbanes.haze.HazeState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val MORPH_BLOB_SCALE = 0.20f
+
+internal enum class MorphRecoilKind { OPEN, CLOSE }
+
+internal data class MorphRecoilEvent(val kind: MorphRecoilKind, val id: Int)
+
+/**
+ * Animatable-backed state holder driving a crisp iOS 27 liquid jelly recoil / micro-shake
+ * on a dropdown trigger button when its menu absorbs back into it, plus a subtle
+ * press-release lift when opening.
+ *
+ * Strictly non-blocking: tapping the button mid-recoil always responds immediately.
+ */
+@Stable
+class MorphTriggerRecoilController(
+    internal val intensity: Float = 1f,
+) {
+    internal val scaleX = Animatable(1f)
+    internal val scaleY = Animatable(1f)
+    internal val translationX = Animatable(0f)
+    internal val translationY = Animatable(0f)
+    internal val rotationZ = Animatable(0f)
+
+    internal var event by mutableStateOf<MorphRecoilEvent?>(null)
+        private set
+    private var nextId = 0
+
+    fun triggerOpen() {
+        event = MorphRecoilEvent(MorphRecoilKind.OPEN, ++nextId)
+    }
+
+    fun triggerClose() {
+        event = MorphRecoilEvent(MorphRecoilKind.CLOSE, ++nextId)
+    }
+
+    internal suspend fun playOpen() {
+        val startScale = 1f - 0.06f * intensity
+        scaleX.snapTo(startScale)
+        scaleY.snapTo(startScale)
+        translationX.snapTo(0f)
+        translationY.snapTo(0f)
+        rotationZ.snapTo(0f)
+        coroutineScope {
+            launch {
+                scaleX.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.58f, stiffness = 640f),
+                )
+            }
+            launch {
+                scaleY.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.58f, stiffness = 640f),
+                )
+            }
+        }
+    }
+
+    internal suspend fun playClose(density: Density) {
+        val s = intensity.coerceIn(0f, 1f)
+        val impulseScaleX = 1f - 0.14f * s // 0.86f at full intensity
+        val impulseScaleY = 1f + 0.10f * s // 1.10f at full intensity
+        val dipPx = with(density) { (2.5f * s).dp.toPx() }
+        val shakeLeftPx = with(density) { (-1.8f * s).dp.toPx() }
+        val shakeRightPx = with(density) { (1.4f * s).dp.toPx() }
+        val shakeRecoverPx = with(density) { (-0.6f * s).dp.toPx() }
+        val impulseRotation = 2.4f * s
+
+        scaleX.snapTo(impulseScaleX)
+        scaleY.snapTo(impulseScaleY)
+        translationX.snapTo(0f)
+        translationY.snapTo(dipPx)
+        rotationZ.snapTo(impulseRotation)
+        coroutineScope {
+            launch {
+                scaleX.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.36f, stiffness = 620f),
+                )
+            }
+            launch {
+                scaleY.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.38f, stiffness = 580f),
+                )
+            }
+            launch {
+                translationY.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(dampingRatio = 0.40f, stiffness = 560f),
+                )
+            }
+            launch {
+                translationX.animateTo(
+                    targetValue = 0f,
+                    animationSpec = keyframes {
+                        durationMillis = 180
+                        0f at 0
+                        shakeLeftPx at 38
+                        shakeRightPx at 86
+                        shakeRecoverPx at 136
+                        0f at 180
+                    },
+                )
+            }
+            launch {
+                rotationZ.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(dampingRatio = 0.38f, stiffness = 520f),
+                )
+            }
+        }
+    }
+
+    internal suspend fun snapRest() {
+        scaleX.snapTo(1f)
+        scaleY.snapTo(1f)
+        translationX.snapTo(0f)
+        translationY.snapTo(0f)
+        rotationZ.snapTo(0f)
+    }
+}
+
+@Composable
+fun rememberMorphTriggerRecoilController(intensity: Float = 1f): MorphTriggerRecoilController {
+    return remember(intensity) { MorphTriggerRecoilController(intensity = intensity) }
+}
+
+/**
+ * Standalone trigger recoil modifier driven purely by [expanded] transitions.
+ * For exact collision sync on outside-tap and Back dismissals, prefer passing a
+ * [MorphTriggerRecoilController] to both [morphMenuTriggerRecoil] and [MorphPopupMenu].
+ */
+@Composable
+fun rememberMorphTriggerRecoil(expanded: Boolean): Modifier {
+    return Modifier.morphMenuTriggerRecoil(expanded = expanded, controller = null)
+}
+
+/**
+ * Applies the synchronized iOS 27 liquid jelly recoil / micro-shake to a dropdown trigger button
+ * using `graphicsLayer` so all frame updates run at 120Hz with zero recomposition.
+ */
+@Composable
+fun Modifier.morphMenuTriggerRecoil(
+    expanded: Boolean,
+    controller: MorphTriggerRecoilController? = null,
+): Modifier {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    val skipAnim = reduceMotion || !DisplayPreferences.animationsEnabled || !DisplayPreferences.popupAnimationsEnabled
+    val resolvedController = controller ?: remember { MorphTriggerRecoilController() }
+    val isStandalone = controller == null
+
+    if (isStandalone) {
+        var wasExpanded by remember { mutableStateOf(expanded) }
+        LaunchedEffect(expanded, skipAnim) {
+            if (expanded == wasExpanded) return@LaunchedEffect
+            val transitionToOpen = expanded && !wasExpanded
+            wasExpanded = expanded
+            if (skipAnim) {
+                resolvedController.snapRest()
+            } else if (transitionToOpen) {
+                resolvedController.playOpen()
+            } else {
+                // Delay so recoil aligns with the shrinking menu landing back on the button.
+                delay(90L)
+                resolvedController.playClose(density)
+            }
+        }
+    } else {
+        val currentEvent = resolvedController.event
+        LaunchedEffect(currentEvent?.id, skipAnim) {
+            val ev = currentEvent ?: return@LaunchedEffect
+            if (skipAnim) {
+                resolvedController.snapRest()
+                return@LaunchedEffect
+            }
+            when (ev.kind) {
+                MorphRecoilKind.OPEN -> resolvedController.playOpen()
+                MorphRecoilKind.CLOSE -> resolvedController.playClose(density)
+            }
+        }
+    }
+
+    return this.graphicsLayer {
+        if (skipAnim) {
+            this.scaleX = 1f
+            this.scaleY = 1f
+            this.translationX = 0f
+            this.translationY = 0f
+            this.rotationZ = 0f
+        } else {
+            this.scaleX = resolvedController.scaleX.value
+            this.scaleY = resolvedController.scaleY.value
+            this.translationX = resolvedController.translationX.value
+            this.translationY = resolvedController.translationY.value
+            this.rotationZ = resolvedController.rotationZ.value
+        }
+    }
+}
+
+/**
+ * Convenience overload when synchronized directly with a [MorphTriggerRecoilController]
+ * attached to [MorphPopupMenu] or [MorphMenu].
+ */
+@Composable
+fun Modifier.morphMenuTriggerRecoil(
+    controller: MorphTriggerRecoilController,
+): Modifier = morphMenuTriggerRecoil(expanded = false, controller = controller)
 
 /**
  * Provides the sibling backdrop layer (such as the chat screen's `chatGlass`)
@@ -218,6 +430,7 @@ fun MorphPopupMenu(
     panelShape: CornerBasedShape = RoundedCornerShape(20.dp),
     backdrop: Backdrop? = null,
     hazeState: HazeState? = LocalAppGlassHazeState.current,
+    triggerRecoil: MorphTriggerRecoilController? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlayController = LocalMorphMenuOverlayController.current
@@ -236,6 +449,7 @@ fun MorphPopupMenu(
     val currentPanelShape by rememberUpdatedState(panelShape)
     val currentCallerBackdrop by rememberUpdatedState(callerBackdrop)
     val currentCallerHazeState by rememberUpdatedState(callerHazeState)
+    val currentTriggerRecoil by rememberUpdatedState(triggerRecoil)
     val currentContent by rememberUpdatedState(content)
     val menuKey = remember { Any() }
 
@@ -295,6 +509,8 @@ fun MorphPopupMenu(
                         transformOrigin = placement.transformOrigin,
                         originDeltaX = placement.originDeltaX,
                         originDeltaY = placement.originDeltaY,
+                        onOpenImpact = { currentTriggerRecoil?.triggerOpen() },
+                        onCloseImpact = { currentTriggerRecoil?.triggerClose() },
                         onCloseFinished = {
                             isPresent = false
                             closeRequested = false
@@ -380,6 +596,8 @@ fun MorphPopupMenu(
                 transformOrigin = placement.transformOrigin,
                 originDeltaX = placement.originDeltaX,
                 originDeltaY = placement.originDeltaY,
+                onOpenImpact = { currentTriggerRecoil?.triggerOpen() },
+                onCloseImpact = { currentTriggerRecoil?.triggerClose() },
                 onCloseFinished = {
                     isPresent = false
                     closeRequested = false
@@ -411,10 +629,12 @@ fun MorphMenu(
     modifier: Modifier = Modifier,
     panelModifier: Modifier = Modifier,
     width: Dp = 220.dp,
+    triggerRecoil: MorphTriggerRecoilController? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    val currentTriggerRecoil by rememberUpdatedState(triggerRecoil)
 
     var isPresent by remember { mutableStateOf(expanded) }
     var closeRequested by remember { mutableStateOf(false) }
@@ -472,6 +692,8 @@ fun MorphMenu(
             transformOrigin = placement.transformOrigin,
             originDeltaX = placement.originDeltaX,
             originDeltaY = placement.originDeltaY,
+            onOpenImpact = { currentTriggerRecoil?.triggerOpen() },
+            onCloseImpact = { currentTriggerRecoil?.triggerClose() },
             onCloseFinished = {
                 isPresent = false
                 closeRequested = false
@@ -505,6 +727,8 @@ private fun MorphPanel(
     isInSeparatePopupWindow: Boolean = false,
     panelShape: CornerBasedShape = RoundedCornerShape(20.dp),
     respectPopupPref: Boolean = false,
+    onOpenImpact: (() -> Unit)? = null,
+    onCloseImpact: (() -> Unit)? = null,
     onSizeMeasured: (IntSize) -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -514,8 +738,10 @@ private fun MorphPanel(
     // Skip popup open and close animations when global or popup animations are disabled.
     val skipAnim = reduceMotion || !DisplayPreferences.animationsEnabled || (respectPopupPref && !DisplayPreferences.popupAnimationsEnabled)
     val currentOnCloseFinished by rememberUpdatedState(onCloseFinished)
+    val currentOnOpenImpact by rememberUpdatedState(onOpenImpact)
+    val currentOnCloseImpact by rememberUpdatedState(onCloseImpact)
 
-    val initialContentOffsetYPx = with(density) { (-6).dp.toPx() }
+    val initialContentOffsetYPx = with(density) { (-8).dp.toPx() }
     val exitContentOffsetYPx = with(density) { (-4).dp.toPx() }
 
     var isMeasured by remember { mutableStateOf(false) }
@@ -558,41 +784,44 @@ private fun MorphPanel(
                 cornerProgress.snapTo(0f)
                 contentAlpha.snapTo(0f)
                 contentOffsetY.snapTo(initialContentOffsetYPx)
+                // Fire subtle press-release lift on trigger in sync with launch.
+                currentOnOpenImpact?.invoke()
                 coroutineScope {
                     launch {
                         alpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 110),
+                            animationSpec = tween(durationMillis = 95),
                         )
                     }
                     launch {
                         scaleX.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.74f, stiffness = 680f),
+                            animationSpec = spring(dampingRatio = 0.68f, stiffness = 620f),
                         )
                     }
                     launch {
                         scaleY.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f),
                         )
                     }
                     launch {
                         cornerProgress.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 480f),
+                            animationSpec = spring(dampingRatio = 0.74f, stiffness = 460f),
                         )
                     }
                     launch {
                         contentAlpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 140, delayMillis = 55),
+                            animationSpec = tween(durationMillis = 135, delayMillis = 50),
                         )
                     }
                     launch {
+                        delay(50L)
                         contentOffsetY.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(durationMillis = 160, delayMillis = 55),
+                            animationSpec = spring(dampingRatio = 0.76f, stiffness = 480f),
                         )
                     }
                 }
@@ -609,40 +838,50 @@ private fun MorphPanel(
                 currentOnCloseFinished()
             } else {
                 coroutineScope {
+                    // Synchronize trigger button jelly recoil with the blob impact frame (~90ms).
+                    if (currentOnCloseImpact != null) {
+                        launch {
+                            delay(90L)
+                            currentOnCloseImpact?.invoke()
+                        }
+                    }
                     launch {
                         contentAlpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(durationMillis = 80, delayMillis = 0),
+                            animationSpec = tween(durationMillis = 65, delayMillis = 0),
                         )
                     }
                     launch {
                         contentOffsetY.animateTo(
                             targetValue = exitContentOffsetYPx,
-                            animationSpec = tween(durationMillis = 80, delayMillis = 0),
+                            animationSpec = tween(durationMillis = 65, delayMillis = 0),
                         )
                     }
                     launch {
+                        // Pinch horizontally slightly faster into trigger width.
                         scaleX.animateTo(
                             targetValue = MORPH_BLOB_SCALE,
-                            animationSpec = spring(dampingRatio = 1f, stiffness = 860f),
+                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 780f),
                         )
                     }
                     launch {
+                        // Follow slightly behind vertically like a retracting droplet.
                         scaleY.animateTo(
                             targetValue = MORPH_BLOB_SCALE,
-                            animationSpec = spring(dampingRatio = 1f, stiffness = 860f),
+                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 560f),
                         )
                     }
                     launch {
                         cornerProgress.animateTo(
                             targetValue = 0f,
-                            animationSpec = spring(dampingRatio = 1f, stiffness = 860f),
+                            animationSpec = spring(dampingRatio = 0.86f, stiffness = 620f),
                         )
                     }
                     launch {
+                        // Keep the shrinking glass blob solid until right as it absorbs into the trigger.
                         alpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(durationMillis = 130, delayMillis = 35),
+                            animationSpec = tween(durationMillis = 85, delayMillis = 105),
                         )
                     }
                 }
@@ -763,12 +1002,12 @@ private fun MorphPanel(
                 val effectiveScaleX = when {
                     !isMeasured -> MORPH_BLOB_SCALE
                     skipAnim && expanded -> 1f
-                    else -> scaleX.value
+                    else -> scaleX.value.coerceAtLeast(0.08f)
                 }
                 val effectiveScaleY = when {
                     !isMeasured -> MORPH_BLOB_SCALE
                     skipAnim && expanded -> 1f
-                    else -> scaleY.value
+                    else -> scaleY.value.coerceAtLeast(0.08f)
                 }
                 val effectiveAlpha = when {
                     !isMeasured -> 0f

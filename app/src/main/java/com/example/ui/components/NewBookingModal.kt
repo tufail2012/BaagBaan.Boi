@@ -213,6 +213,7 @@ fun NewBookingModal(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 var typeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                val typeRecoil = rememberMorphTriggerRecoilController(intensity = 0.42f)
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { typeMenuExpanded = true },
@@ -220,6 +221,7 @@ fun NewBookingModal(
                             .fillMaxWidth()
                             .height(50.dp)
                             .onGloballyPositioned { typeAnchorBounds = it.boundsInWindow() }
+                            .morphMenuTriggerRecoil(controller = typeRecoil)
                             .testTag("booking_type_dropdown"),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -244,7 +246,8 @@ fun NewBookingModal(
                     MorphPopupMenu(
                         expanded = typeMenuExpanded,
                         anchorBounds = typeAnchorBounds,
-                        onDismissRequest = { typeMenuExpanded = false }
+                        onDismissRequest = { typeMenuExpanded = false },
+                        triggerRecoil = typeRecoil
                     ) {
                         bookingTypes.forEach { type ->
                             DropdownMenuItem(
@@ -269,6 +272,7 @@ fun NewBookingModal(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     var varietyAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                    val varietyRecoil = rememberMorphTriggerRecoilController(intensity = 0.42f)
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { varietyMenuExpanded = true },
@@ -276,6 +280,7 @@ fun NewBookingModal(
                                 .fillMaxWidth()
                                 .height(50.dp)
                                 .onGloballyPositioned { varietyAnchorBounds = it.boundsInWindow() }
+                                .morphMenuTriggerRecoil(controller = varietyRecoil)
                                 .testTag("rootstock_variety_dropdown"),
                             shape = RoundedCornerShape(12.dp)
                         ) {
@@ -300,7 +305,8 @@ fun NewBookingModal(
                         MorphPopupMenu(
                             expanded = varietyMenuExpanded,
                             anchorBounds = varietyAnchorBounds,
-                            onDismissRequest = { varietyMenuExpanded = false }
+                            onDismissRequest = { varietyMenuExpanded = false },
+                            triggerRecoil = varietyRecoil
                         ) {
                             rootstockVarieties.forEach { varName ->
                                 DropdownMenuItem(
@@ -325,6 +331,7 @@ fun NewBookingModal(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     var seasonAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                    val seasonRecoil = rememberMorphTriggerRecoilController(intensity = 0.42f)
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { seasonMenuExpanded = true },
@@ -332,6 +339,7 @@ fun NewBookingModal(
                                 .fillMaxWidth()
                                 .height(50.dp)
                                 .onGloballyPositioned { seasonAnchorBounds = it.boundsInWindow() }
+                                .morphMenuTriggerRecoil(controller = seasonRecoil)
                                 .testTag("pruning_season_dropdown"),
                             shape = RoundedCornerShape(12.dp)
                         ) {
@@ -356,7 +364,8 @@ fun NewBookingModal(
                         MorphPopupMenu(
                             expanded = seasonMenuExpanded,
                             anchorBounds = seasonAnchorBounds,
-                            onDismissRequest = { seasonMenuExpanded = false }
+                            onDismissRequest = { seasonMenuExpanded = false },
+                            triggerRecoil = seasonRecoil
                         ) {
                             pruningSeasons.forEach { season ->
                                 DropdownMenuItem(

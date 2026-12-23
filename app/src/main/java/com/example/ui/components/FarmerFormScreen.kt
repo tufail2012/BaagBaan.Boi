@@ -2367,6 +2367,7 @@ fun FarmerFormScreen(
                         ) {
                                 var graftTypeMenuExpanded by remember { mutableStateOf(false) }
                                 var graftTypeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                                val graftTypeRecoil = rememberMorphTriggerRecoilController()
                                 val graftTypeOptions = listOf("Bench Grafting", "Tongue Grafting", "T-Budding", "Chip Budding", "Cleft Grafting", "Whip & Tongue", "Bark Grafting")
                                 Column(
                                     modifier = Modifier
@@ -2392,7 +2393,10 @@ fun FarmerFormScreen(
                                             keyboardOptions = AppDefaultWordKeyboardOptions,
                                             inputTestTag = "graft_type_input",
                                             trailingContent = {
-                                                IconButton(onClick = { graftTypeMenuExpanded = true }) {
+                                                IconButton(
+                                                    onClick = { graftTypeMenuExpanded = true },
+                                                    modifier = Modifier.morphMenuTriggerRecoil(controller = graftTypeRecoil)
+                                                ) {
                                                     ThemedIcon(
                                                         imageVector = Icons.Default.ArrowDropDown,
                                                         contentDescription = "Select Graft Type",
@@ -2404,7 +2408,8 @@ fun FarmerFormScreen(
                                         MorphPopupMenu(
                                             expanded = graftTypeMenuExpanded,
                                             anchorBounds = graftTypeAnchorBounds,
-                                            onDismissRequest = { graftTypeMenuExpanded = false }
+                                            onDismissRequest = { graftTypeMenuExpanded = false },
+                                            triggerRecoil = graftTypeRecoil
                                         ) {
                                             graftTypeOptions.forEach { typeOption ->
                                                 DropdownMenuItem(
@@ -2918,6 +2923,7 @@ fun FarmerFormScreen(
                             testTag = "field_accordion_sapling_age"
                         ) {
                         var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                        val saplingAgeRecoil = rememberMorphTriggerRecoilController(intensity = 0.40f)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2929,6 +2935,7 @@ fun FarmerFormScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .onGloballyPositioned { saplingAgeAnchorBounds = it.boundsInWindow() }
+                                    .morphMenuTriggerRecoil(controller = saplingAgeRecoil)
                             ) {
                                 InsetSelectorRow(
                                     label = "Sapling Age *",
@@ -2944,7 +2951,8 @@ fun FarmerFormScreen(
                                 MorphPopupMenu(
                                     expanded = saplingAgeMenuExpanded,
                                     anchorBounds = saplingAgeAnchorBounds,
-                                    onDismissRequest = { saplingAgeMenuExpanded = false }
+                                    onDismissRequest = { saplingAgeMenuExpanded = false },
+                                    triggerRecoil = saplingAgeRecoil
                                 ) {
                                     saplingAgeOptions.forEach { age ->
                                         DropdownMenuItem(
@@ -3182,10 +3190,12 @@ fun FarmerFormScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         var templateAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                        val templateRecoil = rememberMorphTriggerRecoilController(intensity = 0.40f)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .onGloballyPositioned { templateAnchorBounds = it.boundsInWindow() }
+                                .morphMenuTriggerRecoil(controller = templateRecoil)
                         ) {
                             InsetSelectorRow(
                                 label = "Template",
@@ -3201,7 +3211,8 @@ fun FarmerFormScreen(
                             MorphPopupMenu(
                                 expanded = templateMenuExpanded,
                                 anchorBounds = templateAnchorBounds,
-                                onDismissRequest = { templateMenuExpanded = false }
+                                onDismissRequest = { templateMenuExpanded = false },
+                                triggerRecoil = templateRecoil
                             ) {
                                 templateOptions.forEach { option ->
                                     DropdownMenuItem(

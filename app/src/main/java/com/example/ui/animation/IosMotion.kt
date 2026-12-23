@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.MaterialLookPreference
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -95,6 +96,31 @@ object IosMotion {
     private fun shouldSkipMotion(reducedMotion: Boolean): Boolean =
         reducedMotion || !DisplayPreferences.animationsEnabled
 
+    // Glasmio iOS 27 navigation parallax springs (response = 0.35s -> base stiffness ~322f, critically damped)
+    val IosParallaxSlide
+        get() = spring<IntOffset>(
+            dampingRatio = 1.0f,
+            stiffness = scaledStiffness(322f)
+        )
+
+    val IosParallaxFade
+        get() = spring<Float>(
+            dampingRatio = 1.0f,
+            stiffness = scaledStiffness(360f)
+        )
+
+    val TabGlideSlide
+        get() = spring<IntOffset>(
+            dampingRatio = 1.0f,
+            stiffness = scaledStiffness(480f)
+        )
+
+    val TabGlideFade
+        get() = spring<Float>(
+            dampingRatio = 1.0f,
+            stiffness = scaledStiffness(480f)
+        )
+
     // Dynamic Mochy-Music physics spring tokens responding live to Motion & Feel Studio
     val NavSlide
         get() = spring<IntOffset>(
@@ -113,8 +139,8 @@ object IosMotion {
     fun navFadeSpec(): SpringSpec<Float> = NavFade
 
     fun tabPagerSpring(): SpringSpec<Float> = spring(
-        dampingRatio = 0.92f,
-        stiffness = scaledStiffness(480f)
+        dampingRatio = 0.96f,
+        stiffness = scaledStiffness(420f)
     )
 
     val SheetSpring
@@ -161,59 +187,80 @@ object IosMotion {
     )
 
     /**
-     * Forward screen transition using dynamic Motion & Feel physics springs:
-     * incoming screen glides in from +1/8th width while outgoing glides out to -1/8th width,
-     * paired with smooth fade.
+     * Forward push transition (_UINavigationParallaxTransition):
+     * incoming foreground page slides in full-width (+fullWidth -> 0) completely solid
+     * above the outgoing page, which slides left 30% with subtle depth dimming (0.82f).
      */
     fun forwardTransition(reducedMotion: Boolean = false): ContentTransform {
         if (shouldSkipMotion(reducedMotion)) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        val slideSpec = NavSlide
-        val fadeSpec = NavFade
-        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth / 8 } +
-            fadeIn(animationSpec = fadeSpec)
-        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> -fullWidth / 8 } +
-            fadeOut(animationSpec = fadeSpec)
+        val slideSpec = IosParallaxSlide
+        val fadeSpec = IosParallaxFade
+        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth }
+        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> -(fullWidth * 0.30f).roundToInt() } +
+            fadeOut(animationSpec = fadeSpec, targetAlpha = 0.82f)
         return (enter togetherWith exit).apply {
             targetContentZIndex = 1f
         }
     }
 
     /**
-     * Back screen transition: exact mirror of [forwardTransition].
+     * Back pop transition: exact physical reverse of [forwardTransition].
+     * Outgoing foreground page slides solidly off-screen to the right above the returning
+     * underlay page, which glides back from -30% parallax and restores full brightness.
      */
     fun backTransition(reducedMotion: Boolean = false): ContentTransform {
         if (shouldSkipMotion(reducedMotion)) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
-        val slideSpec = NavSlide
-        val fadeSpec = NavFade
-        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> -fullWidth / 8 } +
-            fadeIn(animationSpec = fadeSpec)
-        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth / 8 } +
-            fadeOut(animationSpec = fadeSpec)
+        val slideSpec = IosParallaxSlide
+        val fadeSpec = IosParallaxFade
+        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> -(fullWidth * 0.30f).roundToInt() } +
+            fadeIn(animationSpec = fadeSpec, initialAlpha = 0.82f)
+        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth }
         return (enter togetherWith exit).apply {
             targetContentZIndex = -1f
         }
     }
 
     /**
-     * Directional top-level tab transition using dynamic subtle 1/8th-width
-     * spring glide and fade. Pass `direction >= 0` for forward/rightward tab switches
-     * and `direction < 0` for backward/leftward switches.
+     * Directional top-level tab settle: subtle 6% horizontal glide (fullWidth / 16)
+     * with a crisp critically damped crossfade.
      */
     fun tabCrossfade(reducedMotion: Boolean = false, direction: Int = 1): ContentTransform {
         if (shouldSkipMotion(reducedMotion)) {
             return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
         }
         val sign = if (direction >= 0) 1 else -1
-        val slideSpec = NavSlide
-        val fadeSpec = NavFade
-        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> sign * (fullWidth / 8) } +
+        val slideSpec = TabGlideSlide
+        val fadeSpec = TabGlideFade
+        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth -> sign * (fullWidth / 16) } +
             fadeIn(animationSpec = fadeSpec)
-        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> -sign * (fullWidth / 8) } +
+        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> -sign * (fullWidth / 16) } +
             fadeOut(animationSpec = fadeSpec)
+        return (enter togetherWith exit).apply {
+            targetContentZIndex = sign.toFloat()
+        }
+    }
+
+    /**
+     * Crisp directional glide for segmented switches (e.g. New Entry <-> Records):
+     * +/-14% width slide paired with a critically damped crossfade.
+     */
+    fun segmentedGlide(reducedMotion: Boolean = false, direction: Int = 1): ContentTransform {
+        if (shouldSkipMotion(reducedMotion)) {
+            return fadeIn(animationSpec = tween(0)) togetherWith fadeOut(animationSpec = tween(0))
+        }
+        val sign = if (direction >= 0) 1 else -1
+        val slideSpec = TabGlideSlide
+        val fadeSpec = TabGlideFade
+        val enter = slideInHorizontally(animationSpec = slideSpec) { fullWidth ->
+            sign * (fullWidth * 0.14f).roundToInt()
+        } + fadeIn(animationSpec = fadeSpec)
+        val exit = slideOutHorizontally(animationSpec = slideSpec) { fullWidth ->
+            -sign * (fullWidth * 0.14f).roundToInt()
+        } + fadeOut(animationSpec = fadeSpec)
         return (enter togetherWith exit).apply {
             targetContentZIndex = sign.toFloat()
         }

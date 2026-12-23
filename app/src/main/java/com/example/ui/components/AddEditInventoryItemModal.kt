@@ -159,6 +159,7 @@ fun AddEditInventoryItemModal(
                     )
 
                     // Category Dropdown
+                    val categoryRecoil = rememberMorphTriggerRecoilController(intensity = 0.40f)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -177,6 +178,7 @@ fun AddEditInventoryItemModal(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .morphMenuTriggerRecoil(controller = categoryRecoil)
                                 .clickable { categoryExpanded = true }
                                 .testTag("inventory_category_dropdown"),
                             shape = RoundedCornerShape(12.dp)
@@ -184,7 +186,8 @@ fun AddEditInventoryItemModal(
                         MorphPopupMenu(
                             expanded = categoryExpanded,
                             anchorBounds = categoryAnchor,
-                            onDismissRequest = { categoryExpanded = false }
+                            onDismissRequest = { categoryExpanded = false },
+                            triggerRecoil = categoryRecoil
                         ) {
                             categories.forEach { cat ->
                                 DropdownMenuItem(
@@ -203,6 +206,7 @@ fun AddEditInventoryItemModal(
 
                     // Variety (Dropdown for Rootstock or TextField for Plants)
                     if (selectedCategory == "Imported Rootstock") {
+                        val varietyRecoil = rememberMorphTriggerRecoilController(intensity = 0.40f)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -219,13 +223,15 @@ fun AddEditInventoryItemModal(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .morphMenuTriggerRecoil(controller = varietyRecoil)
                                     .testTag("inventory_variety_dropdown"),
                                 shape = RoundedCornerShape(12.dp)
                             )
                             MorphPopupMenu(
                                 expanded = varietyExpanded,
                                 anchorBounds = varietyAnchor,
-                                onDismissRequest = { varietyExpanded = false }
+                                onDismissRequest = { varietyExpanded = false },
+                                triggerRecoil = varietyRecoil
                             ) {
                                 rootstockVarieties.forEach { v ->
                                     DropdownMenuItem(

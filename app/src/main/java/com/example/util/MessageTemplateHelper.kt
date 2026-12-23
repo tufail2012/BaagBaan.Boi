@@ -41,6 +41,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.components.GLASS_EDGE_COLOR
 import com.example.ui.components.GLASS_EDGE_WIDTH
 import com.example.ui.components.MorphPopupMenu
+import com.example.ui.components.morphMenuTriggerRecoil
+import com.example.ui.components.rememberMorphTriggerRecoilController
 import com.example.ui.components.isGlassSupported
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurCard
@@ -259,6 +261,7 @@ fun MessagePreviewComponent(
 
                     // Select Template Dropdown
                     var templateAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                    val templateRecoil = rememberMorphTriggerRecoilController(intensity = 0.40f)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -278,6 +281,7 @@ fun MessagePreviewComponent(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .morphMenuTriggerRecoil(controller = templateRecoil)
                                 .testTag("select_template_dropdown")
                         )
 
@@ -291,7 +295,8 @@ fun MessagePreviewComponent(
                         MorphPopupMenu(
                             expanded = templateMenuExpanded,
                             anchorBounds = templateAnchorBounds,
-                            onDismissRequest = { templateMenuExpanded = false }
+                            onDismissRequest = { templateMenuExpanded = false },
+                            triggerRecoil = templateRecoil
                         ) {
                             MessageTemplateHelper.TEMPLATE_OPTIONS.forEach { option ->
                                 DropdownMenuItem(

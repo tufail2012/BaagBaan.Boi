@@ -540,19 +540,8 @@ fun GardenPlanningScreen(
                     AnimatedContent(
                         targetState = selectedTabIndex,
                         transitionSpec = {
-                            if (gardenReducedMotion || !DisplayPreferences.animationsEnabled) {
-                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                            } else if (targetState > initialState) {
-                                (slideInHorizontally(IosMotion.navSlideSpec()) { it / 10 } +
-                                    fadeIn(IosMotion.navFadeSpec())) togetherWith
-                                    (slideOutHorizontally(IosMotion.navSlideSpec()) { -it / 10 } +
-                                        fadeOut(IosMotion.navFadeSpec()))
-                            } else {
-                                (slideInHorizontally(IosMotion.navSlideSpec()) { -it / 10 } +
-                                    fadeIn(IosMotion.navFadeSpec())) togetherWith
-                                    (slideOutHorizontally(IosMotion.navSlideSpec()) { it / 10 } +
-                                        fadeOut(IosMotion.navFadeSpec()))
-                            }
+                            val direction = if (targetState > initialState) 1 else -1
+                            IosMotion.segmentedGlide(gardenReducedMotion, direction)
                         },
                         modifier = Modifier.fillMaxSize(),
                         label = "GardenFormRecordsSwitch"
@@ -1661,6 +1650,7 @@ fun GardenPlanningFormTab(
                                 var ageDropdownExpanded by remember { mutableStateOf(false) }
                                 val saplingAgeOptions = listOf("1 Year", "2 Years", "3 Years", "4 Years", "Grafted / Budded")
                                 var ageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                                val ageRecoil = rememberMorphTriggerRecoilController(intensity = 0.40f)
 
                                 Column(
                                     modifier = Modifier
@@ -1673,6 +1663,7 @@ fun GardenPlanningFormTab(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .onGloballyPositioned { ageAnchorBounds = it.boundsInWindow() }
+                                            .morphMenuTriggerRecoil(controller = ageRecoil)
                                     ) {
                                         InsetSelectorRow(
                                             label = "Sapling Age",
@@ -1688,7 +1679,8 @@ fun GardenPlanningFormTab(
                                         MorphPopupMenu(
                                             expanded = ageDropdownExpanded,
                                             anchorBounds = ageAnchorBounds,
-                                            onDismissRequest = { ageDropdownExpanded = false }
+                                            onDismissRequest = { ageDropdownExpanded = false },
+                                            triggerRecoil = ageRecoil
                                         ) {
                                             saplingAgeOptions.forEach { age ->
                                                 DropdownMenuItem(
@@ -1720,6 +1712,7 @@ fun GardenPlanningFormTab(
                                 var originDropdownExpanded by remember { mutableStateOf(false) }
                                 val plantOriginOptions = listOf("Local Plants", "Imported Plants")
                                 var originAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                                val originRecoil = rememberMorphTriggerRecoilController(intensity = 0.40f)
 
                                 Column(
                                     modifier = Modifier
@@ -1732,6 +1725,7 @@ fun GardenPlanningFormTab(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .onGloballyPositioned { originAnchorBounds = it.boundsInWindow() }
+                                            .morphMenuTriggerRecoil(controller = originRecoil)
                                     ) {
                                         InsetSelectorRow(
                                             label = "Plant Origin",
@@ -1747,7 +1741,8 @@ fun GardenPlanningFormTab(
                                         MorphPopupMenu(
                                             expanded = originDropdownExpanded,
                                             anchorBounds = originAnchorBounds,
-                                            onDismissRequest = { originDropdownExpanded = false }
+                                            onDismissRequest = { originDropdownExpanded = false },
+                                            triggerRecoil = originRecoil
                                         ) {
                                             plantOriginOptions.forEach { originOption ->
                                                 DropdownMenuItem(

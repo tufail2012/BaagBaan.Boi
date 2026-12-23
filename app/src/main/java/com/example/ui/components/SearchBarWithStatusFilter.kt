@@ -278,11 +278,14 @@ fun SearchBarWithStatusFilter(
                 modifier = if (leadingFilterContent != null) Modifier.weight(1f) else Modifier.fillMaxWidth()
             ) {
                 val filterButtonShape = RoundedCornerShape(percent = 50)
+                val filterRecoil = rememberMorphTriggerRecoilController()
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(42.dp)
+                        .onGloballyPositioned { filterAnchorBounds = it.boundsInWindow() }
+                        .morphMenuTriggerRecoil(controller = filterRecoil)
                         .filterPillSurface(
                             isFilterActive = isFilterActive,
                             shape = filterButtonShape,
@@ -290,7 +293,6 @@ fun SearchBarWithStatusFilter(
                             hazeState = hazeState,
                             backdrop = backdrop
                         )
-                        .onGloballyPositioned { filterAnchorBounds = it.boundsInWindow() }
                         .clickable { dropdownExpanded = true }
                         .padding(horizontal = 14.dp)
                         .testTag("${testTagPrefix}_filter_dropdown_btn"),
@@ -350,6 +352,7 @@ fun SearchBarWithStatusFilter(
                     onDismissRequest = { dropdownExpanded = false },
                     width = 235.dp,
                     hazeState = hazeState,
+                    triggerRecoil = filterRecoil,
                     modifier = Modifier.testTag("${testTagPrefix}_filter_menu")
                 ) {
                     // Header Section
@@ -661,11 +664,14 @@ fun RootstockFilterDropdown(
         if (effectiveDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     }
 
+    val rootstockFilterRecoil = rememberMorphTriggerRecoilController()
     Box(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(42.dp)
+                .onGloballyPositioned { filterAnchorBounds = it.boundsInWindow() }
+                .morphMenuTriggerRecoil(controller = rootstockFilterRecoil)
                 .filterPillSurface(
                     isFilterActive = isFilterActive,
                     shape = filterButtonShape,
@@ -673,7 +679,6 @@ fun RootstockFilterDropdown(
                     hazeState = hazeState,
                     backdrop = backdrop
                 )
-                .onGloballyPositioned { filterAnchorBounds = it.boundsInWindow() }
                 .clickable { dropdownExpanded = true }
                 .padding(horizontal = 14.dp)
                 .testTag("${testTagPrefix}_dropdown_btn"),
@@ -712,6 +717,7 @@ fun RootstockFilterDropdown(
             onDismissRequest = { dropdownExpanded = false },
             width = 235.dp,
             hazeState = hazeState,
+            triggerRecoil = rootstockFilterRecoil,
             modifier = Modifier.testTag("${testTagPrefix}_menu")
         ) {
             // Header Section

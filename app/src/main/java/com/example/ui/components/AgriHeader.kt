@@ -349,13 +349,16 @@ fun AgriHeader(
 
                 // Profile Avatar menu button inside search bar header
                 var searchProfileAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                val searchProfileRecoil = rememberMorphTriggerRecoilController()
                 Box {
                     HeaderProfileAvatar(
                         photoUrl = effectivePhotoUrl,
                         currentUserEmail = currentUserEmail,
                         isDark = isDark,
                         onClick = { menuExpanded = true },
-                        modifier = Modifier.onGloballyPositioned { searchProfileAnchorBounds = it.boundsInWindow() }
+                        modifier = Modifier
+                            .onGloballyPositioned { searchProfileAnchorBounds = it.boundsInWindow() }
+                            .morphMenuTriggerRecoil(controller = searchProfileRecoil)
                     )
 
                     MorphPopupMenu(
@@ -365,7 +368,8 @@ fun AgriHeader(
                         width = 270.dp,
                         panelShape = RoundedCornerShape(22.dp),
                         backdrop = resolvedProfileVendoredBackdrop,
-                        hazeState = hazeState
+                        hazeState = hazeState,
+                        triggerRecoil = searchProfileRecoil
                     ) {
                         OverflowMenuContent(
                             themeMode = themeMode,
@@ -610,6 +614,7 @@ fun AgriHeader(
 
                             // Profile Avatar Menu containing Theme & Account options
                             var profileAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                            val profileRecoil = rememberMorphTriggerRecoilController()
                             Box {
                                 HeaderProfileAvatar(
                                     photoUrl = effectivePhotoUrl,
@@ -620,7 +625,9 @@ fun AgriHeader(
                                         menuExpanded = true
                                     },
                                     backdrop = backdrop,
-                                    modifier = Modifier.onGloballyPositioned { profileAnchorBounds = it.boundsInWindow() }
+                                    modifier = Modifier
+                                        .onGloballyPositioned { profileAnchorBounds = it.boundsInWindow() }
+                                        .morphMenuTriggerRecoil(controller = profileRecoil)
                                 )
 
                                 MorphPopupMenu(
@@ -630,7 +637,8 @@ fun AgriHeader(
                                     width = 270.dp,
                                     panelShape = RoundedCornerShape(22.dp),
                                     backdrop = resolvedProfileVendoredBackdrop,
-                                    hazeState = hazeState
+                                    hazeState = hazeState,
+                                    triggerRecoil = profileRecoil
                                 ) {
                                     OverflowMenuContent(
                                         themeMode = themeMode,

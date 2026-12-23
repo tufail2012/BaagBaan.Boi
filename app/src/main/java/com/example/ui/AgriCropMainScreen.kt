@@ -49,7 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.util.lerp
@@ -537,7 +539,28 @@ fun AgriCropMainScreen(
         label = "RootScreenTransition",
         modifier = modifier.fillMaxSize()
     ) { targetScreen ->
-        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val showPushEdgeShadow = transition.isRunning &&
+            targetScreen !in setOf("MAIN", "DASHBOARD", "ATTENDANCE", "LOGIN")
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    if (showPushEdgeShadow) {
+                        val shadowWidthPx = 18.dp.toPx()
+                        val peakAlpha = if (isDark) 0.38f else 0.16f
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = peakAlpha)),
+                                startX = -shadowWidthPx,
+                                endX = 0f
+                            ),
+                            topLeft = Offset(-shadowWidthPx, 0f),
+                            size = Size(shadowWidthPx, size.height)
+                        )
+                    }
+                }
+                .background(MaterialTheme.colorScheme.background)
+        ) {
             when (targetScreen) {
             "LOGIN" -> {
                 LoginScreen(
@@ -1118,11 +1141,11 @@ fun AgriCropMainScreen(
                                                                     alpha = 1f
                                                                     translationX = 0f
                                                                 } else {
-                                                                    val scale = lerp(1f, 0.97f, absOffset)
+                                                                    val scale = lerp(1f, 0.985f, absOffset)
                                                                     scaleX = scale
                                                                     scaleY = scale
-                                                                    alpha = lerp(1f, 0.65f, absOffset)
-                                                                    translationX = pageOffset * size.width * 0.08f
+                                                                    alpha = lerp(1f, 0.85f, absOffset)
+                                                                    translationX = 0f
                                                                 }
                                                             }
                                                         }
@@ -1176,19 +1199,8 @@ fun AgriCropMainScreen(
                                                         AnimatedContent(
                                                             targetState = viewMode,
                                                             transitionSpec = {
-                                                                if (pagerReducedMotion || !DisplayPreferences.animationsEnabled) {
-                                                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                                                                } else if (targetState > initialState) {
-                                                                    (slideInHorizontally(IosMotion.navSlideSpec()) { it / 10 } +
-                                                                        fadeIn(IosMotion.navFadeSpec())) togetherWith
-                                                                        (slideOutHorizontally(IosMotion.navSlideSpec()) { -it / 10 } +
-                                                                            fadeOut(IosMotion.navFadeSpec()))
-                                                                } else {
-                                                                    (slideInHorizontally(IosMotion.navSlideSpec()) { -it / 10 } +
-                                                                        fadeIn(IosMotion.navFadeSpec())) togetherWith
-                                                                        (slideOutHorizontally(IosMotion.navSlideSpec()) { it / 10 } +
-                                                                            fadeOut(IosMotion.navFadeSpec()))
-                                                                }
+                                                                val direction = if (targetState > initialState) 1 else -1
+                                                                IosMotion.segmentedGlide(pagerReducedMotion, direction)
                                                             },
                                                             modifier = Modifier.fillMaxSize(),
                                                             label = "FormRecordsSwitch"
@@ -1247,8 +1259,8 @@ fun AgriCropMainScreen(
                                                 } else if (distance <= 1) {
                                                     pagerState.animateScrollToPage(page = targetIndex, animationSpec = IosMotion.tabPagerSpring())
                                                 } else {
-                                                    // Far tab: instant snap with crisp 140ms alpha rise.
-                                                    pagerAlpha.snapTo(0.35f)
+                                                    // Far tab: instant snap with crisp subtle crossfade-settle (no intermediate tab flicker).
+                                                    pagerAlpha.snapTo(0.92f)
                                                     navRiseTarget = targetIndex
                                                     navRiseTick++
                                                     pagerState.scrollToPage(targetIndex)

@@ -133,7 +133,8 @@ fun AgriBottomNav(
     val density = LocalDensity.current
     val context = LocalContext.current
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
-    val glassSpec: AnimationSpec<Float> = if (reduceMotion) snap() else NavGlassSpring
+    val skipMotion = reduceMotion || !DisplayPreferences.animationsEnabled
+    val glassSpec: AnimationSpec<Float> = if (skipMotion) snap() else NavGlassSpring
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     val selectedIndex = remember(selectedCategory) {
@@ -195,7 +196,7 @@ fun AgriBottomNav(
 
     // --- Pill geometry (reference ExpandedTabs) -------------------------------------
     val motion = remember { GlassPillMotion(coroutineScope, selectedIndex) }
-    motion.reduceMotion = reduceMotion
+    motion.reduceMotion = skipMotion
     val barGlass = rememberLayerBackdrop()
     val tabRow = rememberLayerBackdrop()
 
@@ -216,6 +217,8 @@ fun AgriBottomNav(
     } else {
         restSize
     }
+    // Subtle 1.07x scale boost for the adaptive resting pill while travelling in non-lens modes.
+    val flatLiftedSize = Size(restSize.width * 1.07f, restSize.height * 1.07f)
     val pillCenterInRow: (Float) -> Offset = { position ->
         val x = position * tabStepPx + tabWidthPx / 2f
         Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
@@ -330,7 +333,7 @@ fun AgriBottomNav(
                             .matchParentSize()
                             .pillPlacement(
                                 center = { pillCenterInRow(motion.position) },
-                                size = { motion.liveSize(restSize, liftedSize) },
+                                size = { motion.liveSize(restSize, flatLiftedSize) },
                             ),
                     )
                 }
@@ -453,11 +456,11 @@ private fun NavTabRow(
             val iconTint = if (isSelected) selectedColor else unselectedColor
             val labelTint = if (isSelected) selectedLabelColor else unselectedColor
             val iconScale by animateFloatAsState(
-                targetValue = if (isSelected) 1.08f else 1f,
+                targetValue = if (isSelected) 1.05f else 1f,
                 animationSpec = glassSpec,
                 label = "glassTabScale"
             )
-            val bounce = rememberSelectionBounce(isSelected)
+            val popScale = rememberSelectionBounce(isSelected)
             Column(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -474,10 +477,9 @@ private fun NavTabRow(
             ) {
                 Box(
                     modifier = Modifier.graphicsLayer {
-                        val b = bounce.value
-                        translationY = -NAV_ICON_BOUNCE_LIFT.toPx() * b
-                        scaleX = iconScale + 0.12f * b
-                        scaleY = iconScale + 0.12f * b
+                        val combinedScale = if (isSelected) iconScale * popScale.value else 1f
+                        scaleX = combinedScale
+                        scaleY = combinedScale
                     }
                 ) {
                     Icon(

@@ -172,6 +172,7 @@ fun RootstockSubTabs(
         Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.58f, visLevel))
     }
 
+    val genevaRecoil = rememberMorphTriggerRecoilController()
     RealGlassPillBar(
         itemCount = rootstockTitles.size,
         selectedIndex = selectedIndex,
@@ -228,6 +229,7 @@ fun RootstockSubTabs(
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .onGloballyPositioned { genevaAnchorBounds = it.boundsInWindow() }
+                        .morphMenuTriggerRecoil(controller = genevaRecoil)
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
@@ -277,7 +279,8 @@ fun RootstockSubTabs(
         expanded = genevaMenuExpanded,
         anchorBounds = genevaAnchorBounds,
         onDismissRequest = { genevaMenuExpanded = false },
-        width = 200.dp
+        width = 200.dp,
+        triggerRecoil = genevaRecoil
     ) {
         Text(
             text = "Geneva Rootstocks",
