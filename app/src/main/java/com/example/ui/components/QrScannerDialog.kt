@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +49,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
@@ -92,13 +94,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.example.ui.animation.IosMotion
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
-import com.example.ui.animation.IosMotion
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.MaterialLookPreference
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -112,6 +128,77 @@ private val PermissionCardBg = Color(0xFF151820)
 private val ErrorPillBg = Color(0xFFDC2626)
 private val ErrorPillBorder = Color(0xFFFCA5A5)
 
+/**
+ * Shared glass chrome modifier for all floating QR Scanner controls.
+ * Preserves high-contrast dark smoky legibility over bright live camera feeds
+ * while respecting Liquid Glass, Material 3 Soft Blur, and Pure Flat modes.
+ */
+@OptIn(ExperimentalHazeApi::class)
+@Composable
+private fun Modifier.qrGlassControl(
+    shape: CornerBasedShape,
+    backdrop: Backdrop?,
+    hazeState: HazeState?,
+    isError: Boolean = false
+): Modifier {
+    val liquidActive = LiquidGlassPreference.enabled &&
+        isGlassSupported() &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
+    val materialActive = MaterialLookPreference.enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val errorBorder = ErrorPillBorder.copy(alpha = 0.58f)
+    val glassBorder = GlassRimWhite.copy(alpha = 0.24f)
+
+    return when {
+        liquidActive && backdrop != null -> {
+            this
+                .clip(shape)
+                .liquidGlassNav(
+                    shape = shape,
+                    backdrop = backdrop,
+                    area = LiquidGlassArea.NAV_AND_HEADER
+                )
+                .background(
+                    color = if (isError) ErrorPillBg.copy(alpha = 0.30f) else GlassScrimDark.copy(alpha = 0.20f),
+                    shape = shape
+                )
+                .then(
+                    if (isError) Modifier.border(0.75.dp, errorBorder, shape)
+                    else Modifier.glassEdge(shape, LiquidGlassArea.NAV_AND_HEADER)
+                )
+        }
+        materialActive && hazeState != null -> {
+            val hazeStyle = remember(isError) {
+                HazeStyle(
+                    backgroundColor = if (isError) ErrorPillBg.copy(alpha = 0.28f) else GlassScrimDark.copy(alpha = 0.28f),
+                    blurRadius = 18.dp,
+                    tints = listOf(
+                        HazeTint(
+                            color = if (isError) ErrorPillBg.copy(alpha = 0.28f) else GlassScrimDark.copy(alpha = 0.34f)
+                        )
+                    ),
+                    noiseFactor = 0.025f
+                )
+            }
+            this
+                .clip(shape)
+                .hazeEffect(state = hazeState, style = hazeStyle) {
+                    inputScale = HazeInputScale.Fixed(0.5f)
+                }
+                .border(0.75.dp, if (isError) errorBorder else glassBorder, shape)
+        }
+        else -> {
+            this
+                .clip(shape)
+                .background(
+                    color = if (isError) ErrorPillBg.copy(alpha = 0.44f) else GlassScrimDark.copy(alpha = 0.56f),
+                    shape = shape
+                )
+                .border(0.75.dp, if (isError) errorBorder else glassBorder, shape)
+        }
+    }
+}
+
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun QrScannerDialog(
     onDismissRequest: () -> Unit,
@@ -263,6 +350,14 @@ fun QrScannerDialog(
         label = "QrScanBeamProgress"
     )
 
+    val qrCameraBackdrop = rememberLayerBackdrop()
+    val qrHazeState = remember { HazeState() }
+    val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val useFrostedOuterMask = supportsBlur && (
+        (LiquidGlassPreference.enabled && LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)) ||
+            MaterialLookPreference.enabled
+        )
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -270,12 +365,21 @@ fun QrScannerDialog(
             .testTag("qr_scanner_dialog")
     ) {
         if (hasCameraPermission) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    val previewView = PreviewView(ctx).apply {
-                        scaleType = PreviewView.ScaleType.FILL_CENTER
-                    }
+            // Dedicated sibling layer capturing the live TextureView camera preview (zero cyclic refs).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(qrCameraBackdrop)
+                    .hazeSource(state = qrHazeState)
+            ) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        val previewView = PreviewView(ctx).apply {
+                            // COMPATIBLE (TextureView) allows HWUI/RenderEffect to blur & refract the live camera.
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                        }
 
                     val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                     cameraProviderFuture.addListener({
@@ -341,21 +445,68 @@ fun QrScannerDialog(
 
                     previewView
                 }
-            )
+                )
+            }
 
-            // Crisp rounded viewfinder mask + corner brackets + animated scan laser beam
+            // Frosted Glass outer mask (leaving the 260.dp QR cutout 100% sharp & clear) + Brackets + Laser + Helper Pill
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val frameSizeDp = minOf(260.dp, maxWidth - 56.dp, maxHeight - 260.dp).coerceAtLeast(180.dp)
-                val statusOffsetY = (frameSizeDp / 2f) + 26.dp
+                val frameSizeDp = minOf(260.dp, maxWidth - 56.dp, maxHeight - 280.dp).coerceAtLeast(180.dp)
+                // Position viewfinder slightly above vertical center for balanced spacing above bottom dock.
+                val frameTopDp = ((maxHeight - frameSizeDp) / 2f - 28.dp).coerceAtLeast(96.dp)
+                val statusTopDp = frameTopDp + frameSizeDp + 30.dp
 
-                Canvas(
+                // Layer A: Offscreen frosted mask with exact 28.dp rounded-square hole punched via BlendMode.Clear.
+                val outerMaskStyle = remember {
+                    HazeStyle(
+                        backgroundColor = GlassScrimDark.copy(alpha = 0.24f),
+                        blurRadius = 18.dp,
+                        tints = listOf(HazeTint(GlassScrimDark.copy(alpha = 0.28f))),
+                        noiseFactor = 0.03f
+                    )
+                }
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (useFrostedOuterMask) {
+                                    Modifier.hazeEffect(
+                                        state = qrHazeState,
+                                        style = outerMaskStyle
+                                    ) {
+                                        inputScale = HazeInputScale.Fixed(0.5f)
+                                    }
+                                } else {
+                                    Modifier.background(GlassScrimDark.copy(alpha = 0.56f))
+                                }
+                            )
+                    )
+
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val boxSize = frameSizeDp.toPx()
+                        val left = (size.width - boxSize) / 2f
+                        val top = frameTopDp.toPx()
+                        val cornerRadius = 28.dp.toPx()
+
+                        drawRoundRect(
+                            color = Color.Transparent,
+                            topLeft = Offset(left, top),
+                            size = androidx.compose.ui.geometry.Size(boxSize, boxSize),
+                            cornerRadius = CornerRadius(cornerRadius, cornerRadius),
+                            blendMode = BlendMode.Clear
+                        )
+                    }
+                }
+
+                // Layer B: Sharp glass rim, 4 rounded corner brackets, and animated scan laser beam.
+                Canvas(modifier = Modifier.fillMaxSize()) {
                     val boxSize = frameSizeDp.toPx()
                     val left = (size.width - boxSize) / 2f
-                    val top = (size.height - boxSize) / 2f
+                    val top = frameTopDp.toPx()
                     val right = left + boxSize
                     val bottom = top + boxSize
                     val cornerRadius = 28.dp.toPx()
@@ -363,21 +514,9 @@ fun QrScannerDialog(
                     val strokePx = 3.dp.toPx()
                     val armLen = 22.dp.toPx()
 
-                    // Dimmed camera scrim
-                    drawRect(color = GlassScrimDark.copy(alpha = 0.52f))
-
-                    // Crystal-clear rounded-square cutout
-                    drawRoundRect(
-                        color = Color.Transparent,
-                        topLeft = Offset(left, top),
-                        size = androidx.compose.ui.geometry.Size(boxSize, boxSize),
-                        cornerRadius = CornerRadius(cornerRadius, cornerRadius),
-                        blendMode = BlendMode.Clear
-                    )
-
                     // Subtle glass rim around cutout
                     drawRoundRect(
-                        color = GlassRimWhite.copy(alpha = 0.22f),
+                        color = GlassRimWhite.copy(alpha = 0.26f),
                         topLeft = Offset(left, top),
                         size = androidx.compose.ui.geometry.Size(boxSize, boxSize),
                         cornerRadius = CornerRadius(cornerRadius, cornerRadius),
@@ -494,7 +633,6 @@ fun QrScannerDialog(
                         val beamY = top + verticalMargin + (boxSize - verticalMargin * 2f) * scanBeamProgress
                         val beamGlowHeight = 26.dp.toPx()
 
-                        // Soft trailing glow band
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
@@ -512,7 +650,6 @@ fun QrScannerDialog(
                             )
                         )
 
-                        // Crisp glowing laser line
                         drawLine(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
@@ -533,12 +670,11 @@ fun QrScannerDialog(
                     }
                 }
 
-                // Floating Status / Error Pill right below viewfinder
+                // Helper / Error Status Pill anchored strictly 30.dp BELOW the viewfinder bottom edge (zero overlap).
                 Box(
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .offset(y = statusOffsetY)
-                        .padding(horizontal = 24.dp),
+                        .align(Alignment.TopCenter)
+                        .padding(top = statusTopDp, start = 24.dp, end = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(
@@ -550,16 +686,7 @@ fun QrScannerDialog(
                         label = "QrStatusPillTransition"
                     ) { (err, galleryBusy, _) ->
                         val isError = err != null
-                        val pillBg = if (isError) {
-                            ErrorPillBg.copy(alpha = 0.30f)
-                        } else {
-                            GlassScrimDark.copy(alpha = 0.48f)
-                        }
-                        val pillBorder = if (isError) {
-                            ErrorPillBorder.copy(alpha = 0.55f)
-                        } else {
-                            GlassRimWhite.copy(alpha = 0.22f)
-                        }
+                        val pillShape = RoundedCornerShape(percent = 50)
                         val pillText = when {
                             isError -> err ?: ""
                             galleryBusy -> "Checking image for QR code..."
@@ -568,10 +695,14 @@ fun QrScannerDialog(
 
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(pillBg, RoundedCornerShape(percent = 50))
-                                .border(0.75.dp, pillBorder, RoundedCornerShape(percent = 50))
-                                .padding(horizontal = 16.dp, vertical = 9.dp)
+                                .widthIn(max = 320.dp)
+                                .qrGlassControl(
+                                    shape = pillShape,
+                                    backdrop = qrCameraBackdrop,
+                                    hazeState = qrHazeState,
+                                    isError = isError
+                                )
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
                                 .testTag(if (isError) "qr_error_pill" else "qr_status_pill"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -586,8 +717,9 @@ fun QrScannerDialog(
                             }
                             Text(
                                 text = pillText,
-                                color = if (isError) Color.White else Color.White.copy(alpha = 0.88f),
-                                fontSize = 12.5.sp,
+                                color = if (isError) Color.White else Color.White.copy(alpha = 0.92f),
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
                                 fontWeight = if (isError) FontWeight.SemiBold else FontWeight.Medium,
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
@@ -598,15 +730,18 @@ fun QrScannerDialog(
                 }
             }
 
-            // Bottom Floating Glass Control Dock (Flash/Torch + Gallery)
+            // Bottom Floating Liquid Glass Control Dock (Flash/Torch + Gallery)
+            val dockShape = RoundedCornerShape(percent = 50)
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = 28.dp)
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(GlassScrimDark.copy(alpha = 0.50f), RoundedCornerShape(percent = 50))
-                    .border(0.75.dp, GlassRimWhite.copy(alpha = 0.24f), RoundedCornerShape(percent = 50))
+                    .qrGlassControl(
+                        shape = dockShape,
+                        backdrop = qrCameraBackdrop,
+                        hazeState = qrHazeState
+                    )
                     .padding(horizontal = 8.dp, vertical = 6.dp)
                     .testTag("qr_bottom_glass_dock"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -823,7 +958,10 @@ fun QrScannerDialog(
             }
         }
 
-        // Top Floating Glass Bar (Always visible across both Camera and Permission states)
+        // Top Floating Liquid Glass Bar (Always visible across both Camera and Permission states)
+        val topBarBackdrop = if (hasCameraPermission) qrCameraBackdrop else null
+        val topBarHazeState = if (hasCameraPermission) qrHazeState else null
+        val titlePillShape = RoundedCornerShape(percent = 50)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -842,10 +980,12 @@ fun QrScannerDialog(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(GlassScrimDark.copy(alpha = 0.45f), CircleShape)
-                        .border(0.75.dp, GlassRimWhite.copy(alpha = 0.25f), CircleShape),
+                        .size(44.dp)
+                        .qrGlassControl(
+                            shape = CircleShape,
+                            backdrop = topBarBackdrop,
+                            hazeState = topBarHazeState
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     ThemedIcon(
@@ -859,10 +999,12 @@ fun QrScannerDialog(
 
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(GlassScrimDark.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
-                    .border(0.75.dp, GlassRimWhite.copy(alpha = 0.25f), RoundedCornerShape(percent = 50))
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                    .qrGlassControl(
+                        shape = titlePillShape,
+                        backdrop = topBarBackdrop,
+                        hazeState = topBarHazeState
+                    )
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
