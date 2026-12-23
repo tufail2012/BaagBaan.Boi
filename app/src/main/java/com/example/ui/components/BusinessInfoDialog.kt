@@ -188,6 +188,8 @@ fun BusinessInfoDialog(
             ?: "+91 —"
     }
 
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -210,12 +212,18 @@ fun BusinessInfoDialog(
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
-                        top = rememberScrollUnderHeaderTopPadding() + 8.dp
+                        top = rememberIosLargeTitleContentTopPadding()
                     )
                     .navigationBarsPadding()
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                IosLargeTitleBlock(
+                    title = "Business Info",
+                    subtitle = "Identity for receipts & bookings",
+                    isCollapsed = isLargeTitleCollapsed
+                )
+
                 // Error / Success feedback banners
                 AnimatedVisibility(
                     visible = errorMessage != null,
@@ -729,126 +737,34 @@ fun BusinessInfoDialog(
             }
         }
 
-        // Scroll edge scrim under the floating pill header
-        val isScrolled by remember { derivedStateOf { scrollState.value > 0 } }
-        TopHeaderScrollScrim(
-            isScrolling = isScrolled,
-            scrollOffset = 0f,
-            scrollOffsetProvider = null,
+        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Business Info",
+            isCollapsed = isLargeTitleCollapsed,
+            onBack = { if (!isSaving) onDismiss() },
             hazeState = headerHazeState,
+            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
-
-        // Floating pill header supporting Liquid Glass, Material 3 Soft Blur, and Pure Flat
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        LiquidGlassPreference.enabled &&
-                            isGlassSupported() &&
-                            LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) -> {
-                            Modifier
-                                .liquidGlassNav(
-                                    shape = headerShape,
-                                    backdrop = headerBackdrop,
-                                    area = LiquidGlassArea.NAV_AND_HEADER
-                                )
-                                .glassEdge(headerShape, LiquidGlassArea.NAV_AND_HEADER)
-                        }
-                        MaterialLookPreference.enabled -> {
-                            Modifier.material3SoftBlurSurface(
-                                backdrop = headerBackdrop,
-                                shape = headerShape
-                            )
-                        }
-                        else -> {
-                            Modifier
-                                .background(
-                                    color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = headerShape
-                                )
-                                .border(
-                                    width = 0.75.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                    shape = headerShape
-                                )
-                        }
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            backButtonTestTag = "business_info_back_button",
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = {
                 IconButton(
                     onClick = { if (!isSaving) onDismiss() },
                     enabled = !isSaving,
-                    modifier = Modifier.testTag("business_info_back_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onBackground
-                    )
-                }
-
-                Box(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(accentColor.copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Storefront,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Business Info",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Identity for receipts & bookings",
-                        fontSize = 11.sp,
-                        color = secondaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                IconButton(
-                    onClick = { if (!isSaving) onDismiss() },
-                    enabled = !isSaving,
-                    modifier = Modifier.testTag("business_info_close_button")
+                        .size(48.dp)
+                        .testTag("business_info_close_button")
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",
-                        tint = if (isDark || isAmoled) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (isDark || isAmoled) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
-        }
+        )
     }
 }
 

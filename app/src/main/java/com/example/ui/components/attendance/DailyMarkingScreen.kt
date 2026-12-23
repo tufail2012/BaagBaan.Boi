@@ -77,9 +77,11 @@ import com.example.ui.components.MorphPopupMenu
 import com.example.ui.components.morphMenuTriggerRecoil
 import com.example.ui.components.rememberMorphTriggerRecoilController
 import com.example.ui.components.PremiumGlassAmbientBackdrop
+import com.example.ui.components.IosCompactFloatingTopBar
+import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.ThemedIcon
-import com.example.ui.components.TopHeaderScrollScrim
-import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import com.example.ui.components.rememberIosLargeTitleContentTopPadding
+import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.util.rememberScrollHapticFeedback
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -145,9 +147,7 @@ fun DailyMarkingScreen(
         }
     val screenBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val isHeaderScrolled by remember {
-        derivedStateOf { listState.canScrollBackward }
-    }
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
     fun openDatePicker() {
         val cal = Calendar.getInstance()
@@ -199,11 +199,19 @@ fun DailyMarkingScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                    top = rememberIosLargeTitleContentTopPadding(),
                     bottom = 36.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item(key = "large_title") {
+                    IosLargeTitleBlock(
+                        title = "Daily Roll-Call",
+                        subtitle = if (isToday) "Today • $formattedDisplayDate" else formattedDisplayDate,
+                        isCollapsed = isLargeTitleCollapsed
+                    )
+                }
+
             // Interactive Date Navigator Card
             item(key = "date_navigator") {
                 Column(
@@ -469,80 +477,19 @@ fun DailyMarkingScreen(
         }
         }
 
-        // Floating Pill Header Overlay with Scroll Scrim
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-        ) {
-            TopHeaderScrollScrim(
-                isScrolling = isHeaderScrolled,
-                scrollOffset = 0f,
-                hazeState = hazeState,
-                isDark = palette.isDark,
-                isAmoled = palette.isAmoled
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .attendanceHeaderPillSurface(
-                        backdrop = headerBackdrop,
-                        shape = RoundedCornerShape(percent = 50),
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.testTag("daily_marking_back_button")
-                    ) {
-                        Box(
-                            modifier = Modifier.attendanceIconCircleSurface(
-                                backdrop = headerBackdrop,
-                                size = 36.dp
-                            ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Daily Roll-Call",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.5.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (isToday) "Today • $formattedDisplayDate" else formattedDisplayDate,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                if (activeWorkers.isNotEmpty()) {
+        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Daily Roll-Call",
+            isCollapsed = isLargeTitleCollapsed,
+            onBack = onNavigateBack,
+            hazeState = hazeState,
+            backdrop = headerBackdrop,
+            isDark = palette.isDark,
+            isAmoled = palette.isAmoled,
+            backButtonTestTag = "daily_marking_back_button",
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = if (activeWorkers.isNotEmpty()) {
+                {
                     val overflowRecoil = rememberMorphTriggerRecoilController()
                     Box(
                         modifier = Modifier.onGloballyPositioned { overflowAnchor = it.boundsInWindow() }
@@ -550,23 +497,16 @@ fun DailyMarkingScreen(
                         IconButton(
                             onClick = { showOverflowMenu = true },
                             modifier = Modifier
+                                .size(48.dp)
                                 .morphMenuTriggerRecoil(controller = overflowRecoil)
                                 .testTag("daily_roll_call_menu_button")
                         ) {
-                            Box(
-                                modifier = Modifier.attendanceIconCircleSurface(
-                                    backdrop = headerBackdrop,
-                                    size = 36.dp
-                                ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = "Roll-Call Actions",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "Roll-Call Actions",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                         MorphPopupMenu(
                             expanded = showOverflowMenu,
@@ -614,8 +554,10 @@ fun DailyMarkingScreen(
                         }
                     }
                 }
+            } else {
+                null
             }
-        }
+        )
     }
 
     if (showClearConfirm) {

@@ -333,12 +333,17 @@ fun ColorPalettesSubPage(
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
-                        top = rememberScrollUnderHeaderTopPadding() + 10.dp,
+                        top = rememberIosLargeTitleContentTopPadding(),
                         bottom = navBarBottom + 20.dp
                     ),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                IosLargeTitleBlock(
+                    title = "Color Palettes",
+                    isCollapsed = false
+                )
+
                 // 0. Custom Accent Tile (opens existing GlassColorPickerDialog)
                 val customSwatchColor = if (customAccentArgb != 0) Color(customAccentArgb) else previewPrimary
                 Surface(
@@ -766,59 +771,18 @@ fun ColorPalettesSubPage(
             }
         }
 
-        // Floating pill header ("Color Palettes") with back arrow
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .fillMaxWidth()
-                .widthIn(max = 600.dp)
-                .height(56.dp)
-                .then(
-                    when {
-                        LiquidGlassPreference.enabled &&
-                            isGlassSupported() &&
-                            LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) ->
-                            Modifier.liquidGlassNav(shape = headerShape, backdrop = headerBackdrop)
-                        MaterialLookPreference.enabled -> Modifier.material3SoftBlurSurface(
-                            backdrop = headerBackdrop,
-                            shape = headerShape,
-                            blurRadius = 16.dp,
-                            darkAlpha = 0.78f,
-                            lightAlpha = 0.78f
-                        )
-                        else -> Modifier
-                            .clip(headerShape)
-                            .background(
-                                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = headerShape
-                            )
-                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), headerShape)
-                    }
-                )
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 6.dp)
-                    .testTag("color_palettes_back_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = primaryTextColor
-                )
-            }
-            Text(
-                text = "Color Palettes",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = primaryTextColor,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
+        // iOS 27 lineless floating compact top bar
+        IosCompactFloatingTopBar(
+            title = "Color Palettes",
+            isCollapsed = false,
+            onBack = onBack,
+            hazeState = headerHazeState,
+            backdrop = headerBackdrop,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            backButtonTestTag = "color_palettes_back_button",
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
 
         if (showCustomAccentPicker) {
             GlassColorPickerDialog(

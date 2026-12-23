@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -84,6 +85,8 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -372,17 +375,28 @@ fun RecycleBinDialog(
     ) {
         BackHandler { onDismissRequest() }
 
-        val binScrollBackdrop = rememberLayerBackdrop()
+        val binListState = rememberLazyListState()
+        val binHazeState = remember { HazeState() }
+        val binPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = remember(pageBg) {
+            {
+                drawRect(pageBg)
+                drawContent()
+            }
+        }
+        val binScrollBackdrop = rememberLayerBackdrop(onDraw = binPaintBackdrop)
+        val isBinCollapsed by rememberIsLargeTitleCollapsed(binListState)
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBg)
         ) {
-            // Scrollable Recovery Content (recorded into sibling backdrop for floating header)
+            // Scrollable Recovery Content (recorded into sibling backdrop + haze source for floating header)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(pageBg)
+                    .hazeSource(state = binHazeState)
                     .layerBackdrop(binScrollBackdrop)
             ) {
                 if (deletedItems.isEmpty()) {
@@ -430,21 +444,29 @@ fun RecycleBinDialog(
                     }
                 } else {
                     LazyColumn(
+                        state = binListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 120.dp,
+                            top = rememberIosLargeTitleContentTopPadding(),
                             bottom = 32.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        item(key = "large_title") {
+                            IosLargeTitleBlock(
+                                title = "Recycle Bin",
+                                subtitle = "${deletedItems.size} ${if (deletedItems.size == 1) "item" else "items"}",
+                                isCollapsed = isBinCollapsed
+                            )
+                        }
+
                         // Inline Search Pill + Category Filter Chips + Optional Bulk Bar
                         item(key = "bin_controls") {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .statusBarsPadding()
                                     .padding(bottom = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -774,103 +796,42 @@ fun RecycleBinDialog(
                 }
             }
 
-            // ── Floating Translucent Pill Header (sibling of scroll backdrop — zero cycle) ──
-            val headerShape = RoundedCornerShape(percent = 50)
-            val headerBg = when {
-                isAmoled -> Color(0xFF14161A).copy(alpha = if (isMaterialLook) 0.82f else 0.94f)
-                effectiveDark -> Color(0xFF1A1E26).copy(alpha = if (isMaterialLook) 0.78f else 0.92f)
-                else -> Color.White.copy(alpha = if (isMaterialLook) 0.80f else 0.94f)
-            }
-            val headerBorder = if (effectiveDark || isAmoled) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .shadow(
-                            elevation = if (effectiveDark || isAmoled) 6.dp else 4.dp,
-                            shape = headerShape,
-                            spotColor = Color.Black.copy(alpha = 0.14f),
-                            ambientColor = Color.Black.copy(alpha = 0.06f)
-                        )
-                        .clip(headerShape)
-                        .then(
-                            if (navGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                Modifier.navLiquidGlass(shape = headerShape, backdrop = binScrollBackdrop, area = LiquidGlassArea.NAV_AND_HEADER)
-                            } else {
-                                Modifier
-                                    .background(headerBg, headerShape)
-                                    .border(0.6.dp, headerBorder, headerShape)
-                            }
-                        )
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        IconButton(
-                            onClick = onDismissRequest,
-                            modifier = Modifier.testTag("recycle_bin_back_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
-                                tint = primaryText,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "Recycle Bin",
-                                fontSize = 16.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = primaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${deletedItems.size} ${if (deletedItems.size == 1) "item" else "items"}",
-                                fontSize = 11.sp,
-                                color = secondaryText
-                            )
-                        }
-                    }
-
-                    if (deletedItems.isNotEmpty()) {
-                        Box(
+            // ── iOS 27 lineless floating compact top bar with progressive blur scrim ──
+            IosCompactFloatingTopBar(
+                title = "Recycle Bin",
+                isCollapsed = isBinCollapsed || deletedItems.isEmpty(),
+                onBack = onDismissRequest,
+                hazeState = binHazeState,
+                backdrop = remember(binScrollBackdrop) { binScrollBackdrop.asKyantBackdrop() },
+                isDark = effectiveDark,
+                isAmoled = isAmoled,
+                backButtonTestTag = "recycle_bin_back_button",
+                modifier = Modifier.align(Alignment.TopCenter),
+                trailingContent = if (deletedItems.isNotEmpty()) {
+                    {
+                        TextButton(
+                            onClick = {
+                                haptics.play(Haptic.Tap)
+                                showEmptyConfirmDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             modifier = Modifier
-                                .padding(end = 6.dp)
-                                .minimumInteractiveComponentSize()
-                                .clip(CircleShape)
-                                .background(BinRed.copy(alpha = if (effectiveDark || isAmoled) 0.16f else 0.12f), CircleShape)
-                                .clickable {
-                                    haptics.play(Haptic.Tap)
-                                    showEmptyConfirmDialog = true
-                                }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                                .testTag("empty_recycle_bin_button"),
-                            contentAlignment = Alignment.Center
+                                .height(48.dp)
+                                .testTag("empty_recycle_bin_button")
                         ) {
                             Text(
                                 text = "Empty Bin",
-                                fontSize = 12.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = BinRed
+                                color = BinRed,
+                                maxLines = 1
                             )
                         }
                     }
+                } else {
+                    null
                 }
-            }
+            )
         }
     }
 }

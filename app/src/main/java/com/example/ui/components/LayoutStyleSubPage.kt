@@ -192,6 +192,7 @@ fun LayoutStyleSubPage(
                     .background(flatBgColor)
             )
 
+            val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -201,11 +202,17 @@ fun LayoutStyleSubPage(
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
-                        top = rememberScrollUnderHeaderTopPadding() + 10.dp,
+                        top = rememberIosLargeTitleContentTopPadding(),
                         bottom = navBarBottom + 28.dp
                     ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                IosLargeTitleBlock(
+                    title = "Layout & Components",
+                    subtitle = "Nav bar, cards, density, formats & backup",
+                    isCollapsed = isLargeTitleCollapsed
+                )
+
                 // 1. Navigation Bar
                 SettingsInsetGroup(
                     title = "Navigation Bar",
@@ -706,122 +713,18 @@ fun LayoutStyleSubPage(
             }
         }
 
-        val isScrolled by remember { derivedStateOf { scrollState.value > 0 } }
-        TopHeaderScrollScrim(
-            isScrolling = isScrolled,
-            scrollOffset = 0f,
-            scrollOffsetProvider = null,
+        val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
+        IosCompactFloatingTopBar(
+            title = "Layout & Components",
+            isCollapsed = isLargeTitleCollapsed,
+            onBack = onBack,
             hazeState = headerHazeState,
+            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
+            backButtonTestTag = "layout_style_back_button",
             modifier = Modifier.align(Alignment.TopCenter)
         )
-
-        // Floating pill header ("Layout & Components")
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        LiquidGlassPreference.enabled &&
-                            isGlassSupported() &&
-                            LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) -> {
-                            Modifier
-                                .liquidGlassNav(
-                                    shape = headerShape,
-                                    backdrop = headerBackdrop,
-                                    area = LiquidGlassArea.NAV_AND_HEADER
-                                )
-                                .glassEdge(headerShape, LiquidGlassArea.NAV_AND_HEADER)
-                        }
-                        MaterialLookPreference.enabled -> {
-                            Modifier.material3SoftBlurSurface(
-                                backdrop = headerBackdrop,
-                                shape = headerShape
-                            )
-                        }
-                        else -> {
-                            Modifier
-                                .background(
-                                    color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = headerShape
-                                )
-                                .border(
-                                    width = 0.75.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                    shape = headerShape
-                                )
-                        }
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("layout_style_back_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onBackground
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(currentAccentColor.copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = null,
-                        tint = currentAccentColor,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 14.dp)
-                ) {
-                    Text(
-                        text = "Layout & Components",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.5.sp,
-                            letterSpacing = (-0.3).sp
-                        ),
-                        color = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Nav bar, cards, density, formats & backup",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = secondaryTextColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
     }
 
     if (showExportDialog) {

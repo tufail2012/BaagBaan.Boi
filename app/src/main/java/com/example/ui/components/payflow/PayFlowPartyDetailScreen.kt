@@ -90,8 +90,12 @@ import com.example.ui.components.PaymentModeInputSection
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.example.ui.components.IosCompactFloatingTopBar
+import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.recordsCardSurface
-import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import com.example.ui.components.rememberIosLargeTitleContentTopPadding
+import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.components.shareTextPlain
 import com.example.ui.animation.OrchardConfettiBurst
 import com.example.ui.animation.RollingCurrencyText
@@ -170,6 +174,8 @@ fun PayFlowPartyDetailScreen(
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val ambientBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val listState = rememberLazyListState()
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
     val balanceText = when {
         summary.netBalance > 0.01 -> "You'll Get ${AppFormatter.formatMoneyWhole(summary.netBalance)}"
@@ -227,6 +233,7 @@ fun PayFlowPartyDetailScreen(
                 .layerBackdrop(headerBackdrop)
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 680.dp)
@@ -234,11 +241,19 @@ fun PayFlowPartyDetailScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + 10.dp,
+                    top = rememberIosLargeTitleContentTopPadding(),
                     bottom = navBarBottom + 96.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item(key = "large_title") {
+                    IosLargeTitleBlock(
+                        title = summary.party.name,
+                        subtitle = summary.party.category,
+                        isCollapsed = isLargeTitleCollapsed
+                    )
+                }
+
                 // 1. Person Balance Hero Card
                 item(key = "party_hero_card") {
                     Box(
@@ -575,53 +590,18 @@ fun PayFlowPartyDetailScreen(
             }
         }
 
-        // Floating Pill Header
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .payFlowFloatingHeaderSurface(
-                    backdrop = headerBackdrop,
-                    isDark = isDark,
-                    isAmoled = isAmoled
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("payflow_detail_back_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = summary.party.name,
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = summary.party.category,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-
+        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = summary.party.name,
+            isCollapsed = isLargeTitleCollapsed,
+            onBack = onBack,
+            hazeState = headerHazeState,
+            backdrop = headerBackdrop,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            backButtonTestTag = "payflow_detail_back_button",
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = {
                 if (summary.party.phone.isNotBlank()) {
                     IconButton(
                         onClick = {
@@ -632,42 +612,46 @@ fun PayFlowPartyDetailScreen(
                                 Toast.makeText(context, "Unable to open dialer", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.testTag("payflow_detail_call_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("payflow_detail_call_button")
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Call,
                             contentDescription = "Call person",
                             tint = emerald,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
-
                 IconButton(
                     onClick = { showEditPartyDialog = true },
-                    modifier = Modifier.testTag("payflow_detail_edit_button")
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("payflow_detail_edit_button")
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = "Edit person",
                         tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-
                 IconButton(
                     onClick = { showDeletePartyConfirm = true },
-                    modifier = Modifier.testTag("payflow_detail_delete_button")
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("payflow_detail_delete_button")
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "Delete person",
                         tint = rose,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
-        }
+        )
 
         // Sticky Dual Bottom Action Bar (YOU GAVE ₹ / YOU GOT ₹)
         Box(

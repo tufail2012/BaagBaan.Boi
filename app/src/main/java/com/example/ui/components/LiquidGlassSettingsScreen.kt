@@ -93,6 +93,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LiquidGlassSettings
@@ -173,6 +175,16 @@ fun LiquidGlassSettingsScreen(
     val pageBackdrop = rememberLayerBackdrop(onDraw = pagePaintBackdrop)
     val pageKyantBackdrop = remember(pageBackdrop) { pageBackdrop.asKyantBackdrop() }
 
+    // Dedicated scroll backdrop & haze state for the floating compact header so it never
+    // shares or cycles with pageBackdrop used by the inline GlassSlider.
+    val headerBackdrop = rememberLayerBackdrop(onDraw = pagePaintBackdrop)
+    val headerKyantBackdrop = remember(headerBackdrop) { headerBackdrop.asKyantBackdrop() }
+    val headerHazeState = remember { HazeState() }
+    val scrollState = rememberScrollState()
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
+    val largeTitleTopPadding = rememberIosLargeTitleContentTopPadding()
+    val pageTitle = if (showAdvancedPage) "Advanced Glass" else "Liquid Glass"
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -181,8 +193,8 @@ fun LiquidGlassSettingsScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         // Sibling background layer for the inline Blur strength GlassSlider.
-        // Must remain a childless sibling of Column so pageBackdrop never records
-        // GlassSlider into itself (which would create a RenderNode cycle on RenderThread).
+        // Must remain a childless sibling of the scrollable content so pageBackdrop never
+        // records GlassSlider into itself (which would create a RenderNode cycle on RenderThread).
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -190,58 +202,30 @@ fun LiquidGlassSettingsScreen(
                 .layerBackdrop(pageBackdrop),
         )
 
-        Column(
+        // Scrollable page body captured by headerHazeState + headerBackdrop for the floating top bar
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .windowInsetsPadding(WindowInsets.navigationBars),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .background(screenBg)
+                .hazeSource(state = headerHazeState)
+                .layerBackdrop(headerBackdrop),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            // Top bar: Back arrow on the left in accent colour, title "Liquid Glass" centred, semibold
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .height(52.dp)
-                    .padding(horizontal = 8.dp),
-            ) {
-                IconButton(
-                    onClick = {
-                        if (showAdvancedPage) {
-                            showAdvancedPage = false
-                        } else {
-                            onBack()
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .testTag("liquid_glass_back_button"),
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = accentColor,
-                    )
-                }
-
-                Text(
-                    text = "Liquid Glass",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = labelColor,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-
-            // Page body: Column, 16dp side padding, max width 720dp, centred
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .verticalScroll(scrollState)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(top = largeTitleTopPadding, start = 16.dp, end = 16.dp),
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
+                IosLargeTitleBlock(
+                    title = pageTitle,
+                    isCollapsed = isLargeTitleCollapsed,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
 
                 // 1. Preview card (LiquidGlassPreview), 190dp tall
                 LiquidGlassPreview(
@@ -950,6 +934,25 @@ fun LiquidGlassSettingsScreen(
                 Spacer(modifier = Modifier.height(32.dp))
             }
         }
+
+        // Lineless iOS 27 compact floating top bar with seamless progressive blur
+        IosCompactFloatingTopBar(
+            title = pageTitle,
+            isCollapsed = isLargeTitleCollapsed,
+            onBack = {
+                if (showAdvancedPage) {
+                    showAdvancedPage = false
+                } else {
+                    onBack()
+                }
+            },
+            hazeState = headerHazeState,
+            backdrop = headerKyantBackdrop,
+            isDark = isDark,
+            isAmoled = isDark,
+            backButtonTestTag = "liquid_glass_back_button",
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 
     // 1. Value dialog (for rows a, b, c, d, e, i, l, n)

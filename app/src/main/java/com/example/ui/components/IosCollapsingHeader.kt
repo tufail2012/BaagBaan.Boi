@@ -34,8 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -210,39 +208,17 @@ fun IosCompactFloatingTopBar(
         backdrop != null
     val isMaterialLook = MaterialLookPreference.enabled
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
-    val dividerColor = if (isDark || isAmoled) Color.White else Color.Black
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // Pure progressive blur behind the compact bar — active only once collapsed.
+        // Silky seamless progressive blur behind the compact bar — zero hard line, zero divider.
         TopHeaderScrollScrim(
             isScrolling = isCollapsed,
             scrollOffset = 0f,
             hazeState = hazeState,
             isDark = isDark,
             isAmoled = isAmoled,
-            customHeight = statusBarTop + IOS_COMPACT_BAR_HEIGHT,
+            customHeight = statusBarTop + IOS_COMPACT_BAR_HEIGHT + 8.dp,
             modifier = Modifier.align(Alignment.TopCenter)
-        )
-
-        // Subtle 0.5.dp hairline bottom divider fading in only when collapsed.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(statusBarTop + IOS_COMPACT_BAR_HEIGHT)
-                .align(Alignment.TopCenter)
-                .drawBehind {
-                    val alpha = 0.14f * collapseProgress
-                    if (alpha > 0.002f) {
-                        val stroke = 0.5.dp.toPx()
-                        val y = size.height - stroke / 2f
-                        drawLine(
-                            color = dividerColor.copy(alpha = alpha),
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = stroke
-                        )
-                    }
-                }
         )
 
         // Compact floating controls row.

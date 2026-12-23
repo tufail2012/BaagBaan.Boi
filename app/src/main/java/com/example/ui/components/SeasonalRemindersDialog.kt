@@ -158,11 +158,7 @@ fun SeasonalRemindersDialog(
         }
     }
     val seasonalOverlayBackdrop = rememberLayerBackdrop(onDraw = seasonalPaintBackdrop)
-    val seasonalScrollOffset by remember {
-        derivedStateOf {
-            seasonalListState.firstVisibleItemIndex * 200f + seasonalListState.firstVisibleItemScrollOffset
-        }
-    }
+    val isSeasonalCollapsed by rememberIsLargeTitleCollapsed(seasonalListState)
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     BackHandler(onBack = onDismiss)
@@ -193,10 +189,18 @@ fun SeasonalRemindersDialog(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                    top = rememberIosLargeTitleContentTopPadding(),
                     bottom = navBarBottomPadding + 108.dp
                 )
             ) {
+                item(key = "large_title") {
+                    IosLargeTitleBlock(
+                        title = "Seasonal Reminders",
+                        subtitle = "${tasks.count { it.isEnabled }} active • ${tasks.size} tasks",
+                        isCollapsed = isSeasonalCollapsed
+                    )
+                }
+
                 item(key = "section_heading") {
                     Row(
                         modifier = Modifier
@@ -271,153 +275,42 @@ fun SeasonalRemindersDialog(
             }
         }
 
-        // Progressive top scroll blur scrim above list and below floating pill header.
-        TopHeaderScrollScrim(
-            isScrolling = seasonalListState.canScrollBackward,
-            scrollOffset = seasonalScrollOffset,
+        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Seasonal Reminders",
+            isCollapsed = isSeasonalCollapsed,
+            onBack = onDismiss,
             hazeState = seasonalHazeState,
+            backdrop = seasonalOverlayBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
-
-        // Dual-Mode Floating Pill Header sampling seasonalOverlayBackdrop.
-        val headerShape = RoundedCornerShape(percent = 50)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        useRealGlassSeasonal -> Modifier
-                            .liquidGlassNav(
-                                shape = headerShape,
-                                backdrop = seasonalOverlayBackdrop,
-                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
-                            )
-                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
-                        isMaterialLookSeasonal -> Modifier.material3SoftBlurSurface(
-                            backdrop = seasonalOverlayBackdrop,
-                            shape = headerShape,
-                            blurRadius = 22.dp,
-                            darkAlpha = 0.64f,
-                            lightAlpha = 0.72f
-                        )
-                        else -> Modifier
-                            .background(color = fallbackSurfaceColor, shape = headerShape)
-                            .border(width = 0.75.dp, color = fallbackBorderColor, shape = headerShape)
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.testTag("seasonal_reminders_close_button")
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = seasonalAccent
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .then(
-                                if (isMaterialLookSeasonal) {
-                                    Modifier.background(
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDarkOrAmoled) 0.82f else 0.90f),
-                                        CircleShape
-                                    )
-                                } else {
-                                    Modifier
-                                        .background(seasonalAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.16f), CircleShape)
-                                        .border(
-                                            1.dp,
-                                            Brush.verticalGradient(
-                                                listOf(Color.White.copy(alpha = 0.70f), seasonalAccent.copy(alpha = 0.40f))
-                                            ),
-                                            CircleShape
-                                        )
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Park,
-                            contentDescription = null,
-                            tint = if (isMaterialLookSeasonal) MaterialTheme.colorScheme.onPrimaryContainer else seasonalAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                        Text(
-                            text = "Seasonal Reminders",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.5.sp,
-                                letterSpacing = (-0.3).sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${tasks.count { it.isEnabled }} active • ${tasks.size} tasks",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                OutlinedButton(
+            backButtonTestTag = "seasonal_reminders_close_button",
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = {
+                TextButton(
                     onClick = { showResetConfirm = true },
-                    shape = RoundedCornerShape(percent = 50),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (isDarkOrAmoled) Color(0xFFE2E8F0) else Color(0xFF334155)
-                    ),
-                    border = BorderStroke(
-                        0.75.dp,
-                        if (isDarkOrAmoled) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.15f)
-                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     modifier = Modifier
-                        .padding(end = 4.dp)
+                        .height(48.dp)
                         .testTag("seasonal_reset_button")
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Default.RestartAlt,
-                        contentDescription = null,
+                        contentDescription = "Reset Seeds",
                         tint = if (isDarkOrAmoled) Color(0xFFE2E8F0) else Color(0xFF334155),
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text("Reset Seeds", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Reset",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDarkOrAmoled) Color(0xFFE2E8F0) else Color(0xFF334155),
+                        maxLines = 1
+                    )
                 }
             }
-        }
+        )
 
         // Bottom Done button offset cleanly left so it never collides with the bottom-right '+' button.
         Button(

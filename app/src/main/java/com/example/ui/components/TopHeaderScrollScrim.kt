@@ -45,7 +45,7 @@ fun rememberScrollUnderHeaderTopPadding(extraPadding: Dp = 68.dp): Dp {
     return statusBarTop + extraPadding
 }
 
-private val FADE_RUN = 32.dp
+private val FADE_RUN = 36.dp
 
 /**
  * Reusable Global Top Header Scroll Scrim.
@@ -99,22 +99,45 @@ fun TopHeaderScrollScrim(
         label = "TopHeaderScrollScrimAlpha"
     )
 
+    val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled && !isMaterialLook
+    val useProgressiveBlur = effectiveHazeState != null &&
+        (isMaterialLook || isLiquidGlass) &&
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+
     val pureBlurStyle = remember {
         HazeStyle(
             backgroundColor = Color.Transparent,
-            blurRadius = 14.dp,
+            blurRadius = 18.dp,
             tints = emptyList(),
             noiseFactor = 0f
         )
     }
 
-    // Subtle fallback gradient used strictly when Haze is unavailable.
-    val fallbackScrim = remember(baseColor) {
+    // Smooth vertical background-color gradient fade used in Pure Flat / AMOLED / no-Haze modes
+    // so there is never a hard edge or horizontal line beneath the compact floating header.
+    val flatFadeScrim = remember(baseColor) {
         Brush.verticalGradient(
-            colorStops = Array(12) { i ->
-                val t = i / 11f
+            colorStops = Array(14) { i ->
+                val t = i / 13f
                 t to baseColor.copy(
-                    alpha = 0.14f * (1f - EaseOutCubic.transform(t))
+                    alpha = 0.92f * (1f - EaseOutCubic.transform(t))
+                )
+            }
+        )
+    }
+
+    // Whisper-soft top mist over progressive blur (zero dark band, seamless melt).
+    val blurMistScrim = remember(baseColor, isAmoled, isDark) {
+        val peak = when {
+            isAmoled -> 0.28f
+            isDark -> 0.16f
+            else -> 0.12f
+        }
+        Brush.verticalGradient(
+            colorStops = Array(14) { i ->
+                val t = i / 13f
+                t to baseColor.copy(
+                    alpha = peak * (1f - EaseOutCubic.transform(t))
                 )
             }
         )
@@ -125,7 +148,7 @@ fun TopHeaderScrollScrim(
             .fillMaxWidth()
             .height(height)
             .then(
-                if (effectiveHazeState != null && scrimAlpha > 0.001f) {
+                if (useProgressiveBlur && effectiveHazeState != null && scrimAlpha > 0.001f) {
                     Modifier.hazeEffect(
                         state = effectiveHazeState,
                         style = pureBlurStyle
@@ -134,7 +157,7 @@ fun TopHeaderScrollScrim(
 
                         progressive = HazeProgressive.verticalGradient(
                             easing = EaseOutCubic,
-                            startIntensity = 0.65f * scrimAlpha,
+                            startIntensity = 1f * scrimAlpha,
                             endIntensity = 0f
                         )
 
@@ -145,8 +168,12 @@ fun TopHeaderScrollScrim(
                 }
             )
             .drawBehind {
-                if (effectiveHazeState == null && scrimAlpha > 0.001f) {
-                    drawRect(brush = fallbackScrim, alpha = scrimAlpha)
+                if (scrimAlpha > 0.001f) {
+                    if (useProgressiveBlur && effectiveHazeState != null) {
+                        drawRect(brush = blurMistScrim, alpha = scrimAlpha)
+                    } else {
+                        drawRect(brush = flatFadeScrim, alpha = scrimAlpha)
+                    }
                 }
             }
     )

@@ -567,9 +567,7 @@ fun ContactDirectoryDialog(
     val contactsOverlayBackdrop = rememberLayerBackdrop(onDraw = contactsPaintBackdrop)
     val contactListState = rememberLazyListState()
     contactListState.rememberScrollHapticFeedback()
-    val isContactsScrolled by remember {
-        derivedStateOf { contactListState.canScrollBackward }
-    }
+    val isContactsCollapsed by rememberIsLargeTitleCollapsed(contactListState)
 
     BackHandler(onBack = onDismiss)
 
@@ -632,11 +630,19 @@ fun ContactDirectoryDialog(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 16.dp, end = 16.dp,
-                            top = rememberScrollUnderHeaderTopPadding(),
+                            top = rememberIosLargeTitleContentTopPadding(),
                             bottom = 120.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        item(key = "large_title") {
+                            IosLargeTitleBlock(
+                                title = "Contacts",
+                                subtitle = "${allContactsList.size} Saved Contacts",
+                                isCollapsed = isContactsCollapsed
+                            )
+                        }
+
                         item(key = "contact_search") {
                             val searchShape = RoundedCornerShape(percent = 50)
                             OutlinedTextField(
@@ -906,128 +912,18 @@ fun ContactDirectoryDialog(
             }
         }
 
-        TopHeaderScrollScrim(
-            isScrolling = isContactsScrolled,
-            scrollOffset = 0f,
-            scrollOffsetProvider = null,
+        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Contacts",
+            isCollapsed = isContactsCollapsed,
+            onBack = onDismiss,
             hazeState = contactsHazeState,
+            backdrop = contactsOverlayBackdrop,
             isDark = isDark,
             isAmoled = contactsIsAmoled,
+            backButtonTestTag = "contact_directory_back_button",
             modifier = Modifier.align(Alignment.TopCenter)
         )
-
-        // Floating pill header sitting outside the overlay backdrop Box so cards refract/blur live behind it.
-        val headerShape = RoundedCornerShape(percent = 50)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        isMaterialLookContacts -> Modifier.material3SoftBlurSurface(
-                            backdrop = contactsOverlayBackdrop,
-                            shape = headerShape,
-                            blurRadius = 22.dp,
-                            darkAlpha = 0.64f,
-                            lightAlpha = 0.72f
-                        )
-                        useRealGlassContacts -> Modifier
-                            .liquidGlassNav(
-                                shape = headerShape,
-                                backdrop = contactsOverlayBackdrop,
-                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
-                            )
-                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
-                        else -> Modifier
-                            .background(color = fallbackCardColor, shape = headerShape)
-                            .border(width = 0.75.dp, color = fallbackBorderColor, shape = headerShape)
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.testTag("contact_directory_back_button")
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back",
-                            tint = contactAccent
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .then(
-                                if (isMaterialLookContacts) {
-                                    Modifier.background(
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDarkOrAmoled) 0.82f else 0.90f),
-                                        CircleShape
-                                    )
-                                } else {
-                                    Modifier
-                                        .background(contactAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.16f), CircleShape)
-                                        .border(
-                                            1.dp,
-                                            Brush.verticalGradient(
-                                                listOf(Color.White.copy(alpha = 0.70f), contactAccent.copy(alpha = 0.40f))
-                                            ),
-                                            CircleShape
-                                        )
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Contacts,
-                            contentDescription = "Contacts Icon",
-                            tint = if (isMaterialLookContacts) MaterialTheme.colorScheme.onPrimaryContainer else contactAccent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Column(modifier = Modifier.padding(end = 12.dp)) {
-                        Text(
-                            text = "Contact Directory",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp,
-                                letterSpacing = (-0.3).sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${allContactsList.size} Saved Contacts",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
 
         // Refractive Liquid Glass / Material 3 Soft Blur floating '+' button reading contactsOverlayBackdrop.
         val fabShape = CircleShape
@@ -1418,9 +1314,7 @@ fun ContactDetailsDialog(
     val detailHazeState = remember { HazeState() }
     val detailListState = rememberLazyListState()
     detailListState.rememberScrollHapticFeedback()
-    val isDetailScrolled by remember {
-        derivedStateOf { detailListState.canScrollBackward }
-    }
+    val isDetailCollapsed by rememberIsLargeTitleCollapsed(detailListState)
 
     val cardModifier: @Composable (RoundedCornerShape) -> Modifier = { shape ->
         Modifier
@@ -1483,11 +1377,19 @@ fun ContactDetailsDialog(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = rememberScrollUnderHeaderTopPadding() + 4.dp,
+                        top = rememberIosLargeTitleContentTopPadding(),
                         bottom = 32.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    item(key = "detail_large_title") {
+                        IosLargeTitleBlock(
+                            title = contact.name.ifBlank { "Contact Profile" },
+                            subtitle = "Profile & Bookings",
+                            isCollapsed = isDetailCollapsed
+                        )
+                    }
+
                     item {
                         // Header Profile Card
                         Card(
@@ -1911,83 +1813,30 @@ fun ContactDetailsDialog(
                 }
             }
 
-            TopHeaderScrollScrim(
-                isScrolling = isDetailScrolled,
-                scrollOffset = 0f,
-                scrollOffsetProvider = null,
+            // iOS 27 lineless floating compact top bar with progressive blur scrim
+            IosCompactFloatingTopBar(
+                title = contact.name.ifBlank { "Contact Profile" },
+                isCollapsed = isDetailCollapsed,
+                onBack = onDismiss,
                 hazeState = detailHazeState,
+                backdrop = detailOverlayBackdrop,
                 isDark = isDark,
                 isAmoled = isAmoled,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
-
-            val detailHeaderShape = RoundedCornerShape(percent = 50)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .align(Alignment.TopCenter)
-                    .clip(detailHeaderShape)
-                    .then(
-                        when {
-                            isMaterialLook -> Modifier.material3SoftBlurSurface(
-                                backdrop = detailOverlayBackdrop,
-                                shape = detailHeaderShape,
-                                blurRadius = 22.dp,
-                                darkAlpha = 0.64f,
-                                lightAlpha = 0.72f
-                            )
-                            useRealGlass -> Modifier
-                                .liquidGlassNav(
-                                    shape = detailHeaderShape,
-                                    backdrop = detailOverlayBackdrop,
-                                    area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
-                                )
-                                .glassEdge(detailHeaderShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
-                            else -> Modifier
-                                .background(color = detailFallbackCardColor, shape = detailHeaderShape)
-                                .border(width = 0.75.dp, color = detailFallbackBorderColor, shape = detailHeaderShape)
-                        }
-                    )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.weight(1f)
+                modifier = Modifier.align(Alignment.TopCenter),
+                trailingContent = {
+                    IconButton(
+                        onClick = onDeleteContact,
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        IconButton(onClick = onDismiss) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Close",
-                                tint = detailAccent
-                            )
-                        }
-                        Text(
-                            text = "Contact Profile & Bookings",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(onClick = onDeleteContact) {
                         ThemedIcon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Delete Contact",
-                            tint = MaterialTheme.colorScheme.error
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
-            }
+            )
         }
     }
 }

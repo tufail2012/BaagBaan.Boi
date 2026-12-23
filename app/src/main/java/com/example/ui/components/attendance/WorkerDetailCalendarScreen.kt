@@ -84,9 +84,11 @@ import com.example.ui.AttendanceViewModel
 import com.example.ui.components.CountUpText
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.PremiumGlassAmbientBackdrop
+import com.example.ui.components.IosCompactFloatingTopBar
+import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.ThemedIcon
-import com.example.ui.components.TopHeaderScrollScrim
-import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import com.example.ui.components.rememberIosLargeTitleContentTopPadding
+import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -150,9 +152,7 @@ fun WorkerDetailCalendarScreen(
         }
     val screenBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val isHeaderScrolled by remember {
-        derivedStateOf { scrollState.canScrollBackward }
-    }
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
 
     val sendWhatsAppSummary = {
         val msg = "Hello ${worker.name}, here is your $monthDisplayName payroll summary:\n" +
@@ -196,11 +196,17 @@ fun WorkerDetailCalendarScreen(
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
-                        top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                        top = rememberIosLargeTitleContentTopPadding(),
                         bottom = 36.dp
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                IosLargeTitleBlock(
+                    title = worker.name,
+                    subtitle = worker.phoneNumber.ifBlank { "Attendance & Payroll" },
+                    isCollapsed = isLargeTitleCollapsed
+                )
+
             // 1. Redesigned Payroll Summary Card
             Column(
                 modifier = Modifier
@@ -927,135 +933,55 @@ fun WorkerDetailCalendarScreen(
         }
         }
 
-        // Floating Pill Header Overlay
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-        ) {
-            TopHeaderScrollScrim(
-                isScrolling = isHeaderScrolled,
-                scrollOffset = 0f,
-                hazeState = hazeState,
-                isDark = palette.isDark,
-                isAmoled = palette.isAmoled
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .attendanceHeaderPillSurface(
-                        backdrop = headerBackdrop,
-                        shape = RoundedCornerShape(percent = 50),
-                        accentColor = MaterialTheme.colorScheme.primary
-                    )
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
+        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = worker.name,
+            isCollapsed = isLargeTitleCollapsed,
+            onBack = onNavigateBack,
+            hazeState = hazeState,
+            backdrop = headerBackdrop,
+            isDark = palette.isDark,
+            isAmoled = palette.isAmoled,
+            backButtonTestTag = "worker_detail_back_button",
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = {
+                if (worker.phoneNumber.isNotBlank()) {
                     IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.testTag("worker_detail_back_button")
+                        onClick = { openWorkerDialer(context, worker.phoneNumber) },
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        Box(
-                            modifier = Modifier.attendanceIconCircleSurface(
-                                backdrop = headerBackdrop,
-                                size = 34.dp
-                            ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = worker.name,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = worker.phoneNumber.ifBlank { "Attendance & Payroll" },
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Phone,
+                            contentDescription = "Call Worker",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (worker.phoneNumber.isNotBlank()) {
-                        IconButton(onClick = { openWorkerDialer(context, worker.phoneNumber) }) {
-                            Box(
-                                modifier = Modifier.attendanceIconCircleSurface(
-                                    backdrop = headerBackdrop,
-                                    size = 34.dp,
-                                    accentColor = MaterialTheme.colorScheme.primary
-                                ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Rounded.Phone,
-                                    contentDescription = "Call Worker",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            }
-                        }
-                    }
-                    IconButton(onClick = sendWhatsAppSummary) {
-                        Box(
-                            modifier = Modifier.attendanceIconCircleSurface(
-                                backdrop = headerBackdrop,
-                                size = 34.dp,
-                                accentColor = palette.whatsappColor
-                            ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.Chat,
-                                contentDescription = "WhatsApp Summary",
-                                tint = palette.whatsappColor,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
-                    IconButton(onClick = { showDigitalReceipt = true }) {
-                        Box(
-                            modifier = Modifier.attendanceIconCircleSurface(
-                                backdrop = headerBackdrop,
-                                size = 34.dp
-                            ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.ReceiptLong,
-                                contentDescription = "Salary Receipt",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
+                IconButton(
+                    onClick = sendWhatsAppSummary,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.Chat,
+                        contentDescription = "WhatsApp Summary",
+                        tint = palette.whatsappColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = { showDigitalReceipt = true },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.ReceiptLong,
+                        contentDescription = "Salary Receipt",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
-        }
+        )
     }
 
     if (showDigitalReceipt) {

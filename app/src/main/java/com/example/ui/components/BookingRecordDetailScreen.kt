@@ -425,12 +425,8 @@ fun BookingRecordDetailDialog(
     val detailAmbientBackdrop = rememberLayerBackdrop(onDraw = detailAmbientPaintBackdrop)
 
     val listState = rememberLazyListState()
-    val isDetailScrolled by remember {
-        derivedStateOf { listState.canScrollBackward }
-    }
-    var headerHeightPx by remember { mutableStateOf(0) }
-    val headerHeightDp = with(LocalDensity.current) { headerHeightPx.toDp() }
-    val scrollUnderTop = rememberScrollUnderHeaderTopPadding(extraPadding = 8.dp) + headerHeightDp + 12.dp
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
+    val scrollUnderTop = rememberIosLargeTitleContentTopPadding()
 
     // Derived Executive Dossier state & shared receipt preview action
     val isImportedRootstocks = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
@@ -550,6 +546,17 @@ fun BookingRecordDetailDialog(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    item(key = "large_title") {
+                        IosLargeTitleBlock(
+                            title = "Serial No. ${record.serialNumber.ifBlank { "01" }}",
+                            subtitle = buildString {
+                                append(record.serviceType.ifBlank { "Local Plants" })
+                                if (record.isCancelled) append(" • CANCELLED")
+                                else if (record.isReceived) append(" • RECEIVED")
+                            },
+                            isCollapsed = isLargeTitleCollapsed
+                        )
+                    }
 
                 // 1. Hero Farmer Profile Card + 4-Button Quick Action Dock
                 item(key = "hero_farmer_card") {
@@ -1237,161 +1244,49 @@ fun BookingRecordDetailDialog(
 
                 }
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopCenter)
-                ) {
-                    TopHeaderScrollScrim(
-                        isScrolling = isDetailScrolled,
-                        hazeState = if (isMaterialLookDialog) null else detailHazeState,
-                        scrollOffset = 0f,
-                        scrollOffsetProvider = null
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = rememberScrollUnderHeaderTopPadding(extraPadding = 8.dp))
-                    ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onSizeChanged { headerHeightPx = it.height }
-                    ) {
-                        // Header Bar: Serial No. Pill on Left | Edit, Delete, Close Icons on Right
-                        val headerShape = RoundedCornerShape(percent = 50)
-                        Row(
+                // iOS 27 lineless floating compact top bar keeping wallpaper & Liquid Glass
+                IosCompactFloatingTopBar(
+                    title = "Serial No. ${record.serialNumber.ifBlank { "01" }}",
+                    isCollapsed = isLargeTitleCollapsed,
+                    onBack = onDismiss,
+                    hazeState = if (isMaterialLookDialog) null else detailHazeState,
+                    backdrop = detailPopupKyantBackdrop,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backButtonTestTag = "close_detail_dialog",
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    trailingContent = {
+                        IconButton(
+                            onClick = {
+                                onDismiss()
+                                onEdit(record)
+                            },
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(headerShape)
-                                .then(
-                                    when {
-                                        isMaterialLookDialog -> Modifier.material3SoftBlurSurface(
-                                            backdrop = detailPopupKyantBackdrop,
-                                            shape = headerShape,
-                                            blurRadius = 22.dp,
-                                            darkAlpha = 0.64f,
-                                            lightAlpha = 0.72f
-                                        )
-                                        useRealGlassHeader -> Modifier
-                                            .liquidGlassNav(
-                                                shape = headerShape,
-                                                backdrop = detailPopupKyantBackdrop,
-                                                area = com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
-                                            )
-                                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS)
-                                        else -> Modifier
-                                            .background(
-                                                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                shape = headerShape
-                                            )
-                                            .border(
-                                                width = 0.75.dp,
-                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                                shape = headerShape
-                                            )
-                                    }
-                                )
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .size(48.dp)
+                                .testTag("edit_record_button")
                         ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = sectionAccentColor
-                            ) {
-                                Text(
-                                    text = "Serial No. ${record.serialNumber.ifBlank { "01" }}",
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                )
-                            }
-
-                            if (record.isCancelled) {
-                                Surface(
-                                    shape = RoundedCornerShape(percent = 50),
-                                    color = if (isDark) Color(0xFF450A0A) else Color(0xFFFEE2E2),
-                                    border = BorderStroke(1.dp, if (isDark) Color(0xFF991B1B) else Color(0xFFFCA5A5))
-                                ) {
-                                    Text(
-                                        text = "CANCELLED",
-                                        color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
-                                }
-                            } else if (record.isReceived) {
-                                Surface(
-                                    shape = RoundedCornerShape(percent = 50),
-                                    color = if (isDark) Color(0xFF064E3B) else Color(0xFFD1FAE5),
-                                    border = BorderStroke(1.dp, if (isDark) Color(0xFF059669) else Color(0xFF6EE7B7))
-                                ) {
-                                    Text(
-                                        text = "RECEIVED",
-                                        color = if (isDark) Color(0xFF6EE7B7) else Color(0xFF059669),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
+                            ThemedIcon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit Record",
+                                tint = sectionAccentColor,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        IconButton(
+                            onClick = { showDeleteConfirm = true },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("delete_record_button")
                         ) {
-                            IconButton(
-                                onClick = {
-                                    onDismiss()
-                                    onEdit(record)
-                                },
-                                modifier = Modifier.testTag("edit_record_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Edit Record",
-                                    tint = sectionAccentColor,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = { showDeleteConfirm = true },
-                                modifier = Modifier.testTag("delete_record_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete Record",
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = onDismiss,
-                                modifier = Modifier.testTag("close_detail_dialog")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Close View",
-                                    tint = if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
+                            ThemedIcon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete Record",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
-                    }
-                    }
-                }
+                )
                 }
             }
         }

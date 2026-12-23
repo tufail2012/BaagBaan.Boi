@@ -377,6 +377,7 @@ fun PaymentRemindersDialog(
 
     val listState = rememberLazyListState()
     listState.rememberScrollHapticFeedback()
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
     val searchFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(isSearchOpen) {
@@ -627,11 +628,20 @@ fun PaymentRemindersDialog(
                         .fillMaxSize()
                         .navigationBarsPadding(),
                     contentPadding = PaddingValues(
-                        top = rememberScrollUnderHeaderTopPadding() + 10.dp,
+                        top = rememberIosLargeTitleContentTopPadding(),
                         bottom = 36.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    item(key = "large_title") {
+                        IosLargeTitleBlock(
+                            title = "Payment Reminders",
+                            subtitle = if (pendingItems.isNotEmpty()) "${pendingItems.size} pending dues" else "All caught up",
+                            isCollapsed = isLargeTitleCollapsed || isSearchOpen,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+
                     // 1. Collapsible Executive Recovery Hero Card
                     item(key = "recovery_hero") {
                         Box(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -848,186 +858,182 @@ fun PaymentRemindersDialog(
             }
         }
 
-        // Floating 3-Mode Pill Header Overlay (strictly sibling outside headerBackdrop)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-        ) {
-            TopHeaderScrollScrim(
-                isScrolling = isHeaderScrolled,
-                scrollOffset = 0f,
+        // iOS 27 lineless floating compact top bar (or focused search pill when searching)
+        if (!isSearchOpen) {
+            IosCompactFloatingTopBar(
+                title = "Payment Reminders",
+                isCollapsed = isLargeTitleCollapsed,
+                onBack = {
+                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                    onDismiss()
+                },
                 hazeState = hazeState,
+                backdrop = headerBackdrop,
                 isDark = isDark,
-                isAmoled = isAmoled
-            )
-
-            val pillShape = RoundedCornerShape(percent = 50)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .then(
-                        when {
-                            isMaterialLook -> Modifier.material3SoftBlurSurface(
-                                backdrop = headerBackdrop,
-                                shape = pillShape,
-                                blurRadius = 20.dp,
-                                darkAlpha = 0.65f,
-                                lightAlpha = 0.74f
-                            )
-                            navGlassEnabled && isGlassSupported() -> Modifier
-                                .liquidGlassNav(
-                                    shape = pillShape,
-                                    backdrop = headerBackdrop,
-                                    area = LiquidGlassArea.NAV_AND_HEADER
-                                )
-                                .glassEdge(pillShape)
-                            else -> Modifier
-                                .clip(pillShape)
-                                .background(
-                                    if (isAmoled) Color(0xFF141416)
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    pillShape
-                                )
-                                .border(
-                                    width = 0.75.dp,
-                                    color = if (isAmoled) Color.White.copy(alpha = 0.12f)
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                    shape = pillShape
-                                )
-                        }
-                    )
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = {
-                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                        if (isSearchOpen) {
-                            searchQuery = ""
-                            isSearchOpen = false
-                        } else {
-                            onDismiss()
-                        }
-                    },
-                    modifier = Modifier.testTag("payment_reminders_back_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
-
-                AnimatedContent(
-                    targetState = isSearchOpen,
-                    transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(140)) },
-                    label = "paymentHeaderSearch",
-                    modifier = Modifier.weight(1f)
-                ) { searching ->
-                    if (searching) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(end = 4.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    text = "Search farmer, phone, village, #serial...",
-                                    fontSize = 13.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                cursorBrush = SolidColor(paymentAccent),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(searchFocusRequester)
-                                    .testTag("payment_reminders_search_input")
-                            )
-                        }
-                    } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "Payment Reminders",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 16.5.sp,
-                                    letterSpacing = (-0.2).sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            if (pendingItems.isNotEmpty()) {
-                                Surface(
-                                    color = DueDangerColor.copy(alpha = if (isDark) 0.24f else 0.14f),
-                                    shape = CircleShape
-                                ) {
-                                    Text(
-                                        text = "${pendingItems.size} due",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DueDangerColor,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
+                isAmoled = isAmoled,
+                backButtonTestTag = "payment_reminders_back_button",
+                modifier = Modifier.align(Alignment.TopCenter),
+                trailingContent = {
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                            isSearchOpen = true
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("payment_reminders_search_toggle")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search dues",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = shareDuesSummary,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("payment_reminders_share_summary")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Share dues summary",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(19.dp)
+                        )
                     }
                 }
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+            ) {
+                TopHeaderScrollScrim(
+                    isScrolling = true,
+                    scrollOffset = 0f,
+                    hazeState = hazeState,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                )
 
-                // Search Toggle
-                IconButton(
-                    onClick = {
-                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                        if (isSearchOpen) {
+                val pillShape = RoundedCornerShape(percent = 50)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .then(
+                            when {
+                                isMaterialLook -> Modifier.material3SoftBlurSurface(
+                                    backdrop = headerBackdrop,
+                                    shape = pillShape,
+                                    blurRadius = 20.dp,
+                                    darkAlpha = 0.65f,
+                                    lightAlpha = 0.74f
+                                )
+                                navGlassEnabled && isGlassSupported() -> Modifier
+                                    .liquidGlassNav(
+                                        shape = pillShape,
+                                        backdrop = headerBackdrop,
+                                        area = LiquidGlassArea.NAV_AND_HEADER
+                                    )
+                                    .glassEdge(pillShape)
+                                else -> Modifier
+                                    .clip(pillShape)
+                                    .background(
+                                        if (isAmoled) Color(0xFF141416)
+                                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        pillShape
+                                    )
+                                    .border(
+                                        width = 0.75.dp,
+                                        color = if (isAmoled) Color.White.copy(alpha = 0.12f)
+                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                        shape = pillShape
+                                    )
+                            }
+                        )
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                             searchQuery = ""
                             isSearchOpen = false
-                        } else {
-                            isSearchOpen = true
-                        }
-                    },
-                    modifier = Modifier.testTag("payment_reminders_search_toggle")
-                ) {
-                    ThemedIcon(
-                        imageVector = if (isSearchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                        contentDescription = if (isSearchOpen) "Close search" else "Search dues",
-                        tint = if (isSearchOpen) paymentAccent else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                        },
+                        modifier = Modifier.testTag("payment_reminders_back_button")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
 
-                // Share Dues Summary
-                IconButton(
-                    onClick = shareDuesSummary,
-                    modifier = Modifier.testTag("payment_reminders_share_summary")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = "Share dues summary",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(19.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 4.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = "Search farmer, phone, village, #serial...",
+                                fontSize = 13.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            cursorBrush = SolidColor(paymentAccent),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(searchFocusRequester)
+                                .testTag("payment_reminders_search_input")
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                            searchQuery = ""
+                            isSearchOpen = false
+                        },
+                        modifier = Modifier.testTag("payment_reminders_search_toggle")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close search",
+                            tint = paymentAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = shareDuesSummary,
+                        modifier = Modifier.testTag("payment_reminders_share_summary")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Share dues summary",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
                 }
             }
         }

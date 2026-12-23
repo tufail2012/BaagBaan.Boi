@@ -116,6 +116,8 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.util.SafeFirebase
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.google.android.gms.auth.UserRecoverableAuthException
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
@@ -562,18 +564,28 @@ fun BackupRestoreDialog(
     ) {
         BackHandler { onDismiss() }
 
-        val vaultScrollBackdrop = rememberLayerBackdrop()
+        val vaultHazeState = remember { HazeState() }
         val scrollState = rememberScrollState()
+        val vaultPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = remember(pageBg) {
+            {
+                drawRect(pageBg)
+                drawContent()
+            }
+        }
+        val vaultScrollBackdrop = rememberLayerBackdrop(onDraw = vaultPaintBackdrop)
+        val isVaultCollapsed by rememberIsLargeTitleCollapsed(scrollState)
 
         Box(
             modifier = modifier
                 .fillMaxSize()
                 .background(pageBg)
         ) {
-            // Scrollable Vault Content recorded into sibling backdrop for the floating header
+            // Scrollable Vault Content recorded into sibling backdrop + haze source for the floating header
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(pageBg)
+                    .hazeSource(state = vaultHazeState)
                     .layerBackdrop(vaultScrollBackdrop)
             ) {
                 Column(
@@ -581,11 +593,21 @@ fun BackupRestoreDialog(
                         .fillMaxSize()
                         .verticalScroll(scrollState)
                         .imePadding()
-                        .statusBarsPadding()
                         .navigationBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, top = 74.dp, bottom = 28.dp),
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = rememberIosLargeTitleContentTopPadding(),
+                            bottom = 28.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    IosLargeTitleBlock(
+                        title = "Backup & Restore",
+                        subtitle = "Last backup: $lastSyncFormatted",
+                        isCollapsed = isVaultCollapsed
+                    )
+
                     // ── Hero Vault Status Card ────────────────────────────────
                     val cardShape = RoundedCornerShape(20.dp)
                     Column(
@@ -1326,100 +1348,41 @@ fun BackupRestoreDialog(
                 }
             }
 
-            // ── Floating Translucent Pill Header (sibling of scroll backdrop — zero cycle) ──
-            val headerShape = RoundedCornerShape(percent = 50)
-            val headerBg = when {
-                isAmoled -> Color(0xFF14161A).copy(alpha = if (isMaterialLook) 0.82f else 0.94f)
-                isDark -> Color(0xFF1A1E26).copy(alpha = if (isMaterialLook) 0.78f else 0.92f)
-                else -> Color.White.copy(alpha = if (isMaterialLook) 0.80f else 0.94f)
-            }
-            val headerBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .shadow(
-                            elevation = if (isDark || isAmoled) 6.dp else 4.dp,
-                            shape = headerShape,
-                            spotColor = Color.Black.copy(alpha = 0.14f),
-                            ambientColor = Color.Black.copy(alpha = 0.06f)
-                        )
-                        .clip(headerShape)
-                        .then(
-                            if (navGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                Modifier.navLiquidGlass(shape = headerShape, backdrop = vaultScrollBackdrop, area = LiquidGlassArea.NAV_AND_HEADER)
-                            } else {
-                                Modifier
-                                    .background(headerBg, headerShape)
-                                    .border(0.6.dp, headerBorder, headerShape)
-                            }
-                        )
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("backup_back_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
-                                tint = primaryText,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Text(
-                            text = "Backup & Restore",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    // Live Sync Status Pill
+            // ── iOS 27 lineless floating compact top bar with progressive blur scrim ──
+            IosCompactFloatingTopBar(
+                title = "Backup & Restore",
+                isCollapsed = isVaultCollapsed,
+                onBack = onDismiss,
+                hazeState = vaultHazeState,
+                backdrop = remember(vaultScrollBackdrop) { vaultScrollBackdrop.asKyantBackdrop() },
+                isDark = isDark,
+                isAmoled = isAmoled,
+                backButtonTestTag = "backup_back_button",
+                modifier = Modifier.align(Alignment.TopCenter),
+                trailingContent = {
                     val pillColor = if (isCloudSynced) VaultEmerald else VaultAmber
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .padding(end = 6.dp)
-                            .clip(CircleShape)
-                            .background(pillColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.13f), CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(pillColor)
-                            )
-                            Text(
-                                text = if (isCloudSynced) "Synced" else "Local Only",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = pillColor
-                            )
-                        }
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(pillColor)
+                        )
+                        Text(
+                            text = if (isCloudSynced) "Synced" else "Local",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = pillColor,
+                            maxLines = 1
+                        )
                     }
                 }
-            }
+            )
 
             // ── Full-screen Loading Scrim ─────────────────────────────────────
             if (isLoading) {

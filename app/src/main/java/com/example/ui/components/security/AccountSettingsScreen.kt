@@ -89,10 +89,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.ui.components.IosCompactFloatingTopBar
+import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.ThemedIcon
-import com.example.ui.components.TopHeaderScrollScrim
 import com.example.ui.components.glassEdge
 import com.example.ui.components.liquidGlassNav
+import com.example.ui.components.rememberIosLargeTitleContentTopPadding
+import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.data.DeviceSession
@@ -240,10 +243,7 @@ fun AccountSettingsScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val isHeaderScrolled by remember {
-        derivedStateOf { listState.canScrollBackward }
-    }
-    val headerShape = RoundedCornerShape(percent = 50)
+    val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
     Box(
         modifier = modifier
@@ -267,11 +267,18 @@ fun AccountSettingsScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                    top = rememberIosLargeTitleContentTopPadding(),
                     bottom = navBarBottomPadding + 32.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item(key = "large_title") {
+                    IosLargeTitleBlock(
+                        title = "Account",
+                        isCollapsed = isLargeTitleCollapsed
+                    )
+                }
+
                 // ==========================================
                 // TOP PROFILE HERO CARD
                 // ==========================================
@@ -489,16 +496,6 @@ fun AccountSettingsScreen(
             }
         }
 
-        // Progressive top scroll blur scrim
-        TopHeaderScrollScrim(
-            isScrolling = isHeaderScrolled,
-            scrollOffset = 0f,
-            hazeState = hazeState,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
-
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
@@ -506,81 +503,18 @@ fun AccountSettingsScreen(
                 .padding(bottom = navBarBottomPadding + 16.dp, start = 16.dp, end = 16.dp)
         )
 
-        // Floating pill header ("Account") respecting all 3 visual modes
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        isLiquidGlass -> Modifier
-                            .liquidGlassNav(shape = headerShape, backdrop = headerBackdrop)
-                            .glassEdge(headerShape)
-                        isMaterialLook -> Modifier.material3SoftBlurSurface(
-                            backdrop = headerBackdrop,
-                            shape = headerShape
-                        )
-                        else -> Modifier
-                            .background(
-                                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = headerShape
-                            )
-                            .border(
-                                width = 0.75.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                shape = headerShape
-                            )
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("account_settings_back_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground
-                    )
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(accentTint.copy(alpha = if (isDark) 0.24f else 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.ManageAccounts,
-                        contentDescription = null,
-                        tint = accentTint,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Account",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        letterSpacing = (-0.3).sp
-                    ),
-                    color = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Account",
+            isCollapsed = isLargeTitleCollapsed,
+            onBack = onBack,
+            hazeState = hazeState,
+            backdrop = headerBackdrop,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            backButtonTestTag = "account_settings_back_button",
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
 
     // ==========================================

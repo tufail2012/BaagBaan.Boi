@@ -157,10 +157,7 @@ fun MessageTemplateManagerScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val isTemplateScrolled by remember {
-        derivedStateOf { templateListState.canScrollBackward }
-    }
-    val headerShape = RoundedCornerShape(percent = 50)
+    val isTemplateCollapsed by rememberIsLargeTitleCollapsed(templateListState)
     val searchPillShape = RoundedCornerShape(percent = 50)
     val cardShape = RoundedCornerShape(20.dp)
 
@@ -184,11 +181,19 @@ fun MessageTemplateManagerScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                    top = rememberIosLargeTitleContentTopPadding(),
                     bottom = navBarBottomPadding + 28.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item(key = "large_title") {
+                    IosLargeTitleBlock(
+                        title = "Message Templates",
+                        subtitle = "${filteredTemplates.size} ${if (filteredTemplates.size == 1) "template" else "templates"}",
+                        isCollapsed = isTemplateCollapsed
+                    )
+                }
+
                 // Sleek Pill Search Bar
                 item(key = "search_bar") {
                     Surface(
@@ -401,117 +406,18 @@ fun MessageTemplateManagerScreen(
             }
         }
 
-        // Progressive top scroll blur scrim
-        TopHeaderScrollScrim(
-            isScrolling = isTemplateScrolled,
-            scrollOffset = 0f,
-            scrollOffsetProvider = null,
+        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Message Templates",
+            isCollapsed = isTemplateCollapsed,
+            onBack = onNavigateBack,
             hazeState = templateHazeState,
+            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
+            backButtonTestTag = "back_button_templates",
             modifier = Modifier.align(Alignment.TopCenter)
         )
-
-        // Floating Pill Header (Liquid Glass / Material 3 Soft Blur / Clean Translucent Fallback)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        LiquidGlassPreference.enabled -> {
-                            Modifier
-                                .liquidGlassNav(shape = headerShape, backdrop = headerBackdrop)
-                                .glassEdge(headerShape)
-                        }
-                        MaterialLookPreference.enabled -> {
-                            Modifier.material3SoftBlurSurface(
-                                backdrop = headerBackdrop,
-                                shape = headerShape
-                            )
-                        }
-                        else -> {
-                            Modifier
-                                .background(
-                                    color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = headerShape
-                                )
-                                .border(
-                                    width = 0.75.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                    shape = headerShape
-                                )
-                        }
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onNavigateBack,
-                    modifier = Modifier.testTag("back_button_templates")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            iconTileColor(
-                                Icons.Default.Forum,
-                                MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.25f else 0.14f),
-                                isDark
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Forum,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Message Templates",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            letterSpacing = (-0.3).sp
-                        ),
-                        color = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${filteredTemplates.size} ${if (filteredTemplates.size == 1) "template" else "templates"}",
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
     }
 
     // Friendly Template Editor Dialog

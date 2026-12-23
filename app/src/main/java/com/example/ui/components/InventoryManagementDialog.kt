@@ -237,9 +237,7 @@ fun InventoryManagementDialog(
     val inventoryBackdrop = rememberLayerBackdrop(onDraw = inventoryPaintBackdrop)
     val inventoryHeaderBackdrop = rememberLayerBackdrop(onDraw = inventoryPaintBackdrop)
     val inventoryListState = rememberLazyListState()
-    val isInventoryScrolled by remember {
-        derivedStateOf { inventoryListState.canScrollBackward }
-    }
+    val isInventoryCollapsed by rememberIsLargeTitleCollapsed(inventoryListState)
 
     Box(
         modifier = modifier
@@ -300,10 +298,18 @@ fun InventoryManagementDialog(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                            top = rememberIosLargeTitleContentTopPadding(),
                             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
                         )
                     ) {
+                        item(key = "large_title") {
+                            IosLargeTitleBlock(
+                                title = "Inventory",
+                                subtitle = if (!isDataReady) "Loading catalog..." else "${allItems.size} item(s) in catalog",
+                                isCollapsed = isInventoryCollapsed
+                            )
+                        }
+
                         // 1. Dashboard Summary Cards Row
                         item(key = "summary_cards") {
                             Row(
@@ -735,125 +741,23 @@ fun InventoryManagementDialog(
             }
         }
 
-        // Progressive top scroll blur scrim above scrollable list and below floating pill header.
-        TopHeaderScrollScrim(
-            isScrolling = isInventoryScrolled,
-            scrollOffset = 0f,
-            scrollOffsetProvider = null,
+        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Inventory",
+            isCollapsed = isInventoryCollapsed,
+            onBack = onDismissRequest,
             hazeState = inventoryHazeState,
+            backdrop = inventoryHeaderBackdrop,
             isDark = isDark,
             isAmoled = inventoryIsAmoled,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
-
-        // Wide Floating Pill Header sampling inventoryHeaderBackdrop so cards blur/refract live underneath.
-        val headerShape = RoundedCornerShape(percent = 50)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        isMaterialLookInv -> Modifier.material3SoftBlurSurface(
-                            backdrop = inventoryHeaderBackdrop,
-                            shape = headerShape,
-                            blurRadius = 22.dp,
-                            darkAlpha = 0.64f,
-                            lightAlpha = 0.72f
-                        )
-                        useRealGlassInv -> Modifier
-                            .liquidGlassNav(
-                                shape = headerShape,
-                                backdrop = inventoryHeaderBackdrop,
-                                area = com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
-                            )
-                            .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS)
-                        else -> Modifier
-                            .background(color = fallbackCardColor, shape = headerShape)
-                            .border(width = 0.75.dp, color = fallbackBorderColor, shape = headerShape)
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    IconButton(
-                        onClick = onDismissRequest,
-                        modifier = Modifier.testTag("close_inventory_dialog_button")
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = inventoryAccent
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .then(
-                                if (isMaterialLookInv) {
-                                    Modifier.background(
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDarkOrAmoled) 0.82f else 0.90f),
-                                        CircleShape
-                                    )
-                                } else {
-                                    Modifier
-                                        .background(inventoryAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.16f), CircleShape)
-                                        .border(
-                                            1.dp,
-                                            Brush.verticalGradient(
-                                                listOf(Color.White.copy(alpha = 0.70f), inventoryAccent.copy(alpha = 0.40f))
-                                            ),
-                                            CircleShape
-                                        )
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Inventory2,
-                            contentDescription = "Inventory Icon",
-                            tint = if (isMaterialLookInv) MaterialTheme.colorScheme.onPrimaryContainer else inventoryAccent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            text = "Inventory Management",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (!isDataReady) "Loading catalog..." else "${allItems.size} item(s) in catalog",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
+            backButtonTestTag = "close_inventory_dialog_button",
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = {
                 IconButton(
                     onClick = onDismissRequest,
-                    modifier = Modifier.testTag("close_inventory_header_button")
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("close_inventory_header_button")
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Default.Close,
@@ -863,7 +767,7 @@ fun InventoryManagementDialog(
                     )
                 }
             }
-        }
+        )
     }
 
     // Modal Dialog for Add / Edit
