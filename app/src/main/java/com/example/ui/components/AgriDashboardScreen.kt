@@ -442,12 +442,20 @@ fun AgriDashboardScreen(
                     },
                     modifier = Modifier.testTag("dashboard_qr_button")
                 ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.QrCodeScanner,
-                        contentDescription = "Scan QR Code",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(21.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF0A84FF), RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.QrCodeScanner,
+                            contentDescription = "Scan QR Code",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
 
                 IconButton(

@@ -665,7 +665,7 @@ internal fun QuickCommandHubCard(
         QuickActionSpec("Attendance", Icons.Default.HowToReg, Color(0xFF2563EB), testTag = "quick_action_attendance", onClick = onOpenAttendance),
         QuickActionSpec("Seasonal", Icons.Default.NotificationsActive, Color(0xFF7C3AED), testTag = "quick_action_seasonal", onClick = onOpenSeasonal),
         QuickActionSpec("Contacts", Icons.Default.Contacts, Color(0xFF0D9488), testTag = "quick_action_contacts", onClick = onOpenContacts),
-        QuickActionSpec("QR Scan", Icons.Default.QrCodeScanner, Color(0xFF4F46E5), testTag = "quick_action_qr", onClick = onOpenQrScan),
+        QuickActionSpec("QR Scan", Icons.Default.QrCodeScanner, Color(0xFF0A84FF), testTag = "quick_action_qr", onClick = onOpenQrScan),
         QuickActionSpec("Garden Plan", Icons.Default.CalendarMonth, Color(0xFF059669), testTag = "quick_action_garden", onClick = onOpenGardenPlan),
         QuickActionSpec("New Entry", Icons.Default.AddCircleOutline, Color(0xFF16A34A), testTag = "quick_action_new_entry", onClick = onOpenNewEntry)
     )

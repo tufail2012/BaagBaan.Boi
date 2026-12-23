@@ -1013,9 +1013,6 @@ fun AgriCropMainScreen(
                                         isMessageTemplatesActive = true
                                     }
                                 },
-                                onNavigateToQrScanner = {
-                                    showQrScannerDialog = true
-                                },
                                 unreadNotificationCount = unreadCount,
                                 onOpenNotifications = {
                                     showNotificationCenter = true

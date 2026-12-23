@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.PlaylistAddCheck
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
@@ -155,7 +154,6 @@ fun AgriHeader(
     onNavigateToSettings: (() -> Unit)? = null,
     onNavigateToBusinessInfo: () -> Unit = {},
     onNavigateToMessageTemplates: () -> Unit = {},
-    onNavigateToQrScanner: () -> Unit = {},
     unreadNotificationCount: Int = 0,
     onOpenNotifications: () -> Unit = {},
     currentUserEmail: String? = null,
@@ -389,7 +387,6 @@ fun AgriHeader(
                             onNavigateToSettings = onNavigateToSettings,
                             onNavigateToBusinessInfo = onNavigateToBusinessInfo,
                             onNavigateToMessageTemplates = onNavigateToMessageTemplates,
-                            onNavigateToQrScanner = onNavigateToQrScanner,
                             onLogout = onLogout,
                             onOpenThemeDialog = onOpenThemeDialog,
                             onOpenRecycleBin = onOpenRecycleBin
@@ -655,7 +652,6 @@ fun AgriHeader(
                                         onNavigateToSettings = onNavigateToSettings,
                                         onNavigateToBusinessInfo = onNavigateToBusinessInfo,
                                         onNavigateToMessageTemplates = onNavigateToMessageTemplates,
-                                        onNavigateToQrScanner = onNavigateToQrScanner,
                                         onLogout = onLogout,
                                         onOpenThemeDialog = onOpenThemeDialog,
                                         onOpenRecycleBin = onOpenRecycleBin
@@ -888,7 +884,6 @@ private fun OverflowMenuContent(
     onNavigateToSettings: (() -> Unit)? = null,
     onNavigateToBusinessInfo: () -> Unit = {},
     onNavigateToMessageTemplates: () -> Unit = {},
-    onNavigateToQrScanner: () -> Unit = {},
     onLogout: () -> Unit,
     onOpenThemeDialog: () -> Unit,
     onOpenRecycleBin: () -> Unit
@@ -1053,27 +1048,6 @@ private fun OverflowMenuContent(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("seasonal_reminders_menu_item$tagSuffix")
-    )
-
-    // 7. Scan QR
-    DropdownMenuItem(
-        text = {
-            FrostedMenuItemContent(
-                icon = Icons.Default.QrCodeScanner,
-                title = "Scan QR",
-                accentColor = menuAccent,
-                textColor = itemTextColor,
-                isDark = isDark
-            )
-        },
-        onClick = {
-            onDismiss()
-            onNavigateToQrScanner()
-        },
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("scan_qr_menu_item$tagSuffix")
     )
 
     // Divider before Settings with subtle neutral line (no gradient, no border)
