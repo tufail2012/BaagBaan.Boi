@@ -35,7 +35,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewHeadline
@@ -61,6 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -768,21 +771,27 @@ internal fun QuickPayRecordDialog(
     }
     var paymentModeInput by remember(record.id) { mutableStateOf("Cash") }
 
+    val tnumStyle = remember { TextStyle(fontFeatureSettings = "tnum") }
+
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = parsedAmount > 0.0
-    val halfDue = (remainingDue / 2.0).let { kotlin.math.round(it) }
+
+    val addQuickAmount: (Double) -> Unit = { delta ->
+        val base = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
+        val next = (base + delta).let { if (remainingDue > 0.0) it.coerceAtMost(remainingDue) else it }
+        amountInput = if (next % 1.0 == 0.0) {
+            next.toLong().toString()
+        } else {
+            String.format(Locale.US, "%.2f", next)
+        }
+    }
 
     val quickChips = remember(remainingDue) {
-        buildList {
-            if (remainingDue > 0.0) {
-                add("Full Due (${AppFormatter.formatMoneyWhole(remainingDue)})" to remainingDue)
-            }
-            if (halfDue > 0.0 && halfDue < remainingDue) {
-                add("50%" to halfDue)
-            }
-            if (remainingDue >= 5_000.0) add("₹5,000" to 5_000.0)
-            if (remainingDue >= 10_000.0) add("₹10,000" to 10_000.0)
-        }
+        listOf(
+            "+₹500" to 500.0,
+            "+₹1,000" to 1_000.0,
+            "+₹5,000" to 5_000.0
+        )
     }
 
     MorphAlertDialog(
@@ -827,7 +836,8 @@ internal fun QuickPayRecordDialog(
                                 AppFormatter.formatMoneyWhole(totalAmount),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                style = tnumStyle
                             )
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -836,7 +846,8 @@ internal fun QuickPayRecordDialog(
                                 AppFormatter.formatMoneyWhole(alreadyPaid),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = emerald
+                                color = emerald,
+                                style = tnumStyle
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
@@ -845,7 +856,8 @@ internal fun QuickPayRecordDialog(
                                 AppFormatter.formatMoneyWhole(remainingDue),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+                                color = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626),
+                                style = tnumStyle
                             )
                         }
                     }
@@ -859,6 +871,7 @@ internal fun QuickPayRecordDialog(
                     },
                     label = { Text("Amount Received (₹)") },
                     singleLine = true,
+                    textStyle = tnumStyle,
                     shape = appInputShape(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier
@@ -866,34 +879,52 @@ internal fun QuickPayRecordDialog(
                         .testTag("quick_pay_amount_input")
                 )
 
-                if (quickChips.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        quickChips.forEach { (label, chipAmount) ->
-                            Surface(
-                                shape = RoundedCornerShape(percent = 50),
-                                color = emerald.copy(alpha = if (isDark) 0.18f else 0.11f),
-                                border = BorderStroke(0.75.dp, emerald.copy(alpha = 0.42f)),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .clickable {
-                                        amountInput = if (chipAmount % 1.0 == 0.0) {
-                                            chipAmount.toLong().toString()
-                                        } else {
-                                            String.format(Locale.US, "%.2f", chipAmount)
-                                        }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    quickChips.forEach { (label, deltaAmount) ->
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = emerald.copy(alpha = if (isDark) 0.16f else 0.10f),
+                            border = BorderStroke(0.75.dp, emerald.copy(alpha = 0.42f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable { addQuickAmount(deltaAmount) }
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = emerald,
+                                style = tnumStyle,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                    if (remainingDue > 0.0) {
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = emerald,
+                            border = BorderStroke(0.75.dp, emerald),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    amountInput = if (remainingDue % 1.0 == 0.0) {
+                                        remainingDue.toLong().toString()
+                                    } else {
+                                        String.format(Locale.US, "%.2f", remainingDue)
                                     }
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = emerald,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
+                                }
+                        ) {
+                            Text(
+                                text = "Full Due (${AppFormatter.formatMoneyWhole(remainingDue)})",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                style = tnumStyle,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                            )
                         }
                     }
                 }
@@ -918,7 +949,8 @@ internal fun QuickPayRecordDialog(
                         },
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = if (newDue <= 0.01) emerald else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (newDue <= 0.01) emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = tnumStyle
                     )
                 }
             }
@@ -942,7 +974,7 @@ internal fun QuickPayRecordDialog(
                 shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier.testTag("quick_pay_save_button")
             ) {
-                Text("Save Payment", fontWeight = FontWeight.Bold)
+                Text("Record Payment", fontWeight = FontWeight.Bold)
             }
         }
     )
@@ -1042,6 +1074,8 @@ internal fun FloatingMultiSelectBar(
     selectedRecords: List<CropRecord>,
     totalVisibleCount: Int,
     onSelectAllOrClear: () -> Unit,
+    onMarkPaidSelected: () -> Unit,
+    onExportPdfSelected: () -> Unit,
     onShareSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
     onExitSelection: () -> Unit,
@@ -1062,6 +1096,9 @@ internal fun FloatingMultiSelectBar(
         }
     }
     val barShape = RoundedCornerShape(22.dp)
+    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val red = if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    val tnumStyle = remember { TextStyle(fontFeatureSettings = "tnum") }
 
     Box(
         modifier = modifier
@@ -1077,82 +1114,177 @@ internal fun FloatingMultiSelectBar(
             )
             .testTag("records_multi_select_bar")
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            IconButton(
-                onClick = onExitSelection,
-                modifier = Modifier.testTag("multi_select_close_button")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                ThemedIcon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Exit selection",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
-                )
+                IconButton(
+                    onClick = onExitSelection,
+                    modifier = Modifier.testTag("multi_select_close_button")
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Exit selection",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${selectedRecords.size} selected · ${AppFormatter.formatMoneyWhole(selectedTotal)}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = tnumStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Due ${AppFormatter.formatMoneyWhole(selectedDue)}",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (selectedDue > 0.01) red else emerald,
+                        style = tnumStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                TextButton(
+                    onClick = onSelectAllOrClear,
+                    modifier = Modifier.testTag("multi_select_all_toggle")
+                ) {
+                    Text(
+                        text = if (allSelected) "Deselect" else "Select All",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor
+                    )
+                }
+
+                IconButton(
+                    onClick = onShareSelected,
+                    modifier = Modifier.testTag("multi_select_share_button")
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Share selected summary",
+                        tint = accentColor,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
             }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${selectedRecords.size} selected · ${AppFormatter.formatMoneyWhole(selectedTotal)}",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "Due ${AppFormatter.formatMoneyWhole(selectedDue)}",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selectedDue > 0.01) {
-                        if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
-                    } else {
-                        if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            IconButton(
-                onClick = onSelectAllOrClear,
-                modifier = Modifier.testTag("multi_select_all_toggle")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                ThemedIcon(
-                    imageVector = if (allSelected) Icons.Default.Close else Icons.Default.DoneAll,
-                    contentDescription = if (allSelected) "Clear selection" else "Select all",
-                    tint = accentColor,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+                Surface(
+                    onClick = onMarkPaidSelected,
+                    enabled = selectedDue > 0.01,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = emerald.copy(alpha = if (selectedDue > 0.01) 0.16f else 0.07f),
+                    border = BorderStroke(0.75.dp, emerald.copy(alpha = if (selectedDue > 0.01) 0.45f else 0.2f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("multi_select_mark_paid_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Mark selected paid",
+                            tint = if (selectedDue > 0.01) emerald else emerald.copy(alpha = 0.5f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Mark Paid",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selectedDue > 0.01) emerald else emerald.copy(alpha = 0.5f),
+                            maxLines = 1
+                        )
+                    }
+                }
 
-            IconButton(
-                onClick = onShareSelected,
-                modifier = Modifier.testTag("multi_select_share_button")
-            ) {
-                ThemedIcon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = "Share selected",
-                    tint = accentColor,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
+                Surface(
+                    onClick = onExportPdfSelected,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = accentColor.copy(alpha = 0.15f),
+                    border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("multi_select_export_pdf_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.PictureAsPdf,
+                            contentDescription = "Export selected PDF",
+                            tint = accentColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Export PDF",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            maxLines = 1
+                        )
+                    }
+                }
 
-            IconButton(
-                onClick = onDeleteSelected,
-                modifier = Modifier.testTag("multi_select_delete_button")
-            ) {
-                ThemedIcon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = "Delete selected",
-                    tint = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626),
-                    modifier = Modifier.size(20.dp)
-                )
+                Surface(
+                    onClick = onDeleteSelected,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = red.copy(alpha = 0.14f),
+                    border = BorderStroke(0.75.dp, red.copy(alpha = 0.42f)),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("multi_select_delete_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = "Delete selected",
+                            tint = red,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Delete",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = red,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
     }

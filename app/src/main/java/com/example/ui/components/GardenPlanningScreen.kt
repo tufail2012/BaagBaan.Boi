@@ -23,8 +23,12 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import com.example.data.BusinessInfoRepository
+import androidx.compose.ui.text.TextStyle
 import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.animation.BaagBaanMotion
 import com.example.ui.animation.DisablePlatformOverscroll
@@ -156,6 +160,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewHeadline
@@ -2798,19 +2803,31 @@ fun GardenPlanningRecordsTab(
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
     val isAmoled = isAppInAmoledMode()
 
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
+    LaunchedEffect(Unit) {
+        BusinessInfoRepository.startListening(context)
+    }
+
     // Ledger UI state
     var isSummaryCollapsed by rememberSaveable { mutableStateOf(false) }
     var sortOrderName by rememberSaveable { mutableStateOf(RecordsSortOrder.NEWEST.name) }
     val sortOrder = remember(sortOrderName) {
         RecordsSortOrder.entries.firstOrNull { it.name == sortOrderName } ?: RecordsSortOrder.NEWEST
     }
+    var dateRangeFilterName by rememberSaveable { mutableStateOf(RecordsDateRangeFilter.ALL_TIME.name) }
+    val dateRangeFilter = remember(dateRangeFilterName) {
+        RecordsDateRangeFilter.entries.firstOrNull { it.name == dateRangeFilterName } ?: RecordsDateRangeFilter.ALL_TIME
+    }
     var isCompactView by rememberSaveable { mutableStateOf(false) }
     var extraStatusChip by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Selection & Quick Pay state
+    // Selection, Export & Quick Pay state
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var quickPayEntry by remember { mutableStateOf<GardenPlanningEntry?>(null) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
+    var showBulkMarkPaidDialog by remember { mutableStateOf(false) }
+    var showExportSheet by remember { mutableStateOf(false) }
+    var isExporting by remember { mutableStateOf(false) }
 
     val activeStatusChip = extraStatusChip ?: when (selectedPaymentFilter) {
         "Pending", "Advance Paid", "Fully Paid" -> selectedPaymentFilter
@@ -2835,14 +2852,74 @@ fun GardenPlanningRecordsTab(
     val statusCounts = remember(gardenBaseEntries) {
         computeGardenStatusCounts(gardenBaseEntries)
     }
+    val quickStatusCounts = remember(gardenBaseEntries, dateRangeFilter) {
+        val dateFiltered = if (dateRangeFilter == RecordsDateRangeFilter.ALL_TIME) {
+            gardenBaseEntries
+        } else {
+            gardenBaseEntries.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
+        }
+        var pendingDue = 0
+        var partial = 0
+        var paid = 0
+        var received = 0
+        var trellis = 0
+        var cancelled = 0
+        for (entry in dateFiltered) {
+            val isCanc = entry.paymentStatus.equals("Cancelled", ignoreCase = true)
+            if (isCanc) {
+                cancelled++
+                continue
+            }
+            if (entry.trellisCompleted) trellis++
+            if (gardenStatusKey(entry) == "Received") received++
+            val due = (entry.totalCost - entry.amountPaid).coerceAtLeast(0.0)
+            when (classifyQuickPayStatus(isCancelled = false, paidAmount = entry.amountPaid, dueAmount = due)) {
+                RecordsQuickPayStatusFilter.PENDING_DUE -> pendingDue++
+                RecordsQuickPayStatusFilter.PARTIAL -> partial++
+                RecordsQuickPayStatusFilter.PAID -> paid++
+                else -> {}
+            }
+        }
+        RecordsQuickStatusCounts(
+            all = dateFiltered.size,
+            pendingDue = pendingDue,
+            partial = partial,
+            paid = paid,
+            received = received,
+            trellisCompleted = trellis,
+            cancelled = cancelled
+        )
+    }
 
-    // Apply client-side extra status chip + exact-first ranking + sort order
-    val displayedEntries = remember(entries, extraStatusChip, searchQuery, sortOrder) {
-        val statusFiltered = when (extraStatusChip) {
-            "Received" -> entries.filter { gardenStatusKey(it) == "Received" }
-            "Cancelled" -> entries.filter { gardenStatusKey(it) == "Cancelled" }
-            "Trellis Comp." -> entries.filter { it.trellisCompleted }
-            else -> entries
+    // Apply date range + client-side status chip + exact-first ranking + sort order
+    val displayedEntries = remember(entries, gardenBaseEntries, extraStatusChip, activeStatusChip, searchQuery, sortOrder, dateRangeFilter) {
+        val sourceList = if (activeStatusChip == "Pending" || activeStatusChip == "Advance Paid" || activeStatusChip == "Fully Paid") {
+            gardenBaseEntries
+        } else {
+            entries
+        }
+        val dateFiltered = if (dateRangeFilter == RecordsDateRangeFilter.ALL_TIME) {
+            sourceList
+        } else {
+            sourceList.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
+        }
+        val statusFiltered = when {
+            extraStatusChip == "Received" -> dateFiltered.filter { gardenStatusKey(it) == "Received" }
+            extraStatusChip == "Cancelled" -> dateFiltered.filter { gardenStatusKey(it) == "Cancelled" }
+            extraStatusChip == "Trellis Comp." -> dateFiltered.filter { it.trellisCompleted }
+            activeStatusChip == "Pending" -> dateFiltered.filter { e ->
+                !e.paymentStatus.equals("Cancelled", ignoreCase = true) &&
+                    (e.totalCost - e.amountPaid) > 0.01 && e.amountPaid <= 0.01
+            }
+            activeStatusChip == "Advance Paid" -> dateFiltered.filter { e ->
+                !e.paymentStatus.equals("Cancelled", ignoreCase = true) &&
+                    (e.totalCost - e.amountPaid) > 0.01 && e.amountPaid > 0.01
+            }
+            activeStatusChip == "Fully Paid" -> dateFiltered.filter { e ->
+                !e.paymentStatus.equals("Cancelled", ignoreCase = true) &&
+                    (e.totalCost - e.amountPaid) <= 0.01
+            }
+            else -> dateFiltered
         }
         rankAndSortGardenEntries(
             entries = statusFiltered,
@@ -2867,7 +2944,7 @@ fun GardenPlanningRecordsTab(
     }
 
     // Scroll to top when search/filter/sort changes
-    LaunchedEffect(searchQuery, selectedPaymentFilter, selectedRootstockFilter, extraStatusChip, sortOrder) {
+    LaunchedEffect(searchQuery, selectedPaymentFilter, selectedRootstockFilter, extraStatusChip, sortOrder, dateRangeFilter) {
         if (lazyListState.canScrollBackward) {
             lazyListState.scrollToItem(0)
         }
@@ -2964,6 +3041,135 @@ fun GardenPlanningRecordsTab(
                     Toast.LENGTH_SHORT
                 ).show()
                 quickPayEntry = null
+            }
+        )
+    }
+
+    if (showExportSheet) {
+        val activeFilterLabel = buildString {
+            append(
+                when (activeStatusChip) {
+                    "Pending" -> "Pending Due"
+                    "Advance Paid" -> "Partial"
+                    "Fully Paid" -> "Paid"
+                    else -> activeStatusChip
+                }
+            )
+            if (dateRangeFilter != RecordsDateRangeFilter.ALL_TIME) {
+                append(" · ${dateRangeFilter.label}")
+            }
+        }
+        RecordsExportActionSheet(
+            bookTitle = "Garden Planning Recording Book",
+            recordCount = displayedEntries.size,
+            activeFilterLabel = activeFilterLabel,
+            isExporting = isExporting,
+            onDismiss = { showExportSheet = false },
+            onShareTextSummary = {
+                showExportSheet = false
+                if (displayedEntries.isEmpty()) {
+                    Toast.makeText(context, "No records to share", Toast.LENGTH_SHORT).show()
+                } else {
+                    val shareText = buildGardenLedgerShareText(
+                        title = "Garden Planning Recording Book",
+                        entries = displayedEntries
+                    )
+                    shareTextPlain(context, "Garden Planning Summary", shareText)
+                }
+            },
+            onExportPdf = {
+                val snapshot = displayedEntries.toList()
+                isExporting = true
+                scope.launch {
+                    try {
+                        val rows = snapshot.map { gardenEntryToExportRow(it) }
+                        generateAndShareRegisterPdf(
+                            context = context,
+                            businessInfo = businessInfo,
+                            bookTitle = "Garden Planning Recording Book",
+                            filterLabel = activeFilterLabel,
+                            rows = rows,
+                            filePrefix = "garden_planning_register"
+                        )
+                    } finally {
+                        isExporting = false
+                        showExportSheet = false
+                    }
+                }
+            },
+            onExportCsv = {
+                val snapshot = displayedEntries.toList()
+                isExporting = true
+                scope.launch {
+                    try {
+                        val rows = snapshot.map { gardenEntryToExportRow(it) }
+                        generateAndShareRegisterCsv(
+                            context = context,
+                            bookTitle = "Garden Planning Recording Book",
+                            rows = rows,
+                            filePrefix = "garden_planning_register"
+                        )
+                    } finally {
+                        isExporting = false
+                        showExportSheet = false
+                    }
+                }
+            }
+        )
+    }
+
+    if (showBulkMarkPaidDialog && selectedIds.isNotEmpty()) {
+        val pendingSelectedTotal = remember(displayedEntries, selectedIds) {
+            displayedEntries
+                .filter { it.id in selectedIds && !it.paymentStatus.equals("Cancelled", ignoreCase = true) }
+                .sumOf { (it.totalCost - it.amountPaid).coerceAtLeast(0.0) }
+        }
+        BulkMarkPaidConfirmationDialog(
+            selectedCount = selectedIds.size,
+            pendingAmount = pendingSelectedTotal,
+            testTagPrefix = "garden_multi_select",
+            onDismiss = { showBulkMarkPaidDialog = false },
+            onConfirm = {
+                val toSettle = displayedEntries.filter { e ->
+                    e.id in selectedIds &&
+                        !e.paymentStatus.equals("Cancelled", ignoreCase = true) &&
+                        (e.totalCost - e.amountPaid) > 0.01
+                }
+                showBulkMarkPaidDialog = false
+                selectedIds = emptySet()
+                scope.launch(Dispatchers.IO) {
+                    val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                    toSettle.forEach { entry ->
+                        val added = (entry.totalCost - entry.amountPaid).coerceAtLeast(0.0)
+                        val existingHistory = parseGardenInstallments(
+                            entry.installmentHistoryJson,
+                            entry.amountPaid,
+                            entry.bookingDate
+                        )
+                        val finalInstallment = GardenInstallment(
+                            amount = added,
+                            paymentMode = "Bulk Settled",
+                            date = todayStr,
+                            note = "Final Payment"
+                        )
+                        viewModel.updateEntrySync(
+                            entry.copy(
+                                amountPaid = entry.totalCost,
+                                remainingBalance = 0.0,
+                                paymentStatus = "Fully Paid",
+                                installmentHistoryJson = serializeGardenInstallments(existingHistory + finalInstallment)
+                            )
+                        )
+                    }
+                    withContext(Dispatchers.Main) {
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(
+                            context,
+                            "Marked ${toSettle.size} booking${if (toSettle.size == 1) "" else "s"} Fully Paid",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             }
         )
     }
@@ -3096,13 +3302,7 @@ fun GardenPlanningRecordsTab(
                                 backdrop = backdrop,
                                 isSummaryCollapsed = isSummaryCollapsed,
                                 onToggleSummaryCollapse = { isSummaryCollapsed = !isSummaryCollapsed },
-                                onShareBookSummary = {
-                                    val shareText = buildGardenLedgerShareText(
-                                        title = "Garden Planning Recording Book",
-                                        entries = displayedEntries
-                                    )
-                                    shareTextPlain(context, "Garden Planning Summary", shareText)
-                                }
+                                onShareBookSummary = { showExportSheet = true }
                             )
 
                             SearchBarWithStatusFilter(
@@ -3132,19 +3332,6 @@ fun GardenPlanningRecordsTab(
                                 }
                             )
 
-                            GardenLedgerControlsStrip(
-                                sortOrder = sortOrder,
-                                onCycleSort = { sortOrderName = sortOrder.next().name },
-                                isCompactView = isCompactView,
-                                onToggleViewDensity = { isCompactView = !isCompactView },
-                                activeStatusChip = activeStatusChip,
-                                statusCounts = statusCounts,
-                                onSelectStatusChip = applyStatusChip,
-                                accentColor = paletteAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled
-                            )
-
                             if (isSummaryCollapsed) {
                                 CompactRecordsSummaryBar(
                                     totalPayment = totalPayment,
@@ -3170,15 +3357,33 @@ fun GardenPlanningRecordsTab(
                                     hazeState = effectiveHazeState,
                                     backdrop = backdrop,
                                     activeFilterKey = activeStatusChip,
-                                    paidCount = statusCounts.paid,
-                                    advanceCount = statusCounts.advance,
-                                    pendingCount = statusCounts.pending,
+                                    paidCount = quickStatusCounts.paid,
+                                    advanceCount = quickStatusCounts.partial,
+                                    pendingCount = quickStatusCounts.pendingDue,
                                     onTotalPaymentClick = { applyStatusChip("All Records") },
                                     onReceivedPaymentClick = { applyStatusChip("Fully Paid") },
                                     onPendingPaymentClick = { applyStatusChip("Pending") },
                                     onTotalQuantityClick = { showVarietyQuantity = true }
                                 )
                             }
+
+                            // Smart iOS 27 Payment Status Pills + Date Range + Sort + Density Strip
+                            RecordsSmartFilterStrip(
+                                activeStatusKey = activeStatusChip,
+                                counts = quickStatusCounts,
+                                onSelectStatusKey = applyStatusChip,
+                                dateRangeFilter = dateRangeFilter,
+                                onCycleDateRange = { dateRangeFilterName = dateRangeFilter.next().name },
+                                sortOrder = sortOrder,
+                                onCycleSort = { sortOrderName = sortOrder.next().name },
+                                isCompactView = isCompactView,
+                                onToggleViewDensity = { isCompactView = !isCompactView },
+                                accentColor = paletteAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                includeTrellisChip = true,
+                                testTagPrefix = "garden"
+                            )
                         }
                     }
 
@@ -3334,6 +3539,21 @@ fun GardenPlanningRecordsTab(
                             emptySet()
                         } else {
                             displayedEntries.map { it.id }.toSet()
+                        }
+                    },
+                    onMarkPaidSelected = { showBulkMarkPaidDialog = true },
+                    onExportPdfSelected = {
+                        val toExport = selectedEntries.toList()
+                        scope.launch {
+                            val rows = toExport.map { gardenEntryToExportRow(it) }
+                            generateAndShareRegisterPdf(
+                                context = context,
+                                businessInfo = businessInfo,
+                                bookTitle = "Garden Planning (${toExport.size} Selected)",
+                                filterLabel = "Selected Records",
+                                rows = rows,
+                                filePrefix = "garden_planning_selected"
+                            )
                         }
                     },
                     onShareSelected = {
@@ -4297,21 +4517,26 @@ private fun QuickPayGardenDialog(
     }
     var paymentModeInput by remember(entry.id) { mutableStateOf("Cash") }
 
+    val tnumStyle = remember { TextStyle(fontFeatureSettings = "tnum") }
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = parsedAmount > 0.0
-    val halfDue = kotlin.math.round(remainingDue / 2.0)
 
-    val quickChips = remember(remainingDue) {
-        buildList {
-            if (remainingDue > 0.0) {
-                add("Full Due (${AppFormatter.formatMoneyWhole(remainingDue)})" to remainingDue)
-            }
-            if (halfDue > 0.0 && halfDue < remainingDue) {
-                add("50%" to halfDue)
-            }
-            if (remainingDue >= 5_000.0) add("₹5,000" to 5_000.0)
-            if (remainingDue >= 10_000.0) add("₹10,000" to 10_000.0)
+    val addQuickAmount: (Double) -> Unit = { delta ->
+        val base = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
+        val next = (base + delta).let { if (remainingDue > 0.0) it.coerceAtMost(remainingDue) else it }
+        amountInput = if (next % 1.0 == 0.0) {
+            next.toLong().toString()
+        } else {
+            String.format(Locale.US, "%.2f", next)
         }
+    }
+
+    val quickChips = remember {
+        listOf(
+            "+₹500" to 500.0,
+            "+₹1,000" to 1_000.0,
+            "+₹5,000" to 5_000.0
+        )
     }
 
     MorphAlertDialog(
@@ -4355,7 +4580,8 @@ private fun QuickPayGardenDialog(
                                 AppFormatter.formatMoneyWhole(totalAmount),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                style = tnumStyle
                             )
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -4364,7 +4590,8 @@ private fun QuickPayGardenDialog(
                                 AppFormatter.formatMoneyWhole(alreadyPaid),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = emerald
+                                color = emerald,
+                                style = tnumStyle
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
@@ -4373,7 +4600,8 @@ private fun QuickPayGardenDialog(
                                 AppFormatter.formatMoneyWhole(remainingDue),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+                                color = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626),
+                                style = tnumStyle
                             )
                         }
                     }
@@ -4387,6 +4615,7 @@ private fun QuickPayGardenDialog(
                     },
                     label = { Text("Amount Received (₹)") },
                     singleLine = true,
+                    textStyle = tnumStyle,
                     shape = appInputShape(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier
@@ -4394,34 +4623,52 @@ private fun QuickPayGardenDialog(
                         .testTag("garden_quick_pay_amount_input")
                 )
 
-                if (quickChips.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        quickChips.forEach { (label, chipAmount) ->
-                            Surface(
-                                shape = RoundedCornerShape(percent = 50),
-                                color = emerald.copy(alpha = if (isDark) 0.18f else 0.11f),
-                                border = BorderStroke(0.75.dp, emerald.copy(alpha = 0.42f)),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .clickable {
-                                        amountInput = if (chipAmount % 1.0 == 0.0) {
-                                            chipAmount.toLong().toString()
-                                        } else {
-                                            String.format(Locale.US, "%.2f", chipAmount)
-                                        }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    quickChips.forEach { (label, deltaAmount) ->
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = emerald.copy(alpha = if (isDark) 0.16f else 0.10f),
+                            border = BorderStroke(0.75.dp, emerald.copy(alpha = 0.42f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable { addQuickAmount(deltaAmount) }
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = emerald,
+                                style = tnumStyle,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                    if (remainingDue > 0.0) {
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = emerald,
+                            border = BorderStroke(0.75.dp, emerald),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    amountInput = if (remainingDue % 1.0 == 0.0) {
+                                        remainingDue.toLong().toString()
+                                    } else {
+                                        String.format(Locale.US, "%.2f", remainingDue)
                                     }
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = emerald,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
+                                }
+                        ) {
+                            Text(
+                                text = "Full Due (${AppFormatter.formatMoneyWhole(remainingDue)})",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                style = tnumStyle,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                            )
                         }
                     }
                 }
@@ -4446,7 +4693,8 @@ private fun QuickPayGardenDialog(
                         },
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = if (newDue <= 0.01) emerald else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (newDue <= 0.01) emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = tnumStyle
                     )
                 }
             }
@@ -4470,7 +4718,7 @@ private fun QuickPayGardenDialog(
                 shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier.testTag("garden_quick_pay_save_button")
             ) {
-                Text("Save Payment", fontWeight = FontWeight.Bold)
+                Text("Record Payment", fontWeight = FontWeight.Bold)
             }
         }
     )
@@ -4481,6 +4729,8 @@ private fun FloatingGardenMultiSelectBar(
     selectedEntries: List<GardenPlanningEntry>,
     totalVisibleCount: Int,
     onSelectAllOrClear: () -> Unit,
+    onMarkPaidSelected: () -> Unit,
+    onExportPdfSelected: () -> Unit,
     onShareSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
     onExitSelection: () -> Unit,
@@ -4500,6 +4750,9 @@ private fun FloatingGardenMultiSelectBar(
     }
     val selectedPlants = remember(selectedEntries) { calculateGardenTotalPlants(selectedEntries) }
     val barShape = RoundedCornerShape(22.dp)
+    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val red = if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    val tnumStyle = remember { TextStyle(fontFeatureSettings = "tnum") }
 
     Box(
         modifier = modifier
@@ -4515,82 +4768,177 @@ private fun FloatingGardenMultiSelectBar(
             )
             .testTag("garden_multi_select_bar")
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            IconButton(
-                onClick = onExitSelection,
-                modifier = Modifier.testTag("garden_multi_select_close_button")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                ThemedIcon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Exit selection",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
-                )
+                IconButton(
+                    onClick = onExitSelection,
+                    modifier = Modifier.testTag("garden_multi_select_close_button")
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Exit selection",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${selectedEntries.size} selected · ${AppFormatter.formatMoneyWhole(selectedTotal)}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = tnumStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Due ${AppFormatter.formatMoneyWhole(selectedDue)} · ${AppFormatter.formatNumber(selectedPlants)} plants",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (selectedDue > 0.01) red else emerald,
+                        style = tnumStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                TextButton(
+                    onClick = onSelectAllOrClear,
+                    modifier = Modifier.testTag("garden_multi_select_all_button")
+                ) {
+                    Text(
+                        text = if (allSelected) "Deselect" else "Select All",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor
+                    )
+                }
+
+                IconButton(
+                    onClick = onShareSelected,
+                    modifier = Modifier.testTag("garden_multi_select_share_button")
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Share selected summary",
+                        tint = accentColor,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
             }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${selectedEntries.size} selected · ${AppFormatter.formatMoneyWhole(selectedTotal)}",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "Due ${AppFormatter.formatMoneyWhole(selectedDue)} · ${AppFormatter.formatNumber(selectedPlants)} plants",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selectedDue > 0.01) {
-                        if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
-                    } else {
-                        if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            IconButton(
-                onClick = onSelectAllOrClear,
-                modifier = Modifier.testTag("garden_multi_select_all_button")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                ThemedIcon(
-                    imageVector = Icons.Default.DoneAll,
-                    contentDescription = if (allSelected) "Clear selection" else "Select all",
-                    tint = if (allSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+                Surface(
+                    onClick = onMarkPaidSelected,
+                    enabled = selectedDue > 0.01,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = emerald.copy(alpha = if (selectedDue > 0.01) 0.16f else 0.07f),
+                    border = BorderStroke(0.75.dp, emerald.copy(alpha = if (selectedDue > 0.01) 0.45f else 0.2f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("garden_multi_select_mark_paid_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Mark selected paid",
+                            tint = if (selectedDue > 0.01) emerald else emerald.copy(alpha = 0.5f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Mark Paid",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selectedDue > 0.01) emerald else emerald.copy(alpha = 0.5f),
+                            maxLines = 1
+                        )
+                    }
+                }
 
-            IconButton(
-                onClick = onShareSelected,
-                modifier = Modifier.testTag("garden_multi_select_share_button")
-            ) {
-                ThemedIcon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = "Share selected",
-                    tint = accentColor,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
+                Surface(
+                    onClick = onExportPdfSelected,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = accentColor.copy(alpha = 0.15f),
+                    border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("garden_multi_select_export_pdf_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.PictureAsPdf,
+                            contentDescription = "Export selected PDF",
+                            tint = accentColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Export PDF",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            maxLines = 1
+                        )
+                    }
+                }
 
-            IconButton(
-                onClick = onDeleteSelected,
-                modifier = Modifier.testTag("garden_multi_select_delete_button")
-            ) {
-                ThemedIcon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = "Delete selected",
-                    tint = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626),
-                    modifier = Modifier.size(20.dp)
-                )
+                Surface(
+                    onClick = onDeleteSelected,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = red.copy(alpha = 0.14f),
+                    border = BorderStroke(0.75.dp, red.copy(alpha = 0.42f)),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("garden_multi_select_delete_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = "Delete selected",
+                            tint = red,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Delete",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = red,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
     }
@@ -5054,6 +5402,7 @@ private fun GardenPlanningRecordCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val finTnum = remember { TextStyle(fontFeatureSettings = "tnum") }
                     Column(horizontalAlignment = Alignment.Start, modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Total",
@@ -5066,6 +5415,7 @@ private fun GardenPlanningRecordCard(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (isDark || isAmoled) Color.White else Color(0xFF0F172A),
+                            style = finTnum,
                             maxLines = 1
                         )
                     }
@@ -5082,6 +5432,7 @@ private fun GardenPlanningRecordCard(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = emerald,
+                            style = finTnum,
                             maxLines = 1
                         )
                     }
@@ -5106,6 +5457,7 @@ private fun GardenPlanningRecordCard(
                                 remBalance > 0.01 -> red
                                 else -> emerald
                             },
+                            style = finTnum,
                             maxLines = 1
                         )
                     }
@@ -5115,7 +5467,7 @@ private fun GardenPlanningRecordCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(4.dp)
+                            .height(3.dp)
                             .clip(RoundedCornerShape(percent = 50))
                             .background(
                                 if (isDark || isAmoled) Color.White.copy(alpha = 0.12f)
@@ -5125,7 +5477,7 @@ private fun GardenPlanningRecordCard(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(animatedPaidRatio)
-                                .height(4.dp)
+                                .height(3.dp)
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(emerald)
                         )

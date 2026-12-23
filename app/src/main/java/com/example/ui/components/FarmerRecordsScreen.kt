@@ -109,12 +109,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.data.BusinessInfoRepository
 import com.example.data.CropRecord
 import com.example.data.calculateRemainingBalance
 import com.example.data.calculateTotalAmountMultiVariety
@@ -145,8 +147,10 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -204,9 +208,17 @@ fun FarmerRecordsScreen(
     val selectedRootstockSubTab by viewModel.selectedRootstockSubTab.collectAsState()
     val selectedGenevaOption by viewModel.selectedGenevaOption.collectAsState()
 
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
+    LaunchedEffect(Unit) {
+        BusinessInfoRepository.startListening(context)
+    }
+
     var recordToDelete by remember { mutableStateOf<CropRecord?>(null) }
     var quickPayRecord by remember { mutableStateOf<CropRecord?>(null) }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+    var showBulkMarkPaidConfirm by remember { mutableStateOf(false) }
+    var showExportSheet by remember { mutableStateOf(false) }
+    var isExporting by remember { mutableStateOf(false) }
 
     // Orchard Ledger UI Controls (persisted across tab recompositions / rotations)
     var isSummaryCollapsed by rememberSaveable { mutableStateOf(false) }
@@ -214,6 +226,10 @@ fun FarmerRecordsScreen(
     var sortOrderName by rememberSaveable { mutableStateOf(RecordsSortOrder.NEWEST.name) }
     val sortOrder = remember(sortOrderName) {
         RecordsSortOrder.entries.firstOrNull { it.name == sortOrderName } ?: RecordsSortOrder.NEWEST
+    }
+    var dateRangeFilterName by rememberSaveable { mutableStateOf(RecordsDateRangeFilter.ALL_TIME.name) }
+    val dateRangeFilter = remember(dateRangeFilterName) {
+        RecordsDateRangeFilter.entries.firstOrNull { it.name == dateRangeFilterName } ?: RecordsDateRangeFilter.ALL_TIME
     }
     // Exact status chip refinement synced cleanly with ViewModel's payment filter
     var extraStatusChip by rememberSaveable { mutableStateOf<String?>(null) }
@@ -235,7 +251,8 @@ fun FarmerRecordsScreen(
         selectedGenevaOption,
         selectedPaymentFilter,
         extraStatusChip,
-        selectedRootstockFilter
+        selectedRootstockFilter,
+        dateRangeFilter
     ) {
         listState.scrollToItem(0)
     }
@@ -319,6 +336,42 @@ fun FarmerRecordsScreen(
         computeRecordsStatusCounts(bookBaseRecords)
     }
 
+    val quickStatusCounts = remember(bookBaseRecords, dateRangeFilter) {
+        val dateFiltered = if (dateRangeFilter == RecordsDateRangeFilter.ALL_TIME) {
+            bookBaseRecords
+        } else {
+            bookBaseRecords.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
+        }
+        var pendingDue = 0
+        var partial = 0
+        var paid = 0
+        var received = 0
+        var cancelled = 0
+        for (rec in dateFiltered) {
+            val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
+            if (isCanc) {
+                cancelled++
+                continue
+            }
+            if (rec.isReceived) received++
+            val due = rec.calculateRemainingBalance().coerceAtLeast(0.0)
+            when (classifyQuickPayStatus(isCancelled = false, paidAmount = rec.amountPaid, dueAmount = due)) {
+                RecordsQuickPayStatusFilter.PENDING_DUE -> pendingDue++
+                RecordsQuickPayStatusFilter.PARTIAL -> partial++
+                RecordsQuickPayStatusFilter.PAID -> paid++
+                else -> {}
+            }
+        }
+        RecordsQuickStatusCounts(
+            all = dateFiltered.size,
+            pendingDue = pendingDue,
+            partial = partial,
+            paid = paid,
+            received = received,
+            cancelled = cancelled
+        )
+    }
+
     val activeChipKey = extraStatusChip ?: when (selectedPaymentFilter) {
         "Payments Cleared" -> "Fully Paid"
         "Payments Pending" -> "Pending"
@@ -326,12 +379,34 @@ fun FarmerRecordsScreen(
         else -> "All Records"
     }
 
-    // Apply exact status chip refinement + exact-first in-book ranking + client-side sort
-    val displayedRecords = remember(records, extraStatusChip, searchQuery, sortOrder) {
-        val chipFiltered = if (extraStatusChip != null && extraStatusChip != "All Records") {
-            records.filter { recordStatusKey(it) == extraStatusChip }
+    // Apply date range + exact status chip refinement + exact-first in-book ranking + client-side sort
+    val displayedRecords = remember(records, bookBaseRecords, extraStatusChip, searchQuery, sortOrder, dateRangeFilter) {
+        val sourceList = if (extraStatusChip == "Pending" || extraStatusChip == "Advance Paid" || extraStatusChip == "Fully Paid") {
+            bookBaseRecords
         } else {
             records
+        }
+        val dateFiltered = if (dateRangeFilter == RecordsDateRangeFilter.ALL_TIME) {
+            sourceList
+        } else {
+            sourceList.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
+        }
+        val chipFiltered = when (extraStatusChip) {
+            "Pending" -> dateFiltered.filter { rec ->
+                val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
+                !isCanc && rec.calculateRemainingBalance() > 0.01 && rec.amountPaid <= 0.01
+            }
+            "Advance Paid" -> dateFiltered.filter { rec ->
+                val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
+                !isCanc && rec.calculateRemainingBalance() > 0.01 && rec.amountPaid > 0.01
+            }
+            "Fully Paid" -> dateFiltered.filter { rec ->
+                val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
+                !isCanc && rec.calculateRemainingBalance() <= 0.01
+            }
+            "Received" -> dateFiltered.filter { it.isReceived && !it.isCancelled }
+            "Cancelled" -> dateFiltered.filter { it.isCancelled || it.paymentStatus.equals("Cancelled", ignoreCase = true) }
+            else -> dateFiltered
         }
         rankAndSortBookRecords(chipFiltered, searchQuery, sortOrder)
     }
@@ -521,14 +596,7 @@ fun FarmerRecordsScreen(
                                     backdrop = recordsBackdrop,
                                     isSummaryCollapsed = isSummaryCollapsed,
                                     onToggleSummaryCollapse = { isSummaryCollapsed = !isSummaryCollapsed },
-                                    onShareBookSummary = {
-                                        val shareText = buildRecordsLedgerShareText(
-                                            title = bookTitle,
-                                            records = displayedRecords,
-                                            unitLabel = quantityUnitLabel
-                                        )
-                                        shareTextPlain(context, "$bookTitle Summary", shareText)
-                                    }
+                                    onShareBookSummary = { showExportSheet = true }
                                 )
 
                                 SearchBarWithStatusFilter(
@@ -558,20 +626,6 @@ fun FarmerRecordsScreen(
                                             )
                                         }
                                     } else null
-                                )
-
-                                // Feature-rich Orchard Ledger Controls & Status Strip
-                                RecordsLedgerControlsStrip(
-                                    sortOrder = sortOrder,
-                                    onCycleSort = { sortOrderName = sortOrder.next().name },
-                                    isCompactView = isCompactView,
-                                    onToggleViewDensity = { isCompactView = !isCompactView },
-                                    activeStatusChip = activeChipKey,
-                                    statusCounts = statusCounts,
-                                    onSelectStatusChip = selectStatusFilter,
-                                    accentColor = paletteColor,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled
                                 )
 
                                 // Collapsible KPI Grid / Sleek Compact Summary Bar
@@ -610,9 +664,9 @@ fun FarmerRecordsScreen(
                                             hazeState = effectiveHazeState,
                                             backdrop = recordsBackdrop,
                                             activeFilterKey = activeChipKey,
-                                            paidCount = statusCounts.paid + statusCounts.received,
-                                            advanceCount = statusCounts.advance,
-                                            pendingCount = statusCounts.pending,
+                                            paidCount = quickStatusCounts.paid,
+                                            advanceCount = quickStatusCounts.partial,
+                                            pendingCount = quickStatusCounts.pendingDue,
                                             onTotalPaymentClick = {
                                                 haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                                 selectStatusFilter("All Records")
@@ -629,6 +683,23 @@ fun FarmerRecordsScreen(
                                         )
                                     }
                                 }
+
+                                // Smart iOS 27 Payment Status Pills + Date Range + Sort + Density Strip
+                                RecordsSmartFilterStrip(
+                                    activeStatusKey = activeChipKey,
+                                    counts = quickStatusCounts,
+                                    onSelectStatusKey = selectStatusFilter,
+                                    dateRangeFilter = dateRangeFilter,
+                                    onCycleDateRange = { dateRangeFilterName = dateRangeFilter.next().name },
+                                    sortOrder = sortOrder,
+                                    onCycleSort = { sortOrderName = sortOrder.next().name },
+                                    isCompactView = isCompactView,
+                                    onToggleViewDensity = { isCompactView = !isCompactView },
+                                    accentColor = paletteColor,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    testTagPrefix = "records"
+                                )
                             }
                         }
 
@@ -817,6 +888,21 @@ fun FarmerRecordsScreen(
                             emptySet()
                         } else {
                             displayedRecords.mapTo(HashSet()) { it.id }
+                        }
+                    },
+                    onMarkPaidSelected = { showBulkMarkPaidConfirm = true },
+                    onExportPdfSelected = {
+                        val toExport = selectedRecordsList.toList()
+                        coroutineScope.launch {
+                            val rows = toExport.map { cropRecordToExportRow(it, bookTitleName, quantityUnitLabel) }
+                            generateAndShareRegisterPdf(
+                                context = context,
+                                businessInfo = businessInfo,
+                                bookTitle = "$bookTitle (${toExport.size} Selected)",
+                                filterLabel = "Selected Records",
+                                rows = rows,
+                                filePrefix = "${bookTitleName}_selected"
+                            )
                         }
                     },
                     onShareSelected = {
@@ -1044,20 +1130,155 @@ fun FarmerRecordsScreen(
                     typeLabel = if (totalAmount - newPaid <= 0.01) "Final Payment" else "Quick Payment"
                 )
                 val updatedHistoryJson = serializePaymentHistory(existingHistory + newInstallment)
-                viewModel.updateRecord(
-                    rec.copy(
-                        amountPaid = newPaid,
-                        paymentStatus = newStatus,
-                        paymentHistoryJson = updatedHistoryJson
+                coroutineScope.launch(Dispatchers.IO) {
+                    viewModel.updateRecordSync(
+                        rec.copy(
+                            amountPaid = newPaid,
+                            paymentStatus = newStatus,
+                            paymentHistoryJson = updatedHistoryJson
+                        )
                     )
-                )
-                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
-                Toast.makeText(
-                    context,
-                    "${AppFormatter.formatMoneyWhole(addedAmount)} recorded via $paymentModeNote",
-                    Toast.LENGTH_SHORT
-                ).show()
+                    withContext(Dispatchers.Main) {
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(
+                            context,
+                            "${AppFormatter.formatMoneyWhole(addedAmount)} recorded via $paymentModeNote",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
                 quickPayRecord = null
+            }
+        )
+    }
+
+    // Export Register Action Sheet (Text Summary / Branded A4 PDF / Excel CSV)
+    if (showExportSheet) {
+        val activeFilterLabel = buildString {
+            append(
+                when (activeChipKey) {
+                    "Pending" -> "Pending Due"
+                    "Advance Paid" -> "Partial"
+                    "Fully Paid" -> "Paid"
+                    else -> activeChipKey
+                }
+            )
+            if (dateRangeFilter != RecordsDateRangeFilter.ALL_TIME) {
+                append(" · ${dateRangeFilter.label}")
+            }
+        }
+        RecordsExportActionSheet(
+            bookTitle = bookTitle,
+            recordCount = displayedRecords.size,
+            activeFilterLabel = activeFilterLabel,
+            isExporting = isExporting,
+            onDismiss = { showExportSheet = false },
+            onShareTextSummary = {
+                showExportSheet = false
+                if (displayedRecords.isEmpty()) {
+                    Toast.makeText(context, "No records to share", Toast.LENGTH_SHORT).show()
+                } else {
+                    val shareText = buildRecordsLedgerShareText(
+                        title = bookTitle,
+                        records = displayedRecords,
+                        unitLabel = quantityUnitLabel
+                    )
+                    shareTextPlain(context, "$bookTitle Summary", shareText)
+                }
+            },
+            onExportPdf = {
+                val snapshot = displayedRecords.toList()
+                isExporting = true
+                coroutineScope.launch {
+                    try {
+                        val rows = snapshot.map { cropRecordToExportRow(it, bookTitleName, quantityUnitLabel) }
+                        generateAndShareRegisterPdf(
+                            context = context,
+                            businessInfo = businessInfo,
+                            bookTitle = bookTitle,
+                            filterLabel = activeFilterLabel,
+                            rows = rows,
+                            filePrefix = bookTitleName
+                        )
+                    } finally {
+                        isExporting = false
+                        showExportSheet = false
+                    }
+                }
+            },
+            onExportCsv = {
+                val snapshot = displayedRecords.toList()
+                isExporting = true
+                coroutineScope.launch {
+                    try {
+                        val rows = snapshot.map { cropRecordToExportRow(it, bookTitleName, quantityUnitLabel) }
+                        generateAndShareRegisterCsv(
+                            context = context,
+                            bookTitle = bookTitle,
+                            rows = rows,
+                            filePrefix = bookTitleName
+                        )
+                    } finally {
+                        isExporting = false
+                        showExportSheet = false
+                    }
+                }
+            }
+        )
+    }
+
+    // Bulk Mark Paid Confirmation Dialog
+    if (showBulkMarkPaidConfirm && selectedRecordsList.isNotEmpty()) {
+        val pendingSelectedTotal = remember(selectedRecordsList) {
+            selectedRecordsList.sumOf {
+                if (it.isCancelled || it.paymentStatus.equals("Cancelled", ignoreCase = true)) 0.0
+                else it.calculateRemainingBalance().coerceAtLeast(0.0)
+            }
+        }
+        BulkMarkPaidConfirmationDialog(
+            selectedCount = selectedRecordsList.size,
+            pendingAmount = pendingSelectedTotal,
+            onDismiss = { showBulkMarkPaidConfirm = false },
+            onConfirm = {
+                val toSettle = selectedRecordsList.filter { rec ->
+                    val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
+                    !isCanc && rec.calculateRemainingBalance() > 0.01
+                }
+                showBulkMarkPaidConfirm = false
+                selectedIds = emptySet()
+                coroutineScope.launch(Dispatchers.IO) {
+                    val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                    toSettle.forEach { rec ->
+                        val total = rec.calculateTotalAmountMultiVariety()
+                        val added = (total - rec.amountPaid).coerceAtLeast(0.0)
+                        val existingHistory = parsePaymentHistory(
+                            rec.paymentHistoryJson,
+                            rec.amountPaid,
+                            rec.bookingDate
+                        )
+                        val finalInst = PaymentInstallment(
+                            amount = added,
+                            date = todayStr,
+                            modeNote = "Bulk Settled",
+                            typeLabel = "Final Payment"
+                        )
+                        viewModel.updateRecordSync(
+                            rec.copy(
+                                amountPaid = total,
+                                paymentStatus = "Fully Paid",
+                                paymentHistoryJson = serializePaymentHistory(existingHistory + finalInst)
+                            )
+                        )
+                    }
+                    withContext(Dispatchers.Main) {
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(
+                            context,
+                            "Marked ${toSettle.size} booking${if (toSettle.size == 1) "" else "s"} Fully Paid",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             }
         )
     }
@@ -1569,6 +1790,7 @@ private fun FarmerRecordCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val finTnum = remember { TextStyle(fontFeatureSettings = "tnum") }
                         Column(horizontalAlignment = Alignment.Start, modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Total",
@@ -1581,6 +1803,7 @@ private fun FarmerRecordCard(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isDark || isAmoled) Color.White else Color(0xFF0F172A),
+                                style = finTnum,
                                 maxLines = 1
                             )
                         }
@@ -1597,6 +1820,7 @@ private fun FarmerRecordCard(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = emerald,
+                                style = finTnum,
                                 maxLines = 1
                             )
                         }
@@ -1621,6 +1845,7 @@ private fun FarmerRecordCard(
                                     remBalance > 0.01 -> red
                                     else -> emerald
                                 },
+                                style = finTnum,
                                 maxLines = 1
                             )
                         }
@@ -1630,7 +1855,7 @@ private fun FarmerRecordCard(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(4.dp)
+                                .height(3.dp)
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(
                                     if (isDark || isAmoled) Color.White.copy(alpha = 0.12f)
@@ -1640,7 +1865,7 @@ private fun FarmerRecordCard(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth(animatedPaidRatio)
-                                    .height(4.dp)
+                                    .height(3.dp)
                                     .clip(RoundedCornerShape(percent = 50))
                                     .background(emerald)
                             )
