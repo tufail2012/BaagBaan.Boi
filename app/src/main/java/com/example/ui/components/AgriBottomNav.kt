@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -240,23 +241,33 @@ fun AgriBottomNav(
         lastHapticTab = selectedIndex
     }
 
-    // A page swipe on the content drives the exact same physics a direct
-    // pill-drag would: start the lift when the swipe begins, follow the
-    // continuous page fraction, release onto the page it settles on.
+    // A manual finger swipe on the pager drives the exact same physics as a direct
+    // pill drag. Programmatic animateScrollToPage() from tapping a tab MUST NOT
+    // call startDrag(), otherwise it cancels the tap's liquid droplet lift/stretch.
     if (pagerState != null) {
+        val isPagerDragged by pagerState.interactionSource.collectIsDraggedAsState()
+        val currentIsPagerDragged by rememberUpdatedState(isPagerDragged)
         LaunchedEffect(pagerState) {
             var swiping = false
             snapshotFlow {
-                Triple(pagerState.isScrollInProgress, pagerState.currentPage, pagerState.currentPageOffsetFraction)
-            }.collect { (scrolling, page, offsetFraction) ->
-                val nowSwiping = scrolling && offsetFraction != 0f
-                if (nowSwiping && !swiping) motion.startDrag()
-                if (nowSwiping) {
-                    motion.dragTo((page + offsetFraction).coerceIn(0f, (n - 1).toFloat()))
-                } else if (swiping) {
-                    motion.release(page.coerceIn(0, n - 1))
+                PagerDragSnapshot(
+                    scrolling = pagerState.isScrollInProgress,
+                    page = pagerState.currentPage,
+                    offsetFraction = pagerState.currentPageOffsetFraction,
+                    dragged = currentIsPagerDragged
+                )
+            }.collect { snap ->
+                val nowSwiping = snap.scrolling && snap.offsetFraction != 0f
+                if (nowSwiping && !swiping && snap.dragged) {
+                    swiping = true
+                    motion.startDrag()
                 }
-                swiping = nowSwiping
+                if (swiping && nowSwiping) {
+                    motion.dragTo((snap.page + snap.offsetFraction).coerceIn(0f, (n - 1).toFloat()))
+                } else if (swiping) {
+                    swiping = false
+                    motion.release(snap.page.coerceIn(0, n - 1))
+                }
             }
         }
     }
@@ -274,6 +285,13 @@ fun AgriBottomNav(
         CompositionLocalProvider(LocalNavGlassExport provides barGlass) {
             Box(
                 modifier = Modifier
+                    .graphicsLayer {
+                        if (!skipMotion) {
+                            val m = motion.material
+                            scaleX = 1f + 0.018f * m
+                            scaleY = 1f + 0.024f * m
+                        }
+                    }
                     .clip(pillShape)
                     .then(
                         if (isMaterialLook) {
@@ -404,7 +422,9 @@ fun AgriBottomNav(
                         )
                     },
                     onTabClick = { index, item ->
+                        motion.animateTo(index)
                         if (index != currentSelectedIndex) {
+                            lastHapticTab = index
                             haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                         }
                         onCategorySelected(item.serviceCategory)
@@ -430,6 +450,13 @@ fun AgriBottomNav(
         }
     }
 }
+
+private data class PagerDragSnapshot(
+    val scrolling: Boolean,
+    val page: Int,
+    val offsetFraction: Float,
+    val dragged: Boolean,
+)
 
 /** The tab row: equal-weight tabs, recorded into [tabRow] so the lens can refract it. */
 @Composable
