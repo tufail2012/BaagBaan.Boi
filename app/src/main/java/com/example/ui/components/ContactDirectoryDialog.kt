@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +64,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosPressable
 import com.example.ui.components.pressScale
 import androidx.compose.material.icons.Icons
@@ -77,17 +80,31 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Agriculture
+import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -96,6 +113,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -115,8 +133,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -131,12 +151,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
 import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.LocalFontVisibilityLevel
+import com.example.ui.theme.boostTextWeight
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.AppDatabase
+import com.example.data.BusinessInfoRepository
 import com.example.data.CropRecord
 import com.example.data.FarmerContact
 import com.example.data.GardenPlanningEntry
+import com.example.data.PayFlowParty
+import com.example.data.PayFlowTransaction
+import com.example.data.PayFlowTxType
+import com.example.data.calculateTotalAmount
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
@@ -144,10 +171,10 @@ import com.example.ui.theme.appDialogShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
-import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.SerialNumberUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 private const val CONTACT_DIALOG_REAL_GLASS = true
 private const val PREFS_SAVED_PHONE_CONTACTS = "agri_saved_phone_contacts"
@@ -235,7 +262,15 @@ data class ContactDisplayItem(
     val associatedService: String = "",
     val totalAmount: Double = 0.0,
     val amountPaid: Double = 0.0,
-    val paymentStatus: String = "Pending"
+    val paymentStatus: String = "Pending",
+    val orderCount: Int = 0,
+    val totalBookedAmount: Double = 0.0,
+    val totalPaidAmount: Double = 0.0,
+    val netPendingAmount: Double = 0.0,
+    val payFlowNetBalance: Double = 0.0,
+    val lastActivityTimestamp: Long = 0L,
+    val notes: String = "",
+    val isDbBacked: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -249,7 +284,12 @@ fun ContactDirectoryDialog(
     val scope = rememberCoroutineScope()
     val db = remember { AppDatabase.getDatabase(context, scope) }
 
+    LaunchedEffect(Unit) {
+        BusinessInfoRepository.startListening(context)
+    }
+
     var searchQuery by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf(ContactCrmFilter.ALL) }
     var isSearchExpanded by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -307,6 +347,10 @@ fun ContactDirectoryDialog(
 
     // Load Garden Planning entries to aggregate farmer contacts and serial numbers
     val gardenPlanningEntries by db.gardenPlanningDao().getAllEntries().collectAsState(initial = emptyList())
+
+    // Load PayFlow parties & transactions for 360-degree CRM khata aggregation
+    val payFlowParties by db.payFlowDao().getAllParties().collectAsState(initial = emptyList())
+    val payFlowTransactions by db.payFlowDao().getAllTransactions().collectAsState(initial = emptyList())
 
     var deletedContactKeys by remember { mutableStateOf(setOf<String>()) }
 
@@ -377,86 +421,129 @@ fun ContactDirectoryDialog(
         }
     }
 
-    // Aggregated list
-    val allContactsList = remember(dbContacts, cropRecords, gardenPlanningEntries, searchQuery, deletedContactKeys) {
+    // Enriched 360-degree CRM contact list (before filter chip selection)
+    val baseContactsList = remember(
+        dbContacts,
+        cropRecords,
+        gardenPlanningEntries,
+        payFlowParties,
+        payFlowTransactions,
+        deletedContactKeys
+    ) {
         val list = mutableListOf<ContactDisplayItem>()
         val phoneSet = mutableSetOf<String>()
         val nameWithoutPhoneSet = mutableSetOf<String>()
 
-        // 1. First add saved contacts from DB
+        fun enrichItem(
+            id: Long,
+            name: String,
+            phone: String,
+            address: String,
+            category: String,
+            serialNumber: String,
+            isFromCropRecords: Boolean,
+            associatedService: String,
+            notes: String,
+            fallbackTimestamp: Long,
+            isDbBacked: Boolean
+        ): ContactDisplayItem {
+            val matchedCrops = cropRecords.filter {
+                matchesFarmerIdentity(phone, name, it.contactNumber, it.farmerName)
+            }
+            val matchedGardens = gardenPlanningEntries.filter {
+                matchesFarmerIdentity(phone, name, it.contactNumber, it.farmerName)
+            }
+            val (_, matchedPfTx) = findMatchedPayFlowPartiesAndTx(
+                contactPhone = phone,
+                contactName = name,
+                parties = payFlowParties,
+                transactions = payFlowTransactions
+            )
+            val totals = computeFarmerStatementTotals(matchedCrops, matchedGardens, matchedPfTx)
+            val orderCount = matchedCrops.count { !it.isCancelled } + matchedGardens.size
+            val lastCropTs = matchedCrops.maxOfOrNull { it.timestamp } ?: 0L
+            val lastGardenTs = matchedGardens.maxOfOrNull { it.timestamp } ?: 0L
+            val lastPfTs = matchedPfTx.maxOfOrNull { maxOf(it.dateMillis, it.createdAt) } ?: 0L
+            val lastActivity = maxOf(fallbackTimestamp, lastCropTs, lastGardenTs, lastPfTs)
+
+            val resolvedSerial = when {
+                serialNumber.isNotBlank() -> serialNumber
+                category.contains("Garden", ignoreCase = true) ->
+                    matchedGardens.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber
+                        ?: matchedCrops.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber.orEmpty()
+                else ->
+                    matchedCrops.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber
+                        ?: matchedGardens.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber.orEmpty()
+            }
+
+            val resolvedStatus = when {
+                totals.netPending > 0.01 -> "Pending"
+                orderCount > 0 || matchedPfTx.isNotEmpty() -> "Cleared"
+                else -> "Settled"
+            }
+
+            return ContactDisplayItem(
+                id = id,
+                name = name,
+                phone = phone,
+                address = address,
+                category = category,
+                serialNumber = resolvedSerial,
+                isFromCropRecords = isFromCropRecords,
+                associatedService = associatedService,
+                totalAmount = totals.bookingsTotal,
+                amountPaid = totals.bookingsPaid,
+                paymentStatus = resolvedStatus,
+                orderCount = orderCount,
+                totalBookedAmount = totals.bookingsTotal,
+                totalPaidAmount = totals.bookingsPaid + totals.payFlowGot,
+                netPendingAmount = totals.netPending,
+                payFlowNetBalance = totals.payFlowNet,
+                lastActivityTimestamp = lastActivity,
+                notes = notes,
+                isDbBacked = isDbBacked
+            )
+        }
+
+        // 1. Saved DB contacts
         dbContacts.forEach { fc ->
-            val cleanPhone = fc.phone.filter { it.isDigit() }.takeLast(10)
+            val cleanPhone = normalizeLast10Digits(fc.phone)
             val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${fc.name.trim().lowercase()}"
             if (!deletedContactKeys.contains(key)) {
-                // Find matching cropRecord by phone when present, or by name if both lack phone
-                val matchingRecord = cropRecords.firstOrNull { cr ->
-                    val crClean = cr.contactNumber.filter { it.isDigit() }.takeLast(10)
-                    if (cleanPhone.isNotEmpty() && crClean.isNotEmpty()) {
-                        crClean == cleanPhone
-                    } else if (cleanPhone.isEmpty() && crClean.isEmpty() && fc.name.isNotBlank()) {
-                        cr.farmerName.trim().equals(fc.name.trim(), ignoreCase = true)
-                    } else {
-                        false
-                    }
-                }
-                // Find matching gardenPlanningEntry by phone when present, or by name if both lack phone
-                val matchingGardenEntry = gardenPlanningEntries.firstOrNull { ge ->
-                    val geClean = ge.contactNumber.filter { it.isDigit() }.takeLast(10)
-                    if (cleanPhone.isNotEmpty() && geClean.isNotEmpty()) {
-                        geClean == cleanPhone
-                    } else if (cleanPhone.isEmpty() && geClean.isEmpty() && fc.name.isNotBlank()) {
-                        ge.farmerName.trim().equals(fc.name.trim(), ignoreCase = true)
-                    } else {
-                        false
-                    }
-                }
-
-                val matchedSerial = when {
-                    fc.category.contains("Garden", ignoreCase = true) && !matchingGardenEntry?.serialNumber.isNullOrBlank() ->
-                        matchingGardenEntry?.serialNumber.orEmpty()
-                    !matchingRecord?.serialNumber.isNullOrBlank() ->
-                        matchingRecord?.serialNumber.orEmpty()
-                    !matchingGardenEntry?.serialNumber.isNullOrBlank() ->
-                        matchingGardenEntry?.serialNumber.orEmpty()
-                    else -> ""
-                }
-
                 list.add(
-                    ContactDisplayItem(
+                    enrichItem(
                         id = fc.id,
                         name = fc.name,
                         phone = fc.phone,
                         address = fc.address,
                         category = fc.category,
-                        serialNumber = matchedSerial
+                        serialNumber = "",
+                        isFromCropRecords = false,
+                        associatedService = "",
+                        notes = fc.notes,
+                        fallbackTimestamp = fc.timestamp,
+                        isDbBacked = true
                     )
                 )
-                if (cleanPhone.isNotEmpty()) {
-                    phoneSet.add(cleanPhone)
-                } else if (fc.name.isNotBlank()) {
-                    nameWithoutPhoneSet.add(fc.name.trim().lowercase())
-                }
+                if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
+                else if (fc.name.isNotBlank()) nameWithoutPhoneSet.add(fc.name.trim().lowercase())
             }
         }
 
-        // 2. Add contacts from Crop / Booking Records if not already present
+        // 2. Auto-discovered Crop / Booking Records not yet in list
         cropRecords.forEach { record ->
-            val cleanPhone = record.contactNumber.filter { it.isDigit() }.takeLast(10)
+            val cleanPhone = normalizeLast10Digits(record.contactNumber)
             val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${record.farmerName.trim().lowercase()}"
             val isAlreadyPresent = if (cleanPhone.isNotEmpty()) {
                 phoneSet.contains(cleanPhone)
             } else {
                 nameWithoutPhoneSet.contains(record.farmerName.trim().lowercase())
             }
-
             if (!deletedContactKeys.contains(key) && !isAlreadyPresent && (cleanPhone.isNotEmpty() || record.farmerName.isNotBlank())) {
-                if (cleanPhone.isNotEmpty()) {
-                    phoneSet.add(cleanPhone)
-                } else {
-                    nameWithoutPhoneSet.add(record.farmerName.trim().lowercase())
-                }
+                if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
+                else nameWithoutPhoneSet.add(record.farmerName.trim().lowercase())
                 list.add(
-                    ContactDisplayItem(
+                    enrichItem(
                         id = record.id,
                         name = record.farmerName,
                         phone = record.contactNumber,
@@ -465,32 +552,28 @@ fun ContactDirectoryDialog(
                         serialNumber = record.serialNumber,
                         isFromCropRecords = true,
                         associatedService = record.serviceType,
-                        totalAmount = record.quantity * record.landAreaAcres,
-                        amountPaid = record.amountPaid,
-                        paymentStatus = record.paymentStatus
+                        notes = "",
+                        fallbackTimestamp = record.timestamp,
+                        isDbBacked = false
                     )
                 )
             }
         }
 
-        // 3. Add contacts from Garden Planning entries if not already present
+        // 3. Auto-discovered Garden Planning entries not yet in list
         gardenPlanningEntries.forEach { entry ->
-            val cleanPhone = entry.contactNumber.filter { it.isDigit() }.takeLast(10)
+            val cleanPhone = normalizeLast10Digits(entry.contactNumber)
             val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${entry.farmerName.trim().lowercase()}"
             val isAlreadyPresent = if (cleanPhone.isNotEmpty()) {
                 phoneSet.contains(cleanPhone)
             } else {
                 nameWithoutPhoneSet.contains(entry.farmerName.trim().lowercase())
             }
-
             if (!deletedContactKeys.contains(key) && !isAlreadyPresent && (cleanPhone.isNotEmpty() || entry.farmerName.isNotBlank())) {
-                if (cleanPhone.isNotEmpty()) {
-                    phoneSet.add(cleanPhone)
-                } else {
-                    nameWithoutPhoneSet.add(entry.farmerName.trim().lowercase())
-                }
+                if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
+                else nameWithoutPhoneSet.add(entry.farmerName.trim().lowercase())
                 list.add(
-                    ContactDisplayItem(
+                    enrichItem(
                         id = entry.id,
                         name = entry.farmerName,
                         phone = entry.contactNumber,
@@ -499,26 +582,80 @@ fun ContactDirectoryDialog(
                         serialNumber = entry.serialNumber,
                         isFromCropRecords = false,
                         associatedService = "Garden Planning",
-                        totalAmount = entry.totalCost,
-                        amountPaid = entry.amountPaid,
-                        paymentStatus = entry.paymentStatus
+                        notes = "",
+                        fallbackTimestamp = entry.timestamp,
+                        isDbBacked = false
                     )
                 )
             }
         }
 
-        // Filter search
-        if (searchQuery.trim().isEmpty()) {
-            list
-        } else {
-            val q = searchQuery.trim().lowercase()
-            list.filter {
-                it.name.lowercase().contains(q) ||
-                        it.phone.contains(q) ||
-                        it.address.lowercase().contains(q) ||
-                        it.category.lowercase().contains(q) ||
-                        it.serialNumber.lowercase().contains(q)
+        // 4. Auto-discovered PayFlow parties not yet in list
+        payFlowParties.forEach { party ->
+            val cleanPhone = normalizeLast10Digits(party.phone)
+            val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${party.name.trim().lowercase()}"
+            val isAlreadyPresent = if (cleanPhone.isNotEmpty()) {
+                phoneSet.contains(cleanPhone)
+            } else {
+                nameWithoutPhoneSet.contains(party.name.trim().lowercase())
             }
+            if (!deletedContactKeys.contains(key) && !isAlreadyPresent && (cleanPhone.isNotEmpty() || party.name.isNotBlank())) {
+                if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
+                else nameWithoutPhoneSet.add(party.name.trim().lowercase())
+                list.add(
+                    enrichItem(
+                        id = 0L,
+                        name = party.name,
+                        phone = party.phone,
+                        address = party.address,
+                        category = party.category.ifBlank { "PayFlow Party" },
+                        serialNumber = "",
+                        isFromCropRecords = false,
+                        associatedService = "PayFlow",
+                        notes = party.notes,
+                        fallbackTimestamp = party.updatedAt,
+                        isDbBacked = false
+                    )
+                )
+            }
+        }
+
+        list
+    }
+
+    val searchMatchedContacts = remember(baseContactsList, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) baseContactsList
+        else baseContactsList.filter {
+            it.name.lowercase().contains(q) ||
+                it.phone.contains(q) ||
+                it.address.lowercase().contains(q) ||
+                it.category.lowercase().contains(q) ||
+                it.serialNumber.lowercase().contains(q) ||
+                it.notes.lowercase().contains(q)
+        }
+    }
+
+    val filterCounts = remember(searchMatchedContacts) {
+        mapOf(
+            ContactCrmFilter.ALL to searchMatchedContacts.size,
+            ContactCrmFilter.PENDING_DUE to searchMatchedContacts.count { it.netPendingAmount > 0.01 },
+            ContactCrmFilter.REPEAT_BUYERS to searchMatchedContacts.count { it.orderCount >= 2 },
+            ContactCrmFilter.RECENT to searchMatchedContacts.size
+        )
+    }
+
+    val allContactsList = remember(searchMatchedContacts, selectedFilter) {
+        when (selectedFilter) {
+            ContactCrmFilter.ALL -> searchMatchedContacts.sortedBy { it.name.lowercase() }
+            ContactCrmFilter.PENDING_DUE -> searchMatchedContacts
+                .filter { it.netPendingAmount > 0.01 }
+                .sortedByDescending { it.netPendingAmount }
+            ContactCrmFilter.REPEAT_BUYERS -> searchMatchedContacts
+                .filter { it.orderCount >= 2 }
+                .sortedWith(compareByDescending<ContactDisplayItem> { it.orderCount }.thenByDescending { it.totalBookedAmount })
+            ContactCrmFilter.RECENT -> searchMatchedContacts
+                .sortedByDescending { it.lastActivityTimestamp }
         }
     }
 
@@ -573,20 +710,16 @@ fun ContactDirectoryDialog(
             com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
         )
     val contactAccent = if (isMaterialLookContacts) MaterialTheme.colorScheme.primary else getSectionAccentColor("Contact Directory", customPaletteColor = customPaletteColor)
-    val materialContactsBg = if (contactsIsAmoled) Color.Black else MaterialTheme.colorScheme.background
-    val contactsBgBrush = remember(isDark, contactsIsAmoled, contactAccent, isMaterialLookContacts, materialContactsBg) {
-        if (isMaterialLookContacts) {
-            androidx.compose.ui.graphics.SolidColor(materialContactsBg)
-        } else {
-            getAppDimBackgroundBrush(contactAccent, isDark = isDark)
-        }
-    }
+    val contactsSurfaceBg = if (contactsIsAmoled) Color.Black else MaterialTheme.colorScheme.background
     val fallbackCardColor = if (contactsIsAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
     val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     val secondaryTextColor = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
+    val fontVis = LocalFontVisibilityLevel.current
+    val pendingDueTint = if (isDarkOrAmoled) Color(0xFFFF8A80) else Color(0xFFC62828)
+    val pendingDueBg = if (isDarkOrAmoled) Color(0xFFC62828).copy(alpha = 0.24f) else Color(0xFFFFEBEE)
 
     val contactsHazeState = remember { HazeState() }
-    val contactsWindowBackground = if (contactsIsAmoled) Color.Black else MaterialTheme.colorScheme.surface
+    val contactsWindowBackground = contactsSurfaceBg
     val contactsPaintBackdrop: ContentDrawScope.() -> Unit =
         remember(contactsWindowBackground) {
             {
@@ -608,22 +741,22 @@ fun ContactDirectoryDialog(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize().background(contactsBgBrush)) {
-        // Single parent Box capturing ambient background + scrolling content for floating pill header, FAB, and top scroll scrim.
+    Box(modifier = modifier.fillMaxSize().background(contactsSurfaceBg)) {
+        // Single parent Box capturing clean utility surface + scrolling content for floating header, FAB, and scroll scrim (NO wallpaper).
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(contactsSurfaceBg)
                 .hazeSource(state = contactsHazeState)
                 .layerBackdrop(contactsOverlayBackdrop)
         ) {
-            // 1. Ambient background captured ONLY into contactsBackdrop (zero cycle for in-page search bar & contact cards).
+            // 1. Clean utility background captured ONLY into contactsBackdrop (zero cycle for in-page cards, zero wallpaper).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(contactsSurfaceBg)
                     .layerBackdrop(contactsBackdrop)
-            ) {
-                PremiumGlassAmbientBackdrop(accentColor = contactAccent, isDark = isDark, isAmoled = contactsIsAmoled)
-            }
+            )
 
             // 2. Scrollable content layer
             CompositionLocalProvider(
@@ -662,9 +795,12 @@ fun ContactDirectoryDialog(
                     },
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    DisablePlatformOverscroll {
                     LazyColumn(
                         state = contactListState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .iosElasticOverscroll(allowTopPull = false),
                         contentPadding = PaddingValues(
                             start = 16.dp, end = 16.dp,
                             top = rememberIosLargeTitleContentTopPadding(),
@@ -673,18 +809,94 @@ fun ContactDirectoryDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         item(key = "large_title") {
+                            val totalDueCount = filterCounts[ContactCrmFilter.PENDING_DUE] ?: 0
+                            val subtitleText = if (totalDueCount > 0) {
+                                "${baseContactsList.size} Farmers • $totalDueCount Pending Due"
+                            } else {
+                                "${baseContactsList.size} Saved Contacts"
+                            }
                             IosLargeTitleBlock(
                                 title = "Contacts",
-                                subtitle = "${allContactsList.size} Saved Contacts",
+                                subtitle = subtitleText,
                                 isCollapsed = isContactsCollapsed
                             )
                         }
+
+                        // Smart CRM filter chips row right below the iOS Large Title
+                        item(key = "crm_filter_chips") {
+                            LazyRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(ContactCrmFilter.entries, key = { it.name }) { filter ->
+                                    val isSelected = selectedFilter == filter
+                                    val count = filterCounts[filter] ?: 0
+                                    val chipBg = when {
+                                        isSelected -> contactAccent
+                                        contactsIsAmoled -> Color(0xFF141416)
+                                        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                        else -> MaterialTheme.colorScheme.surfaceContainerLow
+                                    }
+                                    val chipContentColor = when {
+                                        isSelected -> if (contactAccent.red * 0.299f + contactAccent.green * 0.587f + contactAccent.blue * 0.114f > 0.6f) Color.Black else Color.White
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    }
+                                    val chipBorder = if (isSelected) Color.Transparent else fallbackBorderColor
+                                    Surface(
+                                        onClick = { selectedFilter = filter },
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = chipBg,
+                                        border = androidx.compose.foundation.BorderStroke(0.75.dp, chipBorder),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .padding(vertical = 6.dp)
+                                            .testTag("contact_filter_${filter.name.lowercase()}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = filter.label,
+                                                fontSize = 13.sp,
+                                                fontWeight = boostTextWeight(
+                                                    if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    fontVis
+                                                ),
+                                                color = chipContentColor,
+                                                maxLines = 1
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (isSelected) chipContentColor.copy(alpha = 0.22f)
+                                                        else contactAccent.copy(alpha = 0.12f)
+                                                    )
+                                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                                            ) {
+                                                Text(
+                                                    text = "$count",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                    color = if (isSelected) chipContentColor else contactAccent
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         if (allContactsList.isEmpty()) {
                             item(key = "contact_empty") {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 80.dp),
+                                        .padding(top = 72.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -696,13 +908,19 @@ fun ContactDirectoryDialog(
                                         )
                                         Spacer(modifier = Modifier.height(12.dp))
                                         Text(
-                                            text = if (searchQuery.isNotEmpty()) "No matching contacts found" else "No contacts added yet",
+                                            text = when {
+                                                searchQuery.isNotEmpty() -> "No matching contacts found"
+                                                selectedFilter == ContactCrmFilter.PENDING_DUE -> "No pending balances"
+                                                selectedFilter == ContactCrmFilter.REPEAT_BUYERS -> "No repeat buyers yet"
+                                                else -> "No contacts added yet"
+                                            },
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Spacer(modifier = Modifier.height(6.dp))
                                         Text(
-                                            text = "Tap '+' to create a new entry manually.",
+                                            text = if (selectedFilter != ContactCrmFilter.ALL) "Try switching the filter chip above."
+                                            else "Tap '+' to create a new entry manually.",
                                             fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.outline
                                         )
@@ -710,7 +928,10 @@ fun ContactDirectoryDialog(
                                 }
                             }
                         } else {
-                            items(allContactsList, key = { "${it.id}_${it.phone}_${it.name}" }) { item ->
+                            items(
+                                allContactsList,
+                                key = { "${if (it.isDbBacked) "db" else "auto"}_${it.id}_${it.phone}_${it.name}" }
+                            ) { item ->
                                 val isSavedInPhone = remember(item.name, item.phone, item.serialNumber, savedPhoneKeys) {
                                     getContactKeys(item.name, item.phone, item.serialNumber).any { savedPhoneKeys.contains(it) }
                                 }
@@ -785,7 +1006,7 @@ fun ContactDirectoryDialog(
                                                 HighlightedText(
                                                     text = item.name,
                                                     query = searchQuery,
-                                                    fontWeight = FontWeight.Bold,
+                                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                                                     fontSize = 16.sp,
                                                     color = MaterialTheme.colorScheme.onSurface,
                                                     isDark = isDarkOrAmoled
@@ -828,12 +1049,55 @@ fun ContactDirectoryDialog(
                                                         )
                                                     }
                                                 }
+
+                                                // Compact CRM badges: Pending Due + Repeat/VIP
+                                                if (item.netPendingAmount > 0.01 || item.orderCount >= 2) {
+                                                    Spacer(modifier = Modifier.height(6.dp))
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        if (item.netPendingAmount > 0.01) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .clip(RoundedCornerShape(percent = 50))
+                                                                    .background(pendingDueBg)
+                                                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = "Due ${formatRupeesCompact(item.netPendingAmount)}",
+                                                                    fontSize = 11.sp,
+                                                                    fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                                    color = pendingDueTint,
+                                                                    maxLines = 1
+                                                                )
+                                                            }
+                                                        }
+                                                        if (item.orderCount >= 2) {
+                                                            val isVip = item.orderCount >= 4
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .clip(RoundedCornerShape(percent = 50))
+                                                                    .background(contactAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f))
+                                                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = if (isVip) "VIP • ${item.orderCount}" else "Repeat • ${item.orderCount}",
+                                                                    fontSize = 11.sp,
+                                                                    fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                                    color = contactAccent,
+                                                                    maxLines = 1
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
 
-                                        // Action buttons: Call, Save (if not saved in phone), Delete
+                                        // Quick actions: Call, WhatsApp, Delete
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(0.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             IconButton(
@@ -842,7 +1106,24 @@ fun ContactDirectoryDialog(
                                                 ThemedIcon(
                                                     imageVector = Icons.Default.Call,
                                                     contentDescription = "Call",
-                                                    tint = MaterialTheme.colorScheme.primary
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+
+                                            IconButton(
+                                                onClick = {
+                                                    val greeting = "Hello ${item.name.ifBlank { "Farmer" }}," +
+                                                        if (item.netPendingAmount > 0.01) " your current pending balance is ${formatRupeesCompact(item.netPendingAmount)}."
+                                                        else " greetings from ${BusinessInfoRepository.currentBusinessInfo.businessName.ifBlank { "BaagBaan Boi" }}."
+                                                    shareStatementOnWhatsApp(context, item.phone, greeting)
+                                                }
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Rounded.Chat,
+                                                    contentDescription = "WhatsApp",
+                                                    tint = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF15803D),
+                                                    modifier = Modifier.size(19.dp)
                                                 )
                                             }
 
@@ -855,27 +1136,17 @@ fun ContactDirectoryDialog(
                                                     ThemedIcon(
                                                         imageVector = Icons.Default.PersonAdd,
                                                         contentDescription = "Save to device contacts",
-                                                        tint = MaterialTheme.colorScheme.secondary
+                                                        tint = MaterialTheme.colorScheme.secondary,
+                                                        modifier = Modifier.size(19.dp)
                                                     )
                                                 }
-                                            }
-
-                                            IconButton(
-                                                onClick = {
-                                                    contactToDelete = item
-                                                }
-                                            ) {
-                                                ThemedIcon(
-                                                    imageVector = Icons.Default.Delete,
-                                                    contentDescription = "Delete Contact",
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
                                             }
                                         }
                                     }
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -1327,19 +1598,28 @@ fun ContactDirectoryDialog(
         }
     }
 
-    // Expanded Contact Details Dialog on Tap
+    // Expanded 360° Farmer Profile Dialog on Tap
     selectedContactForDetails?.let { contactItem ->
-        val isContactSavedInPhone = getContactKeys(contactItem.name, contactItem.phone, contactItem.serialNumber).any { savedPhoneKeys.contains(it) }
+        val liveContact = remember(contactItem, baseContactsList) {
+            baseContactsList.firstOrNull { candidate ->
+                (contactItem.isDbBacked && candidate.isDbBacked && candidate.id == contactItem.id) ||
+                    matchesFarmerIdentity(contactItem.phone, contactItem.name, candidate.phone, candidate.name)
+            } ?: contactItem
+        }
+        val isContactSavedInPhone = getContactKeys(liveContact.name, liveContact.phone, liveContact.serialNumber).any { savedPhoneKeys.contains(it) }
         ContactDetailsDialog(
-            contact = contactItem,
+            contact = liveContact,
             cropRecords = cropRecords,
             gardenPlanningEntries = gardenPlanningEntries,
+            payFlowParties = payFlowParties,
+            payFlowTransactions = payFlowTransactions,
+            db = db,
             isSavedInPhone = isContactSavedInPhone,
             onDismiss = { selectedContactForDetails = null },
-            onMakeCall = { makePhoneCall(contactItem.phone) },
-            onSaveToPhone = { saveToSystemPhoneContacts(contactItem.name, contactItem.phone, contactItem.address, contactItem.serialNumber) },
+            onMakeCall = { makePhoneCall(liveContact.phone) },
+            onSaveToPhone = { saveToSystemPhoneContacts(liveContact.name, liveContact.phone, liveContact.address, liveContact.serialNumber) },
             onDeleteContact = {
-                contactToDelete = contactItem
+                contactToDelete = liveContact
                 selectedContactForDetails = null
             }
         )
@@ -1352,51 +1632,96 @@ fun ContactDetailsDialog(
     contact: ContactDisplayItem,
     cropRecords: List<CropRecord>,
     gardenPlanningEntries: List<GardenPlanningEntry> = emptyList(),
+    payFlowParties: List<PayFlowParty> = emptyList(),
+    payFlowTransactions: List<PayFlowTransaction> = emptyList(),
+    db: AppDatabase? = null,
     isSavedInPhone: Boolean,
     onDismiss: () -> Unit,
     onMakeCall: () -> Unit,
     onSaveToPhone: () -> Unit,
     onDeleteContact: () -> Unit
 ) {
-    // Filter related crop records for this farmer
-    val relatedRecords = remember(contact, cropRecords) {
-        val cleanContactPhone = contact.phone.filter { it.isDigit() }.takeLast(10)
-        val contactNameLower = contact.name.trim().lowercase()
-        cropRecords.filter { record ->
-            val cleanRecordPhone = record.contactNumber.filter { it.isDigit() }.takeLast(10)
-            if (cleanContactPhone.isNotEmpty() && cleanRecordPhone.isNotEmpty()) {
-                cleanRecordPhone == cleanContactPhone
-            } else if (cleanContactPhone.isEmpty() && cleanRecordPhone.isEmpty() && contactNameLower.isNotEmpty()) {
-                record.farmerName.trim().lowercase() == contactNameLower
-            } else {
-                false
-            }
-        }.sortedWith(SerialNumberUtils.cropRecordComparator)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val fontVis = LocalFontVisibilityLevel.current
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
+
+    LaunchedEffect(Unit) {
+        BusinessInfoRepository.startListening(context)
     }
 
-    // Filter related garden planning entries for this farmer
-    val relatedGardenEntries = remember(contact, gardenPlanningEntries) {
-        val cleanContactPhone = contact.phone.filter { it.isDigit() }.takeLast(10)
-        val contactNameLower = contact.name.trim().lowercase()
-        gardenPlanningEntries.filter { entry ->
-            val cleanEntryPhone = entry.contactNumber.filter { it.isDigit() }.takeLast(10)
-            if (cleanContactPhone.isNotEmpty() && cleanEntryPhone.isNotEmpty()) {
-                cleanEntryPhone == cleanContactPhone
-            } else if (cleanContactPhone.isEmpty() && cleanEntryPhone.isEmpty() && contactNameLower.isNotEmpty()) {
-                entry.farmerName.trim().lowercase() == contactNameLower
-            } else {
-                false
-            }
+    val resolvedDb = remember(context, scope, db) {
+        db ?: AppDatabase.getDatabase(context, scope)
+    }
+
+    // Match all CropRecords, GardenPlanningEntries, and PayFlow records for this farmer
+    val relatedRecords = remember(contact.phone, contact.name, cropRecords) {
+        cropRecords.filter { record ->
+            matchesFarmerIdentity(contact.phone, contact.name, record.contactNumber, record.farmerName)
         }.sortedByDescending { it.timestamp }
     }
 
-    val totalBookings = relatedRecords.size + relatedGardenEntries.size
-    val totalAmount = relatedRecords.sumOf { record ->
-        val amt = record.quantity * record.landAreaAcres
-        if (amt > 0) amt else record.amountPaid
-    } + relatedGardenEntries.sumOf { it.totalCost }
-    val totalPaid = relatedRecords.sumOf { it.amountPaid } + relatedGardenEntries.sumOf { it.amountPaid }
-    val balanceDue = maxOf(0.0, totalAmount - totalPaid)
+    val relatedGardenEntries = remember(contact.phone, contact.name, gardenPlanningEntries) {
+        gardenPlanningEntries.filter { entry ->
+            matchesFarmerIdentity(contact.phone, contact.name, entry.contactNumber, entry.farmerName)
+        }.sortedByDescending { it.timestamp }
+    }
+
+    val relatedPayFlowPair = remember(contact.phone, contact.name, payFlowParties, payFlowTransactions) {
+        findMatchedPayFlowPartiesAndTx(contact.phone, contact.name, payFlowParties, payFlowTransactions)
+    }
+    val relatedPayFlowTx = relatedPayFlowPair.second
+
+    val fullTimeline = remember(relatedRecords, relatedGardenEntries, relatedPayFlowTx) {
+        buildFarmerTimeline(relatedRecords, relatedGardenEntries, relatedPayFlowTx)
+    }
+
+    val totals = remember(relatedRecords, relatedGardenEntries, relatedPayFlowTx) {
+        computeFarmerStatementTotals(relatedRecords, relatedGardenEntries, relatedPayFlowTx)
+    }
+
+    val bookingEntryCount = remember(fullTimeline) {
+        fullTimeline.count { it is FarmerTimelineEntry.BookingEntry }
+    }
+    val payFlowEntryCount = remember(fullTimeline) {
+        fullTimeline.count { it is FarmerTimelineEntry.PayFlowEntry }
+    }
+
+    var selectedTimelineFilter by remember { mutableStateOf(ProfileTimelineFilter.ALL) }
+    val filteredTimeline = remember(fullTimeline, selectedTimelineFilter) {
+        when (selectedTimelineFilter) {
+            ProfileTimelineFilter.ALL -> fullTimeline
+            ProfileTimelineFilter.BOOKINGS -> fullTimeline.filterIsInstance<FarmerTimelineEntry.BookingEntry>()
+            ProfileTimelineFilter.PAYFLOW -> fullTimeline.filterIsInstance<FarmerTimelineEntry.PayFlowEntry>()
+        }
+    }
+
+    // Orchard & Notes state (persisted in existing FarmerContact.notes, zero migration)
+    val parsedInitialNotes = remember(contact.notes) { parseOrchardNotes(contact.notes) }
+    var orchardInput by remember(contact.id, contact.phone, contact.name, contact.notes) {
+        mutableStateOf(parsedInitialNotes.orchardInfo)
+    }
+    var notesInput by remember(contact.id, contact.phone, contact.name, contact.notes) {
+        mutableStateOf(parsedInitialNotes.personalNotes)
+    }
+    var isSavingNotes by remember { mutableStateOf(false) }
+    var notesSavedJustNow by remember { mutableStateOf(false) }
+
+    val hasNotesChanges = remember(orchardInput, notesInput, contact.notes) {
+        formatOrchardNotes(orchardInput, notesInput) != contact.notes.trim()
+    }
+
+    LaunchedEffect(notesSavedJustNow) {
+        if (notesSavedJustNow) {
+            delay(2200)
+            notesSavedJustNow = false
+        }
+    }
+
+    var showStatementSheet by remember { mutableStateOf(false) }
+    var isGeneratingPdf by remember { mutableStateOf(false) }
+
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || isAmoled
@@ -1409,19 +1734,20 @@ fun ContactDetailsDialog(
             com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
         )
     val detailAccent = if (isMaterialLook) MaterialTheme.colorScheme.primary else getSectionAccentColor("Contact Directory")
-    val detailBgBrush = remember(isDark, isAmoled, detailAccent, isMaterialLook) {
-        if (isMaterialLook) {
-            androidx.compose.ui.graphics.SolidColor(if (isAmoled) Color.Black else Color.Transparent)
-        } else {
-            getAppDimBackgroundBrush(detailAccent, isDark = isDark)
-        }
-    }
+    val detailSurfaceBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val detailFallbackCardColor = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
     val detailFallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    val detailWindowBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.surface
-    val detailPaintBackdrop: ContentDrawScope.() -> Unit = remember(detailWindowBg) {
+    val positiveGreen = if (isDarkOrAmoled) Color(0xFF81C784) else Color(0xFF2E7D32)
+    val positiveGreenBg = Color(0xFF2E7D32).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
+    val dueRed = if (isDarkOrAmoled) Color(0xFFFF8A80) else Color(0xFFC62828)
+    val dueRedBg = Color(0xFFC62828).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
+    val amberTint = if (isDarkOrAmoled) Color(0xFFFFB74D) else Color(0xFFE65100)
+    val amberBg = Color(0xFFE65100).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
+    val detailSecondaryText = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
+
+    val detailPaintBackdrop: ContentDrawScope.() -> Unit = remember(detailSurfaceBg) {
         {
-            drawRect(detailWindowBg)
+            drawRect(detailSurfaceBg)
             drawContent()
         }
     }
@@ -1463,6 +1789,71 @@ fun ContactDetailsDialog(
             )
     }
 
+    val totalExpectedVolume = totals.bookingsTotal + totals.payFlowGave
+    val totalCollected = totals.bookingsPaid + totals.payFlowGot
+    val collectionProgress = if (totalExpectedVolume > 0.01) {
+        (totalCollected / totalExpectedVolume).toFloat().coerceIn(0f, 1f)
+    } else if (totalCollected > 0.01) {
+        1f
+    } else {
+        0f
+    }
+
+    val totalOrderCount = relatedRecords.count { !it.isCancelled } + relatedGardenEntries.size
+    val isVipFarmer = totalOrderCount >= 3 || totals.bookingsTotal >= 25000.0
+    val isRepeatFarmer = !isVipFarmer && totalOrderCount >= 2
+
+    fun openWhatsAppGreeting() {
+        val msg = if (totals.netPending > 0.01) {
+            "Namaste ${contact.name.ifBlank { "ji" }}, reminder from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }}. Your current pending balance is ${formatRupeesCompact(totals.netPending)}."
+        } else {
+            "Namaste ${contact.name.ifBlank { "ji" }}, greetings from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }}!"
+        }
+        shareStatementOnWhatsApp(context, contact.phone, msg)
+    }
+
+    fun saveOrchardNotes() {
+        if (isSavingNotes) return
+        val formatted = formatOrchardNotes(orchardInput, notesInput)
+        isSavingNotes = true
+        scope.launch {
+            val savedOk = withContext(Dispatchers.IO) {
+                try {
+                    val dao = resolvedDb.farmerContactDao()
+                    val existing = when {
+                        contact.isDbBacked && contact.id > 0L -> dao.getContactById(contact.id)
+                        else -> dao.getContactByPhoneOrName(contact.phone, contact.name)
+                    }
+                    if (existing != null) {
+                        dao.updateContact(existing.copy(notes = formatted))
+                    } else {
+                        dao.insertContact(
+                            FarmerContact(
+                                name = contact.name.ifBlank { "Farmer" },
+                                phone = contact.phone,
+                                address = contact.address,
+                                category = contact.category.ifBlank { "Farmer" },
+                                notes = formatted,
+                                timestamp = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            isSavingNotes = false
+            if (savedOk) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                notesSavedJustNow = true
+                Toast.makeText(context, "Orchard & notes saved", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "Could not save notes", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     MorphDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1470,461 +1861,834 @@ fun ContactDetailsDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (isAmoled) Color.Black else MaterialTheme.colorScheme.background)
-                .then(if (!isMaterialLook) Modifier.background(detailBgBrush) else Modifier)
+                .background(detailSurfaceBg)
+                .imePadding()
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(detailSurfaceBg)
                     .hazeSource(state = detailHazeState)
                     .layerBackdrop(detailOverlayBackdrop)
             ) {
+                // Clean utility surface only — NO wallpaper
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .background(detailSurfaceBg)
                         .layerBackdrop(detailAmbientBackdrop)
-                ) {
-                    PremiumGlassAmbientBackdrop(accentColor = detailAccent, isDark = isDark, isAmoled = isAmoled)
-                }
+                )
 
-                LazyColumn(
-                    state = detailListState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = rememberIosLargeTitleContentTopPadding(),
-                        bottom = 32.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    item(key = "detail_large_title") {
-                        IosLargeTitleBlock(
-                            title = contact.name.ifBlank { "Contact Profile" },
-                            subtitle = "Profile & Bookings",
-                            isCollapsed = isDetailCollapsed
-                        )
-                    }
-
-                    item {
-                        // Header Profile Card
-                        Card(
-                            modifier = cardModifier(appCardShape()),
-                            shape = appCardShape(),
-                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                            border = null
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(detailAccent.copy(alpha = 0.16f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = contact.name.take(1).uppercase(),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 32.sp,
-                                        color = detailAccent
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                Text(
-                                    text = contact.name,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 22.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-
-                                Surface(
-                                    shape = appSmallShape(),
-                                    color = detailAccent.copy(alpha = 0.15f),
-                                    modifier = Modifier.padding(top = 4.dp)
-                                ) {
-                                    Text(
-                                        text = contact.category.ifEmpty { "Farmer" },
-                                        color = detailAccent,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                // Contact Info
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Phone,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = contact.phone.ifEmpty { "No phone number" },
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                if (contact.address.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.LocationOn,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = contact.address,
-                                            fontSize = 14.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(20.dp))
-
-                                // Action Buttons Row
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    // Call
-                                    IconButton(
-                                        onClick = onMakeCall,
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDarkOrAmoled) 0.85f else 0.92f))
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Call,
-                                            contentDescription = "Call",
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
-
-                                    // Save Phone (only if not yet saved)
-                                    if (!isSavedInPhone) {
-                                        Spacer(modifier = Modifier.width(24.dp))
-                                        IconButton(
-                                            onClick = onSaveToPhone,
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDarkOrAmoled) 0.85f else 0.92f))
-                                        ) {
-                                            ThemedIcon(
-                                                imageVector = Icons.Default.PersonAdd,
-                                                contentDescription = "Save to Phone",
-                                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                DisablePlatformOverscroll {
+                    LazyColumn(
+                        state = detailListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .iosElasticOverscroll(allowTopPull = false),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = rememberIosLargeTitleContentTopPadding(),
+                            bottom = 36.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        item(key = "detail_large_title") {
+                            IosLargeTitleBlock(
+                                title = contact.name.ifBlank { "Contact Profile" },
+                                subtitle = "360° Farmer CRM & Khata",
+                                isCollapsed = isDetailCollapsed
+                            )
                         }
-                    }
 
-                    // Booking Summary Stats
-                    item {
-                        Card(
-                            modifier = cardModifier(appCardShape()),
-                            shape = appCardShape(),
-                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                            border = null
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = "Booking Overview",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column {
-                                        Text("Total Bookings", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("$totalBookings", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
-                                    }
-
-                                    Column {
-                                        Text("Amount Paid", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(
-                                            "₹${String.format("%.0f", totalPaid)}",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 18.sp,
-                                            color = if (isDarkOrAmoled) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                        )
-                                    }
-
-                                    Column {
-                                        Text("Balance Due", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(
-                                            text = if (balanceDue > 0) "₹${String.format("%.0f", balanceDue)}" else "Cleared",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 18.sp,
-                                            color = if (balanceDue > 0) detailAccent else if (isDarkOrAmoled) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Related Bookings Title
-                    item {
-                        Text(
-                            text = "Related Bookings & History ($totalBookings)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
-                    }
-
-                    if (relatedRecords.isEmpty() && relatedGardenEntries.isEmpty()) {
-                        item {
+                        // 1. Top 360° Financial Summary Card
+                        item(key = "detail_financial_summary") {
                             Card(
-                                modifier = cardModifier(appMediumShape()),
-                                shape = appMediumShape(),
+                                modifier = cardModifier(appCardShape()),
+                                shape = appCardShape(),
                                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                 border = null
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                                        .padding(18.dp)
                                 ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.ReceiptLong,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.outline,
-                                        modifier = Modifier.size(40.dp)
+                                    // Farmer identity header row
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(58.dp)
+                                                .clip(CircleShape)
+                                                .background(detailAccent.copy(alpha = 0.16f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = contact.name.trim().take(1).uppercase().ifEmpty { "F" },
+                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                fontSize = 24.sp,
+                                                color = detailAccent
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.width(14.dp))
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = contact.name.ifBlank { "Farmer" },
+                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                fontSize = 19.sp,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+
+                                            Spacer(modifier = Modifier.height(4.dp))
+
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Surface(
+                                                    shape = appSmallShape(),
+                                                    color = detailAccent.copy(alpha = 0.14f)
+                                                ) {
+                                                    Text(
+                                                        text = contact.category.ifEmpty { "Farmer" },
+                                                        color = detailAccent,
+                                                        fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                        fontSize = 11.sp,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                    )
+                                                }
+
+                                                if (isVipFarmer || isRepeatFarmer) {
+                                                    Surface(
+                                                        shape = appSmallShape(),
+                                                        color = if (isVipFarmer) amberBg else positiveGreenBg
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            ThemedIcon(
+                                                                imageVector = Icons.Rounded.Star,
+                                                                contentDescription = null,
+                                                                tint = if (isVipFarmer) amberTint else positiveGreen,
+                                                                modifier = Modifier.size(12.dp)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(3.dp))
+                                                            Text(
+                                                                text = if (isVipFarmer) "VIP • $totalOrderCount" else "Repeat • $totalOrderCount",
+                                                                color = if (isVipFarmer) amberTint else positiveGreen,
+                                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                                fontSize = 11.sp
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.Phone,
+                                            contentDescription = null,
+                                            tint = detailSecondaryText,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = contact.phone.ifEmpty { "No phone number" },
+                                            fontSize = 14.sp,
+                                            fontWeight = boostTextWeight(FontWeight.Medium, fontVis),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+
+                                    if (contact.address.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.LocationOn,
+                                                contentDescription = null,
+                                                tint = detailSecondaryText,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = contact.address,
+                                                fontSize = 13.sp,
+                                                color = detailSecondaryText
+                                            )
+                                        }
+                                    }
+
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = 14.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                     )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "No booking records found",
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = "Bookings saved for ${contact.name} will automatically appear here.",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.outline
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        items(relatedRecords, key = { "detail_booking_${it.id}" }) { record ->
-                            val isCleared = record.paymentStatus == "Cleared"
-                            Card(
-                                modifier = cardModifier(appMediumShape()),
-                                shape = appMediumShape(),
-                                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                                border = null
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
+
+                                    // 3 KPI Financial Columns
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Total Booked",
+                                                fontSize = 11.5.sp,
+                                                color = detailSecondaryText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = formatRupeesCompact(totals.bookingsTotal),
+                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                fontSize = 16.sp,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Received / Paid",
+                                                fontSize = 11.5.sp,
+                                                color = detailSecondaryText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = formatRupeesCompact(totalCollected),
+                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                fontSize = 16.sp,
+                                                color = positiveGreen
+                                            )
+                                        }
+
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalAlignment = Alignment.End
+                                        ) {
+                                            val balanceLabel = when {
+                                                totals.netPending > 0.01 -> "Pending Due"
+                                                totals.netPending < -0.01 -> "Net Advance"
+                                                else -> "Settled"
+                                            }
+                                            Text(
+                                                text = balanceLabel,
+                                                fontSize = 11.5.sp,
+                                                color = detailSecondaryText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = if (abs(totals.netPending) <= 0.01) "₹0" else formatRupeesCompact(abs(totals.netPending)),
+                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                fontSize = 16.sp,
+                                                color = if (totals.netPending > 0.01) dueRed else positiveGreen
+                                            )
+                                        }
+                                    }
+
+                                    // Collection progress bar
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    val pct = (collectionProgress * 100f).toInt()
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Surface(
-                                            shape = appSmallShape(),
-                                            color = detailAccent.copy(alpha = 0.14f)
-                                        ) {
-                                            Text(
-                                                text = record.serialNumber.ifEmpty { "SL-#${record.id}" },
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                color = detailAccent,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                            )
-                                        }
-
-                                        Surface(
-                                            shape = appSmallShape(),
-                                            color = if (isCleared) {
-                                                Color(0xFF2E7D32).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
-                                            } else {
-                                                Color(0xFFE65100).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
-                                            }
-                                        ) {
-                                            Text(
-                                                text = record.paymentStatus,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                color = if (isCleared) {
-                                                    if (isDarkOrAmoled) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                                } else {
-                                                    if (isDarkOrAmoled) Color(0xFFFFB74D) else Color(0xFFE65100)
-                                                },
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                        Text(
+                                            text = "Collection Progress",
+                                            fontSize = 11.5.sp,
+                                            color = detailSecondaryText
+                                        )
+                                        Text(
+                                            text = "$pct%",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                            color = if (totals.netPending > 0.01) detailAccent else positiveGreen
+                                        )
                                     }
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Text(
-                                        text = "${record.serviceType} • ${record.plantVariety}",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    LinearProgressIndicator(
+                                        progress = { collectionProgress },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(7.dp)
+                                            .clip(CircleShape),
+                                        color = if (totals.netPending > 0.01) detailAccent else positiveGreen,
+                                        trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                     )
 
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
+                                    if (relatedPayFlowTx.isNotEmpty()) {
+                                        Spacer(modifier = Modifier.height(8.dp))
                                         Text(
-                                            text = "Qty: ${record.quantity.toInt()} | Area: ${record.landAreaAcres} Acres",
-                                            fontSize = 13.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-
-                                        Text(
-                                            text = "Paid: ₹${String.format("%.0f", record.amountPaid)}",
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp,
-                                            color = detailAccent
+                                            text = "Includes PayFlow: Gave ${formatRupeesCompact(totals.payFlowGave)} • Got ${formatRupeesCompact(totals.payFlowGot)}",
+                                            fontSize = 11.5.sp,
+                                            color = detailSecondaryText
                                         )
                                     }
 
-                                    if (record.bookingDate.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "Booking Date: ${record.bookingDate}",
-                                            fontSize = 11.5.sp,
-                                            color = MaterialTheme.colorScheme.outline
-                                        )
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    // Action Buttons: Call / WhatsApp / Statement
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = onMakeCall,
+                                            enabled = contact.phone.isNotBlank(),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                                .testTag("detail_call_button"),
+                                            contentPadding = PaddingValues(horizontal = 8.dp),
+                                            shape = appMediumShape()
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.Call,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(5.dp))
+                                            Text(
+                                                text = "Call",
+                                                fontSize = 13.sp,
+                                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                maxLines = 1
+                                            )
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = { openWhatsAppGreeting() },
+                                            enabled = contact.phone.isNotBlank(),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                                .testTag("detail_whatsapp_button"),
+                                            contentPadding = PaddingValues(horizontal = 8.dp),
+                                            shape = appMediumShape()
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.Chat,
+                                                contentDescription = null,
+                                                tint = positiveGreen,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(5.dp))
+                                            Text(
+                                                text = "WhatsApp",
+                                                fontSize = 13.sp,
+                                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        Button(
+                                            onClick = { showStatementSheet = true },
+                                            modifier = Modifier
+                                                .weight(1.1f)
+                                                .height(48.dp)
+                                                .testTag("detail_statement_button"),
+                                            contentPadding = PaddingValues(horizontal = 8.dp),
+                                            shape = appMediumShape(),
+                                            colors = ButtonDefaults.buttonColors(containerColor = detailAccent)
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.Share,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(5.dp))
+                                            Text(
+                                                text = "Statement",
+                                                fontSize = 13.sp,
+                                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                color = Color.White,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+
+                                    if (!isSavedInPhone) {
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        OutlinedButton(
+                                            onClick = onSaveToPhone,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                                .testTag("detail_save_phone_button"),
+                                            shape = appMediumShape()
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.PersonAdd,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "Save to Phone Contacts",
+                                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        items(relatedGardenEntries, key = { "detail_garden_${it.id}" }) { entry ->
-                            val isCleared = entry.paymentStatus == "Cleared" || entry.paymentStatus == "Fully Paid"
+                        // 2. Orchard & Quick Notes Card (zero Room migration)
+                        item(key = "detail_orchard_notes") {
                             Card(
-                                modifier = cardModifier(appMediumShape()),
-                                shape = appMediumShape(),
+                                modifier = cardModifier(appCardShape()),
+                                shape = appCardShape(),
                                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                 border = null
                             ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Surface(
-                                            shape = appSmallShape(),
-                                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
-                                        ) {
-                                            Text(
-                                                text = entry.serialNumber.ifEmpty { "GP-#${entry.id}" },
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                color = MaterialTheme.colorScheme.secondary,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                            )
-                                        }
-
-                                        Surface(
-                                            shape = appSmallShape(),
-                                            color = if (isCleared) {
-                                                Color(0xFF2E7D32).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
-                                            } else {
-                                                Color(0xFFE65100).copy(alpha = if (isDarkOrAmoled) 0.24f else 0.12f)
-                                            }
-                                        ) {
-                                            Text(
-                                                text = entry.paymentStatus,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                color = if (isCleared) {
-                                                    if (isDarkOrAmoled) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                                } else {
-                                                    if (isDarkOrAmoled) Color(0xFFFFB74D) else Color(0xFFE65100)
-                                                },
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Text(
-                                        text = "Garden Planning • ${entry.plantVariety.ifBlank { entry.plantOrigin }}",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(
-                                            text = "Area: ${entry.totalKanalArea} Kanals | ${entry.plantsPerKanal} Pl/K",
-                                            fontSize = 13.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.Agriculture,
+                                                contentDescription = null,
+                                                tint = detailAccent,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "Orchard & Notes",
+                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                fontSize = 16.sp,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
 
-                                        Text(
-                                            text = "Paid: ₹${String.format("%.0f", entry.amountPaid)}",
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp,
-                                            color = detailAccent
-                                        )
+                                        AnimatedVisibility(visible = notesSavedJustNow) {
+                                            Surface(
+                                                shape = appSmallShape(),
+                                                color = positiveGreenBg
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    ThemedIcon(
+                                                        imageVector = Icons.Rounded.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = positiveGreen,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "Saved",
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                        color = positiveGreen
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
 
-                                    if (entry.bookingDate.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                    OutlinedTextField(
+                                        value = orchardInput,
+                                        onValueChange = { orchardInput = it },
+                                        label = { Text("Orchard Info") },
+                                        placeholder = { Text("e.g., 12 Kanal Apple Orchard, Sopore") },
+                                        leadingIcon = {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.Agriculture,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        maxLines = 2,
+                                        shape = appInputShape(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("detail_orchard_input"),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = detailAccent,
+                                            cursorColor = detailAccent
+                                        )
+                                    )
+
+                                    OutlinedTextField(
+                                        value = notesInput,
+                                        onValueChange = { notesInput = it },
+                                        label = { Text("Quick Notes") },
+                                        placeholder = { Text("Credit terms, preferred varieties, delivery reminders…") },
+                                        leadingIcon = {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.EditNote,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        minLines = 2,
+                                        maxLines = 5,
+                                        shape = appInputShape(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("detail_notes_input"),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = detailAccent,
+                                            cursorColor = detailAccent
+                                        )
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End
+                                    ) {
+                                        Button(
+                                            onClick = { saveOrchardNotes() },
+                                            enabled = hasNotesChanges && !isSavingNotes,
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("detail_save_notes_button"),
+                                            shape = appMediumShape(),
+                                            colors = ButtonDefaults.buttonColors(containerColor = detailAccent)
+                                        ) {
+                                            if (isSavingNotes) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(16.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = Color.White
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Saving…", color = Color.White)
+                                            } else {
+                                                Text(
+                                                    text = "Save Notes",
+                                                    fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 3. Unified 360° Activity Timeline Header & Filter Pills
+                        item(key = "detail_timeline_header") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Activity Timeline (${fullTimeline.size})",
+                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                    fontSize = 18.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(ProfileTimelineFilter.entries, key = { it.name }) { filter ->
+                                        val isSelected = selectedTimelineFilter == filter
+                                        val count = when (filter) {
+                                            ProfileTimelineFilter.ALL -> fullTimeline.size
+                                            ProfileTimelineFilter.BOOKINGS -> bookingEntryCount
+                                            ProfileTimelineFilter.PAYFLOW -> payFlowEntryCount
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .clickable { selectedTimelineFilter = filter }
+                                                .padding(vertical = 6.dp)
+                                                .testTag("timeline_filter_${filter.name.lowercase()}"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (isSelected) detailAccent else detailFallbackCardColor,
+                                                border = if (isSelected) null else androidx.compose.foundation.BorderStroke(
+                                                    0.75.dp,
+                                                    detailFallbackBorderColor
+                                                )
+                                            ) {
+                                                Text(
+                                                    text = "${filter.label} ($count)",
+                                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                    fontWeight = boostTextWeight(
+                                                        if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        fontVis
+                                                    ),
+                                                    fontSize = 12.5.sp,
+                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (filteredTimeline.isEmpty()) {
+                            item(key = "detail_timeline_empty") {
+                                Card(
+                                    modifier = cardModifier(appMediumShape()),
+                                    shape = appMediumShape(),
+                                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                                    border = null
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = if (selectedTimelineFilter == ProfileTimelineFilter.PAYFLOW) {
+                                                Icons.Rounded.AccountBalanceWallet
+                                            } else {
+                                                Icons.Default.ReceiptLong
+                                            },
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.outline,
+                                            modifier = Modifier.size(38.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
                                         Text(
-                                            text = "Booking Date: ${entry.bookingDate}",
-                                            fontSize = 11.5.sp,
+                                            text = when (selectedTimelineFilter) {
+                                                ProfileTimelineFilter.ALL -> "No activity recorded yet"
+                                                ProfileTimelineFilter.BOOKINGS -> "No booking records found"
+                                                ProfileTimelineFilter.PAYFLOW -> "No PayFlow entries matched"
+                                            },
+                                            fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "Records matched by phone or name appear here automatically.",
+                                            fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.outline
                                         )
                                     }
                                 }
                             }
-                        }
-                    }
+                        } else {
+                            items(filteredTimeline, key = { it.key }) { entry ->
+                                when (entry) {
+                                    is FarmerTimelineEntry.BookingEntry -> {
+                                        val badgeBg = when {
+                                            entry.isCancelled -> dueRedBg
+                                            entry.dueAmount <= 0.01 && entry.totalAmount > 0.0 -> positiveGreenBg
+                                            else -> amberBg
+                                        }
+                                        val badgeTint = when {
+                                            entry.isCancelled -> dueRed
+                                            entry.dueAmount <= 0.01 && entry.totalAmount > 0.0 -> positiveGreen
+                                            else -> amberTint
+                                        }
+                                        Card(
+                                            modifier = cardModifier(appMediumShape()),
+                                            shape = appMediumShape(),
+                                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                                            border = null
+                                        ) {
+                                            Column(modifier = Modifier.padding(14.dp)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Surface(
+                                                            shape = appSmallShape(),
+                                                            color = detailAccent.copy(alpha = 0.14f)
+                                                        ) {
+                                                            Text(
+                                                                text = entry.serialNumber,
+                                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                                fontSize = 11.5.sp,
+                                                                color = detailAccent,
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                            )
+                                                        }
+                                                        if (entry.dateLabel.isNotBlank()) {
+                                                            Text(
+                                                                text = entry.dateLabel,
+                                                                fontSize = 11.5.sp,
+                                                                color = detailSecondaryText
+                                                            )
+                                                        }
+                                                    }
 
-                    item {
-                        Spacer(modifier = Modifier.height(24.dp))
+                                                    Surface(
+                                                        shape = appSmallShape(),
+                                                        color = badgeBg
+                                                    ) {
+                                                        Text(
+                                                            text = entry.paymentStatus,
+                                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                            fontSize = 11.5.sp,
+                                                            color = badgeTint,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+
+                                                Spacer(modifier = Modifier.height(8.dp))
+
+                                                Text(
+                                                    text = entry.serviceType,
+                                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                    fontSize = 15.sp,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Spacer(modifier = Modifier.height(2.dp))
+                                                Text(
+                                                    text = entry.summary,
+                                                    fontSize = 13.sp,
+                                                    color = detailSecondaryText,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+
+                                                Spacer(modifier = Modifier.height(8.dp))
+
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text(
+                                                        text = "Total: ${formatRupeesCompact(entry.totalAmount)}",
+                                                        fontSize = 12.5.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Text(
+                                                        text = "Paid: ${formatRupeesCompact(entry.paidAmount)}",
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                        color = positiveGreen
+                                                    )
+                                                    Text(
+                                                        text = if (entry.isCancelled) "Cancelled" else "Due: ${formatRupeesCompact(entry.dueAmount)}",
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                        color = if (entry.dueAmount > 0.01 && !entry.isCancelled) dueRed else positiveGreen
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    is FarmerTimelineEntry.PayFlowEntry -> {
+                                        val isGave = entry.type == PayFlowTxType.GAVE
+                                        val pfTint = if (isGave) dueRed else positiveGreen
+                                        val pfBg = if (isGave) dueRedBg else positiveGreenBg
+                                        Card(
+                                            modifier = cardModifier(appMediumShape()),
+                                            shape = appMediumShape(),
+                                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                                            border = null
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(14.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(40.dp)
+                                                        .clip(CircleShape)
+                                                        .background(pfBg),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    ThemedIcon(
+                                                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                                                        contentDescription = null,
+                                                        tint = pfTint,
+                                                        modifier = Modifier.size(19.dp)
+                                                    )
+                                                }
+
+                                                Spacer(modifier = Modifier.width(12.dp))
+
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Surface(
+                                                            shape = appSmallShape(),
+                                                            color = pfBg
+                                                        ) {
+                                                            Text(
+                                                                text = if (isGave) "GAVE • Debit" else "GOT • Credit",
+                                                                fontSize = 10.5.sp,
+                                                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                                color = pfTint,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            )
+                                                        }
+                                                        if (entry.dateLabel.isNotBlank()) {
+                                                            Text(
+                                                                text = entry.dateLabel,
+                                                                fontSize = 11.5.sp,
+                                                                color = detailSecondaryText
+                                                            )
+                                                        }
+                                                    }
+                                                    Spacer(modifier = Modifier.height(4.dp))
+                                                    Text(
+                                                        text = entry.reason,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = "PayFlow • ${entry.paymentMode}",
+                                                        fontSize = 12.sp,
+                                                        color = detailSecondaryText
+                                                    )
+                                                }
+
+                                                Spacer(modifier = Modifier.width(8.dp))
+
+                                                Text(
+                                                    text = "${if (isGave) "-" else "+"}${formatRupeesCompact(entry.amount)}",
+                                                    fontSize = 15.sp,
+                                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                    color = pfTint
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "detail_bottom_spacer") {
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
                     }
                 }
             }
@@ -1942,7 +2706,9 @@ fun ContactDetailsDialog(
                 trailingContent = {
                     IconButton(
                         onClick = onDeleteContact,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("detail_delete_button")
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Delete,
@@ -1953,6 +2719,173 @@ fun ContactDetailsDialog(
                     }
                 }
             )
+        }
+    }
+
+    // 1-Tap Combined Farmer Statement Bottom Sheet (WhatsApp + PDF)
+    if (showStatementSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { if (!isGeneratingPdf) showStatementSheet = false },
+            sheetState = sheetState,
+            containerColor = if (isAmoled) Color(0xFF121214) else MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Share Combined Statement",
+                    fontSize = 19.sp,
+                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${contact.name.ifBlank { "Farmer" }} • " + when {
+                        totals.netPending > 0.01 -> "Pending ${formatRupeesCompact(totals.netPending)}"
+                        totals.netPending < -0.01 -> "Advance ${formatRupeesCompact(abs(totals.netPending))}"
+                        else -> "Settled (₹0)"
+                    },
+                    fontSize = 13.sp,
+                    color = detailSecondaryText
+                )
+
+                Surface(
+                    shape = appMediumShape(),
+                    color = detailFallbackCardColor,
+                    border = androidx.compose.foundation.BorderStroke(0.75.dp, detailFallbackBorderColor),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(appMediumShape())
+                        .clickable(enabled = !isGeneratingPdf) {
+                            val message = buildFarmerStatementWhatsAppText(
+                                businessInfo = businessInfo,
+                                farmerName = contact.name,
+                                farmerPhone = contact.phone,
+                                farmerAddress = contact.address,
+                                orchardInfo = orchardInput.trim(),
+                                timeline = fullTimeline,
+                                totals = totals
+                            )
+                            showStatementSheet = false
+                            shareStatementOnWhatsApp(context, contact.phone, message)
+                        }
+                        .testTag("statement_share_whatsapp")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(positiveGreenBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Chat,
+                                contentDescription = null,
+                                tint = positiveGreen,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Share on WhatsApp",
+                                fontSize = 15.5.sp,
+                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Formatted plain-text statement across Bookings & PayFlow",
+                                fontSize = 12.sp,
+                                color = detailSecondaryText
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = appMediumShape(),
+                    color = detailFallbackCardColor,
+                    border = androidx.compose.foundation.BorderStroke(0.75.dp, detailFallbackBorderColor),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(appMediumShape())
+                        .clickable(enabled = !isGeneratingPdf) {
+                            isGeneratingPdf = true
+                            scope.launch {
+                                generateAndShareFarmerStatementPdf(
+                                    context = context,
+                                    businessInfo = businessInfo,
+                                    farmerName = contact.name,
+                                    farmerPhone = contact.phone,
+                                    farmerAddress = contact.address,
+                                    farmerCategory = contact.category,
+                                    orchardInfo = orchardInput.trim(),
+                                    timeline = fullTimeline,
+                                    totals = totals
+                                )
+                                isGeneratingPdf = false
+                                showStatementSheet = false
+                            }
+                        }
+                        .testTag("statement_share_pdf")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(dueRedBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isGeneratingPdf) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.5.dp,
+                                    color = dueRed
+                                )
+                            } else {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.PictureAsPdf,
+                                    contentDescription = null,
+                                    tint = dueRed,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isGeneratingPdf) "Generating PDF Statement…" else "Share PDF Statement",
+                                fontSize = 15.5.sp,
+                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Multi-page A4 PDF with Business header, ledger tables & net balance",
+                                fontSize = 12.sp,
+                                color = detailSecondaryText
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+            }
         }
     }
 }
