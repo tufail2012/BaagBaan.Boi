@@ -61,6 +61,7 @@ import kotlin.math.abs
 import kotlin.math.absoluteValue
 import com.example.ui.components.AgriBottomNav
 import com.example.ui.components.AgriHeader
+import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -1255,6 +1256,16 @@ fun AgriCropMainScreen(
                                 }
                             }
                         }
+
+                            // Matching Bottom Progressive Edge Blur directly behind AgriBottomNav
+                            BottomEdgeProgressiveScrim(
+                                hazeState = hazeState,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .zIndex(9f)
+                            )
 
                             // Floating Bottom Navigation Bar with Liquid-Glass Lens
                             AgriBottomNav(

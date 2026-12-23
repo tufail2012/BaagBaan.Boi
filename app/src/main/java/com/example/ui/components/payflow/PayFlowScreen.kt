@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,8 +108,11 @@ import com.example.data.PayFlowPartySummary
 import com.example.ui.PayFlowViewModel
 import com.example.ui.components.AppFormatter
 import com.example.ui.components.BrandedPullToRefreshBox
+import com.example.ui.components.IosCompactFloatingTopBar
+import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
+import com.example.ui.components.TopHeaderScrollScrim
 import com.example.ui.components.glassEdge
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
@@ -116,6 +120,8 @@ import com.example.ui.components.isGlassSupported
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.recordsCardSurface
+import com.example.ui.components.rememberIosLargeTitleContentTopPadding
+import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.ui.components.shareTextPlain
 import com.example.ui.animation.RollingCurrencyText
@@ -354,6 +360,8 @@ fun PayFlowScreen(
             val headerHazeState = remember { HazeState() }
             val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
             val ambientBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+            val listState = rememberLazyListState()
+            val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
             val netOverall = totalToReceive - totalToPay
             val shareSummaryText = {
@@ -421,6 +429,7 @@ fun PayFlowScreen(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
+                            state = listState,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .widthIn(max = 680.dp)
@@ -428,11 +437,21 @@ fun PayFlowScreen(
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
-                                top = rememberScrollUnderHeaderTopPadding() + 10.dp,
+                                top = rememberIosLargeTitleContentTopPadding(),
                                 bottom = navBarBottom + 96.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            // iOS 27 Collapsing Large Title
+                            item(key = "payflow_large_title") {
+                                IosLargeTitleBlock(
+                                    title = "PayFlow",
+                                    subtitle = "Credit & Debit Ledger",
+                                    isCollapsed = isLargeTitleCollapsed,
+                                    titleTestTag = "payflow_large_title"
+                                )
+                            }
+
                             // 1. Hero Net Balance Card
                             item(key = "payflow_hero_card") {
                                 PayFlowHeroBalanceCard(
@@ -650,44 +669,47 @@ fun PayFlowScreen(
                     }
                 }
 
-                // Floating Pill Header
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .align(Alignment.TopCenter)
-                        .payFlowFloatingHeaderSurface(
-                            backdrop = headerBackdrop,
-                            isDark = isDark,
-                            isAmoled = isAmoled
-                        )
-                ) {
-                    Row(
+                // iOS 27 Compact Floating Top Bar (or expanded search pill when searching)
+                if (searchExpanded) {
+                    TopHeaderScrollScrim(
+                        isScrolling = isLargeTitleCollapsed,
+                        scrollOffset = 0f,
+                        hazeState = headerHazeState,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .align(Alignment.TopCenter)
+                            .payFlowFloatingHeaderSurface(
+                                backdrop = headerBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled
+                            )
                     ) {
-                        IconButton(
-                            onClick = {
-                                if (searchExpanded) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = {
                                     searchExpanded = false
                                     searchQuery = ""
-                                } else {
-                                    onBack()
-                                }
-                            },
-                            modifier = Modifier.testTag("payflow_back_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        if (searchExpanded) {
+                                },
+                                modifier = Modifier.testTag("payflow_back_button")
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -728,38 +750,21 @@ fun PayFlowScreen(
                                     )
                                 }
                             }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(accentColor.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.14f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.AccountBalanceWallet,
-                                    contentDescription = null,
-                                    tint = accentColor,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "PayFlow",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = "Credit & Debit Ledger",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                        }
+                    }
+                } else {
+                    IosCompactFloatingTopBar(
+                        title = "PayFlow",
+                        isCollapsed = isLargeTitleCollapsed,
+                        onBack = onBack,
+                        hazeState = headerHazeState,
+                        backdrop = headerBackdrop,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        backButtonTestTag = "payflow_back_button",
+                        titleTestTag = "payflow_title",
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        trailingContent = {
                             IconButton(
                                 onClick = { searchExpanded = true },
                                 modifier = Modifier.testTag("payflow_search_toggle")
@@ -783,7 +788,7 @@ fun PayFlowScreen(
                                 )
                             }
                         }
-                    }
+                    )
                 }
 
                 // Floating + Add Person FAB

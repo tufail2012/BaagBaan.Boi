@@ -421,6 +421,7 @@ fun ThemeColoursDialog(
                 BackHandler(onBack = onDismissRequest)
 
                 val themeScrollState = rememberScrollState()
+                val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(themeScrollState)
                 val themeHazeState = remember { HazeState() }
                 val flatBgColor = settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)
                 val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
@@ -431,7 +432,6 @@ fun ThemeColoursDialog(
                 }
                 val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 val cardBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-                val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
         modifier = modifier
@@ -480,126 +480,24 @@ fun ThemeColoursDialog(
                 onOpenLayoutStyle = { activeSubPage = AppearanceSubPage.LAYOUT_STYLE },
                 onOpenProfiles = { activeSubPage = AppearanceSubPage.PROFILES },
                 onOpenReceiptStyle = { activeSubPage = AppearanceSubPage.RECEIPT_STYLE },
+                isLargeTitleCollapsed = isLargeTitleCollapsed,
                 modifier = Modifier.fillMaxSize()
             )
         }
 
-        TopHeaderScrollScrim(
-            isScrolling = themeScrollState.value > 0,
-            scrollOffset = themeScrollState.value.toFloat(),
+        // iOS 27 Compact Floating Top Bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Appearance",
+            isCollapsed = isLargeTitleCollapsed,
+            onBack = onDismissRequest,
             hazeState = themeHazeState,
+            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
-
-        // Floating pill header ("Appearance")
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        LiquidGlassPreference.enabled &&
-                            com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
-                                com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
-                            ) -> {
-                            Modifier
-                                .liquidGlassNav(
-                                    shape = headerShape,
-                                    backdrop = headerBackdrop,
-                                    area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
-                                )
-                                .glassEdge(headerShape, com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER)
-                        }
-                        MaterialLookPreference.enabled -> {
-                            Modifier.material3SoftBlurSurface(
-                                backdrop = headerBackdrop,
-                                shape = headerShape
-                            )
-                        }
-                        else -> {
-                            Modifier
-                                .background(
-                                    color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = headerShape
-                                )
-                                .border(
-                                    width = 0.75.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                    shape = headerShape
-                                )
-                        }
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onDismissRequest,
-                    modifier = Modifier.testTag("theme_colours_back_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(
-                            iconTileColor(
-                                Icons.Default.Palette,
-                                currentAccentColor.copy(alpha = if (isDark) 0.25f else 0.14f),
-                                isDark
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Palette,
-                        contentDescription = null,
-                        tint = currentAccentColor,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Appearance",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            letterSpacing = (-0.3).sp
-                        ),
-                        color = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Display, palettes & wallpaper studio",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
+            backButtonTestTag = "theme_colours_back_button",
+            titleTestTag = "theme_colours_title",
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = {
                 IconButton(
                     onClick = onDismissRequest,
                     modifier = Modifier.testTag("theme_colours_close_button")
@@ -610,11 +508,11 @@ fun ThemeColoursDialog(
                         tint = if (isDark) Color.White.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.65f)
                     )
                 }
-                }
+            }
+        )
             }
         }
-            }
-        }
+    }
     }
     }
     }
@@ -647,6 +545,7 @@ fun ThemeColoursContent(
     onOpenLayoutStyle: () -> Unit = {},
     onOpenProfiles: () -> Unit = {},
     onOpenReceiptStyle: () -> Unit = {},
+    isLargeTitleCollapsed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -675,12 +574,19 @@ fun ThemeColoursContent(
             .padding(
                 start = 16.dp,
                 end = 16.dp,
-                top = rememberScrollUnderHeaderTopPadding() + 8.dp,
+                top = rememberIosLargeTitleContentTopPadding(),
                 bottom = navBarBottomPadding + 28.dp
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         val vendoredPageBackdrop = remember(backdrop) { backdrop?.asVendoredBackdrop() }
+
+        IosLargeTitleBlock(
+            title = "Appearance",
+            subtitle = "Display, palettes & wallpaper studio",
+            isCollapsed = isLargeTitleCollapsed,
+            titleTestTag = "appearance_large_title"
+        )
 
         // ============================================================
         // 1. THEME GROUP (Real Liquid Glass Pill + Pure black)

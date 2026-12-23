@@ -115,6 +115,8 @@ import com.example.security.AppLockManager
 import com.example.security.LockAfterDuration
 import com.example.security.UnlockMethod
 import com.example.ui.AppThemeMode
+import com.example.ui.components.IosCompactFloatingTopBar
+import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.TopHeaderScrollScrim
@@ -122,6 +124,8 @@ import com.example.ui.components.glassEdge
 import com.example.ui.components.iconTileColor
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurSurface
+import com.example.ui.components.rememberIosLargeTitleContentTopPadding
+import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
@@ -609,9 +613,7 @@ fun SettingsScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val isHeaderScrolled by remember {
-        derivedStateOf { settingsListState.canScrollBackward }
-    }
+    val isHeaderScrolled by rememberIsLargeTitleCollapsed(settingsListState)
     val headerShape = RoundedCornerShape(percent = 50)
     val accentTint = customPaletteColor ?: MaterialTheme.colorScheme.primary
 
@@ -637,20 +639,17 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = rememberScrollUnderHeaderTopPadding() + 4.dp,
+                    top = rememberIosLargeTitleContentTopPadding(),
                     bottom = navBarBottomPadding + 104.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Crisp Large Page Title
+                // iOS 27 Collapsing Large Title
                 item(key = "large_title") {
-                    Text(
-                        text = "Settings",
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.6).sp,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                    IosLargeTitleBlock(
+                        title = "Settings",
+                        isCollapsed = isHeaderScrolled,
+                        titleTestTag = "settings_large_title"
                     )
                 }
 
@@ -946,104 +945,19 @@ fun SettingsScreen(
             }
         }
 
-        // Progressive top scroll blur scrim
-        TopHeaderScrollScrim(
-            isScrolling = isHeaderScrolled,
-            scrollOffset = 0f,
+        // iOS 27 Compact Floating Top Bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Settings",
+            isCollapsed = isHeaderScrolled,
+            onBack = onBack,
             hazeState = settingsHazeState,
+            backdrop = headerBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
+            backButtonTestTag = "settings_back_button",
+            titleTestTag = "settings_title",
             modifier = Modifier.align(Alignment.TopCenter)
         )
-
-        // Dual-mode floating pill header
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        isLiquidGlass -> {
-                            Modifier
-                                .liquidGlassNav(shape = headerShape, backdrop = headerBackdrop)
-                                .glassEdge(headerShape)
-                        }
-                        isMaterialLook -> {
-                            Modifier.material3SoftBlurSurface(
-                                backdrop = headerBackdrop,
-                                shape = headerShape
-                            )
-                        }
-                        else -> {
-                            Modifier
-                                .background(
-                                    color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = headerShape
-                                )
-                                .border(
-                                    width = 0.75.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                    shape = headerShape
-                                )
-                        }
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("settings_back_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground
-                    )
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(
-                            iconTileColor(
-                                Icons.Default.Settings,
-                                accentTint.copy(alpha = if (isDark) 0.25f else 0.14f),
-                                isDark
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = null,
-                        tint = accentTint,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        letterSpacing = (-0.3).sp
-                    ),
-                    color = if (isDark) Color.White else MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("settings_title")
-                )
-            }
-        }
 
         // Docked Bottom Floating Search Bar with subtle vertical page fade
         Box(

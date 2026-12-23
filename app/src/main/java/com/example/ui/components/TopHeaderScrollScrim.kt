@@ -151,3 +151,93 @@ fun TopHeaderScrollScrim(
             }
     )
 }
+
+/**
+ * Reusable non-interactive Bottom Progressive Edge Blur placed directly behind floating
+ * bottom navigation bars (e.g., `AgriBottomNav`).
+ *
+ * - Liquid Glass & Material 3 Soft Blur: pure bottom-to-top progressive blur fading smoothly
+ *   upward to 0% blur with a whisper-soft edge mist (zero harsh dark band).
+ * - Pure Flat / AMOLED / no Haze: clean subtle vertical fade matching the page background.
+ */
+@OptIn(ExperimentalHazeApi::class)
+@Composable
+fun BottomEdgeProgressiveScrim(
+    hazeState: HazeState?,
+    modifier: Modifier = Modifier,
+    height: Dp = 96.dp,
+    isDark: Boolean = isAppInDarkMode(),
+    isAmoled: Boolean = isAppInAmoledMode(),
+    pageColorOverride: Color? = null,
+) {
+    val isMaterialLook = MaterialLookPreference.enabled
+    val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled && !isMaterialLook
+    val useProgressiveBlur = hazeState != null &&
+        (isMaterialLook || isLiquidGlass) &&
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+
+    val themeBgColor = MaterialTheme.colorScheme.background
+    val baseColor = remember(isDark, isAmoled, themeBgColor, pageColorOverride, isMaterialLook) {
+        pageColorOverride ?: when {
+            isAmoled -> Color.Black
+            isMaterialLook -> themeBgColor
+            isDark -> getAppDimBackgroundColor(Color.Black, isDark = true, isAmoled = false)
+            else -> themeBgColor
+        }
+    }
+
+    val pureBottomBlurStyle = remember {
+        HazeStyle(
+            backgroundColor = Color.Transparent,
+            blurRadius = 16.dp,
+            tints = emptyList(),
+            noiseFactor = 0f
+        )
+    }
+
+    val mistPeakAlpha = when {
+        useProgressiveBlur && isAmoled -> 0.22f
+        useProgressiveBlur && isDark -> 0.14f
+        useProgressiveBlur -> 0.10f
+        isAmoled -> 0.78f
+        isDark -> 0.62f
+        else -> 0.64f
+    }
+
+    val edgeFadeBrush = remember(baseColor, mistPeakAlpha) {
+        Brush.verticalGradient(
+            colorStops = Array(12) { i ->
+                val t = i / 11f
+                t to baseColor.copy(alpha = mistPeakAlpha * (t * t))
+            }
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .then(
+                if (useProgressiveBlur && hazeState != null) {
+                    Modifier.hazeEffect(
+                        state = hazeState,
+                        style = pureBottomBlurStyle
+                    ) {
+                        inputScale = HazeInputScale.Fixed(0.33f)
+                        progressive = HazeProgressive.verticalGradient(
+                            easing = EaseOutCubic,
+                            startIntensity = 0f,
+                            endIntensity = 0.80f
+                        )
+                        noiseFactor = 0f
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .drawBehind {
+                drawRect(brush = edgeFadeBrush)
+            }
+    )
+}
+

@@ -153,9 +153,7 @@ fun AgriDashboardScreen(
     val dashboardHeaderBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val listState = rememberLazyListState()
-    val isHeaderScrolled by remember {
-        derivedStateOf { listState.canScrollBackward }
-    }
+    val isHeaderScrolled by rememberIsLargeTitleCollapsed(listState)
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val headerShape = RoundedCornerShape(percent = 50)
 
@@ -219,11 +217,21 @@ fun AgriDashboardScreen(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = statusBarTop + 84.dp,
+                        top = rememberIosLargeTitleContentTopPadding(),
                         bottom = 28.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    // iOS 27 Collapsing Large Title
+                    item(key = "large_title") {
+                        IosLargeTitleBlock(
+                            title = "Dashboard",
+                            subtitle = "$greeting · ${AppFormatter.formatNumber(snapshot.totalRecordsCount)} bookings · ${selectedTimeRange.label}",
+                            isCollapsed = isHeaderScrolled,
+                            titleTestTag = "dashboard_large_title"
+                        )
+                    }
+
                     // 0. Interactive Time-Range Filter Pill (All | Month | Week | Today)
                     item(key = "time_range_pill") {
                         SegmentedLiquidGlassPill(
@@ -339,102 +347,22 @@ fun AgriDashboardScreen(
             }
         }
 
-        // Progressive scroll blur scrim beneath floating capsule header
-        TopHeaderScrollScrim(
-            isScrolling = isHeaderScrolled,
-            scrollOffset = 0f,
+        // iOS 27 Compact Floating Top Bar with progressive blur scrim
+        IosCompactFloatingTopBar(
+            title = "Dashboard",
+            isCollapsed = isHeaderScrolled,
+            onBack = {
+                haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                onBack()
+            },
             hazeState = effectiveHazeState,
+            backdrop = dashboardHeaderBackdrop,
             isDark = isDark,
             isAmoled = isAmoled,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
-
-        // Signature Floating Pill Header
-        val useLiquidGlassHeader = !MaterialLookPreference.enabled &&
-            LiquidGlassPreference.enabled &&
-            isGlassSupported() &&
-            LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .align(Alignment.TopCenter)
-                .clip(headerShape)
-                .then(
-                    when {
-                        useLiquidGlassHeader -> Modifier
-                            .liquidGlassNav(
-                                shape = headerShape,
-                                backdrop = dashboardHeaderBackdrop,
-                                area = LiquidGlassArea.NAV_AND_HEADER
-                            )
-                            .glassEdge(headerShape, LiquidGlassArea.NAV_AND_HEADER)
-                        MaterialLookPreference.enabled -> Modifier.material3SoftBlurSurface(
-                            backdrop = dashboardHeaderBackdrop,
-                            shape = headerShape,
-                            blurRadius = 22.dp,
-                            darkAlpha = 0.64f,
-                            lightAlpha = 0.72f
-                        )
-                        else -> Modifier
-                            .background(
-                                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = headerShape
-                            )
-                            .border(
-                                width = 0.75.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                shape = headerShape
-                            )
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = {
-                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
-                        onBack()
-                    },
-                    modifier = Modifier.testTag("dashboard_back_button")
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(2.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "$greeting · Dashboard",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("dashboard_title")
-                    )
-                    Text(
-                        text = "${AppFormatter.formatNumber(snapshot.totalRecordsCount)} bookings · ${selectedTimeRange.label}",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 11.sp,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
+            backButtonTestTag = "dashboard_back_button",
+            titleTestTag = "dashboard_title",
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = {
                 IconButton(
                     onClick = {
                         haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
@@ -473,7 +401,7 @@ fun AgriDashboardScreen(
                     )
                 }
             }
-        }
+        )
     }
 }
 
