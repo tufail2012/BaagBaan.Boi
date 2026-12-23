@@ -5,9 +5,14 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,52 +31,59 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,45 +91,64 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.BusinessInfoRepository
 import com.example.data.PAYFLOW_REASON_CHIPS
 import com.example.data.PayFlowPartySummary
 import com.example.data.PayFlowTransaction
 import com.example.data.PayFlowTransactionWithRunningBalance
 import com.example.data.PayFlowTxType
 import com.example.ui.PayFlowViewModel
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.OrchardConfettiBurst
+import com.example.ui.animation.RollingCurrencyText
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosPressScale
+import com.example.ui.animation.iosPressable
+import com.example.ui.animation.iosSwipeBack
 import com.example.ui.components.AppFormatter
+import com.example.ui.components.BottomEdgeProgressiveScrim
+import com.example.ui.components.IosCompactFloatingTopBar
+import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.PaymentModeInputSection
 import com.example.ui.components.ThemedIcon
+import com.example.ui.components.glassEdge
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
-import androidx.compose.foundation.lazy.rememberLazyListState
-import com.example.ui.components.IosCompactFloatingTopBar
-import com.example.ui.components.IosLargeTitleBlock
-import com.example.ui.components.recordsCardSurface
+import com.example.ui.components.isGlassSupported
+import com.example.ui.components.liquidGlassNav
+import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
-import com.example.ui.components.shareTextPlain
-import com.example.ui.animation.OrchardConfettiBurst
-import com.example.ui.animation.RollingCurrencyText
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.HapticArea
-import com.example.ui.theme.appCardShape
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalFontVisibilityLevel
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appSmallShape
+import com.example.ui.theme.boostTextWeight
 import com.example.util.WhatsAppHelper
-import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+
+private enum class DetailTxTypeFilter(val label: String) {
+    ALL("All"),
+    GAVE("You Gave"),
+    GOT("You Got")
+}
 
 private data class PayFlowTxDialogState(
     val existing: PayFlowTransaction? = null,
@@ -145,8 +177,15 @@ fun PayFlowPartyDetailScreen(
     )
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
+    val fontVis = LocalFontVisibilityLevel.current
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    LaunchedEffect(Unit) {
+        BusinessInfoRepository.startListening(context)
+    }
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
     val entriesFlow = remember(summary.party.id) {
         viewModel.transactionsWithRunningBalance(summary.party.id)
@@ -158,12 +197,71 @@ fun PayFlowPartyDetailScreen(
     var txDialogState by remember { mutableStateOf<PayFlowTxDialogState?>(null) }
     var txToDelete by remember { mutableStateOf<PayFlowTransaction?>(null) }
     var settleBurstCount by remember { mutableIntStateOf(0) }
+    var isGeneratingPdf by remember { mutableStateOf(false) }
+
+    var typeFilter by rememberSaveable { mutableStateOf(DetailTxTypeFilter.ALL) }
+    var modeFilter by rememberSaveable { mutableStateOf("All Modes") }
+
+    val availableModes = remember(entries) {
+        val extras = entries.map { it.transaction.paymentMode.trim().ifBlank { "Cash" } }
+            .distinct()
+            .filter { m -> PAYFLOW_KNOWN_MODES.none { it.equals(m, ignoreCase = true) } }
+        listOf("All Modes") + PAYFLOW_KNOWN_MODES + extras
+    }
+
+    val filteredEntries = remember(entries, typeFilter, modeFilter) {
+        entries.filter { item ->
+            val tx = item.transaction
+            val typeOk = when (typeFilter) {
+                DetailTxTypeFilter.ALL -> true
+                DetailTxTypeFilter.GAVE -> tx.type == PayFlowTxType.GAVE
+                DetailTxTypeFilter.GOT -> tx.type == PayFlowTxType.GOT
+            }
+            val modeOk = modeFilter == "All Modes" ||
+                tx.paymentMode.trim().ifBlank { "Cash" }.equals(modeFilter, ignoreCase = true)
+            typeOk && modeOk
+        }
+    }
+
+    // Group entries by clean iOS date/month header preserving newest-first order
+    val groupedEntries = remember(filteredEntries) {
+        val map = LinkedHashMap<String, MutableList<PayFlowTransactionWithRunningBalance>>()
+        filteredEntries.forEach { item ->
+            val header = formatTimelineGroupHeader(item.transaction.dateMillis)
+            map.getOrPut(header) { mutableListOf() }.add(item)
+        }
+        map.entries.toList()
+    }
 
     val canvasBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val emerald = payFlowEmerald(isDarkOrAmoled)
     val rose = payFlowRose(isDarkOrAmoled)
     val slate = payFlowSlate(isDarkOrAmoled)
     val accentColor = MaterialTheme.colorScheme.primary
+    val catStyle = remember(summary.party.category, isDarkOrAmoled) {
+        payFlowCategoryStyle(summary.party.category, isDarkOrAmoled)
+    }
+
+    val balanceColor = when {
+        summary.netBalance > 0.01 -> emerald
+        summary.netBalance < -0.01 -> rose
+        else -> slate
+    }
+    val statusPillText = when {
+        summary.netBalance > 0.01 -> "You'll Get"
+        summary.netBalance < -0.01 -> "You'll Give"
+        else -> "Settled ✓"
+    }
+
+    val totalVol = summary.totalGave + summary.totalGot
+    val splitRatioTarget = if (totalVol > 0.0) {
+        (summary.totalGot / totalVol).toFloat().coerceIn(0.04f, 0.96f)
+    } else 0.5f
+    val animatedSplitRatio by animateFloatAsState(
+        targetValue = splitRatioTarget,
+        animationSpec = tween(420),
+        label = "party_detail_split_ratio"
+    )
 
     val paintBackdrop: ContentDrawScope.() -> Unit = remember(canvasBg) {
         {
@@ -177,48 +275,74 @@ fun PayFlowPartyDetailScreen(
     val listState = rememberLazyListState()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
-    val balanceText = when {
-        summary.netBalance > 0.01 -> "You'll Get ${AppFormatter.formatMoneyWhole(summary.netBalance)}"
-        summary.netBalance < -0.01 -> "You'll Give ${AppFormatter.formatMoneyWhole(abs(summary.netBalance))}"
-        else -> "Settled ✓"
-    }
-    val balanceColor = when {
-        summary.netBalance > 0.01 -> emerald
-        summary.netBalance < -0.01 -> rose
-        else -> emerald
+    val openCall: () -> Unit = {
+        if (summary.party.phone.isBlank()) {
+            Toast.makeText(context, "No phone number saved for ${summary.party.name}", Toast.LENGTH_SHORT).show()
+        } else {
+            try {
+                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${summary.party.phone}")))
+            } catch (_: Exception) {
+                Toast.makeText(context, "Unable to open dialer", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
-    val buildStatementText: (Boolean) -> String = { includeAll ->
-        val dateFmt = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
-        val selectedEntries = if (includeAll) entries else entries.take(5)
-        buildString {
-            appendLine("PayFlow Statement — ${summary.party.name}")
-            appendLine("Category: ${summary.party.category}")
-            if (summary.party.phone.isNotBlank()) appendLine("Phone: ${summary.party.phone}")
-            appendLine("━━━━━━━━━━━━━━━━━━━━")
-            appendLine("Net Balance: $balanceText")
-            appendLine("You Gave: ${AppFormatter.formatMoneyWhole(summary.totalGave)}")
-            appendLine("You Got: ${AppFormatter.formatMoneyWhole(summary.totalGot)}")
-            appendLine("Total Entries: ${summary.transactionCount}")
-            if (selectedEntries.isNotEmpty()) {
-                appendLine()
-                appendLine(if (includeAll) "Full Passbook:" else "Recent Entries:")
-                selectedEntries.forEach { item ->
-                    val tx = item.transaction
-                    val sign = if (tx.type == PayFlowTxType.GOT) "Got" else "Gave"
-                    val reason = tx.reason.ifBlank { if (tx.type == PayFlowTxType.GOT) "Payment received" else "Amount given" }
-                    appendLine("• ${dateFmt.format(Date(tx.dateMillis))} | $sign ${AppFormatter.formatMoneyWhole(tx.amount)} (${tx.paymentMode}) — $reason")
-                }
+    val openReminder: () -> Unit = {
+        val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
+        val msg = when {
+            summary.netBalance > 0.01 ->
+                "Namaste ${summary.party.name}, polite payment reminder from $biz. Your pending balance is ${AppFormatter.formatMoneyWhole(summary.netBalance)}. Thank you!"
+            summary.netBalance < -0.01 ->
+                "Namaste ${summary.party.name}, update from $biz. Current payable balance on our side is ${AppFormatter.formatMoneyWhole(abs(summary.netBalance))}."
+            else ->
+                "Namaste ${summary.party.name}, greetings from $biz! Your PayFlow account is currently settled (₹0)."
+        }
+        WhatsAppHelper.openWhatsAppChat(
+            context = context,
+            rawPhone = summary.party.phone,
+            messageText = msg
+        )
+    }
+
+    val exportLedgerPdf: () -> Unit = {
+        if (!isGeneratingPdf) {
+            isGeneratingPdf = true
+            haptics.play(Haptic.Tick)
+            scope.launch {
+                buildPayFlowPartyLedgerPdf(
+                    context = context,
+                    businessInfo = businessInfo,
+                    summary = summary,
+                    entries = entries
+                )
+                isGeneratingPdf = false
             }
-        }.trim()
+        }
+    }
+
+    val openSettleDialog: () -> Unit = {
+        if (abs(summary.netBalance) <= 0.01) {
+            Toast.makeText(context, "Account is already settled ✓", Toast.LENGTH_SHORT).show()
+        } else {
+            haptics.play(Haptic.Tick)
+            val settleType = if (summary.netBalance > 0.0) PayFlowTxType.GOT else PayFlowTxType.GAVE
+            txDialogState = PayFlowTxDialogState(
+                existing = null,
+                initialType = settleType,
+                initialAmount = abs(summary.netBalance),
+                initialReason = "Settlement"
+            )
+        }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(canvasBg)
+            .iosSwipeBack(enabled = true, onBack = onBack)
             .testTag("payflow_party_detail_screen")
     ) {
+        // Clean utility surface only — NO wallpaper
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -232,365 +356,497 @@ fun PayFlowPartyDetailScreen(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 680.dp)
-                    .align(Alignment.TopCenter),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = rememberIosLargeTitleContentTopPadding(),
-                    bottom = navBarBottom + 96.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item(key = "large_title") {
-                    IosLargeTitleBlock(
-                        title = summary.party.name,
-                        subtitle = summary.party.category,
-                        isCollapsed = isLargeTitleCollapsed
-                    )
-                }
-
-                // 1. Person Balance Hero Card
-                item(key = "party_hero_card") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .recordsCardSurface(
-                                backdrop = ambientBackdrop,
-                                shape = appCardShape(),
-                                isDark = isDark,
-                                isAmoled = isAmoled
-                            )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = "PERSON BALANCE",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (abs(summary.netBalance) <= 0.01) {
-                                        Text(
-                                            text = "Settled ✓",
-                                            fontSize = 23.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = balanceColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    } else {
-                                        Text(
-                                            text = if (summary.netBalance > 0.01) "You'll Get " else "You'll Give ",
-                                            fontSize = 23.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = balanceColor,
-                                            maxLines = 1
-                                        )
-                                        RollingCurrencyText(
-                                            formattedAmount = AppFormatter.formatMoneyWhole(abs(summary.netBalance)),
-                                            numericValue = abs(summary.netBalance),
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                fontSize = 23.sp,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = balanceColor
-                                        )
-                                    }
-                                }
-                                if (summary.party.address.isNotBlank() || summary.party.phone.isNotBlank()) {
-                                    Text(
-                                        text = listOf(summary.party.phone, summary.party.address)
-                                            .filter { it.isNotBlank() }
-                                            .joinToString(" · "),
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            // 3-column summary strip
-                            Surface(
-                                shape = appSmallShape(),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.50f else 0.72f),
-                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(horizontalAlignment = Alignment.Start) {
-                                        Text("You Gave", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        RollingCurrencyText(
-                                            formattedAmount = AppFormatter.formatMoneyWhole(summary.totalGave),
-                                            numericValue = summary.totalGave,
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                fontSize = 14.sp,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = rose
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("You Got", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        RollingCurrencyText(
-                                            formattedAmount = AppFormatter.formatMoneyWhole(summary.totalGot),
-                                            numericValue = summary.totalGot,
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                fontSize = 14.sp,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = emerald
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text("Entries", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(
-                                            text = "${summary.transactionCount}",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Quick Action Row: WhatsApp, Share Statement, Settle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        WhatsAppHelper.openWhatsAppChat(
-                                            context = context,
-                                            rawPhone = summary.party.phone,
-                                            messageText = buildStatementText(false)
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(percent = 50),
-                                    border = BorderStroke(1.dp, emerald.copy(alpha = 0.55f)),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("payflow_whatsapp_button")
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Chat,
-                                        contentDescription = null,
-                                        tint = emerald,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "WhatsApp",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = emerald,
-                                        maxLines = 1
-                                    )
-                                }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        shareTextPlain(
-                                            context = context,
-                                            title = "${summary.party.name} Statement",
-                                            text = buildStatementText(true)
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(percent = 50),
-                                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.50f)),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("payflow_statement_button")
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Share,
-                                        contentDescription = null,
-                                        tint = accentColor,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "Statement",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accentColor,
-                                        maxLines = 1
-                                    )
-                                }
-
-                                if (abs(summary.netBalance) > 0.01) {
-                                    val settleType = if (summary.netBalance > 0.0) PayFlowTxType.GOT else PayFlowTxType.GAVE
-                                    val settleColor = if (settleType == PayFlowTxType.GOT) emerald else rose
-                                    Button(
-                                        onClick = {
-                                            haptics.play(Haptic.Tick)
-                                            txDialogState = PayFlowTxDialogState(
-                                                existing = null,
-                                                initialType = settleType,
-                                                initialAmount = abs(summary.netBalance),
-                                                initialReason = "Full Settlement"
-                                            )
-                                        },
-                                        shape = RoundedCornerShape(percent = 50),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = settleColor,
-                                            contentColor = Color.White
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .testTag("payflow_settle_button")
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = "Settle",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (summary.party.notes.isNotBlank()) {
-                                Surface(
-                                    shape = appSmallShape(),
-                                    color = accentColor.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f)
-                                ) {
-                                    Text(
-                                        text = summary.party.notes,
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 2. Passbook Header Label
-                item(key = "passbook_header") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "PASSBOOK TIMELINE",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Tap entry to edit",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+            DisablePlatformOverscroll {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 680.dp)
+                        .align(Alignment.TopCenter)
+                        .iosElasticOverscroll(allowTopPull = false),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = rememberIosLargeTitleContentTopPadding(),
+                        bottom = navBarBottom + 112.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item(key = "large_title") {
+                        IosLargeTitleBlock(
+                            title = summary.party.name,
+                            subtitle = summary.party.category,
+                            isCollapsed = isLargeTitleCollapsed
                         )
                     }
-                }
 
-                // 3. Running-balance entries
-                if (entries.isEmpty()) {
-                    item(key = "passbook_empty") {
+                    // 1. Apple Card-style Party Hero Balance Card + 4-Column iOS Action Bar
+                    item(key = "party_hero_card") {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .recordsCardSurface(
+                                .payFlowWalletCardSurface(
                                     backdrop = ambientBackdrop,
-                                    shape = appCardShape(),
+                                    cornerRadius = 26.dp,
                                     isDark = isDark,
-                                    isAmoled = isAmoled
+                                    isAmoled = isAmoled,
+                                    tintAccent = if (abs(summary.netBalance) <= 0.01) Color.Transparent else balanceColor
                                 )
-                                .padding(horizontal = 24.dp, vertical = 32.dp),
-                            contentAlignment = Alignment.Center
                         ) {
                             Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(15.dp)
                             ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.ReceiptLong,
-                                    contentDescription = null,
-                                    tint = slate,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                                Text(
-                                    text = "No transactions recorded yet",
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Use YOU GAVE ₹ or YOU GOT ₹ below to add the first entry.",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
+                                // Avatar + Identity + Balance header
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(modifier = Modifier.size(52.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(50.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            catStyle.primaryColor.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
+                                                            catStyle.secondaryColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)
+                                                        )
+                                                    )
+                                                )
+                                                .border(1.dp, catStyle.primaryColor.copy(alpha = 0.40f), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = summary.party.name.trim().take(1).uppercase().ifEmpty { "P" },
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = catStyle.primaryColor
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .size(19.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isAmoled) Color.Black else MaterialTheme.colorScheme.surface)
+                                                .padding(1.5.dp)
+                                                .clip(CircleShape)
+                                                .background(catStyle.primaryColor.copy(alpha = 0.18f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = catStyle.icon,
+                                                contentDescription = null,
+                                                tint = catStyle.primaryColor,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Surface(
+                                                shape = appSmallShape(),
+                                                color = catStyle.primaryColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)
+                                            ) {
+                                                Text(
+                                                    text = summary.party.category,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                    color = catStyle.primaryColor,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = "${summary.transactionCount} entries",
+                                                fontSize = 11.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        val contactLine = listOf(summary.party.phone, summary.party.address)
+                                            .filter { it.isNotBlank() }.joinToString(" · ")
+                                        if (contactLine.isNotBlank()) {
+                                            Text(
+                                                text = contactLine,
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Large centered tabular-nums Net Balance
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    RollingCurrencyText(
+                                        formattedAmount = if (abs(summary.netBalance) <= 0.01) "₹0" else AppFormatter.formatMoneyWhole(abs(summary.netBalance)),
+                                        numericValue = abs(summary.netBalance),
+                                        style = TextStyle(
+                                            fontSize = 30.sp,
+                                            fontFeatureSettings = "tnum",
+                                            letterSpacing = (-0.5).sp
+                                        ),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = balanceColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f),
+                                        border = BorderStroke(0.75.dp, balanceColor.copy(alpha = 0.35f))
+                                    ) {
+                                        Text(
+                                            text = statusPillText,
+                                            fontSize = 11.sp,
+                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                            color = balanceColor,
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 3.5.dp)
+                                        )
+                                    }
+                                }
+
+                                // Total Gave vs Total Got split bar
+                                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(7.dp)
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .background(
+                                                if (totalVol > 0.0) rose.copy(alpha = if (isDarkOrAmoled) 0.72f else 0.80f)
+                                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
+                                            )
+                                    ) {
+                                        if (totalVol > 0.0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxHeight()
+                                                    .fillMaxWidth(animatedSplitRatio)
+                                                    .clip(RoundedCornerShape(percent = 50))
+                                                    .background(emerald)
+                                            )
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "Got: ${AppFormatter.formatMoneyWhole(summary.totalGot)}",
+                                            fontSize = 12.sp,
+                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                            color = emerald,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                        )
+                                        Text(
+                                            text = "Gave: ${AppFormatter.formatMoneyWhole(summary.totalGave)}",
+                                            fontSize = 12.sp,
+                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                            color = rose,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                        )
+                                    }
+                                }
+
+                                // Clean 4-column iOS Circular Action Bar: Call | Remind | PDF | Settle
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    IosCircularActionButton(
+                                        label = "Call",
+                                        icon = Icons.Rounded.Call,
+                                        tint = accentColor,
+                                        isDarkOrAmoled = isDarkOrAmoled,
+                                        testTag = "payflow_detail_call_button",
+                                        onClick = openCall
+                                    )
+                                    IosCircularActionButton(
+                                        label = "Remind",
+                                        icon = Icons.Rounded.Chat,
+                                        tint = emerald,
+                                        isDarkOrAmoled = isDarkOrAmoled,
+                                        testTag = "payflow_whatsapp_button",
+                                        onClick = openReminder
+                                    )
+                                    IosCircularActionButton(
+                                        label = if (isGeneratingPdf) "PDF…" else "PDF",
+                                        icon = Icons.Rounded.PictureAsPdf,
+                                        tint = rose,
+                                        isDarkOrAmoled = isDarkOrAmoled,
+                                        loading = isGeneratingPdf,
+                                        testTag = "payflow_statement_button",
+                                        onClick = exportLedgerPdf
+                                    )
+                                    IosCircularActionButton(
+                                        label = "Settle",
+                                        icon = Icons.Rounded.CheckCircle,
+                                        tint = if (abs(summary.netBalance) > 0.01) {
+                                            if (summary.netBalance > 0.0) emerald else rose
+                                        } else slate,
+                                        isDarkOrAmoled = isDarkOrAmoled,
+                                        testTag = "payflow_settle_button",
+                                        onClick = openSettleDialog
+                                    )
+                                }
+
+                                if (summary.party.notes.isNotBlank()) {
+                                    Surface(
+                                        shape = appSmallShape(),
+                                        color = accentColor.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f)
+                                    ) {
+                                        Text(
+                                            text = summary.party.notes,
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                } else {
-                    items(entries, key = { it.transaction.id }) { item ->
-                        PayFlowTransactionEntryCard(
-                            item = item,
-                            backdrop = ambientBackdrop,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            emerald = emerald,
-                            rose = rose,
-                            slate = slate,
-                            onClick = {
-                                haptics.play(Haptic.Tick)
-                                txDialogState = PayFlowTxDialogState(
-                                    existing = item.transaction,
-                                    initialType = item.transaction.type
+
+                    // 2. Compact Filter Row above Timeline: Type pills + Payment Mode filter chip
+                    item(key = "timeline_filters") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "TIMELINE (${filteredEntries.size})",
+                                    fontSize = 11.sp,
+                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                    letterSpacing = 0.8.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "Tap entry to edit",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
                                 )
                             }
-                        )
+
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                items(DetailTxTypeFilter.entries, key = { it.name }) { filter ->
+                                    val isSelected = typeFilter == filter
+                                    val color = when (filter) {
+                                        DetailTxTypeFilter.ALL -> accentColor
+                                        DetailTxTypeFilter.GAVE -> rose
+                                        DetailTxTypeFilter.GOT -> emerald
+                                    }
+                                    val bg by animateColorAsState(
+                                        targetValue = if (isSelected) color else if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        animationSpec = tween(150),
+                                        label = "detail_type_bg"
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = bg,
+                                        border = BorderStroke(
+                                            0.75.dp,
+                                            if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                        ),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .iosPressable {
+                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                typeFilter = filter
+                                            }
+                                            .testTag("detail_filter_${filter.name.lowercase(Locale.ROOT)}")
+                                    ) {
+                                        Text(
+                                            text = filter.label,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = boostTextWeight(
+                                                if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                fontVis
+                                            ),
+                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+
+                                // Payment Mode cycle filter chip
+                                item(key = "mode_filter_chip") {
+                                    val isModeActive = modeFilter != "All Modes"
+                                    Surface(
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = if (isModeActive) accentColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)
+                                        else if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        border = BorderStroke(
+                                            0.75.dp,
+                                            if (isModeActive) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                        ),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .iosPressable {
+                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                val idx = availableModes.indexOf(modeFilter).coerceAtLeast(0)
+                                                modeFilter = availableModes[(idx + 1) % availableModes.size]
+                                            }
+                                            .testTag("detail_mode_filter_chip")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.FilterList,
+                                                contentDescription = null,
+                                                tint = if (isModeActive) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = modeFilter,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                color = if (isModeActive) accentColor else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Grouped Transaction Timeline inside smooth iOS grouped cards
+                    if (groupedEntries.isEmpty()) {
+                        item(key = "passbook_empty") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .payFlowWalletCardSurface(
+                                        backdrop = ambientBackdrop,
+                                        cornerRadius = 22.dp,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        elevateSpecular = false
+                                    )
+                                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = slate,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                    Text(
+                                        text = if (entries.isEmpty()) "No transactions yet" else "No matching entries",
+                                        fontSize = 14.5.sp,
+                                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (entries.isEmpty()) {
+                                            "Use You Gave ₹ or You Got ₹ below to record the first entry."
+                                        } else {
+                                            "Try switching the type or payment mode filter above."
+                                        },
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        groupedEntries.forEach { (header, groupItems) ->
+                            item(key = "group_header_$header") {
+                                Text(
+                                    text = header,
+                                    fontSize = 12.sp,
+                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 6.dp, top = 4.dp)
+                                )
+                            }
+                            item(key = "group_card_$header") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .payFlowWalletCardSurface(
+                                            backdrop = ambientBackdrop,
+                                            cornerRadius = 22.dp,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            elevateSpecular = false
+                                        )
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        groupItems.forEachIndexed { idx, item ->
+                                            PayFlowGroupedTransactionRow(
+                                                item = item,
+                                                isDarkOrAmoled = isDarkOrAmoled,
+                                                emerald = emerald,
+                                                rose = rose,
+                                                slate = slate,
+                                                onClick = {
+                                                    haptics.play(Haptic.Tick)
+                                                    txDialogState = PayFlowTxDialogState(
+                                                        existing = item.transaction,
+                                                        initialType = item.transaction.type
+                                                    )
+                                                }
+                                            )
+                                            if (idx < groupItems.lastIndex) {
+                                                HorizontalDivider(
+                                                    modifier = Modifier.padding(start = 62.dp, end = 14.dp),
+                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // iOS 27 lineless floating compact top bar with progressive blur scrim
+        // Bottom Progressive Edge Blur Scrim behind Floating Dual Action Dock
+        BottomEdgeProgressiveScrim(
+            hazeState = headerHazeState,
+            height = 108.dp,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            pageColorOverride = canvasBg,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
+        // iOS 27 lineless floating compact top bar (Back arrow left, Edit & Delete right, ZERO Cross X)
         IosCompactFloatingTopBar(
             title = summary.party.name,
             isCollapsed = isLargeTitleCollapsed,
@@ -602,72 +858,79 @@ fun PayFlowPartyDetailScreen(
             backButtonTestTag = "payflow_detail_back_button",
             modifier = Modifier.align(Alignment.TopCenter),
             trailingContent = {
-                if (summary.party.phone.isNotBlank()) {
-                    IconButton(
-                        onClick = {
-                            try {
-                                val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${summary.party.phone}"))
-                                context.startActivity(dialIntent)
-                            } catch (_: Exception) {
-                                Toast.makeText(context, "Unable to open dialer", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("payflow_detail_call_button")
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Call,
-                            contentDescription = "Call person",
-                            tint = emerald,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
                 IconButton(
                     onClick = { showEditPartyDialog = true },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("payflow_detail_edit_button")
+                    modifier = Modifier.testTag("payflow_detail_edit_button")
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = "Edit person",
                         tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
                 IconButton(
                     onClick = { showDeletePartyConfirm = true },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("payflow_detail_delete_button")
+                    modifier = Modifier.testTag("payflow_detail_delete_button")
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "Delete person",
                         tint = rose,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
         )
 
-        // Sticky Dual Bottom Action Bar (YOU GAVE ₹ / YOU GOT ₹)
+        // Floating Dual Bottom Pill Dock (You Gave ₹ / You Got ₹) with spring press physics
+        val dockShape = RoundedCornerShape(percent = 50)
+        val useGlassDock = !MaterialLookPreference.enabled &&
+            LiquidGlassPreference.enabled &&
+            isGlassSupported() &&
+            LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
+        val gaveInteraction = remember { MutableInteractionSource() }
+        val gotInteraction = remember { MutableInteractionSource() }
+
         Box(
             modifier = Modifier
-                .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .background(canvasBg.copy(alpha = 0.94f))
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .clip(dockShape)
+                .then(
+                    when {
+                        useGlassDock -> Modifier
+                            .liquidGlassNav(
+                                shape = dockShape,
+                                backdrop = headerBackdrop,
+                                area = LiquidGlassArea.NAV_AND_HEADER
+                            )
+                            .glassEdge(dockShape, LiquidGlassArea.NAV_AND_HEADER)
+                        MaterialLookPreference.enabled -> Modifier
+                            .material3SoftBlurSurface(
+                                backdrop = headerBackdrop,
+                                shape = dockShape,
+                                blurRadius = 22.dp,
+                                darkAlpha = 0.72f,
+                                lightAlpha = 0.82f
+                            )
+                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), dockShape)
+                        else -> Modifier
+                            .background(
+                                color = if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = dockShape
+                            )
+                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f), dockShape)
+                    }
+                )
+                .padding(6.dp)
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 680.dp)
-                    .align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
                     onClick = {
@@ -677,21 +940,30 @@ fun PayFlowPartyDetailScreen(
                             initialType = PayFlowTxType.GAVE
                         )
                     },
+                    interactionSource = gaveInteraction,
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFDC2626),
+                        containerColor = if (isDarkOrAmoled) Color(0xFFE11D48) else Color(0xFFDC2626),
                         contentColor = Color.White
                     ),
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
+                        .iosPressScale(gaveInteraction, scaleDown = 0.96f)
                         .testTag("payflow_you_gave_button")
                 ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.ArrowUpward,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "YOU GAVE ₹",
+                        text = "You Gave ₹",
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.4.sp
+                        letterSpacing = 0.2.sp
                     )
                 }
 
@@ -703,21 +975,30 @@ fun PayFlowPartyDetailScreen(
                             initialType = PayFlowTxType.GOT
                         )
                     },
+                    interactionSource = gotInteraction,
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF059669),
+                        containerColor = if (isDarkOrAmoled) Color(0xFF059669) else Color(0xFF059669),
                         contentColor = Color.White
                     ),
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
+                        .iosPressScale(gotInteraction, scaleDown = 0.96f)
                         .testTag("payflow_you_got_button")
                 ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.ArrowDownward,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "YOU GOT ₹",
+                        text = "You Got ₹",
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.4.sp
+                        letterSpacing = 0.2.sp
                     )
                 }
             }
@@ -801,7 +1082,7 @@ fun PayFlowPartyDetailScreen(
                         summary.netBalance
                     }
                     val settledNow = (state.existing == null && abs(summary.netBalance) > 0.01 && abs(projectedNet) <= 0.01) ||
-                        (state.initialReason.equals("Full Settlement", ignoreCase = true) && abs(projectedNet) <= 0.01)
+                        (state.initialReason.equals("Settlement", ignoreCase = true) && abs(projectedNet) <= 0.01)
                     viewModel.saveTransaction(
                         existingId = state.existing?.id,
                         partyId = summary.party.id,
@@ -811,9 +1092,7 @@ fun PayFlowPartyDetailScreen(
                         paymentMode = paymentMode,
                         dateMillis = dateMillis
                     )
-                    if (settledNow) {
-                        settleBurstCount++
-                    }
+                    if (settledNow) settleBurstCount++
                     haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                     val verb = if (type == PayFlowTxType.GOT) "Got" else "Gave"
                     Toast.makeText(
@@ -863,7 +1142,7 @@ fun PayFlowPartyDetailScreen(
                 }
             )
         }
-        // Non-blocking Orchard Confetti Burst when Settle Balance succeeds
+
         OrchardConfettiBurst(
             triggerKey = settleBurstCount,
             modifier = Modifier.fillMaxSize()
@@ -872,121 +1151,167 @@ fun PayFlowPartyDetailScreen(
 }
 
 @Composable
-private fun PayFlowTransactionEntryCard(
+private fun IosCircularActionButton(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    isDarkOrAmoled: Boolean,
+    testTag: String,
+    loading: Boolean = false,
+    onClick: () -> Unit
+) {
+    val fontVis = LocalFontVisibilityLevel.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .iosPressable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .testTag(testTag)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f))
+                .border(0.75.dp, tint.copy(alpha = 0.30f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = tint
+                )
+            } else {
+                ThemedIcon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun PayFlowGroupedTransactionRow(
     item: PayFlowTransactionWithRunningBalance,
-    backdrop: Backdrop?,
-    isDark: Boolean,
-    isAmoled: Boolean,
+    isDarkOrAmoled: Boolean,
     emerald: Color,
     rose: Color,
     slate: Color,
     onClick: () -> Unit
 ) {
+    val fontVis = LocalFontVisibilityLevel.current
     val tx = item.transaction
     val isGot = tx.type == PayFlowTxType.GOT
     val entryColor = if (isGot) emerald else rose
-    val isDarkOrAmoled = isDark || isAmoled
-    val dateTimeStr = remember(tx.dateMillis) {
-        SimpleDateFormat("dd MMM yyyy · hh:mm a", Locale.getDefault()).format(Date(tx.dateMillis))
+    val timeStr = remember(tx.dateMillis) {
+        SimpleDateFormat("dd MMM · hh:mm a", Locale.getDefault()).format(Date(tx.dateMillis))
     }
     val balText = when {
-        item.runningBalance > 0.01 -> "Bal: ${AppFormatter.formatMoneyWhole(item.runningBalance)} (Get)"
-        item.runningBalance < -0.01 -> "Bal: ${AppFormatter.formatMoneyWhole(abs(item.runningBalance))} (Give)"
+        item.runningBalance > 0.01 -> "Bal: ${AppFormatter.formatMoneyWhole(item.runningBalance)} Get"
+        item.runningBalance < -0.01 -> "Bal: ${AppFormatter.formatMoneyWhole(abs(item.runningBalance))} Give"
         else -> "Bal: Settled"
     }
 
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .recordsCardSurface(
-                backdrop = backdrop,
-                shape = appCardShape(),
-                isDark = isDark,
-                isAmoled = isAmoled
-            )
-            .clip(appCardShape())
             .clickable(onClick = onClick)
-            .drawBehind {
-                val barWidthPx = 3.5.dp.toPx()
-                val insetPx = 12.dp.toPx()
-                drawRoundRect(
-                    color = entryColor,
-                    topLeft = Offset(0f, insetPx),
-                    size = Size(barWidthPx, (size.height - insetPx * 2f).coerceAtLeast(8f)),
-                    cornerRadius = CornerRadius(barWidthPx / 2f, barWidthPx / 2f)
-                )
-            }
-            .testTag("payflow_tx_card_${tx.id}")
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("payflow_tx_card_${tx.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
+        // Directional icon badge (down-arrow emerald for Got, up-arrow rose for Gave)
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 15.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(entryColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ThemedIcon(
+                imageVector = if (isGot) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
+                contentDescription = if (isGot) "You Got" else "You Gave",
+                tint = entryColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = tx.reason.ifBlank { if (isGot) "Payment received" else "Amount given" },
+                fontSize = 14.5.sp,
+                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = tx.reason.ifBlank { if (isGot) "Payment received" else "Amount given" },
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = dateTimeStr,
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = entryColor.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.10f)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(percent = 50),
-                        color = entryColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f),
-                        border = BorderStroke(0.5.dp, entryColor.copy(alpha = 0.35f))
-                    ) {
-                        Text(
-                            text = tx.paymentMode.ifBlank { "Cash" },
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = entryColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
                     Text(
-                        text = balText,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = slate,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = tx.paymentMode.ifBlank { "Cash" },
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = entryColor,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)
                     )
                 }
+                Text(
+                    text = timeStr,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+        }
 
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = "${if (isGot) "+" else "-"}${AppFormatter.formatMoneyWhole(tx.amount)}",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = entryColor,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1
+            )
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = slate.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
             ) {
                 Text(
-                    text = if (isGot) "You Got" else "You Gave",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = entryColor
-                )
-                Text(
-                    text = AppFormatter.formatMoneyWhole(tx.amount),
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = entryColor,
-                    maxLines = 1
+                    text = balText,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = slate,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
                 )
             }
         }
@@ -1009,6 +1334,7 @@ private fun AddEditPayFlowTransactionDialog(
     val isDarkOrAmoled = isDark || isAmoled
     val emerald = payFlowEmerald(isDarkOrAmoled)
     val rose = payFlowRose(isDarkOrAmoled)
+    val accent = MaterialTheme.colorScheme.primary
 
     var txType by remember(state) { mutableStateOf(state.existing?.type ?: state.initialType) }
     var amountInput by remember(state) {
@@ -1027,18 +1353,6 @@ private fun AddEditPayFlowTransactionDialog(
     val activeColor = if (txType == PayFlowTxType.GOT) emerald else rose
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = parsedAmount > 0.0
-
-    val quickAmounts = remember(currentNetBalance) {
-        buildList {
-            add("₹500" to 500.0)
-            add("₹1,000" to 1_000.0)
-            add("₹5,000" to 5_000.0)
-            add("₹10,000" to 10_000.0)
-            if (abs(currentNetBalance) > 0.01) {
-                add("Exact Due ${AppFormatter.formatMoneyWhole(abs(currentNetBalance))}" to abs(currentNetBalance))
-            }
-        }
-    }
 
     val dateDisplay = remember(dateMillis) {
         SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(dateMillis))
@@ -1152,7 +1466,7 @@ private fun AddEditPayFlowTransactionDialog(
                     }
                 }
 
-                // Amount Input + quick chips
+                // Amount Input
                 OutlinedTextField(
                     value = amountInput,
                     onValueChange = { raw ->
@@ -1168,11 +1482,12 @@ private fun AddEditPayFlowTransactionDialog(
                         .testTag("payflow_tx_amount_input")
                 )
 
+                // Smart 1-Tap Quick Amount chips (+₹500, +₹1,000, +₹5,000, Full Due)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    quickAmounts.forEach { (label, amt) ->
+                    listOf("+₹500" to 500.0, "+₹1,000" to 1_000.0, "+₹5,000" to 5_000.0).forEach { (label, delta) ->
                         Surface(
                             shape = RoundedCornerShape(percent = 50),
                             color = activeColor.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.11f),
@@ -1181,8 +1496,9 @@ private fun AddEditPayFlowTransactionDialog(
                                 .clip(RoundedCornerShape(percent = 50))
                                 .clickable {
                                     haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    amountInput = if (amt % 1.0 == 0.0) amt.toLong().toString()
-                                    else String.format(Locale.US, "%.2f", amt)
+                                    val next = (amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0) + delta
+                                    amountInput = if (next % 1.0 == 0.0) next.toLong().toString()
+                                    else String.format(Locale.US, "%.2f", next)
                                 }
                         ) {
                             Text(
@@ -1190,6 +1506,31 @@ private fun AddEditPayFlowTransactionDialog(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = activeColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
+                    if (abs(currentNetBalance) > 0.01) {
+                        val dueAbs = abs(currentNetBalance)
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = accent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f),
+                            border = BorderStroke(0.75.dp, accent.copy(alpha = 0.48f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                    amountInput = if (dueAbs % 1.0 == 0.0) dueAbs.toLong().toString()
+                                    else String.format(Locale.US, "%.2f", dueAbs)
+                                    if (reason.isBlank()) reason = "Settlement"
+                                }
+                        ) {
+                            Text(
+                                text = "Full Due ${AppFormatter.formatMoneyWhole(dueAbs)}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = accent,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
@@ -1254,7 +1595,7 @@ private fun AddEditPayFlowTransactionDialog(
                     fieldTestTag = "payflow_tx_mode_input"
                 )
 
-                // Date Selector: Today / Yesterday / Pick Date
+                // Date Selector
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Date: $dateDisplay",

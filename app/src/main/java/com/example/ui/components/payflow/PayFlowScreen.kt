@@ -9,20 +9,30 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -35,11 +45,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -53,17 +63,23 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -77,12 +93,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -92,6 +108,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -102,47 +119,56 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.BusinessInfoRepository
 import com.example.data.PAYFLOW_CATEGORIES
 import com.example.data.PayFlowParty
 import com.example.data.PayFlowPartySummary
+import com.example.data.PayFlowTxType
 import com.example.ui.PayFlowViewModel
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.IosMotion
+import com.example.ui.animation.RollingCurrencyText
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosPressable
+import com.example.ui.animation.iosSwipeBack
 import com.example.ui.components.AppFormatter
+import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
-import com.example.ui.components.TopHeaderScrollScrim
 import com.example.ui.components.glassEdge
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
 import com.example.ui.components.isGlassSupported
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurSurface
-import com.example.ui.components.recordsCardSurface
+import com.example.ui.components.pressScale
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
-import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.ui.components.shareTextPlain
-import com.example.ui.animation.RollingCurrencyText
-import com.example.ui.animation.scrollScaleReveal
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
-import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
+import com.example.ui.theme.boostTextWeight
+import com.example.util.WhatsAppHelper
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -157,8 +183,8 @@ private enum class PayFlowStatusFilter(val label: String) {
 
 private enum class PayFlowSortOrder(val label: String) {
     RECENT("Recent"),
-    HIGHEST_RECEIVABLE("Highest Receivable"),
-    HIGHEST_PAYABLE("Highest Payable"),
+    HIGHEST_RECEIVABLE("Highest Get"),
+    HIGHEST_PAYABLE("Highest Give"),
     NAME_AZ("Name A–Z");
 
     fun next(): PayFlowSortOrder = entries[(ordinal + 1) % entries.size]
@@ -170,7 +196,7 @@ internal fun payFlowEmerald(isDarkOrAmoled: Boolean): Color =
 
 @Composable
 internal fun payFlowRose(isDarkOrAmoled: Boolean): Color =
-    if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    if (isDarkOrAmoled) Color(0xFFFB7185) else Color(0xFFE11D48)
 
 @Composable
 internal fun payFlowSlate(isDarkOrAmoled: Boolean): Color =
@@ -243,8 +269,16 @@ fun PayFlowScreen(
     )
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
+    val fontVis = LocalFontVisibilityLevel.current
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled }
+
+    LaunchedEffect(Unit) {
+        BusinessInfoRepository.startListening(context)
+    }
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
     val summaries by viewModel.partySummaries.collectAsState()
     val allTransactions by viewModel.allTransactions.collectAsState()
@@ -260,7 +294,11 @@ fun PayFlowScreen(
     var statusFilter by rememberSaveable { mutableStateOf(PayFlowStatusFilter.ALL) }
     var categoryFilter by rememberSaveable { mutableStateOf("All") }
     var sortOrder by rememberSaveable { mutableStateOf(PayFlowSortOrder.RECENT) }
+    var periodFilter by rememberSaveable { mutableStateOf(PayFlowPeriodFilter.ALL) }
+    var insightsExpanded by rememberSaveable { mutableStateOf(true) }
     var showAddPartyDialog by remember { mutableStateOf(false) }
+    var showQuickEntrySheet by remember { mutableStateOf(false) }
+    var isGeneratingPdf by remember { mutableStateOf(false) }
 
     val selectedSummary = remember(summaries, selectedPartyId) {
         selectedPartyId?.let { id -> summaries.firstOrNull { it.party.id == id } }
@@ -303,6 +341,28 @@ fun PayFlowScreen(
             val emerald = payFlowEmerald(isDarkOrAmoled)
             val rose = payFlowRose(isDarkOrAmoled)
             val slate = payFlowSlate(isDarkOrAmoled)
+            val isMaterialLook = MaterialLookPreference.enabled
+            val useRealGlass = !isMaterialLook &&
+                LiquidGlassPreference.enabled &&
+                isGlassSupported() &&
+                LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS)
+
+            // Period-filtered transactions for Hero Card & Cashflow Insights (party balances stay accurate lifetime)
+            val periodTransactions = remember(allTransactions, periodFilter) {
+                filterTransactionsByPeriod(allTransactions, periodFilter)
+            }
+            val periodGot = remember(periodTransactions) {
+                periodTransactions.filter { it.type == PayFlowTxType.GOT }.sumOf { it.amount }
+            }
+            val periodGave = remember(periodTransactions) {
+                periodTransactions.filter { it.type == PayFlowTxType.GAVE }.sumOf { it.amount }
+            }
+            val last7DayBars = remember(allTransactions) {
+                computeLast7DaysCashflow(allTransactions)
+            }
+            val modeBreakdown = remember(periodTransactions) {
+                computePaymentModeBreakdown(periodTransactions)
+            }
 
             val txReasonsByParty = remember(allTransactions) {
                 allTransactions.groupBy { it.partyId }
@@ -366,15 +426,15 @@ fun PayFlowScreen(
             val netOverall = totalToReceive - totalToPay
             val shareSummaryText = {
                 val text = buildString {
-                    appendLine("PayFlow Ledger Summary")
+                    appendLine("${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} — PayFlow Summary")
                     appendLine("━━━━━━━━━━━━━━━━━━━━")
                     appendLine("People: ${summaries.size}")
                     appendLine("You'll Get (To Receive): ${AppFormatter.formatMoneyWhole(totalToReceive)}")
                     appendLine("You'll Give (To Pay): ${AppFormatter.formatMoneyWhole(totalToPay)}")
                     val netLabel = when {
-                        netOverall > 0.01 -> "Net You'll Get: ${AppFormatter.formatMoneyWhole(netOverall)}"
-                        netOverall < -0.01 -> "Net You'll Give: ${AppFormatter.formatMoneyWhole(abs(netOverall))}"
-                        else -> "Net Balance: All Settled"
+                        netOverall > 0.01 -> "Net To Receive: ${AppFormatter.formatMoneyWhole(netOverall)}"
+                        netOverall < -0.01 -> "Net To Pay: ${AppFormatter.formatMoneyWhole(abs(netOverall))}"
+                        else -> "Net Position: All Settled"
                     }
                     appendLine(netLabel)
                     appendLine("Total Gave: ${AppFormatter.formatMoneyWhole(totalGaveAll)}")
@@ -395,6 +455,25 @@ fun PayFlowScreen(
                 shareTextPlain(context, "PayFlow Ledger Summary", text)
             }
 
+            val triggerPdfReport = {
+                if (!isGeneratingPdf) {
+                    isGeneratingPdf = true
+                    haptics.play(Haptic.Tick)
+                    scope.launch {
+                        buildPayFlowPdfSummary(
+                            context = context,
+                            businessInfo = businessInfo,
+                            summaries = summaries,
+                            totalToReceive = totalToReceive,
+                            totalToPay = totalToPay,
+                            totalGaveAll = totalGaveAll,
+                            totalGotAll = totalGotAll
+                        )
+                        isGeneratingPdf = false
+                    }
+                }
+            }
+
             val searchFocusRequester = remember { FocusRequester() }
             LaunchedEffect(searchExpanded) {
                 if (searchExpanded) {
@@ -406,9 +485,10 @@ fun PayFlowScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(canvasBg)
+                    .iosSwipeBack(enabled = !searchExpanded, onBack = onBack)
                     .testTag("payflow_home_screen")
             ) {
-                // Dedicated solid matte sibling for non-cyclic card backdrop sampling
+                // Clean utility surface only — NO wallpaper
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -416,7 +496,7 @@ fun PayFlowScreen(
                         .background(canvasBg)
                 )
 
-                // Scrollable content captured for floating header blur/glass
+                // Scrollable content captured for floating header & bottom progressive blur
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -428,399 +508,537 @@ fun PayFlowScreen(
                         onRefresh = { viewModel.refreshFromCloud() },
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .widthIn(max = 680.dp)
-                                .align(Alignment.TopCenter),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = rememberIosLargeTitleContentTopPadding(),
-                                bottom = navBarBottom + 96.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // iOS 27 Collapsing Large Title
-                            item(key = "payflow_large_title") {
-                                IosLargeTitleBlock(
-                                    title = "PayFlow",
-                                    subtitle = "Credit & Debit Ledger",
-                                    isCollapsed = isLargeTitleCollapsed,
-                                    titleTestTag = "payflow_large_title"
-                                )
-                            }
-
-                            // 1. Hero Net Balance Card
-                            item(key = "payflow_hero_card") {
-                                PayFlowHeroBalanceCard(
-                                    netBalance = netOverall,
-                                    totalToReceive = totalToReceive,
-                                    totalToPay = totalToPay,
-                                    totalGaveAll = totalGaveAll,
-                                    totalGotAll = totalGotAll,
-                                    backdrop = ambientBackdrop,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    emerald = emerald,
-                                    rose = rose
-                                )
-                            }
-
-                            // 2. Status Filter Pills + Sort Cycle Pill
-                            item(key = "payflow_filter_strip") {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        item(key = "sort_pill") {
-                                            Surface(
-                                                shape = RoundedCornerShape(percent = 50),
-                                                color = accentColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f),
-                                                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(percent = 50))
-                                                    .clickable {
-                                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                                        sortOrder = sortOrder.next()
-                                                    }
-                                                    .testTag("payflow_sort_pill")
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    ThemedIcon(
-                                                        imageVector = Icons.Rounded.SwapVert,
-                                                        contentDescription = "Cycle sort order",
-                                                        tint = accentColor,
-                                                        modifier = Modifier.size(14.dp)
-                                                    )
-                                                    Text(
-                                                        text = sortOrder.label,
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = accentColor,
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        val statusItems = listOf(
-                                            Triple(PayFlowStatusFilter.ALL, "All (${summaries.size})", accentColor),
-                                            Triple(PayFlowStatusFilter.TO_RECEIVE, "To Receive (${statusCounts.first})", emerald),
-                                            Triple(PayFlowStatusFilter.TO_PAY, "To Pay (${statusCounts.second})", rose),
-                                            Triple(PayFlowStatusFilter.SETTLED, "Settled (${statusCounts.third})", slate)
-                                        )
-                                        items(statusItems, key = { it.first.name }) { (filter, label, color) ->
-                                            val isSelected = statusFilter == filter
-                                            val bg by animateColorAsState(
-                                                targetValue = when {
-                                                    isSelected -> color
-                                                    isAmoled -> Color(0xFF1A1A1E)
-                                                    isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                                    else -> Color.White
-                                                },
-                                                animationSpec = tween(140),
-                                                label = "pf_status_bg"
-                                            )
-                                            Surface(
-                                                shape = RoundedCornerShape(percent = 50),
-                                                color = bg,
-                                                border = BorderStroke(
-                                                    0.75.dp,
-                                                    if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                                ),
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(percent = 50))
-                                                    .clickable {
-                                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                                        statusFilter = filter
-                                                    }
-                                                    .testTag("payflow_status_${filter.name.lowercase(Locale.ROOT)}")
-                                            ) {
-                                                Text(
-                                                    text = label,
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    // Category filter chips
-                                    val categoryOptions = listOf("All") + PAYFLOW_CATEGORIES
-                                    LazyRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        items(categoryOptions, key = { "cat_$it" }) { cat ->
-                                            val isSelected = categoryFilter == cat
-                                            Surface(
-                                                shape = RoundedCornerShape(percent = 50),
-                                                color = if (isSelected) {
-                                                    accentColor.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.14f)
-                                                } else {
-                                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.45f else 0.65f)
-                                                },
-                                                border = BorderStroke(
-                                                    if (isSelected) 1.dp else 0.75.dp,
-                                                    if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                                ),
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(percent = 50))
-                                                    .clickable {
-                                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                                        categoryFilter = cat
-                                                    }
-                                                    .testTag("payflow_category_${cat.lowercase(Locale.ROOT)}")
-                                            ) {
-                                                Text(
-                                                    text = cat,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.5.dp)
-                                                )
-                                            }
-                                        }
-                                    }
+                        DisablePlatformOverscroll {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .widthIn(max = 680.dp)
+                                    .align(Alignment.TopCenter)
+                                    .iosElasticOverscroll(allowTopPull = false),
+                                contentPadding = PaddingValues(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = rememberIosLargeTitleContentTopPadding(),
+                                    bottom = navBarBottom + 150.dp
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // iOS 27 Collapsing Large Title
+                                item(key = "payflow_large_title") {
+                                    IosLargeTitleBlock(
+                                        title = "PayFlow",
+                                        subtitle = "Cashflow & Khata Ledger",
+                                        isCollapsed = isLargeTitleCollapsed,
+                                        titleTestTag = "payflow_large_title"
+                                    )
                                 }
-                            }
 
-                            // 3. Party Ledger List or Empty State
-                            if (filteredSummaries.isEmpty()) {
-                                item(key = "payflow_empty_state") {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .recordsCardSurface(
-                                                backdrop = ambientBackdrop,
-                                                shape = appCardShape(),
-                                                isDark = isDark,
-                                                isAmoled = isAmoled
-                                            )
-                                            .padding(horizontal = 24.dp, vertical = 36.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(52.dp)
-                                                    .clip(CircleShape)
-                                                    .background(accentColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                ThemedIcon(
-                                                    imageVector = Icons.Default.AccountBalanceWallet,
-                                                    contentDescription = null,
-                                                    tint = accentColor,
-                                                    modifier = Modifier.size(26.dp)
-                                                )
-                                            }
-                                            Text(
-                                                text = if (summaries.isEmpty()) "No ledger entries yet" else "No matching people",
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = if (summaries.isEmpty()) {
-                                                    "Tap + Add Person to track credit given, payments received, and instant balances."
-                                                } else {
-                                                    "Try clearing your search or switching status and category filters."
-                                                },
-                                                fontSize = 12.5.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                textAlign = TextAlign.Center
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                items(filteredSummaries, key = { it.party.id }) { summary ->
-                                    PayFlowPartyCard(
-                                        summary = summary,
+                                // 1. Apple Wallet-Style Hero Balance Card
+                                item(key = "payflow_hero_card") {
+                                    PayFlowHeroBalanceCard(
+                                        selectedPeriod = periodFilter,
+                                        onPeriodSelect = { period ->
+                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                            periodFilter = period
+                                        },
+                                        netBalance = netOverall,
+                                        totalToReceive = totalToReceive,
+                                        totalToPay = totalToPay,
+                                        receiveCount = statusCounts.first,
+                                        payCount = statusCounts.second,
+                                        periodGave = periodGave,
+                                        periodGot = periodGot,
+                                        totalGaveAll = totalGaveAll,
+                                        totalGotAll = totalGotAll,
+                                        isGeneratingPdf = isGeneratingPdf,
                                         backdrop = ambientBackdrop,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         emerald = emerald,
                                         rose = rose,
                                         slate = slate,
-                                        onClick = {
-                                            haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
-                                            selectedPartyId = summary.party.id
+                                        onQuickEntry = {
+                                            if (summaries.isEmpty()) {
+                                                Toast.makeText(context, "Add a person first to log a Quick Entry", Toast.LENGTH_SHORT).show()
+                                                showAddPartyDialog = true
+                                            } else {
+                                                haptics.play(Haptic.Tick)
+                                                showQuickEntrySheet = true
+                                            }
+                                        },
+                                        onAddParty = {
+                                            haptics.play(Haptic.Tick)
+                                            showAddPartyDialog = true
+                                        },
+                                        onExportPdf = triggerPdfReport
+                                    )
+                                }
+
+                                // 2. Collapsible Cashflow & Payment Mode Insights Card
+                                item(key = "payflow_insights_card") {
+                                    PayFlowCashflowInsightsCard(
+                                        expanded = insightsExpanded,
+                                        onToggleExpand = {
+                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                            insightsExpanded = !insightsExpanded
+                                        },
+                                        selectedPeriod = periodFilter,
+                                        dayBars = last7DayBars,
+                                        modeBreakdown = modeBreakdown,
+                                        backdrop = ambientBackdrop,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        emerald = emerald,
+                                        rose = rose,
+                                        slate = slate
+                                    )
+                                }
+
+                                // 3. Ultra-crisp iOS 27 Status Filter Pills + Category Pills + Sort Cycle
+                                item(key = "payflow_filter_strip") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            item(key = "sort_pill") {
+                                                Surface(
+                                                    shape = RoundedCornerShape(percent = 50),
+                                                    color = accentColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.11f),
+                                                    border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(percent = 50))
+                                                        .iosPressable {
+                                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                            sortOrder = sortOrder.next()
+                                                        }
+                                                        .testTag("payflow_sort_pill")
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        ThemedIcon(
+                                                            imageVector = Icons.Rounded.SwapVert,
+                                                            contentDescription = "Cycle sort order",
+                                                            tint = accentColor,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                        Text(
+                                                            text = sortOrder.label,
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                            color = accentColor,
+                                                            maxLines = 1
+                                                        )
+                                                    }
+                                                }
+                                            }
+
+                                            val statusItems = listOf(
+                                                Triple(PayFlowStatusFilter.ALL, "All (${summaries.size})", accentColor),
+                                                Triple(PayFlowStatusFilter.TO_RECEIVE, "To Receive (${statusCounts.first})", emerald),
+                                                Triple(PayFlowStatusFilter.TO_PAY, "To Pay (${statusCounts.second})", rose),
+                                                Triple(PayFlowStatusFilter.SETTLED, "Settled (${statusCounts.third})", slate)
+                                            )
+                                            items(statusItems, key = { it.first.name }) { (filter, label, color) ->
+                                                val isSelected = statusFilter == filter
+                                                val bg by animateColorAsState(
+                                                    targetValue = when {
+                                                        isSelected -> color
+                                                        isAmoled -> Color(0xFF141519)
+                                                        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                                        else -> Color.White
+                                                    },
+                                                    animationSpec = tween(160),
+                                                    label = "pf_status_bg"
+                                                )
+                                                Surface(
+                                                    shape = RoundedCornerShape(percent = 50),
+                                                    color = bg,
+                                                    border = BorderStroke(
+                                                        0.75.dp,
+                                                        if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                                    ),
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(percent = 50))
+                                                        .iosPressable {
+                                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                            statusFilter = filter
+                                                        }
+                                                        .testTag("payflow_status_${filter.name.lowercase(Locale.ROOT)}")
+                                                ) {
+                                                    Text(
+                                                        text = label,
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = boostTextWeight(
+                                                            if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                            fontVis
+                                                        ),
+                                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                                    )
+                                                }
+                                            }
                                         }
-                                    )
+
+                                        val categoryOptions = listOf("All") + PAYFLOW_CATEGORIES
+                                        LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            items(categoryOptions, key = { "cat_$it" }) { cat ->
+                                                val isSelected = categoryFilter == cat
+                                                Surface(
+                                                    shape = RoundedCornerShape(percent = 50),
+                                                    color = if (isSelected) {
+                                                        accentColor.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.14f)
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.45f else 0.65f)
+                                                    },
+                                                    border = BorderStroke(
+                                                        if (isSelected) 1.dp else 0.75.dp,
+                                                        if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                                    ),
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(percent = 50))
+                                                        .clickable {
+                                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                            categoryFilter = cat
+                                                        }
+                                                        .testTag("payflow_category_${cat.lowercase(Locale.ROOT)}")
+                                                ) {
+                                                    Text(
+                                                        text = cat,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = boostTextWeight(
+                                                            if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                            fontVis
+                                                        ),
+                                                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 4. Party Ledger List or Empty State
+                                if (filteredSummaries.isEmpty()) {
+                                    item(key = "payflow_empty_state") {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .payFlowWalletCardSurface(
+                                                    backdrop = ambientBackdrop,
+                                                    cornerRadius = 22.dp,
+                                                    isDark = isDark,
+                                                    isAmoled = isAmoled,
+                                                    elevateSpecular = false
+                                                )
+                                                .padding(horizontal = 24.dp, vertical = 34.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(52.dp)
+                                                        .clip(CircleShape)
+                                                        .background(accentColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    ThemedIcon(
+                                                        imageVector = Icons.Default.AccountBalanceWallet,
+                                                        contentDescription = null,
+                                                        tint = accentColor,
+                                                        modifier = Modifier.size(26.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = if (summaries.isEmpty()) "No ledger accounts yet" else "No matching people",
+                                                    fontSize = 15.sp,
+                                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = if (summaries.isEmpty()) {
+                                                        "Tap Add Party or the + button to track credit, payments, and live cashflow."
+                                                    } else {
+                                                        "Try clearing your search or switching status and category filters."
+                                                    },
+                                                    fontSize = 12.5.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    items(filteredSummaries, key = { it.party.id }) { summary ->
+                                        PayFlowPartyCard(
+                                            summary = summary,
+                                            backdrop = ambientBackdrop,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            emerald = emerald,
+                                            rose = rose,
+                                            slate = slate,
+                                            onClick = {
+                                                haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                                selectedPartyId = summary.party.id
+                                            },
+                                            onWhatsAppRemind = {
+                                                haptics.play(Haptic.Tick)
+                                                val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
+                                                val msg = "Namaste ${summary.party.name}, polite payment reminder from $biz. Pending balance in PayFlow is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
+                                                WhatsAppHelper.openWhatsAppChat(
+                                                    context = context,
+                                                    rawPhone = summary.party.phone,
+                                                    messageText = msg
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // iOS 27 Compact Floating Top Bar (or expanded search pill when searching)
-                if (searchExpanded) {
-                    TopHeaderScrollScrim(
-                        isScrolling = isLargeTitleCollapsed,
-                        scrollOffset = 0f,
-                        hazeState = headerHazeState,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .align(Alignment.TopCenter)
-                            .payFlowFloatingHeaderSurface(
-                                backdrop = headerBackdrop,
-                                isDark = isDark,
-                                isAmoled = isAmoled
-                            )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                // Bottom Progressive Edge Blur Scrim
+                BottomEdgeProgressiveScrim(
+                    hazeState = headerHazeState,
+                    height = 104.dp,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    pageColorOverride = canvasBg,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+
+                // iOS 27 lineless floating compact top bar (top-left Back arrow, Share summary trailing)
+                IosCompactFloatingTopBar(
+                    title = "PayFlow",
+                    isCollapsed = isLargeTitleCollapsed,
+                    onBack = onBack,
+                    hazeState = headerHazeState,
+                    backdrop = headerBackdrop,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backButtonTestTag = "payflow_back_button",
+                    titleTestTag = "payflow_title",
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    trailingContent = {
+                        IconButton(
+                            onClick = shareSummaryText,
+                            modifier = Modifier.testTag("payflow_share_summary_button")
                         ) {
-                            IconButton(
-                                onClick = {
-                                    searchExpanded = false
-                                    searchQuery = ""
-                                },
-                                modifier = Modifier.testTag("payflow_back_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 4.dp)
-                            ) {
-                                if (searchQuery.isEmpty()) {
-                                    Text(
-                                        text = "Search name, phone, village, reason...",
-                                        fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                BasicTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    singleLine = true,
-                                    textStyle = TextStyle(
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.Medium
-                                    ),
-                                    cursorBrush = SolidColor(accentColor),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .focusRequester(searchFocusRequester)
-                                        .testTag("payflow_search_input")
-                                )
-                            }
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Clear search",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
+                            ThemedIcon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Share ledger summary",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
-                } else {
-                    IosCompactFloatingTopBar(
-                        title = "PayFlow",
-                        isCollapsed = isLargeTitleCollapsed,
-                        onBack = onBack,
-                        hazeState = headerHazeState,
-                        backdrop = headerBackdrop,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        backButtonTestTag = "payflow_back_button",
-                        titleTestTag = "payflow_title",
-                        modifier = Modifier.align(Alignment.TopCenter),
-                        trailingContent = {
-                            IconButton(
-                                onClick = { searchExpanded = true },
-                                modifier = Modifier.testTag("payflow_search_toggle")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = "Search ledger",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = shareSummaryText,
-                                modifier = Modifier.testTag("payflow_share_summary_button")
-                            ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.Share,
-                                    contentDescription = "Share ledger summary",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    )
+                )
+
+                // Bottom-Right Floating + Add Party FAB & Expanding Search Pill Below It (matching ContactDirectoryDialog)
+                val controlSize = 56.dp
+                val fabShape = CircleShape
+                val fabInteraction = remember { MutableInteractionSource() }
+                val searchInteraction = remember { MutableInteractionSource() }
+                val unifiedControlSurface: @Composable (androidx.compose.foundation.shape.CornerBasedShape) -> Modifier = { shape ->
+                    when {
+                        isMaterialLook -> Modifier.material3SoftBlurSurface(
+                            backdrop = headerBackdrop,
+                            shape = shape,
+                            blurRadius = 22.dp,
+                            darkAlpha = 0.68f,
+                            lightAlpha = 0.80f
+                        )
+                        useRealGlass -> Modifier
+                            .liquidGlassNav(
+                                shape = shape,
+                                backdrop = headerBackdrop,
+                                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                            )
+                            .glassEdge(shape, LiquidGlassArea.DASHBOARD_AND_TOOLS)
+                        else -> Modifier
+                            .background(
+                                color = if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = shape
+                            )
+                            .border(
+                                width = 0.75.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                shape = shape
+                            )
+                    }
                 }
 
-                // Floating + Add Person FAB
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        haptics.play(Haptic.Tick)
-                        showAddPartyDialog = true
-                    },
-                    icon = {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = "Add Person",
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    },
-                    containerColor = accentColor,
-                    contentColor = Color.White,
-                    shape = RoundedCornerShape(percent = 50),
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
+                        .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(end = 18.dp, bottom = 18.dp)
-                        .testTag("payflow_add_person_fab")
-                )
+                        .imePadding()
+                        .padding(bottom = 20.dp, start = 16.dp, end = 16.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Circular + Add Party FAB
+                    Box(
+                        modifier = Modifier
+                            .pressScale(fabInteraction)
+                            .size(controlSize)
+                            .clip(fabShape)
+                            .then(unifiedControlSurface(fabShape))
+                            .clickable(
+                                interactionSource = fabInteraction,
+                                indication = LocalIndication.current,
+                                onClick = {
+                                    haptics.play(Haptic.Tick)
+                                    showAddPartyDialog = true
+                                }
+                            )
+                            .testTag("payflow_add_person_fab"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add Party",
+                            tint = accentColor,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+
+                    // Bottom-expanding horizontal Search Pill
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        val expandedWidth = maxWidth
+                        val targetWidth = if (searchExpanded) expandedWidth else controlSize
+                        val animatedWidth by animateDpAsState(
+                            targetValue = targetWidth,
+                            animationSpec = if (reduceMotion) snap() else spring(
+                                dampingRatio = 0.82f,
+                                stiffness = 380f
+                            ),
+                            label = "PayFlowBottomSearchWidth"
+                        )
+                        val pillShape = RoundedCornerShape(percent = 50)
+
+                        Box(
+                            modifier = Modifier
+                                .width(animatedWidth)
+                                .height(controlSize)
+                                .clip(pillShape)
+                                .then(unifiedControlSurface(pillShape))
+                                .then(
+                                    if (!searchExpanded) {
+                                        Modifier
+                                            .pressScale(searchInteraction)
+                                            .clickable(
+                                                interactionSource = searchInteraction,
+                                                indication = LocalIndication.current,
+                                                onClick = { searchExpanded = true }
+                                            )
+                                    } else Modifier
+                                )
+                                .testTag(if (searchExpanded) "payflow_search_pill" else "payflow_search_toggle"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!searchExpanded) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = "Search ledger",
+                                        tint = accentColor,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    if (searchQuery.isNotEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(accentColor)
+                                        )
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(start = 16.dp, end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Box(
+                                        modifier = Modifier.weight(1f),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        if (searchQuery.isEmpty()) {
+                                            Text(
+                                                text = "Search party, phone, reason…",
+                                                fontSize = 14.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = searchQuery,
+                                            onValueChange = { searchQuery = it },
+                                            singleLine = true,
+                                            textStyle = TextStyle(
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontSize = 14.5.sp,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            cursorBrush = SolidColor(accentColor),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .focusRequester(searchFocusRequester)
+                                                .testTag("payflow_search_input")
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            if (searchQuery.isNotEmpty()) {
+                                                searchQuery = ""
+                                            } else {
+                                                searchExpanded = false
+                                            }
+                                        }
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = if (searchQuery.isNotEmpty()) "Clear search" else "Close search",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 if (showAddPartyDialog) {
                     AddEditPayFlowPartyDialog(
@@ -840,6 +1058,33 @@ fun PayFlowScreen(
                         }
                     )
                 }
+
+                if (showQuickEntrySheet) {
+                    PayFlowQuickEntrySheet(
+                        summaries = summaries,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onDismiss = { showQuickEntrySheet = false },
+                        onSaveTransaction = { party, type, amount, reason, paymentMode ->
+                            viewModel.saveTransaction(
+                                partyId = party.id,
+                                type = type,
+                                amount = amount,
+                                reason = reason,
+                                paymentMode = paymentMode,
+                                dateMillis = System.currentTimeMillis()
+                            )
+                            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                            val verb = if (type == PayFlowTxType.GOT) "Got" else "Gave"
+                            Toast.makeText(
+                                context,
+                                "$verb ${AppFormatter.formatMoneyWhole(amount)} · ${party.name}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            showQuickEntrySheet = false
+                        }
+                    )
+                }
             }
         }
     }
@@ -847,152 +1092,182 @@ fun PayFlowScreen(
 
 @Composable
 private fun PayFlowHeroBalanceCard(
+    selectedPeriod: PayFlowPeriodFilter,
+    onPeriodSelect: (PayFlowPeriodFilter) -> Unit,
     netBalance: Double,
     totalToReceive: Double,
     totalToPay: Double,
+    receiveCount: Int,
+    payCount: Int,
+    periodGave: Double,
+    periodGot: Double,
     totalGaveAll: Double,
     totalGotAll: Double,
+    isGeneratingPdf: Boolean,
     backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     emerald: Color,
-    rose: Color
+    rose: Color,
+    slate: Color,
+    onQuickEntry: () -> Unit,
+    onAddParty: () -> Unit,
+    onExportPdf: () -> Unit
 ) {
     val isDarkOrAmoled = isDark || isAmoled
-    val isSettled = abs(netBalance) <= 0.01
+    val fontVis = LocalFontVisibilityLevel.current
+    val accent = MaterialTheme.colorScheme.primary
+
+    val displayHeroNet = if (selectedPeriod == PayFlowPeriodFilter.ALL) netBalance else (periodGot - periodGave)
+    val isSettled = abs(displayHeroNet) <= 0.01
     val heroAccent = when {
-        netBalance > 0.01 -> emerald
-        netBalance < -0.01 -> rose
-        else -> MaterialTheme.colorScheme.primary
+        displayHeroNet > 0.01 -> emerald
+        displayHeroNet < -0.01 -> rose
+        else -> slate
     }
-    val ratioTarget = if (totalToReceive + totalToPay > 0.0) {
-        (totalToReceive / (totalToReceive + totalToPay)).toFloat().coerceIn(0f, 1f)
+    val statusPillLabel = when {
+        selectedPeriod == PayFlowPeriodFilter.ALL -> when {
+            displayHeroNet > 0.01 -> "Net To Receive"
+            displayHeroNet < -0.01 -> "Net To Pay"
+            else -> "All Settled"
+        }
+        else -> when {
+            displayHeroNet > 0.01 -> "Net Inflow"
+            displayHeroNet < -0.01 -> "Net Outflow"
+            else -> "Balanced"
+        }
+    }
+
+    val barLeft = if (selectedPeriod == PayFlowPeriodFilter.ALL) totalToReceive else periodGot
+    val barRight = if (selectedPeriod == PayFlowPeriodFilter.ALL) totalToPay else periodGave
+    val ratioTarget = if (barLeft + barRight > 0.0) {
+        (barLeft / (barLeft + barRight)).toFloat().coerceIn(0.04f, 0.96f)
     } else 0.5f
     val animatedRatio by animateFloatAsState(
         targetValue = ratioTarget,
         animationSpec = tween(420),
-        label = "payflow_ratio"
+        label = "payflow_wallet_ratio"
     )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .recordsCardSurface(
+            .payFlowWalletCardSurface(
                 backdrop = backdrop,
-                shape = appCardShape(),
+                cornerRadius = 28.dp,
                 isDark = isDark,
-                isAmoled = isAmoled
+                isAmoled = isAmoled,
+                tintAccent = if (isSettled) Color.Transparent else heroAccent
             )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(horizontal = 18.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = "NET BALANCE",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isSettled) {
+            // Top row: Period pill switcher ("All | Month | Week | Today")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(
+                        if (isAmoled) Color.White.copy(alpha = 0.08f)
+                        else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.58f else 0.85f)
+                    )
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                PayFlowPeriodFilter.entries.forEach { period ->
+                    val isSelected = selectedPeriod == period
+                    val pillBg by animateColorAsState(
+                        targetValue = when {
+                            isSelected && isAmoled -> Color(0xFF262830)
+                            isSelected && isDark -> MaterialTheme.colorScheme.surfaceContainerLowest
+                            isSelected -> Color.White
+                            else -> Color.Transparent
+                        },
+                        animationSpec = tween(160),
+                        label = "pf_period_bg"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(pillBg)
+                            .clickable { onPeriodSelect(period) }
+                            .testTag("payflow_period_${period.name.lowercase(Locale.ROOT)}"),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = "All Settled ✓",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = emerald,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    } else {
-                        Text(
-                            text = if (netBalance > 0.01) "You'll Get " else "You'll Give ",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = heroAccent,
+                            text = period.label,
+                            fontSize = 11.5.sp,
+                            fontWeight = boostTextWeight(
+                                if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontVis
+                            ),
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
-                        RollingCurrencyText(
-                            formattedAmount = AppFormatter.formatMoneyWhole(abs(netBalance)),
-                            numericValue = abs(netBalance),
-                            style = TextStyle(fontSize = 24.sp, fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.ExtraBold,
-                            color = heroAccent
-                        )
                     }
                 }
             }
 
-            Row(
+            // Center hero Net Position figure + crisp status pill
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Surface(
-                    shape = appMediumShape(),
-                    color = emerald.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f),
-                    border = BorderStroke(0.75.dp, emerald.copy(alpha = 0.35f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "You'll Get",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = emerald
-                        )
-                        RollingCurrencyText(
-                            formattedAmount = AppFormatter.formatMoneyWhole(totalToReceive),
-                            numericValue = totalToReceive,
-                            style = TextStyle(fontSize = 16.sp, fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.ExtraBold,
-                            color = emerald
-                        )
-                    }
-                }
+                Text(
+                    text = if (selectedPeriod == PayFlowPeriodFilter.ALL) "NET POSITION" else "${selectedPeriod.label.uppercase(Locale.ROOT)} CASHFLOW",
+                    fontSize = 10.5.sp,
+                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                    letterSpacing = 1.1.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                RollingCurrencyText(
+                    formattedAmount = if (isSettled) "₹0" else AppFormatter.formatMoneyWhole(abs(displayHeroNet)),
+                    numericValue = abs(displayHeroNet),
+                    style = TextStyle(
+                        fontSize = 31.sp,
+                        fontFeatureSettings = "tnum",
+                        letterSpacing = (-0.6).sp
+                    ),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
 
                 Surface(
-                    shape = appMediumShape(),
-                    color = rose.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f),
-                    border = BorderStroke(0.75.dp, rose.copy(alpha = 0.35f)),
-                    modifier = Modifier.weight(1f)
+                    shape = RoundedCornerShape(percent = 50),
+                    color = heroAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f),
+                    border = BorderStroke(0.75.dp, heroAccent.copy(alpha = 0.36f))
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "You'll Give",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = rose
-                        )
-                        RollingCurrencyText(
-                            formattedAmount = AppFormatter.formatMoneyWhole(totalToPay),
-                            numericValue = totalToPay,
-                            style = TextStyle(fontSize = 16.sp, fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.ExtraBold,
-                            color = rose
-                        )
-                    }
+                    Text(
+                        text = statusPillLabel,
+                        fontSize = 11.sp,
+                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                        color = heroAccent,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
+                    )
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Split Cashflow Ratio Bar + Two Stat Tiles ("You'll Get" + count, "You'll Give" + count)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(7.dp)
+                        .height(8.dp)
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(if (totalToReceive + totalToPay > 0.0) rose.copy(alpha = 0.75f) else emerald.copy(alpha = 0.25f))
+                        .background(
+                            if (barLeft + barRight > 0.0) rose.copy(alpha = if (isDarkOrAmoled) 0.72f else 0.80f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                        )
                 ) {
-                    if (totalToReceive + totalToPay > 0.0) {
+                    if (barLeft + barRight > 0.0) {
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
@@ -1002,14 +1277,391 @@ private fun PayFlowHeroBalanceCard(
                         )
                     }
                 }
-                Text(
-                    text = "Total Gave ${AppFormatter.formatMoneyWhole(totalGaveAll)} · Total Got ${AppFormatter.formatMoneyWhole(totalGotAll)}",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = emerald.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                        border = BorderStroke(0.75.dp, emerald.copy(alpha = 0.28f)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (selectedPeriod == PayFlowPeriodFilter.ALL) "You'll Get ($receiveCount)" else "Received (${selectedPeriod.label})",
+                                fontSize = 11.sp,
+                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                color = emerald,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = AppFormatter.formatMoneyWhole(barLeft),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = emerald,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = rose.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                        border = BorderStroke(0.75.dp, rose.copy(alpha = 0.28f)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                text = if (selectedPeriod == PayFlowPeriodFilter.ALL) "You'll Give ($payCount)" else "Given (${selectedPeriod.label})",
+                                fontSize = 11.sp,
+                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                color = rose,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = AppFormatter.formatMoneyWhole(barRight),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = rose,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3 crisp fintech quick-action pills inside Hero Card
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HeroActionPill(
+                    label = "Quick Entry",
+                    icon = Icons.Rounded.Bolt,
+                    tint = emerald,
+                    isDarkOrAmoled = isDarkOrAmoled,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("payflow_hero_quick_entry"),
+                    onClick = onQuickEntry
                 )
+                HeroActionPill(
+                    label = "Add Party",
+                    icon = Icons.Rounded.PersonAdd,
+                    tint = accent,
+                    isDarkOrAmoled = isDarkOrAmoled,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("payflow_hero_add_party"),
+                    onClick = onAddParty
+                )
+                HeroActionPill(
+                    label = if (isGeneratingPdf) "PDF…" else "PDF Report",
+                    icon = Icons.Rounded.PictureAsPdf,
+                    tint = rose,
+                    isDarkOrAmoled = isDarkOrAmoled,
+                    loading = isGeneratingPdf,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("payflow_hero_pdf_report"),
+                    onClick = onExportPdf
+                )
+            }
+
+            Text(
+                text = "Lifetime: Gave ${AppFormatter.formatMoneyWhole(totalGaveAll)}  •  Got ${AppFormatter.formatMoneyWhole(totalGotAll)}",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroActionPill(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    isDarkOrAmoled: Boolean,
+    modifier: Modifier = Modifier,
+    loading: Boolean = false,
+    onClick: () -> Unit
+) {
+    val fontVis = LocalFontVisibilityLevel.current
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = tint.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f),
+        border = BorderStroke(0.75.dp, tint.copy(alpha = 0.30f)),
+        modifier = modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .iosPressable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(15.dp),
+                    strokeWidth = 2.dp,
+                    color = tint
+                )
+            } else {
+                ThemedIcon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PayFlowCashflowInsightsCard(
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    selectedPeriod: PayFlowPeriodFilter,
+    dayBars: List<PayFlowDayBar>,
+    modeBreakdown: List<PayFlowModeTotal>,
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    emerald: Color,
+    rose: Color,
+    slate: Color
+) {
+    val isDarkOrAmoled = isDark || isAmoled
+    val fontVis = LocalFontVisibilityLevel.current
+    val accent = MaterialTheme.colorScheme.primary
+    val maxDayValue = remember(dayBars) {
+        dayBars.maxOfOrNull { maxOf(it.gotAmount, it.gaveAmount) }?.coerceAtLeast(1.0) ?: 1.0
+    }
+    val hasAny7dData = remember(dayBars) {
+        dayBars.any { it.gotAmount > 0.0 || it.gaveAmount > 0.0 }
+    }
+    val activeModes = remember(modeBreakdown) {
+        modeBreakdown.filter { it.totalVolume > 0.0 }.ifEmpty { modeBreakdown.take(5) }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .payFlowWalletCardSurface(
+                backdrop = backdrop,
+                cornerRadius = 22.dp,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                elevateSpecular = false
+            )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggleExpand)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("payflow_insights_toggle"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Insights,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Cashflow Insights",
+                            fontSize = 14.sp,
+                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "7-Day flow & ${selectedPeriod.label} payment modes",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                ThemedIcon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "Collapse insights" else "Expand insights",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Legend
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(emerald))
+                            Text("GOT (In)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = emerald)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(rose))
+                            Text("GAVE (Out)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = rose)
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        if (!hasAny7dData) {
+                            Text("No 7d activity", fontSize = 10.5.sp, color = slate)
+                        }
+                    }
+
+                    // Pure Compose Canvas 7-day rounded dual bar chart
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(84.dp)
+                        ) {
+                            val n = dayBars.size.coerceAtLeast(1)
+                            val groupW = size.width / n
+                            val barW = (groupW * 0.28f).coerceIn(6.dp.toPx(), 14.dp.toPx())
+                            val gap = 3.dp.toPx()
+                            val baselineY = size.height - 2.dp.toPx()
+                            val usableH = size.height - 8.dp.toPx()
+
+                            // Soft horizontal baseline
+                            drawLine(
+                                color = slate.copy(alpha = 0.24f),
+                                start = Offset(0f, baselineY),
+                                end = Offset(size.width, baselineY),
+                                strokeWidth = 1.dp.toPx()
+                            )
+
+                            dayBars.forEachIndexed { idx, day ->
+                                val centerX = groupW * idx + groupW / 2f
+                                val gotH = if (day.gotAmount > 0.0) {
+                                    ((day.gotAmount / maxDayValue).toFloat() * usableH).coerceAtLeast(5.dp.toPx())
+                                } else 3.dp.toPx()
+                                val gaveH = if (day.gaveAmount > 0.0) {
+                                    ((day.gaveAmount / maxDayValue).toFloat() * usableH).coerceAtLeast(5.dp.toPx())
+                                } else 3.dp.toPx()
+
+                                // GOT bar (emerald, left of pair)
+                                drawRoundRect(
+                                    color = if (day.gotAmount > 0.0) emerald else emerald.copy(alpha = 0.16f),
+                                    topLeft = Offset(centerX - barW - gap / 2f, baselineY - gotH),
+                                    size = Size(barW, gotH),
+                                    cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                                )
+                                // GAVE bar (rose, right of pair)
+                                drawRoundRect(
+                                    color = if (day.gaveAmount > 0.0) rose else rose.copy(alpha = 0.16f),
+                                    topLeft = Offset(centerX + gap / 2f, baselineY - gaveH),
+                                    size = Size(barW, gaveH),
+                                    cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                                )
+                            }
+                        }
+
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            dayBars.forEach { day ->
+                                Text(
+                                    text = day.dayLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (day.dayLabel == "Today") FontWeight.Bold else FontWeight.Medium,
+                                    color = if (day.dayLabel == "Today") MaterialTheme.colorScheme.onSurface else slate,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    // Payment Mode Breakdown Pills
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp)
+                    ) {
+                        items(activeModes, key = { "mode_${it.mode}" }) { item ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isAmoled) Color(0xFF1A1B21) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.55f else 0.78f),
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = item.mode,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = AppFormatter.formatMoneyWhole(item.totalVolume),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (item.totalVolume > 0.0) MaterialTheme.colorScheme.onSurface else slate,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1024,20 +1676,24 @@ private fun PayFlowPartyCard(
     emerald: Color,
     rose: Color,
     slate: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onWhatsAppRemind: () -> Unit
 ) {
     val isDarkOrAmoled = isDark || isAmoled
+    val fontVis = LocalFontVisibilityLevel.current
+    val catStyle = remember(summary.party.category, isDarkOrAmoled) {
+        payFlowCategoryStyle(summary.party.category, isDarkOrAmoled)
+    }
     val statusColor = when {
         summary.netBalance > 0.01 -> emerald
         summary.netBalance < -0.01 -> rose
         else -> slate
     }
     val initial = summary.party.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P"
-    val subLocation = listOf(summary.party.phone, summary.party.address)
-        .filter { it.isNotBlank() }
-        .joinToString(" · ")
     val lastLine = if (summary.transactionCount > 0) {
-        "${formatPayFlowShortDate(summary.lastTransactionAt)} · ${summary.lastReason}"
+        val rel = formatRelativePayFlowDate(summary.lastTransactionAt)
+        val rsn = summary.lastReason.ifBlank { "Entry" }
+        if (rel.isNotBlank()) "$rsn · $rel" else rsn
     } else {
         "No entries yet"
     }
@@ -1045,60 +1701,70 @@ private fun PayFlowPartyCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .scrollScaleReveal(key = summary.party.id)
-            .recordsCardSurface(
+            .payFlowWalletCardSurface(
                 backdrop = backdrop,
-                shape = appCardShape(),
+                cornerRadius = 20.dp,
                 isDark = isDark,
-                isAmoled = isAmoled
+                isAmoled = isAmoled,
+                elevateSpecular = false
             )
-            .clip(appCardShape())
-            .clickable(onClick = onClick)
-            .drawBehind {
-                val barWidthPx = 3.5.dp.toPx()
-                val insetPx = 12.dp.toPx()
-                drawRoundRect(
-                    color = statusColor,
-                    topLeft = Offset(0f, insetPx),
-                    size = Size(barWidthPx, (size.height - insetPx * 2f).coerceAtLeast(8f)),
-                    cornerRadius = CornerRadius(barWidthPx / 2f, barWidthPx / 2f)
-                )
-            }
+            .iosPressable(onClick = onClick)
             .testTag("payflow_party_card_${summary.party.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 15.dp, end = 14.dp, top = 13.dp, bottom = 13.dp),
+                .padding(start = 14.dp, end = if (summary.netBalance > 0.01) 4.dp else 14.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                statusColor.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.18f),
-                                statusColor.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f)
+            // Circular category-tinted gradient monogram avatar with micro category icon badge
+            Box(modifier = Modifier.size(46.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    catStyle.primaryColor.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
+                                    catStyle.secondaryColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)
+                                )
                             )
                         )
+                        .border(1.dp, catStyle.primaryColor.copy(alpha = 0.38f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = initial,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = catStyle.primaryColor
                     )
-                    .border(1.dp, statusColor.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = initial,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = statusColor
-                )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(if (isAmoled) Color.Black else MaterialTheme.colorScheme.surface)
+                        .padding(1.5.dp)
+                        .clip(CircleShape)
+                        .background(catStyle.primaryColor.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = catStyle.icon,
+                        contentDescription = null,
+                        tint = catStyle.primaryColor,
+                        modifier = Modifier.size(10.dp)
+                    )
+                }
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1106,8 +1772,8 @@ private fun PayFlowPartyCard(
                 ) {
                     Text(
                         text = summary.party.name,
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1115,32 +1781,22 @@ private fun PayFlowPartyCard(
                     )
                     Surface(
                         shape = appSmallShape(),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.6f else 0.85f)
+                        color = catStyle.primaryColor.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.10f)
                     ) {
                         Text(
                             text = summary.party.category,
                             fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                            color = catStyle.primaryColor,
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
-                if (subLocation.isNotBlank()) {
-                    Text(
-                        text = subLocation,
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
                 Text(
                     text = lastLine,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1152,9 +1808,10 @@ private fun PayFlowPartyCard(
             ) {
                 Text(
                     text = AppFormatter.formatMoneyWhole(abs(summary.netBalance)),
-                    fontSize = 15.sp,
+                    fontSize = 15.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = statusColor,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1
                 )
                 Text(
@@ -1164,10 +1821,33 @@ private fun PayFlowPartyCard(
                         else -> "Settled"
                     },
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                     color = statusColor,
                     maxLines = 1
                 )
+            }
+
+            // Subtle 1-tap WhatsApp reminder on pending receivables (48dp touch target)
+            if (summary.netBalance > 0.01) {
+                IconButton(
+                    onClick = onWhatsAppRemind,
+                    modifier = Modifier.testTag("payflow_party_remind_${summary.party.id}")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(emerald.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.11f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Chat,
+                            contentDescription = "Send WhatsApp reminder to ${summary.party.name}",
+                            tint = emerald,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
         }
     }
