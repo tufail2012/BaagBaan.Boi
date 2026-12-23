@@ -1339,7 +1339,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                     ) {
                         InsetSerialRow(
                             serialNumber = serialNumber,
@@ -1397,7 +1397,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                     ) {
                         InsetTextInputRow(
                             label = "Farmer Name *",
@@ -1409,29 +1409,7 @@ fun FarmerFormScreen(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             keyboardOptions = AppDefaultWordKeyboardOptions,
-                            inputTestTag = "farmer_name_input",
-                            belowRowContent = if (farmerName.isBlank() && !isEditing && repeatFarmers.isNotEmpty()) {
-                                {
-                                    RepeatFarmerQuickFillRow(
-                                        farmers = repeatFarmers,
-                                        accentColor = NewEntryFieldAccordionColors.FarmerName,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        onSelect = { farmer ->
-                                            viewModel.farmerName.value = farmer.name
-                                            if (farmer.phone.isNotBlank()) {
-                                                viewModel.contactNumber.value = formatPhoneNumber(farmer.phone)
-                                            }
-                                            if (farmer.address.isNotBlank()) {
-                                                viewModel.farmerAddress.value = farmer.address
-                                            }
-                                            if (farmer.location.isNotBlank()) {
-                                                viewModel.location.value = farmer.location
-                                            }
-                                        }
-                                    )
-                                }
-                            } else null
+                            inputTestTag = "farmer_name_input"
                         )
                     }
                     if (matchingPreviousBookings.isNotEmpty()) {
@@ -1461,7 +1439,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                     ) {
                         InsetTextInputRow(
                             label = "Phone Number *",
@@ -1551,7 +1529,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                     ) {
                         InsetTextInputRow(
                             label = "Village / Address *",
@@ -1563,18 +1541,7 @@ fun FarmerFormScreen(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             keyboardOptions = AppDefaultWordKeyboardOptions,
-                            inputTestTag = "farmer_address_input",
-                            belowRowContent = if (farmerAddress.isBlank() && frequentVillages.isNotEmpty()) {
-                                {
-                                    FrequentVillageQuickChipsRow(
-                                        villages = frequentVillages,
-                                        accentColor = NewEntryFieldAccordionColors.Address,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        onSelect = { village -> viewModel.farmerAddress.value = village }
-                                    )
-                                }
-                            } else null
+                            inputTestTag = "farmer_address_input"
                         )
                     }
                     }
@@ -1646,7 +1613,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .clip(innerShape)
                                 .background(innerBg, innerShape)
-                                .border(0.5.dp, innerBorder, innerShape)
+                                .border(1.dp, innerBorder, innerShape)
                         ) {
                             varietyLines.forEachIndexed { index, line ->
                                 if (index > 0) {
@@ -1841,7 +1808,7 @@ fun FarmerFormScreen(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetNumericValueRow(
                                     label = "Graft Charge / Unit",
@@ -1885,7 +1852,7 @@ fun FarmerFormScreen(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Visit Date *",
@@ -1951,7 +1918,7 @@ fun FarmerFormScreen(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Orchard / Site Location *",
@@ -2013,7 +1980,7 @@ fun FarmerFormScreen(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Orchard Location *",
@@ -2076,7 +2043,7 @@ fun FarmerFormScreen(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     if (isStockApplicable && matchedInventoryItem != null) {
                                         val stockBg = if (isInsufficientStock) {
@@ -2190,7 +2157,7 @@ fun FarmerFormScreen(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Rootstock *",
@@ -2257,7 +2224,7 @@ fun FarmerFormScreen(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetTextInputRow(
                                         label = "Feathers",
@@ -2299,7 +2266,7 @@ fun FarmerFormScreen(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetTextInputRow(
                                         label = "Country / Source *",
@@ -2338,7 +2305,7 @@ fun FarmerFormScreen(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetTextInputRow(
                                         label = "Root Dia (mm) *",
@@ -2373,7 +2340,7 @@ fun FarmerFormScreen(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetTextInputRow(
                                         label = "Scion Variety",
@@ -2412,7 +2379,7 @@ fun FarmerFormScreen(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -2509,7 +2476,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .clip(innerShape)
                                 .background(innerBg, innerShape)
-                                .border(0.5.dp, innerBorder, innerShape)
+                                .border(1.dp, innerBorder, innerShape)
                         ) {
                             InsetNumericValueRow(
                                 label = "$qtyLabel *",
@@ -2560,7 +2527,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .clip(innerShape)
                                 .background(innerBg, innerShape)
-                                .border(0.5.dp, innerBorder, innerShape)
+                                .border(1.dp, innerBorder, innerShape)
                         ) {
                             InsetNumericValueRow(
                                 label = if (isSiteVisit) "Visit Fee *" else "Rate / Unit *",
@@ -2606,7 +2573,7 @@ fun FarmerFormScreen(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetNumericValueRow(
                                     label = "Graft Charge / Unit",
@@ -2696,7 +2663,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                     ) {
                         InsetNumericValueRow(
                             label = "Advance / Paid",
@@ -2736,7 +2703,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -2804,7 +2771,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                     ) {
                         InsetTextInputRow(
                             label = "Booking Date",
@@ -2869,7 +2836,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                     ) {
                         InsetTextInputRow(
                             label = "Expected Delivery",
@@ -2962,7 +2929,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .clip(innerShape)
                                 .background(innerBg, innerShape)
-                                .border(0.5.dp, innerBorder, innerShape)
+                                .border(1.dp, innerBorder, innerShape)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -3020,7 +2987,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .clip(innerShape)
                                 .background(innerBg, innerShape)
-                                .border(0.5.dp, innerBorder, innerShape)
+                                .border(1.dp, innerBorder, innerShape)
                         ) {
                             InsetTextInputRow(
                                 label = "Soil Health Observations",
@@ -3057,7 +3024,7 @@ fun FarmerFormScreen(
                                 .fillMaxWidth()
                                 .clip(innerShape)
                                 .background(innerBg, innerShape)
-                                .border(0.5.dp, innerBorder, innerShape)
+                                .border(1.dp, innerBorder, innerShape)
                         ) {
                             InsetTextInputRow(
                                 label = "Plant Health Observations",
@@ -3095,7 +3062,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                     ) {
                         InsetTextInputRow(
                             label = "Notes / Remarks",
@@ -3152,7 +3119,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -3216,7 +3183,7 @@ fun FarmerFormScreen(
                             .fillMaxWidth()
                             .clip(innerShape)
                             .background(innerBg, innerShape)
-                            .border(0.5.dp, innerBorder, innerShape)
+                            .border(1.dp, innerBorder, innerShape)
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {

@@ -1186,7 +1186,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetSerialRow(
                                     serialNumber = serialNumber,
@@ -1234,7 +1234,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Farmer Name *",
@@ -1246,35 +1246,7 @@ fun GardenPlanningFormTab(
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = AppDefaultWordKeyboardOptions,
-                                    inputTestTag = "garden_farmer_name_input",
-                                    belowRowContent = if (farmerName.isBlank() && !isEditingGarden && repeatFarmers.isNotEmpty()) {
-                                        {
-                                            RepeatFarmerQuickFillRow(
-                                                farmers = repeatFarmers,
-                                                accentColor = NewEntryFieldAccordionColors.FarmerName,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                onSelect = { farmer ->
-                                                    viewModel.farmerName.value = farmer.name
-                                                    if (farmer.phone.isNotBlank()) {
-                                                        val cleanDigits = farmer.phone.replace("[^0-9]".toRegex(), "")
-                                                        val tenDigits = if (cleanDigits.length > 10) cleanDigits.takeLast(10) else cleanDigits
-                                                        val updatedPhone = prefix + tenDigits
-                                                        viewModel.contactNumber.value = updatedPhone
-                                                        contactTextFieldValue = TextFieldValue(
-                                                            text = updatedPhone,
-                                                            selection = TextRange(updatedPhone.length)
-                                                        )
-                                                    }
-                                                    if (farmer.address.isNotBlank()) {
-                                                        viewModel.farmerAddress.value = farmer.address
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    }
+                                    inputTestTag = "garden_farmer_name_input"
                                 )
                             }
 
@@ -1304,7 +1276,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Phone Number *",
@@ -1381,7 +1353,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Village / Address *",
@@ -1393,20 +1365,7 @@ fun GardenPlanningFormTab(
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     keyboardOptions = AppDefaultWordKeyboardOptions,
-                                    inputTestTag = "garden_farmer_address_input",
-                                    belowRowContent = if (farmerAddress.isBlank() && frequentVillages.isNotEmpty()) {
-                                        {
-                                            FrequentVillageQuickChipsRow(
-                                                villages = frequentVillages,
-                                                accentColor = NewEntryFieldAccordionColors.Address,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                onSelect = { village -> viewModel.farmerAddress.value = village }
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    }
+                                    inputTestTag = "garden_farmer_address_input"
                                 )
                             }
                         }
@@ -1487,7 +1446,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     Column(
                                         modifier = Modifier
@@ -1607,7 +1566,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetTextInputRow(
                                         label = "Plant Variety",
@@ -1669,7 +1628,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetTextInputRow(
                                         label = "Rootstock",
@@ -1708,7 +1667,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -1767,7 +1726,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -1822,7 +1781,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetTextInputRow(
                                         label = "Feathers",
@@ -1860,7 +1819,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetNumericValueRow(
                                         label = "Kanal Area *",
@@ -1912,7 +1871,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetNumericValueRow(
                                         label = "Plants / Kanal *",
@@ -1982,7 +1941,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetNumericValueRow(
                                         label = "Total Plants *",
@@ -2063,7 +2022,7 @@ fun GardenPlanningFormTab(
                                         .fillMaxWidth()
                                         .clip(innerShape)
                                         .background(innerBg, innerShape)
-                                        .border(0.5.dp, innerBorder, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
                                 ) {
                                     InsetNumericValueRow(
                                         label = "Cost / Plant *",
@@ -2139,7 +2098,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 val selectedSplitLabel = when {
                                     calculatedCost <= 0.0 -> null
@@ -2206,7 +2165,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                                     .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -2284,7 +2243,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Booking Date",
@@ -2344,7 +2303,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Expected Delivery",
@@ -2429,7 +2388,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                             ) {
                                 InsetTextInputRow(
                                     label = "Notes / Inspection Remarks",
@@ -2486,7 +2445,7 @@ fun GardenPlanningFormTab(
                                     .fillMaxWidth()
                                     .clip(innerShape)
                                     .background(innerBg, innerShape)
-                                    .border(0.5.dp, innerBorder, innerShape)
+                                    .border(1.dp, innerBorder, innerShape)
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 MessagePreviewComponent(

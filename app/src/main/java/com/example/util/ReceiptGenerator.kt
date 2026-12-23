@@ -26,6 +26,8 @@ import androidx.core.content.FileProvider
 import com.example.data.BusinessInfo
 import com.example.data.BusinessInfoRepository
 import com.example.ui.components.AppFormatter
+import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.ReceiptTemplateStyle
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -94,10 +96,24 @@ object ReceiptGenerator {
     fun generateReceiptBitmap(
         data: ReceiptData,
         context: Context? = null,
-        businessInfo: BusinessInfo? = null
+        businessInfo: BusinessInfo? = null,
+        styleOverride: ReceiptTemplateStyle? = null
     ): Bitmap {
         val info = businessInfo ?: BusinessInfoRepository.currentBusinessInfo
+        val style = styleOverride ?: DisplayPreferences.receiptTemplateStyle
+        return when (style) {
+            ReceiptTemplateStyle.CLASSIC -> generateClassicReceiptBitmap(data, context, info)
+            ReceiptTemplateStyle.EXECUTIVE_EMERALD -> generateExecutiveEmeraldReceiptBitmap(data, context, info)
+            ReceiptTemplateStyle.MINIMAL_STUDIO -> generateMinimalStudioReceiptBitmap(data, context, info)
+            ReceiptTemplateStyle.ROYAL_HERITAGE -> generateRoyalHeritageReceiptBitmap(data, context, info)
+        }
+    }
 
+    private fun generateClassicReceiptBitmap(
+        data: ReceiptData,
+        context: Context?,
+        info: BusinessInfo
+    ): Bitmap {
         val parsedLines = com.example.data.parseVarietyLines(data.varietyLinesJson)
         val extraHeight = if (parsedLines.size > 1) ((parsedLines.size - 1) * 55) else 0
         val width = 1080

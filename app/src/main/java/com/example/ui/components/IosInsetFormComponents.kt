@@ -666,41 +666,33 @@ fun isNewEntryTranslucentSurfaceActive(): Boolean =
             isGlassSupported())
 
 /**
- * Recessed inner input surface color for AccordionInputField and inner accordion groups.
- * Uses a legible semi-translucent frosted well in Liquid Glass / Material 3 Soft Blur modes
- * and a solid recessed surface in Pure Flat mode.
+ * Solid, high-contrast inner input box surface color for AccordionInputField and inner
+ * accordion input wells. Stays crisp and opaque across all 3 visual modes (Liquid Glass,
+ * Material 3 Soft Blur, Pure Flat + AMOLED) so typing boxes never wash out over wallpaper.
  */
 @Composable
 fun accordionInputBackgroundColor(
     isDark: Boolean,
     isAmoled: Boolean,
     useTranslucentWell: Boolean = isNewEntryTranslucentSurfaceActive()
-): Color = if (useTranslucentWell) {
-    when {
-        isAmoled -> Color.Black.copy(alpha = 0.34f)
-        isDark -> Color.Black.copy(alpha = 0.24f)
-        else -> Color.White.copy(alpha = 0.55f)
-    }
-} else {
-    when {
-        isAmoled -> Color(0xFF0A0C10)
-        isDark -> Color(0xFF0F1219)
-        else -> Color(0xFFF6F7FA)
-    }
+): Color = when {
+    isAmoled -> Color(0xFF0F1116)
+    isDark -> Color(0xFF181C26)
+    else -> Color.White
 }
 
 /**
- * Hairline border color for recessed inner input containers inside accordion cards.
+ * Crisp resting border color (1.dp) for solid inner input containers inside accordion cards.
  */
 @Composable
 fun accordionInnerBorderColor(
     isDark: Boolean,
     isAmoled: Boolean,
     useTranslucentWell: Boolean = isNewEntryTranslucentSurfaceActive()
-): Color = if (useTranslucentWell) {
-    if (isDark || isAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
-} else {
-    insetGroupBorderColor(isDark = isDark, isAmoled = isAmoled)
+): Color = when {
+    isAmoled -> Color.White.copy(alpha = 0.18f)
+    isDark -> Color.White.copy(alpha = 0.20f)
+    else -> Color(0xFFCBD5E1)
 }
 
 /**
@@ -1170,37 +1162,26 @@ fun AccordionInputField(
         IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
     }
     val isDarkOrAmoled = isDark || isAmoled
-    val useTranslucentWell = isNewEntryTranslucentSurfaceActive()
     var isFocused by remember { mutableStateOf(false) }
     val rippleProgress = rememberTypingRippleProgress(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
     val inputSettle = rememberTypingInputSettle(isFocused = isFocused, triggerKey = value, reduceMotion = reduceMotion)
     val cursorAlpha = rememberCursorBreathAlpha(isFocused = isFocused, reduceMotion = reduceMotion)
     val boxShape = remember { RoundedCornerShape(14.dp) }
-    val recessedBg = accordionInputBackgroundColor(
+    val solidInputBg = accordionInputBackgroundColor(
         isDark = isDark,
-        isAmoled = isAmoled,
-        useTranslucentWell = useTranslucentWell
+        isAmoled = isAmoled
     )
     val vis = LocalFontVisibilityLevel.current
-    val inputTextColor = if (useTranslucentWell) {
-        if (isDarkOrAmoled) Color.White else if (vis == FontVisibilityLevel.HIGH_CONTRAST) Color.Black else Color(0xFF0F172A)
+    val inputTextColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+    val placeholderTextColor = if (isDarkOrAmoled) {
+        Color(0xFF94A3B8).copy(alpha = boostMutedAlpha(0.85f, vis))
     } else {
-        insetPrimaryTextColor(isDarkOrAmoled)
+        Color(0xFF64748B).copy(alpha = boostMutedAlpha(0.85f, vis))
     }
-    val placeholderTextColor = if (useTranslucentWell) {
-        if (isDarkOrAmoled) {
-            Color(0xFFCBD5E1).copy(alpha = boostMutedAlpha(0.72f, vis))
-        } else {
-            Color(0xFF64748B).copy(alpha = boostMutedAlpha(0.82f, vis))
-        }
-    } else {
-        insetPlaceholderTextColor(isDarkOrAmoled).copy(alpha = boostMutedAlpha(0.85f, vis))
-    }
-    val unfocusedBorder = if (useTranslucentWell) {
-        if (isDarkOrAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
-    } else {
-        if (isDarkOrAmoled) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
-    }
+    val unfocusedBorder = accordionInnerBorderColor(
+        isDark = isDark,
+        isAmoled = isAmoled
+    )
     val borderColor by animateColorAsState(
         targetValue = when {
             isError -> if (isDarkOrAmoled) InsetDueDark else InsetDueLight
@@ -1219,9 +1200,8 @@ fun AccordionInputField(
         targetValue = when {
             isError -> if (isDarkOrAmoled) InsetDueDark else InsetDueLight
             isFocused -> sectionAccentColor
-            useTranslucentWell && isDarkOrAmoled -> Color(0xFFCBD5E1)
-            useTranslucentWell -> Color(0xFF475569)
-            else -> insetSecondaryTextColor(isDarkOrAmoled)
+            isDarkOrAmoled -> Color(0xFFCBD5E1)
+            else -> Color(0xFF475569)
         },
         animationSpec = if (reduceMotion) tween(0) else tween(160),
         label = "AccordionInputLabel"
@@ -1231,6 +1211,7 @@ fun AccordionInputField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 52.dp)
                 .drawBehind {
                     if (outerGlowAlpha > 0.005f) {
                         val spread = 2.5.dp.toPx()
@@ -1244,8 +1225,8 @@ fun AccordionInputField(
                     }
                 }
                 .clip(boxShape)
-                .background(recessedBg, boxShape)
-                .border(if (isFocused || isError) 1.5.dp else 0.75.dp, borderColor, boxShape)
+                .background(solidInputBg, boxShape)
+                .border(if (isFocused || isError) 1.75.dp else 1.dp, borderColor, boxShape)
                 .typingKineticBeam(
                     progress = rippleProgress,
                     accentColor = sectionAccentColor,
@@ -1253,10 +1234,10 @@ fun AccordionInputField(
                     isError = isError
                 )
                 .padding(
-                    start = 12.dp,
-                    end = if (trailingContent != null) 4.dp else 12.dp,
-                    top = 9.dp,
-                    bottom = 10.dp
+                    start = 14.dp,
+                    end = if (trailingContent != null) 4.dp else 14.dp,
+                    top = 12.dp,
+                    bottom = 12.dp
                 ),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1953,11 +1934,17 @@ fun InsetSerialRow(
     val haptics = rememberHaptics()
     var isFocused by remember { mutableStateOf(false) }
 
+    val isDarkOrAmoled = isDark || isAmoled
+    val focusShape = remember { RoundedCornerShape(14.dp) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .then(
+                if (isFocused) Modifier.border(1.75.dp, accentColor, focusShape) else Modifier
+            )
             .insetFocusBar(isFocused = isFocused, accentColor = accentColor)
-            .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1984,7 +1971,7 @@ fun InsetSerialRow(
                 textStyle = TextStyle(
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = insetPrimaryTextColor(isDark),
+                    color = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
                     fontFeatureSettings = "tnum"
                 ),
                 cursorBrush = SolidColor(accentColor),
@@ -2099,9 +2086,19 @@ fun InsetTextInputRow(
         label = "InsetStrLabelColor"
     )
 
+    val isDarkOrAmoled = isDark || isAmoled
+    val focusShape = remember { RoundedCornerShape(14.dp) }
+    val errorColor = if (isDarkOrAmoled) InsetDueDark else InsetDueLight
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                when {
+                    isError -> Modifier.border(1.75.dp, errorColor, focusShape)
+                    isFocused -> Modifier.border(1.75.dp, accentColor, focusShape)
+                    else -> Modifier
+                }
+            )
             .drawBehind {
                 if (focusBgAlpha > 0.002f) {
                     drawRect(accentColor.copy(alpha = focusBgAlpha))
@@ -2117,12 +2114,12 @@ fun InsetTextInputRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 54.dp)
+                .heightIn(min = 52.dp)
                 .padding(
                     start = 14.dp,
                     end = if (trailingContent != null) 4.dp else 14.dp,
-                    top = 9.dp,
-                    bottom = 10.dp
+                    top = 12.dp,
+                    bottom = 12.dp
                 ),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -2165,7 +2162,7 @@ fun InsetTextInputRow(
                         textStyle = TextStyle(
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.Medium,
-                            color = insetPrimaryTextColor(isDark)
+                            color = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
                         ),
                         cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
                         modifier = Modifier
@@ -2262,9 +2259,14 @@ fun InsetTextInputRow(
         label = "InsetTfvLabelColor"
     )
 
+    val isDarkOrAmoled = isDark || isAmoled
+    val focusShape = remember { RoundedCornerShape(14.dp) }
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (isFocused) Modifier.border(1.75.dp, accentColor, focusShape) else Modifier
+            )
             .drawBehind {
                 if (focusBgAlpha > 0.002f) {
                     drawRect(accentColor.copy(alpha = focusBgAlpha))
@@ -2279,12 +2281,12 @@ fun InsetTextInputRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 54.dp)
+                .heightIn(min = 52.dp)
                 .padding(
                     start = 14.dp,
                     end = if (trailingContent != null) 4.dp else 14.dp,
-                    top = 9.dp,
-                    bottom = 10.dp
+                    top = 12.dp,
+                    bottom = 12.dp
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -2323,7 +2325,7 @@ fun InsetTextInputRow(
                         textStyle = TextStyle(
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.Medium,
-                            color = insetPrimaryTextColor(isDark),
+                            color = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
                             fontFeatureSettings = if (tabularNumerals) "tnum" else null
                         ),
                         cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
@@ -2420,9 +2422,19 @@ fun InsetNumericValueRow(
         label = "InsetNumLabelColor"
     )
 
+    val isDarkOrAmoled = isDark || isAmoled
+    val focusShape = remember { RoundedCornerShape(14.dp) }
+    val errorColor = if (isDarkOrAmoled) InsetDueDark else InsetDueLight
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(
+                when {
+                    isError -> Modifier.border(1.75.dp, errorColor, focusShape)
+                    isFocused -> Modifier.border(1.75.dp, accentColor, focusShape)
+                    else -> Modifier
+                }
+            )
             .drawBehind {
                 if (focusBgAlpha > 0.002f) {
                     drawRect(accentColor.copy(alpha = focusBgAlpha))
@@ -2439,7 +2451,7 @@ fun InsetNumericValueRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -2498,7 +2510,7 @@ fun InsetNumericValueRow(
                     textStyle = TextStyle(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = insetPrimaryTextColor(isDark),
+                        color = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
                         textAlign = TextAlign.End,
                         fontFeatureSettings = "tnum"
                     ),

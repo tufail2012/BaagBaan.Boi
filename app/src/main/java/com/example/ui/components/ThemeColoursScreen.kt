@@ -79,6 +79,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.Speed
@@ -219,7 +220,8 @@ private enum class AppearanceSubPage {
     MOTION_FEEL,
     LAYOUT_STYLE,
     PROFILES,
-    HAPTICS_SOUND
+    HAPTICS_SOUND,
+    RECEIPT_STYLE
 }
 
 @Composable
@@ -392,6 +394,15 @@ fun ThemeColoursDialog(
                     modifier = modifier,
                 )
             }
+            AppearanceSubPage.RECEIPT_STYLE -> {
+                DigitalReceiptStyleSubPage(
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    currentAccentColor = currentAccentColor,
+                    onBack = { activeSubPage = AppearanceSubPage.MAIN },
+                    modifier = modifier,
+                )
+            }
             AppearanceSubPage.MAIN -> {
                 BackHandler(onBack = onDismissRequest)
 
@@ -454,6 +465,7 @@ fun ThemeColoursDialog(
                 onOpenMotionFeel = { activeSubPage = AppearanceSubPage.MOTION_FEEL },
                 onOpenLayoutStyle = { activeSubPage = AppearanceSubPage.LAYOUT_STYLE },
                 onOpenProfiles = { activeSubPage = AppearanceSubPage.PROFILES },
+                onOpenReceiptStyle = { activeSubPage = AppearanceSubPage.RECEIPT_STYLE },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -618,6 +630,7 @@ fun ThemeColoursContent(
     onOpenMotionFeel: () -> Unit = {},
     onOpenLayoutStyle: () -> Unit = {},
     onOpenProfiles: () -> Unit = {},
+    onOpenReceiptStyle: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1154,6 +1167,69 @@ fun ThemeColoursContent(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "Open Appearance Profiles",
+                    tint = secondaryTextColor.copy(alpha = 0.72f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            SettingsInsetDivider()
+
+            // Row 8: Digital Receipt Style
+            val receiptStyleLabel = DisplayPreferences.receiptTemplateStyle.label
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenReceiptStyle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("digital_receipt_style_tab_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(appSmallShape())
+                        .background(Color(0xFF059669).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ReceiptLong,
+                        contentDescription = null,
+                        tint = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Digital Receipt Style",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Live preview · 4 templates",
+                        fontSize = 12.5.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = receiptStyleLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Open Digital Receipt Style",
                     tint = secondaryTextColor.copy(alpha = 0.72f),
                     modifier = Modifier.size(20.dp)
                 )

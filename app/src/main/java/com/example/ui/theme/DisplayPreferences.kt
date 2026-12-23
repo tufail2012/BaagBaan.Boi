@@ -356,6 +356,22 @@ enum class HapticStrength(
     }
 }
 
+enum class ReceiptTemplateStyle(
+    val id: String,
+    val label: String,
+    val subtitle: String
+) {
+    CLASSIC("classic", "Classic", "Traditional cream & forest green ledger"),
+    EXECUTIVE_EMERALD("executive_emerald", "Executive Emerald", "Modern emerald gradient with gold bar"),
+    MINIMAL_STUDIO("minimal_studio", "Minimal Studio", "Clean white canvas with bold total"),
+    ROYAL_HERITAGE("royal_heritage", "Royal Heritage", "Ivory parchment with double border & seal");
+
+    companion object {
+        fun fromId(id: String?): ReceiptTemplateStyle =
+            entries.firstOrNull { it.id == id } ?: CLASSIC
+    }
+}
+
 /**
  * Persisted display, typography, launcher icon, haptic, and startup preferences
  * for the Appearance studio.
@@ -394,6 +410,7 @@ object DisplayPreferences {
     private const val KEY_DATE_DISPLAY_FORMAT = "date_display_format"
     private const val KEY_DIALOG_SCRIM_ALPHA = "dialog_scrim_alpha"
     private const val KEY_CUSTOM_TEXT_COLOR_ARGB = "custom_text_color_argb"
+    private const val KEY_RECEIPT_TEMPLATE_STYLE = "receipt_template_style"
     private const val KEY_ACTIVE_PROFILE_ID = "active_appearance_profile_id"
     private const val KEY_ACTIVE_LOOK_ID = "active_look_id"
     private const val KEY_HAS_SAVED_CUSTOM_PROFILE = "has_saved_custom_profile"
@@ -546,6 +563,9 @@ object DisplayPreferences {
     var customTextColorArgb by mutableStateOf(0)
         private set
 
+    var receiptTemplateStyle by mutableStateOf(ReceiptTemplateStyle.CLASSIC)
+        private set
+
     var activeAppearanceProfileId by mutableStateOf<String?>(null)
         private set
 
@@ -635,6 +655,9 @@ object DisplayPreferences {
         dialogScrimAlpha = prefs.getFloat(KEY_DIALOG_SCRIM_ALPHA, DEFAULT_DIALOG_SCRIM_ALPHA)
             .coerceIn(MIN_DIALOG_SCRIM_ALPHA, MAX_DIALOG_SCRIM_ALPHA)
         customTextColorArgb = prefs.getInt(KEY_CUSTOM_TEXT_COLOR_ARGB, 0)
+        receiptTemplateStyle = ReceiptTemplateStyle.fromId(
+            prefs.getString(KEY_RECEIPT_TEMPLATE_STYLE, ReceiptTemplateStyle.CLASSIC.id)
+        )
         val rawProfileId = prefs.getString(KEY_ACTIVE_PROFILE_ID, null)
         val rawLookId = prefs.getString(KEY_ACTIVE_LOOK_ID, null)
         val legacyLookIds = setOf("morning_dew", "field_sunlight", "night_studio")
@@ -1017,6 +1040,15 @@ object DisplayPreferences {
 
     fun resetCustomTextColor(context: Context) {
         setCustomTextColor(context, 0)
+    }
+
+    fun setReceiptTemplateStyle(context: Context, style: ReceiptTemplateStyle) {
+        receiptTemplateStyle = style
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_RECEIPT_TEMPLATE_STYLE, style.id)
+            .apply()
     }
 
     fun setActiveAppearanceProfileId(context: Context, id: String?) {

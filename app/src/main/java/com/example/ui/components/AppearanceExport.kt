@@ -14,6 +14,7 @@ import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.MotionStyle
 import com.example.ui.theme.NavIndicatorStyle
 import com.example.ui.theme.NumberGrouping
+import com.example.ui.theme.ReceiptTemplateStyle
 import com.example.ui.theme.TabTransitionStyle
 import com.example.ui.theme.UiDensity
 import org.json.JSONObject
@@ -63,6 +64,7 @@ object AppearanceExport {
     const val KEY_DATE_DISPLAY_FORMAT = "dateDisplayFormat"
     const val KEY_DIALOG_SCRIM_ALPHA = "dialogScrimAlpha"
     const val KEY_ACTIVE_PROFILE_ID = "activeAppearanceProfileId"
+    const val KEY_RECEIPT_TEMPLATE_STYLE = "receiptTemplateStyle"
 
     data class ParsedLook(
         val themeMode: AppThemeMode,
@@ -97,7 +99,8 @@ object AppearanceExport {
         val numberGrouping: NumberGrouping,
         val dateDisplayFormat: DateDisplayFormat,
         val dialogScrimAlpha: Float,
-        val activeAppearanceProfileId: String?
+        val activeAppearanceProfileId: String?,
+        val receiptTemplateStyle: ReceiptTemplateStyle
     )
 
     sealed class ParseResult {
@@ -153,6 +156,7 @@ object AppearanceExport {
         json.put(KEY_DATE_DISPLAY_FORMAT, DisplayPreferences.dateDisplayFormat.id)
         json.put(KEY_DIALOG_SCRIM_ALPHA, DisplayPreferences.dialogScrimAlpha.toDouble())
         json.put(KEY_ACTIVE_PROFILE_ID, DisplayPreferences.activeAppearanceProfileId ?: JSONObject.NULL)
+        json.put(KEY_RECEIPT_TEMPLATE_STYLE, DisplayPreferences.receiptTemplateStyle.id)
         return json.toString(2)
     }
 
@@ -244,7 +248,8 @@ object AppearanceExport {
             dateDisplayFormat = DateDisplayFormat.fromId(optNonBlankString(json, KEY_DATE_DISPLAY_FORMAT)),
             dialogScrimAlpha = optFloat(json, KEY_DIALOG_SCRIM_ALPHA, DisplayPreferences.DEFAULT_DIALOG_SCRIM_ALPHA)
                 .coerceIn(DisplayPreferences.MIN_DIALOG_SCRIM_ALPHA, DisplayPreferences.MAX_DIALOG_SCRIM_ALPHA),
-            activeAppearanceProfileId = activeProfileId
+            activeAppearanceProfileId = activeProfileId,
+            receiptTemplateStyle = ReceiptTemplateStyle.fromId(optNonBlankString(json, KEY_RECEIPT_TEMPLATE_STYLE))
         )
         return ParseResult.Success(parsed)
     }
@@ -296,6 +301,7 @@ object AppearanceExport {
         DisplayPreferences.setDateDisplayFormat(context, look.dateDisplayFormat)
         DisplayPreferences.setDialogScrimAlpha(context, look.dialogScrimAlpha)
         DisplayPreferences.setActiveAppearanceProfileId(context, look.activeAppearanceProfileId)
+        DisplayPreferences.setReceiptTemplateStyle(context, look.receiptTemplateStyle)
     }
 
     private fun optNonBlankString(json: JSONObject, key: String): String? {
