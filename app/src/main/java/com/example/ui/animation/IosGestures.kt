@@ -1,12 +1,15 @@
 package com.example.ui.animation
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.DisplayPreferences
 import kotlin.math.abs
 import kotlin.math.sign
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -43,9 +47,8 @@ import kotlinx.coroutines.launch
  *
  * - Only activates within the leading 28.dp edge strip (left in LTR, right in RTL),
  *   so horizontal pagers, sliders, and inner scrollables are never hijacked.
- * - Clearly yields to vertical scroll whenever vertical delta dominates.
- * - Translates foreground 1:1 with the finger and draws a soft leading-edge shadow
- *   plus subtle underlay dim scrim proportional to `(1 - progress)`.
+ * - Immediately yields to vertical scrolling whenever vertical delta dominates.
+ * - Updates translation synchronously inside `graphicsLayer` with zero per-frame coroutines.
  * - Completes back navigation when `progress >= 0.35f` or rightward flick velocity
  *   reaches `>= 1.5f * containerWidth/sec`.
  */
@@ -65,9 +68,17 @@ fun Modifier.iosSwipeBack(
     if (!enabled || skipMotion) return this
 
     val edgeZonePx = with(density) { 28.dp.toPx() }
-    val dragOffsetPx = remember { Animatable(0f) }
+    val dragOffsetState = remember { mutableFloatStateOf(0f) }
+    val settleJob = remember { arrayOfNulls<Job>(1) }
     var containerWidthPx by remember { mutableFloatStateOf(0f) }
     val currentWidthPx by rememberUpdatedState(containerWidthPx)
+
+    DisposableEffect(Unit) {
+        onDispose {
+            settleJob[0]?.cancel()
+            settleJob[0] = null
+        }
+    }
 
     return this
         .onSizeChanged { size ->
@@ -88,8 +99,13 @@ fun Modifier.iosSwipeBack(
                 }
                 if (!isInEdgeZone) return@awaitEachGesture
 
+                // Cancel any active settle animation immediately when the user touches the edge again.
+                settleJob[0]?.cancel()
+                settleJob[0] = null
+
                 val pointerId = down.id
                 var dragging = false
+                val startOffset = dragOffsetState.floatValue.coerceAtLeast(0f)
                 val velocityTracker = VelocityTracker()
 
                 while (true) {
@@ -98,32 +114,68 @@ fun Modifier.iosSwipeBack(
 
                     if (!change.pressed) {
                         if (dragging) {
-                            val currentOffset = dragOffsetPx.value.coerceAtLeast(0f)
+                            val currentOffset = dragOffsetState.floatValue.coerceAtLeast(0f)
                             val progress = (currentOffset / width).coerceIn(0f, 1f)
                             val vx = velocityTracker.calculateVelocity().x * direction
                             val shouldComplete = progress >= 0.35f || vx >= 1.5f * width
 
-                            scope.launch {
-                                if (shouldComplete) {
-                                    dragOffsetPx.animateTo(
-                                        targetValue = width,
-                                        animationSpec = spring(
-                                            dampingRatio = 1.0f,
-                                            stiffness = IosMotion.scaledStiffness(340f)
-                                        )
-                                    )
-                                    dragOffsetPx.snapTo(0f)
-                                    currentOnBack()
-                                } else {
-                                    dragOffsetPx.animateTo(
+                            settleJob[0]?.cancel()
+                            lateinit var job: Job
+                            job = scope.launch {
+                                try {
+                                    if (shouldComplete) {
+                                        animate(
+                                            initialValue = currentOffset,
+                                            targetValue = width,
+                                            animationSpec = spring(
+                                                dampingRatio = 1.0f,
+                                                stiffness = IosMotion.scaledStiffness(340f)
+                                            )
+                                        ) { value, _ ->
+                                            dragOffsetState.floatValue = value
+                                        }
+                                        dragOffsetState.floatValue = 0f
+                                        currentOnBack()
+                                    } else {
+                                        animate(
+                                            initialValue = currentOffset,
+                                            targetValue = 0f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.92f,
+                                                stiffness = IosMotion.scaledStiffness(380f)
+                                            )
+                                        ) { value, _ ->
+                                            dragOffsetState.floatValue = value
+                                        }
+                                        dragOffsetState.floatValue = 0f
+                                    }
+                                } finally {
+                                    if (settleJob[0] === job) settleJob[0] = null
+                                }
+                            }
+                            settleJob[0] = job
+                        } else if (dragOffsetState.floatValue != 0f) {
+                            val currentOffset = dragOffsetState.floatValue.coerceAtLeast(0f)
+                            settleJob[0]?.cancel()
+                            lateinit var job: Job
+                            job = scope.launch {
+                                try {
+                                    animate(
+                                        initialValue = currentOffset,
                                         targetValue = 0f,
                                         animationSpec = spring(
                                             dampingRatio = 0.92f,
                                             stiffness = IosMotion.scaledStiffness(380f)
                                         )
-                                    )
+                                    ) { value, _ ->
+                                        dragOffsetState.floatValue = value
+                                    }
+                                    dragOffsetState.floatValue = 0f
+                                } finally {
+                                    if (settleJob[0] === job) settleJob[0] = null
                                 }
                             }
+                            settleJob[0] = job
                         }
                         break
                     }
@@ -133,32 +185,31 @@ fun Modifier.iosSwipeBack(
 
                     if (!dragging) {
                         if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
-                            // Yield cleanly to vertical scrolling.
+                            // Yield immediately to vertical scrolling without consuming events.
                             break
                         }
                         if (dx > touchSlop && dx > abs(dy) * 1.25f) {
                             dragging = true
                             velocityTracker.resetTracking()
                             velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            dragOffsetState.floatValue = (startOffset + dx).coerceIn(0f, width)
                             change.consume()
                         }
                     } else {
-                        val nextOffset = dx.coerceIn(0f, width)
+                        val nextOffset = (startOffset + dx).coerceIn(0f, width)
                         velocityTracker.addPosition(change.uptimeMillis, change.position)
-                        scope.launch {
-                            dragOffsetPx.snapTo(nextOffset)
-                        }
+                        dragOffsetState.floatValue = nextOffset
                         change.consume()
                     }
                 }
             }
         }
         .graphicsLayer {
-            val offset = dragOffsetPx.value.coerceAtLeast(0f)
+            val offset = dragOffsetState.floatValue.coerceAtLeast(0f)
             translationX = if (isRtl) -offset else offset
         }
         .drawBehind {
-            val offset = dragOffsetPx.value.coerceAtLeast(0f)
+            val offset = dragOffsetState.floatValue.coerceAtLeast(0f)
             val width = size.width
             if (offset > 0.5f && width > 0f) {
                 val progress = (offset / width).coerceIn(0f, 1f)
@@ -197,11 +248,18 @@ fun Modifier.iosSwipeBack(
         }
 }
 
-private const val RUBBER_BAND_COEFFICIENT = 0.42f
+private const val RUBBER_BAND_COEFFICIENT = 0.38f
 
 private fun applyRubberBand(rawPull: Float, maxPull: Float): Float {
     if (maxPull <= 0f || rawPull == 0f) return 0f
     return (maxPull * rawPull * RUBBER_BAND_COEFFICIENT) / (maxPull + abs(rawPull) * RUBBER_BAND_COEFFICIENT)
+}
+
+private fun invertRubberBand(visualOffset: Float, maxPull: Float): Float {
+    if (maxPull <= 0f || abs(visualOffset) <= 0.5f) return 0f
+    val clampedAbs = abs(visualOffset).coerceAtMost(maxPull * 0.99f)
+    val rawAbs = (clampedAbs * maxPull) / (RUBBER_BAND_COEFFICIENT * (maxPull - clampedAbs))
+    return sign(visualOffset) * rawAbs
 }
 
 /**
@@ -217,12 +275,15 @@ fun DisablePlatformOverscroll(content: @Composable () -> Unit) {
 }
 
 /**
- * Authentic iOS 27 rubber-band overscroll rebound for vertical `LazyColumn` /
- * `verticalScroll` containers.
+ * Authentic iOS 27 non-blocking, instant-interruptible rubber-band overscroll rebound
+ * for vertical `LazyColumn` / `verticalScroll` containers.
  *
- * - Applies progressive rubber-band resistance (max pull `96.dp`, factor `0.42f`).
- * - Translates content strictly inside `graphicsLayer { translationY = ... }`.
- * - Rebounds smoothly with `spring(dampingRatio = 0.88f, stiffness = scaledStiffness(320f))`.
+ * - Updates visual offset synchronously inside `onPreScroll` / `onPostScroll` (zero per-frame coroutines).
+ * - Immediately cancels any active rebound animation on new `UserInput` and syncs raw pull with
+ *   no visual jump.
+ * - Never suspends inside `onPreFling` or `onPostFling`; rebounds run asynchronously so rapid
+ *   up/down flicking never freezes or stutters.
+ * - Renders strictly inside `graphicsLayer { translationY = ... }`.
  * - Set `allowTopPull = false` on lists wrapped inside PullToRefresh so top pulls
  *   never compete with the refresh gesture.
  */
@@ -240,22 +301,111 @@ fun Modifier.iosElasticOverscroll(
 
     if (!enabled || skipMotion) return this
 
-    val maxPullPx = with(density) { 96.dp.toPx() }
-    val overscrollPx = remember { Animatable(0f) }
+    val maxPullPx = with(density) { 72.dp.toPx() }
+    val maxBouncePx = with(density) { 24.dp.toPx() }
+    val visualOffsetState = remember { mutableFloatStateOf(0f) }
     val rawPullHolder = remember { floatArrayOf(0f) }
+    val reboundJob = remember { arrayOfNulls<Job>(1) }
 
-    val connection = remember(maxPullPx, allowTopPull, allowBottomPull) {
+    DisposableEffect(Unit) {
+        onDispose {
+            reboundJob[0]?.cancel()
+            reboundJob[0] = null
+        }
+    }
+
+    val connection = remember(maxPullPx, maxBouncePx, allowTopPull, allowBottomPull) {
+        fun cancelReboundAndSyncRaw() {
+            val active = reboundJob[0]
+            if (active != null) {
+                active.cancel()
+                reboundJob[0] = null
+                val currentVisual = visualOffsetState.floatValue
+                rawPullHolder[0] = if (abs(currentVisual) > 0.5f) {
+                    invertRubberBand(currentVisual, maxPullPx)
+                } else {
+                    0f
+                }
+            }
+        }
+
+        fun launchReboundToZero() {
+            reboundJob[0]?.cancel()
+            val start = visualOffsetState.floatValue
+            if (abs(start) <= 0.5f) {
+                visualOffsetState.floatValue = 0f
+                reboundJob[0] = null
+                return
+            }
+            lateinit var job: Job
+            job = scope.launch {
+                try {
+                    animate(
+                        initialValue = start,
+                        targetValue = 0f,
+                        animationSpec = spring(
+                            dampingRatio = 0.90f,
+                            stiffness = IosMotion.scaledStiffness(360f)
+                        )
+                    ) { value, _ ->
+                        visualOffsetState.floatValue = value
+                    }
+                    visualOffsetState.floatValue = 0f
+                } finally {
+                    if (reboundJob[0] === job) reboundJob[0] = null
+                }
+            }
+            reboundJob[0] = job
+        }
+
+        fun launchEdgeBounce(velocityY: Float) {
+            reboundJob[0]?.cancel()
+            val impulse = (velocityY * 0.014f).coerceIn(-maxBouncePx, maxBouncePx)
+            if (abs(impulse) <= 1f) {
+                reboundJob[0] = null
+                return
+            }
+            lateinit var job: Job
+            job = scope.launch {
+                try {
+                    animate(
+                        initialValue = visualOffsetState.floatValue,
+                        targetValue = impulse,
+                        animationSpec = tween(
+                            durationMillis = 70,
+                            easing = FastOutSlowInEasing
+                        )
+                    ) { value, _ ->
+                        visualOffsetState.floatValue = value
+                    }
+                    animate(
+                        initialValue = visualOffsetState.floatValue,
+                        targetValue = 0f,
+                        animationSpec = spring(
+                            dampingRatio = 0.90f,
+                            stiffness = IosMotion.scaledStiffness(360f)
+                        )
+                    ) { value, _ ->
+                        visualOffsetState.floatValue = value
+                    }
+                    visualOffsetState.floatValue = 0f
+                } finally {
+                    if (reboundJob[0] === job) reboundJob[0] = null
+                }
+            }
+            reboundJob[0] = job
+        }
+
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val raw = rawPullHolder[0]
-                if (source == NestedScrollSource.UserInput && abs(raw) > 0.5f && available.y != 0f) {
-                    val pullingBack = sign(raw) != sign(available.y)
-                    if (pullingBack) {
+                if (source == NestedScrollSource.UserInput) {
+                    cancelReboundAndSyncRaw()
+                    val raw = rawPullHolder[0]
+                    if (abs(raw) > 0.5f && available.y != 0f && sign(raw) != sign(available.y)) {
                         val nextRaw = if (abs(available.y) >= abs(raw)) 0f else raw + available.y
                         val consumedY = nextRaw - raw
                         rawPullHolder[0] = nextRaw
-                        val targetVisual = applyRubberBand(nextRaw, maxPullPx)
-                        scope.launch { overscrollPx.snapTo(targetVisual) }
+                        visualOffsetState.floatValue = if (nextRaw == 0f) 0f else applyRubberBand(nextRaw, maxPullPx)
                         return Offset(0f, consumedY)
                     }
                 }
@@ -270,54 +420,36 @@ fun Modifier.iosElasticOverscroll(
                 if (source != NestedScrollSource.UserInput || available.y == 0f) {
                     return Offset.Zero
                 }
+                cancelReboundAndSyncRaw()
                 val isTopPull = available.y > 0f
                 if (isTopPull && !allowTopPull) return Offset.Zero
                 if (!isTopPull && !allowBottomPull) return Offset.Zero
 
-                val nextRaw = (rawPullHolder[0] + available.y).coerceIn(-maxPullPx * 4f, maxPullPx * 4f)
+                val nextRaw = (rawPullHolder[0] + available.y).coerceIn(-maxPullPx * 6f, maxPullPx * 6f)
                 rawPullHolder[0] = nextRaw
-                val visual = applyRubberBand(nextRaw, maxPullPx)
-                scope.launch { overscrollPx.snapTo(visual) }
+                visualOffsetState.floatValue = applyRubberBand(nextRaw, maxPullPx)
                 return Offset(0f, available.y)
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (abs(rawPullHolder[0]) > 0.5f || abs(overscrollPx.value) > 0.5f) {
+                if (abs(rawPullHolder[0]) > 0.5f || abs(visualOffsetState.floatValue) > 0.5f) {
                     rawPullHolder[0] = 0f
-                    overscrollPx.animateTo(
-                        targetValue = 0f,
-                        animationSpec = spring(
-                            dampingRatio = 0.88f,
-                            stiffness = IosMotion.scaledStiffness(320f)
-                        )
-                    )
+                    launchReboundToZero()
                     return Velocity(0f, available.y)
                 }
                 return Velocity.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val vy = available.y
-                val canBounce = (vy > 220f && allowTopPull) || (vy < -220f && allowBottomPull)
-                if (canBounce) {
-                    val impulse = (vy * 0.018f).coerceIn(-maxPullPx * 0.5f, maxPullPx * 0.5f)
-                    overscrollPx.animateTo(
-                        targetValue = impulse,
-                        animationSpec = spring(
-                            dampingRatio = 0.90f,
-                            stiffness = IosMotion.scaledStiffness(420f)
-                        )
-                    )
-                }
-                if (abs(overscrollPx.value) > 0.5f) {
+                if (abs(visualOffsetState.floatValue) > 0.5f) {
                     rawPullHolder[0] = 0f
-                    overscrollPx.animateTo(
-                        targetValue = 0f,
-                        animationSpec = spring(
-                            dampingRatio = 0.88f,
-                            stiffness = IosMotion.scaledStiffness(320f)
-                        )
-                    )
+                    launchReboundToZero()
+                    return Velocity.Zero
+                }
+                val vy = available.y
+                val canBounce = (vy > 450f && allowTopPull) || (vy < -450f && allowBottomPull)
+                if (canBounce) {
+                    launchEdgeBounce(vy)
                 }
                 return Velocity.Zero
             }
@@ -327,13 +459,13 @@ fun Modifier.iosElasticOverscroll(
     return this
         .nestedScroll(connection)
         .graphicsLayer {
-            translationY = overscrollPx.value
+            translationY = visualOffsetState.floatValue
         }
 }
 
 /**
- * Adds subtle upward rubber-band resistance (`~0.25f`) when dragging upward past
- * a bottom sheet's full expansion detent, settling back cleanly with [IosMotion.SheetSpring].
+ * Adds subtle non-blocking upward rubber-band resistance (`~0.25f`) when dragging upward past
+ * a bottom sheet's full expansion detent, settling back asynchronously with [IosMotion.SheetSpring].
  */
 @Composable
 fun Modifier.iosSheetUpwardRubberBand(enabled: Boolean = true): Modifier {
@@ -346,21 +478,70 @@ fun Modifier.iosSheetUpwardRubberBand(enabled: Boolean = true): Modifier {
     if (!enabled || skipMotion) return this
 
     val maxUpPx = with(density) { 40.dp.toPx() }
-    val offsetPx = remember { Animatable(0f) }
+    val offsetState = remember { mutableFloatStateOf(0f) }
     val rawUpHolder = remember { floatArrayOf(0f) }
+    val reboundJob = remember { arrayOfNulls<Job>(1) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            reboundJob[0]?.cancel()
+            reboundJob[0] = null
+        }
+    }
 
     val connection = remember(maxUpPx) {
+        fun cancelReboundAndSyncRaw() {
+            val active = reboundJob[0]
+            if (active != null) {
+                active.cancel()
+                reboundJob[0] = null
+                val currentVisual = offsetState.floatValue
+                rawUpHolder[0] = if (currentVisual < -0.5f) {
+                    (currentVisual / 0.25f).coerceIn(-maxUpPx * 4f, 0f)
+                } else {
+                    0f
+                }
+            }
+        }
+
+        fun launchReboundToZero() {
+            reboundJob[0]?.cancel()
+            val start = offsetState.floatValue
+            if (abs(start) <= 0.5f) {
+                offsetState.floatValue = 0f
+                reboundJob[0] = null
+                return
+            }
+            lateinit var job: Job
+            job = scope.launch {
+                try {
+                    animate(
+                        initialValue = start,
+                        targetValue = 0f,
+                        animationSpec = IosMotion.SheetSpring
+                    ) { value, _ ->
+                        offsetState.floatValue = value
+                    }
+                    offsetState.floatValue = 0f
+                } finally {
+                    if (reboundJob[0] === job) reboundJob[0] = null
+                }
+            }
+            reboundJob[0] = job
+        }
+
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val raw = rawUpHolder[0]
-                if (source == NestedScrollSource.UserInput && raw < -0.5f && available.y > 0f) {
-                    val nextRaw = (raw + available.y).coerceAtMost(0f)
-                    val consumedY = nextRaw - raw
-                    rawUpHolder[0] = nextRaw
-                    scope.launch {
-                        offsetPx.snapTo((nextRaw * 0.25f).coerceAtLeast(-maxUpPx))
+                if (source == NestedScrollSource.UserInput) {
+                    cancelReboundAndSyncRaw()
+                    val raw = rawUpHolder[0]
+                    if (raw < -0.5f && available.y > 0f) {
+                        val nextRaw = (raw + available.y).coerceAtMost(0f)
+                        val consumedY = nextRaw - raw
+                        rawUpHolder[0] = nextRaw
+                        offsetState.floatValue = if (nextRaw == 0f) 0f else (nextRaw * 0.25f).coerceAtLeast(-maxUpPx)
+                        return Offset(0f, consumedY)
                     }
-                    return Offset(0f, consumedY)
                 }
                 return Offset.Zero
             }
@@ -370,24 +551,29 @@ fun Modifier.iosSheetUpwardRubberBand(enabled: Boolean = true): Modifier {
                 available: Offset,
                 source: NestedScrollSource
             ): Offset {
-                if (source == NestedScrollSource.UserInput && available.y < 0f) {
-                    val nextRaw = (rawUpHolder[0] + available.y).coerceAtLeast(-maxUpPx * 4f)
-                    rawUpHolder[0] = nextRaw
-                    scope.launch {
-                        offsetPx.snapTo((nextRaw * 0.25f).coerceAtLeast(-maxUpPx))
-                    }
-                    return Offset(0f, available.y)
+                if (source != NestedScrollSource.UserInput || available.y >= 0f) {
+                    return Offset.Zero
                 }
-                return Offset.Zero
+                cancelReboundAndSyncRaw()
+                val nextRaw = (rawUpHolder[0] + available.y).coerceAtLeast(-maxUpPx * 4f)
+                rawUpHolder[0] = nextRaw
+                offsetState.floatValue = (nextRaw * 0.25f).coerceAtLeast(-maxUpPx)
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (rawUpHolder[0] < -0.5f || abs(offsetState.floatValue) > 0.5f) {
+                    rawUpHolder[0] = 0f
+                    launchReboundToZero()
+                    return Velocity(0f, available.y)
+                }
+                return Velocity.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (abs(offsetPx.value) > 0.5f || abs(rawUpHolder[0]) > 0.5f) {
+                if (abs(offsetState.floatValue) > 0.5f || abs(rawUpHolder[0]) > 0.5f) {
                     rawUpHolder[0] = 0f
-                    offsetPx.animateTo(
-                        targetValue = 0f,
-                        animationSpec = IosMotion.SheetSpring
-                    )
+                    launchReboundToZero()
                 }
                 return Velocity.Zero
             }
@@ -397,6 +583,6 @@ fun Modifier.iosSheetUpwardRubberBand(enabled: Boolean = true): Modifier {
     return this
         .nestedScroll(connection)
         .graphicsLayer {
-            translationY = offsetPx.value
+            translationY = offsetState.floatValue
         }
 }
