@@ -269,6 +269,7 @@ fun SeasonalRemindersDialog(
         }
     }
     val seasonalOverlayBackdrop = rememberLayerBackdrop(onDraw = seasonalPaintBackdrop)
+    val seasonalCardsBackdrop = rememberLayerBackdrop(onDraw = seasonalPaintBackdrop)
     val isSeasonalCollapsed by rememberIsLargeTitleCollapsed(seasonalListState)
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -281,11 +282,11 @@ fun SeasonalRemindersDialog(
             .then(if (wpActive) Modifier else Modifier.background(seasonalBgBrush))
             .testTag("seasonal_reminders_dialog")
     ) {
+        // Sibling Layer 1: Background only — STRICTLY CLOSED before LazyColumn so cards never cycle.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = seasonalHazeState)
-                .layerBackdrop(seasonalOverlayBackdrop)
+                .layerBackdrop(seasonalCardsBackdrop)
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -301,7 +302,15 @@ fun SeasonalRemindersDialog(
                         .background(seasonalBgBrush)
                 )
             }
+        }
 
+        // Sibling Layer 2: Scrollable content recorded ONLY for top bar & floating FAB overlays outside it.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = seasonalHazeState)
+                .layerBackdrop(seasonalOverlayBackdrop)
+        ) {
             DisablePlatformOverscroll {
                 LazyColumn(
                     state = seasonalListState,
@@ -335,7 +344,7 @@ fun SeasonalRemindersDialog(
                             accent = seasonalAccent,
                             isDark = isDarkOrAmoled,
                             isAmoled = isAmoled,
-                            backdrop = seasonalOverlayBackdrop,
+                            backdrop = seasonalCardsBackdrop,
                             onSelectFilter = { filter ->
                                 haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                 selectedFilterName = filter.name
