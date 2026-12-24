@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
+import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.glassEdge
 import com.example.ui.components.liquidGlassNav
@@ -556,7 +557,7 @@ fun AccountSettingsScreen(
     // ==========================================
 
     deviceToRevoke?.let { target ->
-        AlertDialog(
+        MorphAlertDialog(
             onDismissRequest = { if (revokingDeviceId == null) deviceToRevoke = null },
             icon = {
                 Icon(
@@ -623,7 +624,7 @@ fun AccountSettingsScreen(
     if (showRevokeAllConfirm) {
         val otherCount = activeSessions.count { !it.isCurrentDevice }
         val pluralLabel = if (otherCount == 1) "1 other device" else "$otherCount other devices"
-        AlertDialog(
+        MorphAlertDialog(
             onDismissRequest = { if (!isRevokingAll) showRevokeAllConfirm = false },
             icon = {
                 Icon(
@@ -712,7 +713,7 @@ fun AccountSettingsScreen(
 
     if (showChangeEmailDialog) {
         if (isGoogleOnly) {
-            AlertDialog(
+            MorphAlertDialog(
                 onDismissRequest = { showChangeEmailDialog = false },
                 icon = { Icon(Icons.Default.Email, contentDescription = null) },
                 title = { Text("Managed by Google") },
@@ -769,7 +770,7 @@ fun AccountSettingsScreen(
 
     if (showChangePasswordDialog) {
         if (isGoogleOnly) {
-            AlertDialog(
+            MorphAlertDialog(
                 onDismissRequest = { showChangePasswordDialog = false },
                 icon = { Icon(Icons.Default.Password, contentDescription = null) },
                 title = { Text("Set Up a Password?") },
@@ -836,7 +837,7 @@ fun AccountSettingsScreen(
     }
 
     if (showResetPasswordConfirm) {
-        AlertDialog(
+        MorphAlertDialog(
             onDismissRequest = { showResetPasswordConfirm = false },
             icon = { Icon(Icons.Default.LockReset, contentDescription = null) },
             title = { Text("Send Reset Email?") },
@@ -878,7 +879,7 @@ fun AccountSettingsScreen(
     }
 
     if (showSwitchAccountConfirm) {
-        AlertDialog(
+        MorphAlertDialog(
             onDismissRequest = { showSwitchAccountConfirm = false },
             icon = { Icon(Icons.Default.SwitchAccount, contentDescription = null) },
             title = { Text("Switch Account?") },
@@ -902,7 +903,7 @@ fun AccountSettingsScreen(
     }
 
     if (showLogoutConfirm) {
-        AlertDialog(
+        MorphAlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
             icon = {
                 Icon(
@@ -937,7 +938,7 @@ fun AccountSettingsScreen(
 
     // Delete Account — Step 1 warning
     if (showDeleteStep1) {
-        AlertDialog(
+        MorphAlertDialog(
             onDismissRequest = { showDeleteStep1 = false },
             icon = {
                 Icon(
@@ -1015,7 +1016,7 @@ fun AccountSettingsScreen(
     }
 
     if (showReauthPromptMessage != null) {
-        AlertDialog(
+        MorphAlertDialog(
             onDismissRequest = { showReauthPromptMessage = null },
             icon = { Icon(Icons.Default.SwitchAccount, contentDescription = null) },
             title = { Text("Recent Sign-In Required") },
@@ -1218,7 +1219,7 @@ private fun EditDisplayNameDialog(
     var isSaving by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    MorphAlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         icon = { Icon(Icons.Default.Badge, contentDescription = null) },
         title = { Text("Edit Display Name") },
@@ -1291,7 +1292,7 @@ private fun ChangeEmailDialog(
     var isWorking by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    MorphAlertDialog(
         onDismissRequest = { if (!isWorking) onDismiss() },
         icon = { Icon(Icons.Default.Email, contentDescription = null) },
         title = { Text("Change Email Address") },
@@ -1397,7 +1398,7 @@ private fun ChangePasswordDialog(
 
     val transformation = if (showPasswords) VisualTransformation.None else PasswordVisualTransformation()
 
-    AlertDialog(
+    MorphAlertDialog(
         onDismissRequest = { if (!isWorking) onDismiss() },
         icon = { Icon(Icons.Default.Password, contentDescription = null) },
         title = { Text("Change Password") },
@@ -1509,7 +1510,7 @@ private fun DeleteAccountConfirmDialog(
     var isDeleting by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    MorphAlertDialog(
         onDismissRequest = { if (!isDeleting) onDismiss() },
         icon = {
             Icon(

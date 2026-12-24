@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -168,8 +170,32 @@ fun MorphDialog(
             DisplayPreferences.MAX_DIALOG_SCRIM_ALPHA
         )
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val blurBehindEnabled = isGlassSupported() &&
+            LiquidGlassPreference.enabled &&
+            com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+                com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
+            )
         SideEffect {
-            dialogWindow?.setDimAmount(scrimAlpha)
+            if (dialogWindow != null) {
+                dialogWindow.setDimAmount(if (blurBehindEnabled) 0.42f else scrimAlpha)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    try {
+                        if (blurBehindEnabled) {
+                            dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                            dialogWindow.attributes = dialogWindow.attributes.apply {
+                                blurBehindRadius = 24
+                            }
+                        } else {
+                            dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                            dialogWindow.attributes = dialogWindow.attributes.apply {
+                                blurBehindRadius = 0
+                            }
+                        }
+                    } catch (_: Exception) {
+                        // Safe no-op on OEM ROMs that restrict cross-window blur
+                    }
+                }
+            }
         }
         CompositionLocalProvider(LocalMorphDialogRequestClose provides requestClose) {
             BackHandler(enabled = properties.dismissOnBackPress && !closeRequested) {
@@ -225,83 +251,82 @@ fun MorphAlertDialog(
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
 ) {
     val isDark = isAppInDarkMode()
-    val glassConfig = LocalLiquidGlassConfig.current
-    val dropdownBackdrop = LocalDropdownGlassBackdrop.current
-    val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
-    val backdrop = LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
-    val effectiveHazeState: HazeState? = LocalAppGlassHazeState.current
+    val isAmoled = isAppInAmoledMode()
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: appDialogShape()
+    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
         com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
     )
-    val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && menusGlassEnabled
-    val glassOn = glassEnabled && backdrop != null
+    // MorphAlertDialog runs in its own separate Android Dialog window: NEVER sample
+    // parent-window LayerBackdrop / HazeState across window boundaries (causes blank/transparent dialogs).
+    val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && !isMaterialLook && menusGlassEnabled
 
-    val surfaceOpacity = glassConfig.surfaceOpacity.coerceIn(0f, 1f)
-    val fallbackFill = if (glassConfig.surfaceTintColor != Color.Unspecified) {
-        glassConfig.surfaceTintColor.copy(alpha = surfaceOpacity)
-    } else {
-        if (isDark) Color(0x991E293B) else Color(0xB3FFFFFF)
+    val frostedFillColor = when {
+        isAmoled -> Color(0xF0141416)
+        isDark -> Color(0xEB1C1C1E)
+        else -> Color(0xF2FFFFFF)
     }
-    val edgeBrush = Brush.verticalGradient(
+    val specularSheenBrush = Brush.verticalGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.25f),
-            Color.White.copy(alpha = 0.05f),
-        ),
+            Color.White.copy(alpha = if (isDark || isAmoled) 0.12f else 0.55f),
+            Color.Transparent
+        )
+    )
+    val glassRimBrush = if (isDark || isAmoled) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.28f),
+                Color.White.copy(alpha = 0.08f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0x260F172A),
+                Color(0x180F172A)
+            )
+        )
+    }
+
+    val solidContainerColor = when {
+        isAmoled -> Color(0xFF141416)
+        containerColor != AlertDialogDefaults.containerColor && containerColor != Color.Transparent -> containerColor
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val solidBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isDark || isAmoled) 0.45f else 0.65f
     )
 
-    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
-    val areaForcedFlat = LiquidGlassPreference.enabled && !isMaterialLook && !menusGlassEnabled
-    val solidContainerColor = when {
-        areaForcedFlat -> if (isAppInAmoledMode()) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
-        isMaterialLook -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> containerColor
-    }
-    val solidBorderColor = if (areaForcedFlat) {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
-    val solidBorderWidth = if (areaForcedFlat) 0.75.dp else 0.5.dp
-
-    val dialogGlassModifier = when {
-        glassOn && backdrop != null -> Modifier
-            .navLiquidGlass(shape = cornerShape, backdrop = backdrop, isMenu = true)
-            .border(0.5.dp, Color.White.copy(alpha = 0.15f), cornerShape)
-        glassEnabled && effectiveHazeState != null -> Modifier
-            .profileMenuLiquidGlass(hazeState = effectiveHazeState, shape = cornerShape)
-        glassEnabled -> Modifier
+    val dialogGlassModifier = if (glassEnabled) {
+        Modifier
             .clip(cornerShape)
-            .then(
-                when (glassConfig.glassStyle) {
-                    GlassStyle.LIQUID -> Modifier.background(fallbackFill, cornerShape)
-                    GlassStyle.BLUR, GlassStyle.TRANSPARENT -> Modifier
-                }
-            )
-            .border(0.5.dp, edgeBrush, cornerShape)
-        else -> Modifier
+            .background(frostedFillColor, cornerShape)
+            .background(specularSheenBrush, cornerShape)
+            .border(1.dp, glassRimBrush, cornerShape)
+    } else {
+        Modifier
             .clip(cornerShape)
             .background(solidContainerColor, cornerShape)
-            .border(solidBorderWidth, solidBorderColor, cornerShape)
+            .border(0.75.dp, solidBorderColor, cornerShape)
     }
 
-    val effectiveContainerColor = if (glassOn || glassEnabled) Color.Transparent else solidContainerColor
-    val effectiveTonalElevation = if (glassOn || glassEnabled || areaForcedFlat) 0.dp else tonalElevation
+    val effectiveContainerColor = if (glassEnabled) frostedFillColor else solidContainerColor
+    val effectiveTonalElevation = if (glassEnabled || isAmoled) 0.dp else tonalElevation
 
-    val iconColor = if (glassOn || glassEnabled) {
-        if (isDark) Color.White else Color(0xFF111827)
+    val iconColor = if (glassEnabled || isDark || isAmoled) {
+        if (isDark || isAmoled) Color.White else Color(0xFF111827)
     } else {
-        AlertDialogDefaults.iconContentColor
+        MaterialTheme.colorScheme.onSurface
     }
-    val titleColor = if (glassOn || glassEnabled) {
-        if (isDark) Color.White else Color(0xFF111827)
+    val titleColor = if (glassEnabled || isDark || isAmoled) {
+        if (isDark || isAmoled) Color.White else Color(0xFF0F172A)
     } else {
-        AlertDialogDefaults.titleContentColor
+        MaterialTheme.colorScheme.onSurface
     }
-    val bodyColor = if (glassOn || glassEnabled) {
-        if (isDark) Color.White else Color(0xFF1F2937)
+    val bodyColor = if (glassEnabled || isDark || isAmoled) {
+        if (isDark || isAmoled) Color(0xFFE5E7EB) else Color(0xFF334155)
     } else {
-        AlertDialogDefaults.textContentColor
+        MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     MorphDialog(

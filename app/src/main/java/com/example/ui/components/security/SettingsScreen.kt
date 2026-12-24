@@ -14,8 +14,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -125,7 +123,6 @@ import com.example.security.LockAfterDuration
 import com.example.security.UnlockMethod
 import com.example.ui.AppThemeMode
 import com.example.ui.components.IosCompactFloatingTopBar
-import com.example.ui.animation.iosSwipeBack
 import com.example.ui.components.GlassRefractToggle
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
@@ -199,7 +196,6 @@ fun SettingsScreen(
     var showLockAfterSheet by remember { mutableStateOf(false) }
     var showDisableAuthDialog by remember { mutableStateOf(false) }
     var showChangeMethodAuthDialog by remember { mutableStateOf(false) }
-    var showAppLockPage by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
@@ -235,7 +231,6 @@ fun SettingsScreen(
             showChangeMethodAuthDialog -> showChangeMethodAuthDialog = false
             showLockAfterSheet -> showLockAfterSheet = false
             showSetupSheet -> showSetupSheet = false
-            showAppLockPage -> showAppLockPage = false
             isSearchExpanded || searchQuery.isNotEmpty() || isSearchFocused -> collapseSearch()
             else -> onBack()
         }
@@ -615,7 +610,14 @@ fun SettingsScreen(
                     icon = Icons.Default.Lock,
                     tileColor = Color(0xFFFF9500),
                     keywords = "lock security privacy pin pattern password fingerprint biometric",
-                    onClick = { showAppLockPage = true }
+                    onClick = {
+                        if (isAppLockEnabled) {
+                            showChangeMethodAuthDialog = true
+                        } else {
+                            isChangeMethodFlow = false
+                            showSetupSheet = true
+                        }
+                    }
                 )
             )
             if (isAppLockEnabled) {
@@ -732,6 +734,7 @@ fun SettingsScreen(
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
+    val pageCardsKyantBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isHeaderScrolled by rememberIsLargeTitleCollapsed(settingsListState)
     val headerShape = RoundedCornerShape(percent = 50)
     val accentTint = customPaletteColor ?: MaterialTheme.colorScheme.primary
@@ -747,6 +750,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .vendoredLayerBackdrop(pageGlassBackdrop)
+                .layerBackdrop(pageCardsKyantBackdrop)
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -935,11 +939,106 @@ fun SettingsScreen(
                                 icon = if (isAppLockEnabled) Icons.Default.Lock else Icons.Default.LockOpen,
                                 tileColor = Color(0xFFFF9500),
                                 title = "App Lock",
-                                subtitle = if (isAppLockEnabled) "Protected with $currentMethodName" else "Protect this app",
-                                trailingValue = if (isAppLockEnabled) "On" else "Off",
-                                onClick = { showAppLockPage = true },
+                                subtitle = if (isAppLockEnabled) "Protected with $currentMethodName" else "Tap to set up PIN, Pattern, or Password",
+                                trailingContent = {
+                                    GlassRefractToggle(
+                                        checked = isAppLockEnabled,
+                                        onCheckedChange = { checked ->
+                                            if (checked) {
+                                                isChangeMethodFlow = false
+                                                showSetupSheet = true
+                                            } else {
+                                                showDisableAuthDialog = true
+                                            }
+                                        },
+                                        description = "App Lock",
+                                        activeColor = MaterialTheme.colorScheme.primary,
+                                        backdrop = pageCardsKyantBackdrop,
+                                        modifier = Modifier.testTag("app_lock_switch")
+                                    )
+                                },
+                                onClick = {
+                                    if (!isAppLockEnabled) {
+                                        isChangeMethodFlow = false
+                                        showSetupSheet = true
+                                    } else {
+                                        showDisableAuthDialog = true
+                                    }
+                                },
                                 testTag = "settings_app_lock_row"
                             )
+
+                            AnimatedVisibility(
+                                visible = isAppLockEnabled,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically()
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    SettingsInsetDivider()
+                                    SettingsInsetRow(
+                                        icon = methodIcon,
+                                        tileColor = Color(0xFFFF3B30),
+                                        title = "Unlock Method",
+                                        trailingValue = currentMethodName,
+                                        onClick = { showChangeMethodAuthDialog = true },
+                                        testTag = "settings_unlock_method"
+                                    )
+                                    SettingsInsetDivider()
+                                    SettingsInsetRow(
+                                        icon = Icons.Default.Timer,
+                                        tileColor = Color(0xFF30B0C7),
+                                        title = "Lock After",
+                                        trailingValue = lockAfterDuration.label,
+                                        onClick = { showLockAfterSheet = true },
+                                        testTag = "settings_lock_after"
+                                    )
+                                    SettingsInsetDivider()
+                                    SettingsInsetRow(
+                                        icon = Icons.Default.VisibilityOff,
+                                        tileColor = Color(0xFF5856D6),
+                                        title = "Hide in Recent Apps",
+                                        trailingContent = {
+                                            GlassRefractToggle(
+                                                checked = hideInRecentApps,
+                                                onCheckedChange = { checked ->
+                                                    appLockManager.updateHideInRecentApps(checked)
+                                                    if (activity != null) appLockManager.applySecureWindowFlag(activity)
+                                                },
+                                                description = "Hide in Recent Apps",
+                                                activeColor = MaterialTheme.colorScheme.primary,
+                                                backdrop = pageCardsKyantBackdrop,
+                                                modifier = Modifier.testTag("hide_in_recents_switch")
+                                            )
+                                        },
+                                        onClick = {
+                                            val next = !hideInRecentApps
+                                            appLockManager.updateHideInRecentApps(next)
+                                            if (activity != null) appLockManager.applySecureWindowFlag(activity)
+                                        }
+                                    )
+                                    SettingsInsetDivider()
+                                    SettingsInsetRow(
+                                        icon = Icons.Default.NotificationsOff,
+                                        tileColor = Color(0xFFFF9F0A),
+                                        title = "Protect Notifications",
+                                        trailingContent = {
+                                            GlassRefractToggle(
+                                                checked = protectNotifications,
+                                                onCheckedChange = { checked ->
+                                                    appLockManager.updateProtectNotifications(checked)
+                                                },
+                                                description = "Protect Notifications",
+                                                activeColor = MaterialTheme.colorScheme.primary,
+                                                backdrop = pageCardsKyantBackdrop,
+                                                modifier = Modifier.testTag("protect_notifications_switch")
+                                            )
+                                        },
+                                        onClick = {
+                                            appLockManager.updateProtectNotifications(!protectNotifications)
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -1284,241 +1383,6 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
-        }
-
-        // Dedicated Full-Screen App Lock Settings Page (real Liquid Glass + GlassRefractToggle)
-        AnimatedVisibility(
-            visible = showAppLockPage,
-            enter = slideInHorizontally(initialOffsetX = { it / 3 }, animationSpec = spring(dampingRatio = 0.88f, stiffness = 360f)) + fadeIn(spring(stiffness = 420f)),
-            exit = slideOutHorizontally(targetOffsetX = { it / 3 }, animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f)) + fadeOut(spring(stiffness = 480f))
-        ) {
-            BackHandler(enabled = showAppLockPage) { showAppLockPage = false }
-            val appLockPageHazeState = remember { HazeState() }
-            val appLockListState = rememberLazyListState()
-            val appLockHeaderCollapsed by rememberIsLargeTitleCollapsed(appLockListState)
-            val appLockWpActive = isWallpaperActiveFor(WallpaperScreen.APP_LOCK_AND_LOGIN, isDark = isDark, isAmoled = isAmoled)
-            val appLockPaintBg = if (appLockWpActive) Color.Transparent else pageBgColor
-            val appLockBgPaint: ContentDrawScope.() -> Unit = remember(appLockPaintBg) {
-                {
-                    drawRect(appLockPaintBg)
-                    drawContent()
-                }
-            }
-            val appLockPageBackdrop = rememberLayerBackdrop(onDraw = appLockBgPaint)
-            val appLockPageVendoredBackdrop = rememberVendoredLayerBackdrop(onDraw = appLockBgPaint)
-            val appLockHeaderBackdrop = rememberLayerBackdrop(onDraw = appLockBgPaint)
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(appLockPaintBg)
-                    .iosSwipeBack(onBack = { showAppLockPage = false })
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                        onClick = {}
-                    )
-            ) {
-                // Strictly closed background-only sibling Box feeding BOTH vendored & kyant backdrops (zero cycles)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .vendoredLayerBackdrop(appLockPageVendoredBackdrop)
-                        .layerBackdrop(appLockPageBackdrop)
-                ) {
-                    if (appLockWpActive) {
-                        PremiumGlassAmbientBackdrop(
-                            accentColor = accentTint,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            screen = WallpaperScreen.APP_LOCK_AND_LOGIN
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(pageBgColor)
-                        )
-                    }
-                }
-
-                // Scrollable foreground sibling feeding only the floating top bar haze/backdrop
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .hazeSource(state = appLockPageHazeState)
-                        .layerBackdrop(appLockHeaderBackdrop)
-                ) {
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        LocalWallpaperScreen provides WallpaperScreen.APP_LOCK_AND_LOGIN,
-                        LocalSettingsGlassBackdrop provides appLockPageVendoredBackdrop
-                    ) {
-                        DisablePlatformOverscroll {
-                            LazyColumn(
-                                state = appLockListState,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .iosElasticOverscroll(),
-                                contentPadding = PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = rememberIosLargeTitleContentTopPadding(),
-                                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(18.dp)
-                            ) {
-                                item(key = "app_lock_large_title") {
-                                    IosLargeTitleBlock(
-                                        title = "App Lock",
-                                        subtitle = if (isAppLockEnabled) "Protected with $currentMethodName" else "Protect this app with PIN, pattern, password, or biometrics",
-                                        isCollapsed = appLockHeaderCollapsed
-                                    )
-                                }
-
-                                item(key = "app_lock_master_group") {
-                                    SettingsInsetGroup(
-                                        title = "Protection",
-                                        isAmoled = isAmoled,
-                                        isDark = isDark
-                                    ) {
-                                        SettingsInsetRow(
-                                            icon = if (isAppLockEnabled) Icons.Default.Lock else Icons.Default.LockOpen,
-                                            tileColor = Color(0xFFFF9500),
-                                            title = "App Lock",
-                                            subtitle = if (isAppLockEnabled) "Active · $currentMethodName" else "Off",
-                                            trailingContent = {
-                                                GlassRefractToggle(
-                                                    checked = isAppLockEnabled,
-                                                    onCheckedChange = { checked ->
-                                                        if (checked) {
-                                                            isChangeMethodFlow = false
-                                                            showSetupSheet = true
-                                                        } else {
-                                                            showDisableAuthDialog = true
-                                                        }
-                                                    },
-                                                    description = "App Lock",
-                                                    activeColor = MaterialTheme.colorScheme.primary,
-                                                    backdrop = appLockPageBackdrop,
-                                                    modifier = Modifier.testTag("app_lock_switch")
-                                                )
-                                            },
-                                            onClick = {
-                                                if (!isAppLockEnabled) {
-                                                    isChangeMethodFlow = false
-                                                    showSetupSheet = true
-                                                } else {
-                                                    showDisableAuthDialog = true
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-
-                                item(key = "app_lock_options_group") {
-                                    AnimatedVisibility(
-                                        visible = isAppLockEnabled,
-                                        enter = fadeIn() + expandVertically(),
-                                        exit = fadeOut() + shrinkVertically()
-                                    ) {
-                                        SettingsInsetGroup(
-                                            title = "Security Options",
-                                            isAmoled = isAmoled,
-                                            isDark = isDark
-                                        ) {
-                                            SettingsInsetRow(
-                                                icon = methodIcon,
-                                                tileColor = Color(0xFFFF3B30),
-                                                title = "Unlock Method",
-                                                trailingValue = currentMethodName,
-                                                onClick = { showChangeMethodAuthDialog = true },
-                                                testTag = "settings_unlock_method"
-                                            )
-                                            SettingsInsetDivider()
-                                            SettingsInsetRow(
-                                                icon = Icons.Default.Timer,
-                                                tileColor = Color(0xFF30B0C7),
-                                                title = "Lock After",
-                                                trailingValue = lockAfterDuration.label,
-                                                onClick = { showLockAfterSheet = true },
-                                                testTag = "settings_lock_after"
-                                            )
-                                            SettingsInsetDivider()
-                                            SettingsInsetRow(
-                                                icon = Icons.Default.VisibilityOff,
-                                                tileColor = Color(0xFF5856D6),
-                                                title = "Hide in Recent Apps",
-                                                trailingContent = {
-                                                    GlassRefractToggle(
-                                                        checked = hideInRecentApps,
-                                                        onCheckedChange = { checked ->
-                                                            appLockManager.updateHideInRecentApps(checked)
-                                                            if (activity != null) appLockManager.applySecureWindowFlag(activity)
-                                                        },
-                                                        description = "Hide in Recent Apps",
-                                                        activeColor = MaterialTheme.colorScheme.primary,
-                                                        backdrop = appLockPageBackdrop,
-                                                        modifier = Modifier.testTag("hide_in_recents_switch")
-                                                    )
-                                                },
-                                                onClick = {
-                                                    val next = !hideInRecentApps
-                                                    appLockManager.updateHideInRecentApps(next)
-                                                    if (activity != null) appLockManager.applySecureWindowFlag(activity)
-                                                }
-                                            )
-                                            SettingsInsetDivider()
-                                            SettingsInsetRow(
-                                                icon = Icons.Default.NotificationsOff,
-                                                tileColor = Color(0xFFFF9F0A),
-                                                title = "Protect Notifications",
-                                                trailingContent = {
-                                                    GlassRefractToggle(
-                                                        checked = protectNotifications,
-                                                        onCheckedChange = { checked ->
-                                                            appLockManager.updateProtectNotifications(checked)
-                                                        },
-                                                        description = "Protect Notifications",
-                                                        activeColor = MaterialTheme.colorScheme.primary,
-                                                        backdrop = appLockPageBackdrop,
-                                                        modifier = Modifier.testTag("protect_notifications_switch")
-                                                    )
-                                                },
-                                                onClick = {
-                                                    appLockManager.updateProtectNotifications(!protectNotifications)
-                                                }
-                                            )
-                                            SettingsInsetDivider()
-                                            SettingsInsetRow(
-                                                icon = Icons.Default.LockOpen,
-                                                tileColor = Color(0xFFFF3B30),
-                                                title = "Disable App Lock",
-                                                isDestructive = true,
-                                                onClick = { showDisableAuthDialog = true },
-                                                testTag = "disable_app_lock_button"
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Floating top bar with single Back arrow
-                IosCompactFloatingTopBar(
-                    title = "App Lock",
-                    isCollapsed = appLockHeaderCollapsed,
-                    onBack = { showAppLockPage = false },
-                    hazeState = appLockPageHazeState,
-                    backdrop = appLockHeaderBackdrop,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    backButtonTestTag = "app_lock_page_back_button",
-                    titleTestTag = "app_lock_page_title",
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
             }
         }
     }
