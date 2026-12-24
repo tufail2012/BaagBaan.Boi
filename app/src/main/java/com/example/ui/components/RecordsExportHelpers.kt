@@ -35,27 +35,47 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewHeadline
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import android.os.Handler
+import android.os.Looper
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,6 +133,7 @@ internal data class RecordsQuickStatusCounts(
     val partial: Int = 0,
     val paid: Int = 0,
     val received: Int = 0,
+    val notReceived: Int = 0,
     val trellisCompleted: Int = 0,
     val cancelled: Int = 0
 )
@@ -727,7 +748,8 @@ internal fun RecordsExportActionSheet(
     onDismiss: () -> Unit,
     onShareTextSummary: () -> Unit,
     onExportPdf: () -> Unit,
-    onExportCsv: () -> Unit
+    onExportCsv: () -> Unit,
+    onOpenVillageDispatch: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = isAppInDarkMode()
@@ -807,6 +829,16 @@ internal fun RecordsExportActionSheet(
                     onClick = onExportCsv,
                     testTag = "export_option_csv"
                 )
+                if (onOpenVillageDispatch != null) {
+                    ExportActionRow(
+                        icon = Icons.Rounded.LocalShipping,
+                        iconTint = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7),
+                        title = "Village Dispatch & Loading Sheet",
+                        subtitle = "Truck loading tally & village-wise pending deliveries",
+                        onClick = onOpenVillageDispatch,
+                        testTag = "export_option_village_dispatch"
+                    )
+                }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
@@ -902,6 +934,9 @@ internal fun RecordsSmartFilterStrip(
     isDark: Boolean,
     isAmoled: Boolean,
     includeTrellisChip: Boolean = false,
+    availableVillages: List<Pair<String, Int>> = emptyList(),
+    selectedVillage: String? = null,
+    onSelectVillage: ((String?) -> Unit)? = null,
     testTagPrefix: String = "records",
     modifier: Modifier = Modifier
 ) {
@@ -910,14 +945,18 @@ internal fun RecordsSmartFilterStrip(
     val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
     val amber = if (isDark || isAmoled) Color(0xFFFBBF24) else Color(0xFFD97706)
     val red = if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    var showVillageDropdown by remember { mutableStateOf(false) }
 
-    val statusChips = remember(counts, isDark, isAmoled, accentColor, includeTrellisChip) {
+    val statusChips = remember(counts, isDark, isAmoled, accentColor, includeTrellisChip, activeStatusKey) {
         buildList {
             add(Triple("All Records", "All (${counts.all})", accentColor))
             add(Triple("Pending", "Pending Due (${counts.pendingDue})", red))
             add(Triple("Advance Paid", "Partial (${counts.partial})", amber))
             add(Triple("Fully Paid", "Paid (${counts.paid})", emerald))
-            if (counts.received > 0) {
+            if (counts.notReceived > 0 || activeStatusKey == "Not Received") {
+                add(Triple("Not Received", "Not Received (${counts.notReceived})", if (isDark || isAmoled) Color(0xFFFB923C) else Color(0xFFEA580C)))
+            }
+            if (counts.received > 0 || activeStatusKey == "Received") {
                 add(Triple("Received", "Received (${counts.received})", if (isDark || isAmoled) Color(0xFF22D3EE) else Color(0xFF0891B2)))
             }
             if (includeTrellisChip && counts.trellisCompleted > 0) {
@@ -974,6 +1013,103 @@ internal fun RecordsSmartFilterStrip(
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                 )
+            }
+        }
+
+        // Village Filter Dropdown Pill
+        if (availableVillages.isNotEmpty() && onSelectVillage != null) {
+            item(key = "${testTagPrefix}_village_filter_pill") {
+                val isVillageActive = !selectedVillage.isNullOrBlank()
+                val pillBg = when {
+                    isVillageActive -> accentColor
+                    isAmoled -> Color(0xFF1A1A1E)
+                    isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    else -> Color.White
+                }
+                val pillFg = if (isVillageActive) Color.White else MaterialTheme.colorScheme.onSurface
+                val pillBorder = if (isVillageActive) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.38f else 0.55f)
+                val label = if (isVillageActive) "Village: $selectedVillage" else "Village: All"
+
+                Box {
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = pillBg,
+                        border = BorderStroke(0.85.dp, pillBorder),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .clickable {
+                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                showVillageDropdown = true
+                            }
+                            .testTag("${testTagPrefix}_village_filter_pill")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = "Filter by village",
+                                tint = if (isVillageActive) Color.White else accentColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
+                                color = pillFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = pillFg,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = showVillageDropdown,
+                        onDismissRequest = { showVillageDropdown = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "All Villages",
+                                    fontWeight = if (selectedVillage.isNullOrBlank()) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selectedVillage.isNullOrBlank()) accentColor else MaterialTheme.colorScheme.onSurface
+                                )
+                            },
+                            onClick = {
+                                showVillageDropdown = false
+                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                onSelectVillage(null)
+                            }
+                        )
+                        availableVillages.forEach { (village, count) ->
+                            val isSelected = selectedVillage.equals(village, ignoreCase = true)
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "$village ($count)",
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                onClick = {
+                                    showVillageDropdown = false
+                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    onSelectVillage(village)
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -1175,3 +1311,641 @@ internal fun BulkMarkPaidConfirmationDialog(
         }
     )
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VILLAGE / ROUTE-WISE DISPATCH & TRUCK LOADING SHEET (PDF + WHATSAPP)
+// ─────────────────────────────────────────────────────────────────────────────
+
+private fun normalizeDispatchVillage(raw: String?): String =
+    raw.orEmpty().trim().ifBlank { "Unspecified Village" }
+
+private fun isRecordCancelledForDispatch(rec: CropRecord): Boolean =
+    rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
+
+private fun filterPendingDeliveryRecords(
+    records: List<CropRecord>,
+    selectedVillages: Set<String>
+): List<CropRecord> {
+    val normSelected = selectedVillages.map { it.trim().lowercase(Locale.ROOT) }.toSet()
+    return records.filter { rec ->
+        if (isRecordCancelledForDispatch(rec) || rec.isReceived) return@filter false
+        if (normSelected.isEmpty()) return@filter true
+        normalizeDispatchVillage(rec.farmerAddress).lowercase(Locale.ROOT) in normSelected
+    }
+}
+
+private fun extractVarietyTallyForRecord(rec: CropRecord): List<Pair<String, Int>> {
+    if (rec.varietyLinesJson.isNotBlank()) {
+        val parsed = parseVarietyLines(rec.varietyLinesJson)
+        if (parsed.isNotEmpty()) {
+            return parsed.mapNotNull { line ->
+                val qty = if (line.quantity > 0) line.quantity else line.totalPlants
+                if (qty <= 0) return@mapNotNull null
+                val varName = line.variety.trim().ifBlank { rec.plantVariety.trim().ifBlank { rec.serviceType } }
+                val root = line.rootstock.trim().ifBlank { rec.rootstock.trim() }
+                val label = if (root.isNotEmpty()) "$varName • $root" else varName
+                label to qty
+            }
+        }
+    }
+    val qty = rec.countedQuantity()
+    if (qty <= 0) return emptyList()
+    val varName = rec.plantVariety.trim().ifBlank { rec.serviceType }
+    val root = rec.rootstock.trim()
+    val label = if (root.isNotEmpty()) "$varName • $root" else varName
+    return listOf(label to qty)
+}
+
+private fun formatRecordVarietiesCompact(rec: CropRecord): String {
+    val pairs = extractVarietyTallyForRecord(rec)
+    if (pairs.isEmpty()) {
+        val fallback = rec.plantVariety.trim().ifBlank { rec.serviceType }
+        return "$fallback (${rec.countedQuantity()})"
+    }
+    return pairs.joinToString(", ") { (label, qty) -> "$label ($qty)" }
+}
+
+private fun postToast(context: Context, message: String) {
+    Handler(Looper.getMainLooper()).post {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+}
+
+internal fun exportVillageDispatchSheetPdf(
+    context: Context,
+    records: List<CropRecord>,
+    bookTitle: String,
+    selectedVillages: Set<String> = emptySet()
+) {
+    val pending = filterPendingDeliveryRecords(records, selectedVillages)
+    if (pending.isEmpty()) {
+        postToast(context, "No pending deliveries found for the selected villages")
+        return
+    }
+
+    val villageGroups = pending
+        .groupBy { normalizeDispatchVillage(it.farmerAddress) }
+        .entries
+        .sortedWith(
+            compareByDescending<Map.Entry<String, List<CropRecord>>> { entry -> entry.value.sumOf { it.countedQuantity() } }
+                .thenBy { it.key.lowercase(Locale.ROOT) }
+        )
+
+    val varietyTally = linkedMapOf<String, Int>()
+    for (rec in pending) {
+        for ((label, qty) in extractVarietyTallyForRecord(rec)) {
+            varietyTally[label] = (varietyTally[label] ?: 0) + qty
+        }
+    }
+    val sortedTally = varietyTally.entries.sortedByDescending { it.value }
+
+    val totalVillages = villageGroups.size
+    val totalFarmers = pending.size
+    val totalPlants = pending.sumOf { it.countedQuantity() }
+    val totalDue = pending.sumOf { it.calculateRemainingBalance().coerceAtLeast(0.0) }
+    val generatedDate = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(Date())
+
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 28f
+    val contentWidth = pageWidth - margin * 2f
+    val bottomLimit = pageHeight - 38f
+
+    val doc = PdfDocument()
+    try {
+        var pageNum = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+        var canvas = page.canvas
+        var y = 0f
+
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(15, 23, 42) }
+        val accentBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(5, 150, 105) }
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.WHITE
+            textSize = 16.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(203, 213, 225)
+            textSize = 9.5f
+        }
+        val sectionTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(15, 23, 42)
+            textSize = 10.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(241, 245, 249) }
+        val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(203, 213, 225)
+            style = Paint.Style.STROKE
+            strokeWidth = 0.8f
+        }
+        val villageBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(236, 253, 245) }
+        val villageTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(6, 95, 70)
+            textSize = 9.8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val rowAltPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(248, 250, 252) }
+        val cellBoldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(15, 23, 42)
+            textSize = 8.4f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(51, 65, 85)
+            textSize = 8.1f
+        }
+        val duePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(185, 28, 28)
+            textSize = 8.2f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val checkBoxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(71, 85, 105)
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+        }
+        val kpiLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(100, 116, 139)
+            textSize = 7.8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val kpiValPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(15, 23, 42)
+            textSize = 13f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(148, 163, 184)
+            textSize = 7.5f
+        }
+
+        fun drawFooter() {
+            canvas.drawLine(margin, pageHeight - 28f, pageWidth - margin, pageHeight - 28f, cardBorderPaint)
+            canvas.drawText("BaagBaan Boi • Dispatch & Truck Loading Sheet", margin, pageHeight - 16f, footerPaint)
+            val pgText = "Page $pageNum"
+            canvas.drawText(pgText, pageWidth - margin - footerPaint.measureText(pgText), pageHeight - 16f, footerPaint)
+        }
+
+        fun startNextPage() {
+            drawFooter()
+            doc.finishPage(page)
+            pageNum++
+            page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+            canvas = page.canvas
+            y = 32f
+        }
+
+        fun ensureSpace(needed: Float) {
+            if (y + needed > bottomLimit) {
+                startNextPage()
+            }
+        }
+
+        // Branded top banner
+        canvas.drawRect(0f, 0f, pageWidth.toFloat(), 66f, headerPaint)
+        canvas.drawRect(0f, 66f, pageWidth.toFloat(), 70f, accentBarPaint)
+        canvas.drawText("Dispatch & Truck Loading Sheet", margin, 30f, titlePaint)
+        val filterSubtitle = if (selectedVillages.isEmpty()) "All Pending Villages" else "${selectedVillages.size} Selected Village${if (selectedVillages.size == 1) "" else "s"}"
+        canvas.drawText("$bookTitle  •  $filterSubtitle  •  $generatedDate", margin, 50f, subtitlePaint)
+        y = 84f
+
+        // Top Truck Loading Summary Box (4 KPI cells)
+        val kpiBoxH = 48f
+        val kpiCellW = contentWidth / 4f
+        canvas.drawRoundRect(RectF(margin, y, margin + contentWidth, y + kpiBoxH), 8f, 8f, cardBgPaint)
+        canvas.drawRoundRect(RectF(margin, y, margin + contentWidth, y + kpiBoxH), 8f, 8f, cardBorderPaint)
+        val kpis = listOf(
+            "VILLAGES" to "$totalVillages",
+            "FARMERS TO DELIVER" to "$totalFarmers",
+            "TOTAL PLANTS" to AppFormatter.formatNumber(totalPlants),
+            "BALANCE DUE" to AppFormatter.formatMoneyWhole(totalDue)
+        )
+        kpis.forEachIndexed { idx, (label, value) ->
+            val cx = margin + idx * kpiCellW + 10f
+            if (idx > 0) {
+                canvas.drawLine(margin + idx * kpiCellW, y + 8f, margin + idx * kpiCellW, y + kpiBoxH - 8f, cardBorderPaint)
+            }
+            canvas.drawText(label, cx, y + 18f, kpiLabelPaint)
+            canvas.drawText(value, cx, y + 36f, kpiValPaint)
+        }
+        y += kpiBoxH + 16f
+
+        // Variety-Wise Loading Tally Table
+        if (sortedTally.isNotEmpty()) {
+            canvas.drawText("Variety-Wise Truck Loading Tally (Sort by Bundle Count)", margin, y, sectionTitlePaint)
+            y += 7f
+            val tallyRowH = 18f
+            val halfW = (contentWidth - 8f) / 2f
+            val rowsNeeded = (sortedTally.size + 1) / 2
+            for (r in 0 until rowsNeeded) {
+                ensureSpace(tallyRowH + 4f)
+                for (c in 0..1) {
+                    val i = r * 2 + c
+                    if (i >= sortedTally.size) break
+                    val (label, qty) = sortedTally[i]
+                    val x = margin + c * (halfW + 8f)
+                    if (r % 2 == 0) {
+                        canvas.drawRect(x, y, x + halfW, y + tallyRowH, rowAltPaint)
+                    }
+                    canvas.drawRect(x, y, x + halfW, y + tallyRowH, cardBorderPaint)
+                    val qtyStr = "${AppFormatter.formatNumber(qty)} pcs"
+                    val qtyW = cellBoldPaint.measureText(qtyStr)
+                    canvas.drawText(ellipsizeText(label, cellPaint, halfW - qtyW - 18f), x + 6f, y + 12f, cellPaint)
+                    canvas.drawText(qtyStr, x + halfW - qtyW - 6f, y + 12f, cellBoldPaint)
+                }
+                y += tallyRowH
+            }
+            y += 16f
+        }
+
+        // Village-by-Village Delivery Manifest
+        ensureSpace(28f)
+        canvas.drawText("Village-by-Village Delivery Manifest", margin, y, sectionTitlePaint)
+        y += 10f
+
+        val colSerialW = 54f
+        val colFarmerW = 132f
+        val colVarietyW = 200f
+        val colDueW = 72f
+        val colRecW = contentWidth - colSerialW - colFarmerW - colVarietyW - colDueW
+
+        villageGroups.forEach { (village, list) ->
+            val vPlants = list.sumOf { it.countedQuantity() }
+            val vDue = list.sumOf { it.calculateRemainingBalance().coerceAtLeast(0.0) }
+            ensureSpace(58f)
+
+            // Village header bar
+            val vBarH = 22f
+            canvas.drawRoundRect(RectF(margin, y, margin + contentWidth, y + vBarH), 4f, 4f, villageBarPaint)
+            canvas.drawRoundRect(RectF(margin, y, margin + contentWidth, y + vBarH), 4f, 4f, cardBorderPaint)
+            canvas.drawText(ellipsizeText(village, villageTextPaint, 220f), margin + 8f, y + 14.5f, villageTextPaint)
+            val stats = "${list.size} Farmer${if (list.size == 1) "" else "s"}  •  ${AppFormatter.formatNumber(vPlants)} Plants  •  Due ${AppFormatter.formatMoneyWhole(vDue)}"
+            canvas.drawText(stats, margin + contentWidth - villageTextPaint.measureText(stats) - 8f, y + 14.5f, villageTextPaint)
+            y += vBarH + 2f
+
+            // Table column headers
+            val thH = 15f
+            canvas.drawRect(margin, y, margin + contentWidth, y + thH, cardBgPaint)
+            var tx = margin + 4f
+            canvas.drawText("SERIAL", tx, y + 10.5f, kpiLabelPaint); tx += colSerialW
+            canvas.drawText("FARMER & PHONE", tx, y + 10.5f, kpiLabelPaint); tx += colFarmerW
+            canvas.drawText("VARIETIES & QTY", tx, y + 10.5f, kpiLabelPaint); tx += colVarietyW
+            canvas.drawText("BAL DUE", tx, y + 10.5f, kpiLabelPaint); tx += colDueW
+            canvas.drawText("REC'D", tx, y + 10.5f, kpiLabelPaint)
+            y += thH
+
+            list.sortedBy { it.serialNumber }.forEachIndexed { idx, rec ->
+                val rowH = 26f
+                ensureSpace(rowH + 6f)
+                if (idx % 2 == 1) {
+                    canvas.drawRect(margin, y, margin + contentWidth, y + rowH, rowAltPaint)
+                }
+                canvas.drawLine(margin, y + rowH, margin + contentWidth, y + rowH, cardBorderPaint)
+
+                var rx = margin + 4f
+                canvas.drawText(ellipsizeText("#${rec.serialNumber.ifBlank { "-" }}", cellBoldPaint, colSerialW - 6f), rx, y + 16f, cellBoldPaint)
+                rx += colSerialW
+
+                canvas.drawText(ellipsizeText(rec.farmerName.ifBlank { "Unnamed" }, cellBoldPaint, colFarmerW - 8f), rx, y + 11.5f, cellBoldPaint)
+                canvas.drawText(ellipsizeText(rec.contactNumber.ifBlank { "-" }, cellPaint, colFarmerW - 8f), rx, y + 21f, cellPaint)
+                rx += colFarmerW
+
+                val varText = formatRecordVarietiesCompact(rec)
+                canvas.drawText(ellipsizeText(varText, cellPaint, colVarietyW - 8f), rx, y + 15.5f, cellPaint)
+                rx += colVarietyW
+
+                val rem = rec.calculateRemainingBalance().coerceAtLeast(0.0)
+                val remText = if (rem <= 0.01) "Paid" else AppFormatter.formatMoneyWhole(rem)
+                canvas.drawText(remText, rx, y + 15.5f, if (rem > 0.01) duePaint else cellBoldPaint)
+                rx += colDueW
+
+                // Printable "[  ] Rec'd" checkbox
+                val cbX = rx + 2f
+                val cbY = y + 8f
+                canvas.drawRect(cbX, cbY, cbX + 10f, cbY + 10f, checkBoxPaint)
+                canvas.drawText("Rec'd", cbX + 13f, y + 16f, cellPaint)
+                y += rowH
+            }
+            y += 12f
+        }
+
+        drawFooter()
+        doc.finishPage(page)
+
+        val outDir = File(context.cacheDir, "receipts").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+        val file = File(outDir, "${sanitizeFileName(bookTitle)}_dispatch_$stamp.pdf")
+        FileOutputStream(file).use { doc.writeTo(it) }
+        Handler(Looper.getMainLooper()).post {
+            try {
+                shareExportFile(context, file, "application/pdf", "$bookTitle Dispatch & Loading Sheet")
+            } catch (e: Exception) {
+                Toast.makeText(context, "Unable to share PDF: ${e.message ?: "error"}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    } catch (e: Exception) {
+        postToast(context, "Failed to generate Dispatch PDF: ${e.message ?: "error"}")
+    } finally {
+        doc.close()
+    }
+}
+
+internal fun buildWhatsAppTruckLoadingText(
+    records: List<CropRecord>,
+    bookTitle: String,
+    selectedVillages: Set<String> = emptySet()
+): String {
+    val pending = filterPendingDeliveryRecords(records, selectedVillages)
+    if (pending.isEmpty()) {
+        return "Asalamualaikum, there are currently no pending deliveries to load for $bookTitle."
+    }
+    val varietyTally = linkedMapOf<String, Int>()
+    for (rec in pending) {
+        for ((label, qty) in extractVarietyTallyForRecord(rec)) {
+            varietyTally[label] = (varietyTally[label] ?: 0) + qty
+        }
+    }
+    val villageGroups = pending
+        .groupBy { normalizeDispatchVillage(it.farmerAddress) }
+        .entries
+        .sortedWith(
+            compareByDescending<Map.Entry<String, List<CropRecord>>> { e -> e.value.sumOf { it.countedQuantity() } }
+                .thenBy { it.key.lowercase(Locale.ROOT) }
+        )
+
+    val totalPlants = pending.sumOf { it.countedQuantity() }
+    val totalDue = pending.sumOf { it.calculateRemainingBalance().coerceAtLeast(0.0) }
+
+    return buildString {
+        appendLine("Asalamualaikum,")
+        appendLine("*Truck Loading & Dispatch List — $bookTitle*")
+        if (selectedVillages.isNotEmpty()) {
+            appendLine("Selected Villages: ${selectedVillages.joinToString(", ")}")
+        }
+        appendLine()
+        appendLine("*Variety-Wise Loading Tally:*")
+        varietyTally.entries.sortedByDescending { it.value }.forEachIndexed { idx, (label, qty) ->
+            appendLine("${idx + 1}. $label — *${AppFormatter.formatNumber(qty)} pcs*")
+        }
+        appendLine()
+        appendLine("*Village-Wise Delivery Counts:*")
+        villageGroups.forEach { (village, list) ->
+            val vPlants = list.sumOf { it.countedQuantity() }
+            val vDue = list.sumOf { it.calculateRemainingBalance().coerceAtLeast(0.0) }
+            appendLine("• *$village*: ${list.size} farmer${if (list.size == 1) "" else "s"}, ${AppFormatter.formatNumber(vPlants)} plants (Due ${AppFormatter.formatMoneyWhole(vDue)})")
+        }
+        appendLine()
+        appendLine("*Grand Total:* ${villageGroups.size} villages · ${pending.size} farmers · *${AppFormatter.formatNumber(totalPlants)} plants* · Due ${AppFormatter.formatMoneyWhole(totalDue)}")
+    }.trim()
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun VillageDispatchFilterSheet(
+    records: List<CropRecord>,
+    bookTitle: String,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    accentColor: Color,
+    onDismiss: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var isGenerating by remember { mutableStateOf(false) }
+
+    val pendingAll = remember(records) { filterPendingDeliveryRecords(records, emptySet()) }
+    val villageStats = remember(pendingAll) {
+        pendingAll
+            .groupBy { normalizeDispatchVillage(it.farmerAddress) }
+            .map { (village, list) ->
+                Triple(village, list.size, list.sumOf { it.countedQuantity() })
+            }
+            .sortedWith(compareByDescending<Triple<String, Int, Int>> { it.third }.thenBy { it.first.lowercase(Locale.ROOT) })
+    }
+    var selectedVillages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val filteredCount = remember(pendingAll, selectedVillages) {
+        val list = filterPendingDeliveryRecords(pendingAll, selectedVillages)
+        list.size to list.sumOf { it.countedQuantity() }
+    }
+
+    val sheetBg = when {
+        isAmoled -> Color(0xFF0C0C0E)
+        isDark -> Color(0xFF151922)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+
+    ModalBottomSheet(
+        onDismissRequest = { if (!isGenerating) onDismiss() },
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) },
+        containerColor = sheetBg,
+        modifier = Modifier.testTag("village_dispatch_sheet")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.LocalShipping,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Village Dispatch Sheet",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${filteredCount.first} pending farmer${if (filteredCount.first == 1) "" else "s"} · ${AppFormatter.formatNumber(filteredCount.second)} plants",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                IconButton(onClick = { if (!isGenerating) onDismiss() }) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (villageStats.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 28.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "All bookings in this book are delivered or cancelled!",
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val allSelected = selectedVillages.isEmpty()
+                        Surface(
+                            shape = CircleShape,
+                            color = if (allSelected) accentColor else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (allSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable {
+                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    selectedVillages = emptySet()
+                                }
+                                .testTag("dispatch_village_all")
+                        ) {
+                            Text(
+                                text = "All Villages (${pendingAll.sumOf { it.countedQuantity() }})",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (allSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)
+                            )
+                        }
+
+                        villageStats.forEach { (village, farmerCount, plantTotal) ->
+                            val isSelected = village in selectedVillages
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isSelected) accentColor else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    0.75.dp,
+                                    if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                ),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        selectedVillages = if (isSelected) selectedVillages - village else selectedVillages + village
+                                    }
+                                    .testTag("dispatch_village_chip_$village")
+                            ) {
+                                Text(
+                                    text = "$village · $plantTotal ($farmerCount)",
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        if (isGenerating) return@Button
+                        isGenerating = true
+                        haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                        val snapshot = pendingAll.toList()
+                        val sel = selectedVillages.toSet()
+                        scope.launch {
+                            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                                exportVillageDispatchSheetPdf(
+                                    context = context,
+                                    records = snapshot,
+                                    bookTitle = bookTitle,
+                                    selectedVillages = sel
+                                )
+                            }
+                            isGenerating = false
+                            onDismiss()
+                        }
+                    },
+                    enabled = !isGenerating && filteredCount.first > 0,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = accentColor, contentColor = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("dispatch_generate_pdf_button")
+                ) {
+                    if (isGenerating) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Generating PDF...", fontWeight = FontWeight.Bold)
+                    } else {
+                        ThemedIcon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Generate Dispatch PDF", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                        val msg = buildWhatsAppTruckLoadingText(pendingAll, bookTitle, selectedVillages)
+                        shareTextPlain(context, "$bookTitle Truck Loading List", msg)
+                        onDismiss()
+                    },
+                    enabled = !isGenerating && filteredCount.first > 0,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f),
+                        contentColor = emerald
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("dispatch_share_whatsapp_button")
+                ) {
+                    ThemedIcon(Icons.Rounded.Share, contentDescription = null, tint = emerald, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Share Driver Loading List (WhatsApp)", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+

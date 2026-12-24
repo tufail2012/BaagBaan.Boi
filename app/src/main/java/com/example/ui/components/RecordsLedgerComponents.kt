@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,12 +39,17 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewHeadline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -382,7 +389,10 @@ internal fun RecordsLedgerControlsStrip(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    availableVillages: List<Pair<String, Int>> = emptyList(),
+    selectedVillage: String? = null,
+    onSelectVillage: ((String?) -> Unit)? = null
 ) {
     val haptics = rememberHaptics()
     val visLevel = LocalFontVisibilityLevel.current
@@ -485,6 +495,104 @@ internal fun RecordsLedgerControlsStrip(
                         color = pillFg,
                         maxLines = 1
                     )
+                }
+            }
+        }
+
+        // 2b. Optional Village Filter Dropdown Pill
+        if (availableVillages.isNotEmpty() && onSelectVillage != null) {
+            item(key = "records_village_filter_pill") {
+                var villageMenuExpanded by remember { mutableStateOf(false) }
+                val isVillageActive = !selectedVillage.isNullOrBlank()
+                val pillBg = when {
+                    isVillageActive -> accentColor
+                    isAmoled -> Color(0xFF1A1A1E)
+                    isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    else -> Color.White
+                }
+                val pillFg = if (isVillageActive) Color.White else MaterialTheme.colorScheme.onSurface
+                val pillBorder = if (isVillageActive) {
+                    accentColor
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.35f else 0.55f)
+                }
+                val villageLabel = if (isVillageActive) "Village: $selectedVillage" else "Village: All"
+                Box {
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = pillBg,
+                        border = BorderStroke(0.75.dp, pillBorder),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .clickable {
+                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                villageMenuExpanded = true
+                            }
+                            .testTag("records_ledger_village_filter_pill")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = "Filter by village",
+                                tint = pillFg,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = villageLabel,
+                                fontSize = 11.5.sp,
+                                fontWeight = boostTextWeight(if (isVillageActive) FontWeight.Bold else FontWeight.SemiBold, visLevel),
+                                color = pillFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = pillFg,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = villageMenuExpanded,
+                        onDismissRequest = { villageMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "All Villages",
+                                    fontWeight = if (selectedVillage.isNullOrBlank()) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selectedVillage.isNullOrBlank()) accentColor else MaterialTheme.colorScheme.onSurface
+                                )
+                            },
+                            onClick = {
+                                villageMenuExpanded = false
+                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                onSelectVillage(null)
+                            }
+                        )
+                        availableVillages.forEach { (village, count) ->
+                            val isSelected = selectedVillage.equals(village, ignoreCase = true)
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "$village ($count)",
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    villageMenuExpanded = false
+                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    onSelectVillage(village)
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1084,6 +1192,7 @@ internal fun FloatingMultiSelectBar(
     totalVisibleCount: Int,
     onSelectAllOrClear: () -> Unit,
     onMarkPaidSelected: () -> Unit,
+    onMarkReceivedSelected: () -> Unit = {},
     onExportPdfSelected: () -> Unit,
     onShareSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
@@ -1192,11 +1301,18 @@ internal fun FloatingMultiSelectBar(
                 }
             }
 
+            val canMarkReceived = remember(selectedRecords) {
+                selectedRecords.any {
+                    val isCanc = it.isCancelled || it.paymentStatus.equals("Cancelled", ignoreCase = true)
+                    !isCanc && !it.isReceived
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 4.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
@@ -1206,28 +1322,61 @@ internal fun FloatingMultiSelectBar(
                     color = emerald.copy(alpha = if (selectedDue > 0.01) 0.16f else 0.07f),
                     border = BorderStroke(0.75.dp, emerald.copy(alpha = if (selectedDue > 0.01) 0.45f else 0.2f)),
                     modifier = Modifier
-                        .weight(1f)
                         .height(48.dp)
                         .testTag("multi_select_mark_paid_button")
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp)
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = "Mark selected paid",
                             tint = if (selectedDue > 0.01) emerald else emerald.copy(alpha = 0.5f),
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = "Mark Paid",
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selectedDue > 0.01) emerald else emerald.copy(alpha = 0.5f),
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = onMarkReceivedSelected,
+                    enabled = canMarkReceived,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = emerald.copy(alpha = if (canMarkReceived) 0.18f else 0.07f),
+                    border = BorderStroke(0.75.dp, emerald.copy(alpha = if (canMarkReceived) 0.50f else 0.2f)),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("multi_select_mark_received_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 9.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Inventory2,
+                            contentDescription = "Mark selected received",
+                            tint = if (canMarkReceived) emerald else emerald.copy(alpha = 0.5f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Received",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (canMarkReceived) emerald else emerald.copy(alpha = 0.5f),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -1238,28 +1387,28 @@ internal fun FloatingMultiSelectBar(
                     color = accentColor.copy(alpha = 0.15f),
                     border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
                     modifier = Modifier
-                        .weight(1f)
                         .height(48.dp)
                         .testTag("multi_select_export_pdf_button")
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp)
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Rounded.PictureAsPdf,
                             contentDescription = "Export selected PDF",
                             tint = accentColor,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = "Export PDF",
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentColor,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -1276,21 +1425,22 @@ internal fun FloatingMultiSelectBar(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp)
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.DeleteOutline,
                             contentDescription = "Delete selected",
                             tint = red,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = "Delete",
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = red,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

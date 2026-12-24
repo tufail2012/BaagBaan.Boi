@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -61,8 +62,12 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +77,7 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -154,6 +160,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 private val AUTO_SERIALS_LEDGER = setOf("LP-1001", "IMP-2042", "RS-3088", "SV-4012", "PR-5005")
 
@@ -166,7 +173,7 @@ private fun normalizeServiceCategory(raw: String): String = when (raw.lowercase(
     else -> raw.lowercase().trim()
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun FarmerRecordsScreen(
     viewModel: CropViewModel,
@@ -217,8 +224,11 @@ fun FarmerRecordsScreen(
     var quickPayRecord by remember { mutableStateOf<CropRecord?>(null) }
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
     var showBulkMarkPaidConfirm by remember { mutableStateOf(false) }
+    var showBulkMarkReceivedConfirm by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
+    var showVillageDispatchSheet by remember { mutableStateOf(false) }
     var isExporting by remember { mutableStateOf(false) }
+    var selectedVillage by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Orchard Ledger UI Controls (persisted across tab recompositions / rotations)
     var isSummaryCollapsed by rememberSaveable { mutableStateOf(false) }
@@ -252,7 +262,8 @@ fun FarmerRecordsScreen(
         selectedPaymentFilter,
         extraStatusChip,
         selectedRootstockFilter,
-        dateRangeFilter
+        dateRangeFilter,
+        selectedVillage
     ) {
         listState.scrollToItem(0)
     }
@@ -282,7 +293,7 @@ fun FarmerRecordsScreen(
     val isRootstocks = effectiveCategory.equals("Rootstocks", ignoreCase = true)
     val paletteColor = MaterialTheme.colorScheme.primary
 
-    val animatedItemIds = remember(bookTitle, selectedPaymentFilter, extraStatusChip, searchQuery, selectedRootstockFilter) { mutableSetOf<Any>() }
+    val animatedItemIds = remember(bookTitle, selectedPaymentFilter, extraStatusChip, searchQuery, selectedRootstockFilter, selectedVillage) { mutableSetOf<Any>() }
 
     // Unfiltered-by-status book base records for live status chip counts
     val bookBaseRecords = remember(
@@ -332,20 +343,57 @@ fun FarmerRecordsScreen(
         }
     }
 
-    val statusCounts = remember(bookBaseRecords) {
-        computeRecordsStatusCounts(bookBaseRecords)
+    // Distinct villages for the current book ordered by booking count desc, then plants desc
+    val availableVillages = remember(bookBaseRecords) {
+        bookBaseRecords
+            .mapNotNull { rec ->
+                val v = rec.farmerAddress.trim()
+                if (v.isBlank()) null else v to rec
+            }
+            .groupBy({ it.first.lowercase(Locale.ROOT) }, { it })
+            .values
+            .map { group ->
+                val display = group.first().first
+                val count = group.size
+                val plants = group.sumOf { it.second.countedQuantity() }
+                Triple(display, count, plants)
+            }
+            .sortedWith(
+                compareByDescending<Triple<String, Int, Int>> { it.second }
+                    .thenByDescending { it.third }
+                    .thenBy { it.first.lowercase(Locale.ROOT) }
+            )
+            .map { it.first to it.second }
     }
 
-    val quickStatusCounts = remember(bookBaseRecords, dateRangeFilter) {
+    LaunchedEffect(availableVillages, selectedVillage) {
+        val current = selectedVillage
+        if (!current.isNullOrBlank() && availableVillages.none { it.first.equals(current, ignoreCase = true) }) {
+            selectedVillage = null
+        }
+    }
+
+    val villageFilteredBase = remember(bookBaseRecords, selectedVillage) {
+        val target = selectedVillage?.trim()
+        if (target.isNullOrBlank()) bookBaseRecords
+        else bookBaseRecords.filter { it.farmerAddress.trim().equals(target, ignoreCase = true) }
+    }
+
+    val statusCounts = remember(villageFilteredBase) {
+        computeRecordsStatusCounts(villageFilteredBase)
+    }
+
+    val quickStatusCounts = remember(villageFilteredBase, dateRangeFilter) {
         val dateFiltered = if (dateRangeFilter == RecordsDateRangeFilter.ALL_TIME) {
-            bookBaseRecords
+            villageFilteredBase
         } else {
-            bookBaseRecords.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
+            villageFilteredBase.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
         }
         var pendingDue = 0
         var partial = 0
         var paid = 0
         var received = 0
+        var notReceived = 0
         var cancelled = 0
         for (rec in dateFiltered) {
             val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
@@ -353,7 +401,7 @@ fun FarmerRecordsScreen(
                 cancelled++
                 continue
             }
-            if (rec.isReceived) received++
+            if (rec.isReceived) received++ else notReceived++
             val due = rec.calculateRemainingBalance().coerceAtLeast(0.0)
             when (classifyQuickPayStatus(isCancelled = false, paidAmount = rec.amountPaid, dueAmount = due)) {
                 RecordsQuickPayStatusFilter.PENDING_DUE -> pendingDue++
@@ -368,6 +416,7 @@ fun FarmerRecordsScreen(
             partial = partial,
             paid = paid,
             received = received,
+            notReceived = notReceived,
             cancelled = cancelled
         )
     }
@@ -379,12 +428,19 @@ fun FarmerRecordsScreen(
         else -> "All Records"
     }
 
-    // Apply date range + exact status chip refinement + exact-first in-book ranking + client-side sort
-    val displayedRecords = remember(records, bookBaseRecords, extraStatusChip, searchQuery, sortOrder, dateRangeFilter) {
-        val sourceList = if (extraStatusChip == "Pending" || extraStatusChip == "Advance Paid" || extraStatusChip == "Fully Paid") {
-            bookBaseRecords
+    // Apply village filter + date range + exact status chip refinement + exact-first in-book ranking + client-side sort
+    val displayedRecords = remember(records, villageFilteredBase, extraStatusChip, searchQuery, sortOrder, dateRangeFilter, selectedVillage) {
+        val targetVillage = selectedVillage?.trim()
+        val sourceList = if (
+            extraStatusChip == "Pending" ||
+            extraStatusChip == "Advance Paid" ||
+            extraStatusChip == "Fully Paid" ||
+            extraStatusChip == "Not Received"
+        ) {
+            villageFilteredBase
         } else {
-            records
+            if (targetVillage.isNullOrBlank()) records
+            else records.filter { it.farmerAddress.trim().equals(targetVillage, ignoreCase = true) }
         }
         val dateFiltered = if (dateRangeFilter == RecordsDateRangeFilter.ALL_TIME) {
             sourceList
@@ -404,7 +460,14 @@ fun FarmerRecordsScreen(
                 val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
                 !isCanc && rec.calculateRemainingBalance() <= 0.01
             }
-            "Received" -> dateFiltered.filter { it.isReceived && !it.isCancelled }
+            "Received" -> dateFiltered.filter { rec ->
+                val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
+                !isCanc && rec.isReceived
+            }
+            "Not Received" -> dateFiltered.filter { rec ->
+                val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
+                !isCanc && !rec.isReceived
+            }
             "Cancelled" -> dateFiltered.filter { it.isCancelled || it.paymentStatus.equals("Cancelled", ignoreCase = true) }
             else -> dateFiltered
         }
@@ -471,6 +534,10 @@ fun FarmerRecordsScreen(
             }
             "Received" -> {
                 extraStatusChip = "Received"
+                viewModel.setPaymentFilter("All Records")
+            }
+            "Not Received" -> {
+                extraStatusChip = "Not Received"
                 viewModel.setPaymentFilter("All Records")
             }
             "Cancelled" -> {
@@ -698,7 +765,10 @@ fun FarmerRecordsScreen(
                                     accentColor = paletteColor,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
-                                    testTagPrefix = "records"
+                                    testTagPrefix = "records",
+                                    availableVillages = availableVillages,
+                                    selectedVillage = selectedVillage,
+                                    onSelectVillage = { selectedVillage = it }
                                 )
                             }
                         }
@@ -891,6 +961,7 @@ fun FarmerRecordsScreen(
                         }
                     },
                     onMarkPaidSelected = { showBulkMarkPaidConfirm = true },
+                    onMarkReceivedSelected = { showBulkMarkReceivedConfirm = true },
                     onExportPdfSelected = {
                         val toExport = selectedRecordsList.toList()
                         coroutineScope.launch {
@@ -1163,6 +1234,9 @@ fun FarmerRecordsScreen(
                     else -> activeChipKey
                 }
             )
+            if (!selectedVillage.isNullOrBlank()) {
+                append(" · $selectedVillage")
+            }
             if (dateRangeFilter != RecordsDateRangeFilter.ALL_TIME) {
                 append(" · ${dateRangeFilter.label}")
             }
@@ -1223,8 +1297,190 @@ fun FarmerRecordsScreen(
                         showExportSheet = false
                     }
                 }
+            },
+            onOpenVillageDispatch = {
+                showExportSheet = false
+                showVillageDispatchSheet = true
             }
         )
+    }
+
+    // Village / Route-Wise Dispatch & Truck Loading Sheet
+    if (showVillageDispatchSheet) {
+        VillageDispatchFilterSheet(
+            records = bookBaseRecords,
+            bookTitle = bookTitle,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            accentColor = paletteColor,
+            onDismiss = { showVillageDispatchSheet = false }
+        )
+    }
+
+    // Bulk Mark Received Confirmation Dialog (with selectable Received Date)
+    if (showBulkMarkReceivedConfirm && selectedRecordsList.isNotEmpty()) {
+        val eligibleToReceive = remember(selectedRecordsList) {
+            selectedRecordsList.filter {
+                val isCanc = it.isCancelled || it.paymentStatus.equals("Cancelled", ignoreCase = true)
+                !isCanc && !it.isReceived
+            }
+        }
+        val todayIso = remember {
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        }
+        var selectedReceivedDate by remember { mutableStateOf(todayIso) }
+        var showReceivedDatePicker by remember { mutableStateOf(false) }
+        val emeraldAccent = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+
+        MorphAlertDialog(
+            onDismissRequest = { showBulkMarkReceivedConfirm = false },
+            icon = {
+                ThemedIcon(
+                    imageVector = Icons.Rounded.Inventory2,
+                    contentDescription = null,
+                    tint = emeraldAccent
+                )
+            },
+            title = {
+                Text(
+                    text = "Mark ${eligibleToReceive.size} booking${if (eligibleToReceive.size == 1) "" else "s"} as Received?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (eligibleToReceive.isEmpty()) {
+                            "All selected bookings are already marked as received or cancelled."
+                        } else {
+                            "Confirm delivery date for ${eligibleToReceive.size} pending booking${if (eligibleToReceive.size == 1) "" else "s"}."
+                        },
+                        fontSize = 13.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (eligibleToReceive.isNotEmpty()) {
+                        Surface(
+                            onClick = { showReceivedDatePicker = true },
+                            shape = RoundedCornerShape(12.dp),
+                            color = emeraldAccent.copy(alpha = if (isDark || isAmoled) 0.16f else 0.10f),
+                            border = BorderStroke(0.75.dp, emeraldAccent.copy(alpha = 0.42f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("bulk_mark_received_date_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.CalendarToday,
+                                    contentDescription = "Select received date",
+                                    tint = emeraldAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Received Date",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = AppFormatter.formatDisplayDateString(selectedReceivedDate),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Text(
+                                    text = "Change",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = emeraldAccent
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showBulkMarkReceivedConfirm = false },
+                    modifier = Modifier.testTag("bulk_mark_received_cancel_button")
+                ) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = eligibleToReceive.isNotEmpty(),
+                    onClick = {
+                        val toUpdate = eligibleToReceive.toList()
+                        val dateToSave = selectedReceivedDate
+                        showBulkMarkReceivedConfirm = false
+                        selectedIds = emptySet()
+                        coroutineScope.launch(Dispatchers.IO) {
+                            toUpdate.forEach { rec ->
+                                viewModel.updateRecordSync(
+                                    rec.copy(
+                                        isReceived = true,
+                                        receivedDate = dateToSave
+                                    )
+                                )
+                            }
+                            withContext(Dispatchers.Main) {
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                Toast.makeText(
+                                    context,
+                                    "Marked ${toUpdate.size} booking${if (toUpdate.size == 1) "" else "s"} Received (${AppFormatter.formatDisplayDateString(dateToSave)})",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = emeraldAccent, contentColor = Color.White),
+                    modifier = Modifier.testTag("bulk_mark_received_confirm_button")
+                ) {
+                    Text("Confirm Received", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+
+        if (showReceivedDatePicker) {
+            val datePickerState = rememberDatePickerState(
+                initialSelectedDateMillis = runCatching {
+                    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                    }
+                    sdf.parse(selectedReceivedDate)?.time
+                }.getOrNull() ?: System.currentTimeMillis()
+            )
+            DatePickerDialog(
+                onDismissRequest = { showReceivedDatePicker = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let { millis ->
+                                val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                                    timeZone = TimeZone.getTimeZone("UTC")
+                                }
+                                selectedReceivedDate = sdf.format(Date(millis))
+                            }
+                            showReceivedDatePicker = false
+                        }
+                    ) {
+                        Text("OK")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showReceivedDatePicker = false }) {
+                        Text("Cancel")
+                    }
+                }
+            ) {
+                DatePicker(state = datePickerState)
+            }
+        }
     }
 
     // Bulk Mark Paid Confirmation Dialog
@@ -1526,20 +1782,55 @@ private fun FarmerRecordCard(
                     }
 
                     val badgeShape = appSmallShape()
-                    Box(
-                        modifier = Modifier
-                            .clip(badgeShape)
-                            .background(statusAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.13f), shape = badgeShape)
-                            .border(BorderStroke(0.75.dp, statusAccent.copy(alpha = 0.40f)), shape = badgeShape)
-                            .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                    val paymentBadgeLabel = when {
+                        isCancelled -> "Cancelled"
+                        remBalance <= 0.01 -> "Paid"
+                        record.amountPaid > 0.01 -> "Partial"
+                        else -> "Pending"
+                    }
+                    val paymentBadgeColor = when {
+                        isCancelled -> if (isDarkOrAmoled) Color(0xFF94A3B8) else Color(0xFF64748B)
+                        remBalance <= 0.01 -> emerald
+                        record.amountPaid > 0.01 -> if (isDarkOrAmoled) Color(0xFFFBBF24) else Color(0xFFD97706)
+                        else -> red
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = statusLabel,
-                            color = statusAccent,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
+                        if (record.isReceived && !isCancelled) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(badgeShape)
+                                    .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f), shape = badgeShape)
+                                    .border(BorderStroke(0.75.dp, emerald.copy(alpha = 0.48f)), shape = badgeShape)
+                                    .padding(horizontal = 7.dp, vertical = 3.5.dp)
+                                    .testTag("record_received_badge_${record.id}")
+                            ) {
+                                Text(
+                                    text = "✓ Received",
+                                    color = emerald,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(badgeShape)
+                                .background(paymentBadgeColor.copy(alpha = if (isDark || isAmoled) 0.20f else 0.13f), shape = badgeShape)
+                                .border(BorderStroke(0.75.dp, paymentBadgeColor.copy(alpha = 0.40f)), shape = badgeShape)
+                                .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                        ) {
+                            Text(
+                                text = paymentBadgeLabel,
+                                color = paymentBadgeColor,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
