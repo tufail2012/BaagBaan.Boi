@@ -5902,6 +5902,7 @@ fun GardenBookingRecordDetailDialog(
                             accentColor = paletteAccent,
                             isDark = isDark,
                             isAmoled = isAmoled,
+                            screen = com.example.ui.theme.WallpaperScreen.VIEW_DETAILS,
                             modifier = Modifier.fillMaxSize()
                         )
                         if (currentEntry.paymentStatus.equals("Cancelled", ignoreCase = true)) {

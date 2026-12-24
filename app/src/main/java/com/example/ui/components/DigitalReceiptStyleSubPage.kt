@@ -92,6 +92,7 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.ReceiptTemplateStyle
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
 import com.example.util.ReceiptData
@@ -182,9 +183,11 @@ fun DigitalReceiptStyleSubPage(
         }
     }
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(flatBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -195,7 +198,7 @@ fun DigitalReceiptStyleSubPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("digital_receipt_style_subpage")
     ) {
         Box(
@@ -204,6 +207,14 @@ fun DigitalReceiptStyleSubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            if (wpActive) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = currentAccentColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    screen = WallpaperScreen.APPEARANCE
+                )
+            }
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             Column(
                 modifier = Modifier

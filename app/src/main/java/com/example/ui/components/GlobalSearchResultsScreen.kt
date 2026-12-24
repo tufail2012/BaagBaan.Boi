@@ -83,6 +83,7 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -234,11 +235,13 @@ fun GlobalSearchResultsScreen(
         computeSpotlightSummary(finalResults)
     }
 
-    // Edge-to-edge zero-wallpaper background
+    // Edge-to-edge wallpaper or matte/AMOLED background
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.GLOBAL_SEARCH, isDark = isDark, isAmoled = isAmoled)
     val flatBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(flatBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -284,17 +287,9 @@ fun GlobalSearchResultsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("universal_spotlight_search_screen")
     ) {
-        // Childless sibling flat backdrop strictly for cards (never cyclic)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(cardsBackdrop)
-                .background(flatBgColor)
-        )
-
         // Scrolling LazyColumn recorded into hazeSource & headerBackdrop for floating search pill
         Box(
             modifier = Modifier
@@ -302,6 +297,22 @@ fun GlobalSearchResultsScreen(
                 .hazeSource(state = searchHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            // Non-cyclic background sibling strictly for cards (never reads headerBackdrop)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(paintBgColor)
+                    .layerBackdrop(cardsBackdrop)
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = accentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.GLOBAL_SEARCH
+                    )
+                }
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier

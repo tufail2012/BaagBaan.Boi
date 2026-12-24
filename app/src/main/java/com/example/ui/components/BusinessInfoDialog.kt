@@ -98,6 +98,7 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
@@ -172,9 +173,11 @@ fun BusinessInfoDialog(
     val inputShape = appInputShape()
     val headerShape = RoundedCornerShape(percent = 50)
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.BUSINESS_AND_TEMPLATES, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(flatBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -193,7 +196,7 @@ fun BusinessInfoDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("business_info_page")
     ) {
         // Scrolling content recorded into the backdrop & haze source for the floating pill header
@@ -203,6 +206,14 @@ fun BusinessInfoDialog(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            if (wpActive) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = accentColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    screen = WallpaperScreen.BUSINESS_AND_TEMPLATES
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()

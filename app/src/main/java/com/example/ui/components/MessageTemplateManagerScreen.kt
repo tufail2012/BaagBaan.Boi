@@ -100,6 +100,7 @@ import com.example.data.MessageTemplate
 import com.example.data.MessageTemplateRepository
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -148,11 +149,13 @@ fun MessageTemplateManagerScreen(
         }
     }
 
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.BUSINESS_AND_TEMPLATES, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
     val templateListState = rememberLazyListState()
     val templateHazeState = remember { HazeState() }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(flatBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -164,17 +167,25 @@ fun MessageTemplateManagerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("message_template_manager_screen")
     ) {
-        // Single flat background + scrollable list captured once for floating pill header & blur scrim.
+        // Background + scrollable list captured once for floating pill header & blur scrim.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(flatBgColor)
+                .background(paintBgColor)
                 .hazeSource(state = templateHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            if (wpActive) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    screen = WallpaperScreen.BUSINESS_AND_TEMPLATES
+                )
+            }
             LazyColumn(
                 state = templateListState,
                 modifier = Modifier.fillMaxSize(),

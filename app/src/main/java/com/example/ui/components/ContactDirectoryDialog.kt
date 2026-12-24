@@ -760,22 +760,39 @@ fun ContactDirectoryDialog(
         modifier = modifier.fillMaxSize().background(contactsSurfaceBg)
     ) { activeContact ->
         if (activeContact == null) {
-    Box(modifier = Modifier.fillMaxSize().background(contactsSurfaceBg)) {
-        // Single parent Box capturing clean utility surface + scrolling content for floating header, FAB, and scroll scrim (NO wallpaper).
+        val contactsWallpaperActive = isWallpaperActiveFor(
+            screen = com.example.ui.theme.WallpaperScreen.CONTACTS,
+            isDark = isDark,
+            isAmoled = contactsIsAmoled
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(contactsSurfaceBg)
+                .background(if (contactsWallpaperActive) Color.Transparent else contactsSurfaceBg)
+        ) {
+        // Single parent Box capturing wallpaper/utility surface + scrolling content for floating header, FAB, and scroll scrim.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(if (contactsWallpaperActive) Color.Transparent else contactsSurfaceBg)
                 .hazeSource(state = contactsHazeState)
                 .layerBackdrop(contactsOverlayBackdrop)
         ) {
-            // 1. Clean utility background captured ONLY into contactsBackdrop (zero cycle for in-page cards, zero wallpaper).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(contactsSurfaceBg)
+                    .background(if (contactsWallpaperActive) Color.Transparent else contactsSurfaceBg)
                     .layerBackdrop(contactsBackdrop)
-            )
+            ) {
+                if (contactsWallpaperActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = contactAccent,
+                        isDark = isDark,
+                        isAmoled = contactsIsAmoled,
+                        screen = com.example.ui.theme.WallpaperScreen.CONTACTS
+                    )
+                }
+            }
 
             // 2. Scrollable content layer
             CompositionLocalProvider(
@@ -1878,28 +1895,41 @@ fun ContactDetailsDialog(
         onDismiss()
     }
 
+    val contactDetailWallpaperActive = isWallpaperActiveFor(
+        screen = com.example.ui.theme.WallpaperScreen.CONTACTS,
+        isDark = isDark,
+        isAmoled = isAmoled
+    )
     // Rendered in-window as a true edge-to-edge full-screen page (zero Dialog clipping)
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(detailSurfaceBg)
+            .background(if (contactDetailWallpaperActive) Color.Transparent else detailSurfaceBg)
             .iosSwipeBack(enabled = !showStatementSheet, onBack = onDismiss)
             .imePadding()
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(detailSurfaceBg)
+                .background(if (contactDetailWallpaperActive) Color.Transparent else detailSurfaceBg)
                 .hazeSource(state = detailHazeState)
                 .layerBackdrop(detailOverlayBackdrop)
         ) {
-            // Clean utility surface only — NO wallpaper
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(detailSurfaceBg)
+                    .background(if (contactDetailWallpaperActive) Color.Transparent else detailSurfaceBg)
                     .layerBackdrop(detailAmbientBackdrop)
-            )
+            ) {
+                if (contactDetailWallpaperActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = com.example.ui.theme.WallpaperScreen.CONTACTS
+                    )
+                }
+            }
 
             DisablePlatformOverscroll {
                 LazyColumn(

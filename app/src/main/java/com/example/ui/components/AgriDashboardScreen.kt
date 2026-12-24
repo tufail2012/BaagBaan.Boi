@@ -416,6 +416,21 @@ private fun DashboardAtmosphereCanvas(
     isAmoled: Boolean,
     baseBgColor: Color
 ) {
+    if (isWallpaperActiveFor(
+            screen = com.example.ui.theme.WallpaperScreen.DASHBOARD,
+            isDark = isDark,
+            isAmoled = isAmoled
+        )
+    ) {
+        PremiumGlassAmbientBackdrop(
+            accentColor = accentColor,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            screen = com.example.ui.theme.WallpaperScreen.DASHBOARD,
+            modifier = Modifier.fillMaxSize()
+        )
+        return
+    }
     val showBlooms = LiquidGlassPreference.enabled || MaterialLookPreference.enabled
     if (!showBlooms) {
         Box(

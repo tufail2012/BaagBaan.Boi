@@ -50,17 +50,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DisplaySettings
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Wallpaper
@@ -134,6 +143,8 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScopePreferences
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.presetIconColor
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -345,9 +356,11 @@ fun DisplayIdentitySubPage(
             }
     }
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(flatBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -362,7 +375,7 @@ fun DisplayIdentitySubPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("display_identity_subpage")
     ) {
         Box(
@@ -371,13 +384,22 @@ fun DisplayIdentitySubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            // Sibling flat backdrop for toggles & sliders (never cyclic).
+            // Non-cyclic background layer for toggles & sliders (captures wallpaper or solid bg).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(paintBgColor)
                     .layerBackdrop(controlsBackdrop)
-                    .background(flatBgColor)
-            )
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = currentAccentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APPEARANCE
+                    )
+                }
+            }
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             Column(
@@ -1094,7 +1116,7 @@ fun DisplayIdentitySubPage(
                                 val badgeLabel = when {
                                     bmp == null -> "No wallpaper set"
                                     !wallpaperEnabled -> "Hidden"
-                                    else -> "Applied to Records & tools"
+                                    else -> "${WallpaperScopePreferences.enabledCount} / ${WallpaperScreen.entries.size} pages"
                                 }
                                 Text(
                                     text = badgeLabel,
@@ -1280,6 +1302,162 @@ fun DisplayIdentitySubPage(
                         )
                     }
                 }
+
+                // ── Wallpaper Per-Page Control ───────────────────────────────
+                val enabledPagesCount = WallpaperScopePreferences.enabledCount
+                val totalPagesCount = WallpaperScreen.entries.size
+                SettingsInsetGroup(
+                    title = "Wallpaper Per-Page Control",
+                    isAmoled = isAmoled,
+                    isDark = isDark,
+                    modifier = Modifier.testTag("wallpaper_per_page_group")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Show custom wallpaper on selected pages",
+                                fontSize = 13.sp,
+                                color = secondaryTextColor,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                color = currentAccentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f),
+                                shape = RoundedCornerShape(percent = 50)
+                            ) {
+                                Text(
+                                    text = "$enabledPagesCount / $totalPagesCount active",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = currentAccentColor,
+                                    maxLines = 1,
+                                    modifier = Modifier
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        .testTag("wallpaper_active_count_badge")
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val enableBtnTextColor = if (currentAccentColor.luminance() > 0.5f) Color.Black else Color.White
+                            Surface(
+                                onClick = {
+                                    customHaptics.play(Haptic.Tick)
+                                    WallpaperScopePreferences.setAll(context, true)
+                                },
+                                color = if (enabledPagesCount == totalPagesCount) {
+                                    currentAccentColor.copy(alpha = 0.20f)
+                                } else {
+                                    currentAccentColor
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .height(40.dp)
+                                    .testTag("wallpaper_enable_all_button")
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Enable All",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (enabledPagesCount == totalPagesCount) currentAccentColor else enableBtnTextColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = {
+                                    customHaptics.play(Haptic.Tick)
+                                    WallpaperScopePreferences.setAll(context, false)
+                                },
+                                color = if (enabledPagesCount == 0) {
+                                    MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
+                                } else if (isAmoled) {
+                                    Color(0xFF1F1F24)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                border = BorderStroke(
+                                    width = 0.75.dp,
+                                    color = if (enabledPagesCount == 0) {
+                                        MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .height(40.dp)
+                                    .testTag("wallpaper_disable_all_button")
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Disable All",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (enabledPagesCount == 0) MaterialTheme.colorScheme.error else primaryTextColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    WallpaperScreen.entries.forEach { screen ->
+                        SettingsInsetDivider(startPadding = 58.dp)
+                        val isScreenEnabled = WallpaperScopePreferences.isEnabled(screen)
+                        val (rowIcon, rowTint) = wallpaperScreenVisuals(screen)
+                        SettingsInsetRow(
+                            title = screen.label,
+                            subtitle = screen.subtitle,
+                            icon = rowIcon,
+                            tileColor = rowTint,
+                            trailingContent = {
+                                GlassRefractToggle(
+                                    checked = isScreenEnabled,
+                                    onCheckedChange = { checked ->
+                                        customHaptics.play(Haptic.Tick)
+                                        WallpaperScopePreferences.setEnabled(context, screen, checked)
+                                    },
+                                    enabled = wallpaperEnabled,
+                                    modifier = Modifier.testTag("wallpaper_scope_${screen.key}"),
+                                    description = screen.label,
+                                    activeColor = currentAccentColor,
+                                    backdrop = controlsBackdrop
+                                )
+                            },
+                            onClick = {
+                                if (wallpaperEnabled) {
+                                    customHaptics.play(Haptic.Tick)
+                                    WallpaperScopePreferences.setEnabled(context, screen, !isScreenEnabled)
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
 
@@ -1296,6 +1474,25 @@ fun DisplayIdentitySubPage(
             modifier = Modifier.align(Alignment.TopCenter)
         )
     }
+}
+
+private fun wallpaperScreenVisuals(screen: WallpaperScreen): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (screen) {
+    WallpaperScreen.RECORDS -> Icons.Default.ReceiptLong to Color(0xFF0A84FF)
+    WallpaperScreen.NEW_ENTRY -> Icons.Default.EditNote to Color(0xFF30D158)
+    WallpaperScreen.VIEW_DETAILS -> Icons.Default.Description to Color(0xFF5E5CE6)
+    WallpaperScreen.DASHBOARD -> Icons.Default.Dashboard to Color(0xFFFF9F0A)
+    WallpaperScreen.PAYFLOW -> Icons.Default.AccountBalanceWallet to Color(0xFF00C7BE)
+    WallpaperScreen.CONTACTS -> Icons.Default.Contacts to Color(0xFF32ADE6)
+    WallpaperScreen.ATTENDANCE -> Icons.Default.EventAvailable to Color(0xFFBF5AF2)
+    WallpaperScreen.INVENTORY -> Icons.Default.Inventory2 to Color(0xFFFF6482)
+    WallpaperScreen.REMINDERS -> Icons.Default.NotificationsActive to Color(0xFFFF9500)
+    WallpaperScreen.GLOBAL_SEARCH -> Icons.Default.Search to Color(0xFF64D2FF)
+    WallpaperScreen.NOTIFICATIONS -> Icons.Default.NotificationsActive to Color(0xFFFF453A)
+    WallpaperScreen.SETTINGS -> Icons.Default.Settings to Color(0xFF8E8E93)
+    WallpaperScreen.APPEARANCE -> Icons.Default.Palette to Color(0xFFAF52DE)
+    WallpaperScreen.BUSINESS_AND_TEMPLATES -> Icons.Default.Business to Color(0xFF34C759)
+    WallpaperScreen.BACKUP_AND_RECYCLE_BIN -> Icons.Default.Backup to Color(0xFF5856D6)
+    WallpaperScreen.APP_LOCK_AND_LOGIN -> Icons.Default.Lock to Color(0xFFFF3B30)
 }
 
 private fun decodeStudioWallpaperBitmap(path: String, maxDim: Int): android.graphics.Bitmap? {

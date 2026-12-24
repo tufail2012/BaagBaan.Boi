@@ -352,6 +352,11 @@ fun NotificationCenterSheet(
 
     val notifAccent = MaterialTheme.colorScheme.primary
     val notifHazeState = remember { HazeState() }
+    val isNotifWallpaperActive = isWallpaperActiveFor(
+        screen = com.example.ui.theme.WallpaperScreen.NOTIFICATIONS,
+        isDark = notifIsDark,
+        isAmoled = notifIsAmoled
+    )
     val sheetBaseBg = when {
         notifIsAmoled -> Color.Black
         else -> MaterialTheme.colorScheme.background
@@ -374,7 +379,7 @@ fun NotificationCenterSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (isMenusGlassActive) Color.Transparent else sheetBaseBg,
+        containerColor = if (isMenusGlassActive || isNotifWallpaperActive) Color.Transparent else sheetBaseBg,
         tonalElevation = 0.dp,
         shape = sheetShape,
         dragHandle = null,
@@ -387,7 +392,7 @@ fun NotificationCenterSheet(
                 .iosSheetUpwardRubberBand()
                 .clip(sheetShape)
                 .then(
-                    if (!isMenusGlassActive) {
+                    if (!isMenusGlassActive && !isNotifWallpaperActive) {
                         Modifier
                             .background(sheetBaseBg, sheetShape)
                             .border(
@@ -404,17 +409,17 @@ fun NotificationCenterSheet(
                     }
                 )
         ) {
-            if (isMenusGlassActive) {
+            if (isMenusGlassActive || isNotifWallpaperActive) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .hazeSource(state = notifHazeState)
-                        .layerBackdrop(notifBackdrop)
+                        .then(if (isMenusGlassActive) Modifier.hazeSource(state = notifHazeState).layerBackdrop(notifBackdrop) else Modifier)
                 ) {
                     PremiumGlassAmbientBackdrop(
                         accentColor = notifAccent,
                         isDark = notifIsDark,
-                        isAmoled = notifIsAmoled
+                        isAmoled = notifIsAmoled,
+                        screen = com.example.ui.theme.WallpaperScreen.NOTIFICATIONS
                     )
                 }
             }

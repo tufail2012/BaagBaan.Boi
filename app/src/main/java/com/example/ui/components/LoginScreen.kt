@@ -91,6 +91,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.example.ui.theme.WallpaperScreen
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -217,10 +218,23 @@ fun LoginScreen(
         }
     }
 
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+    val isDarkLogin = isAppInDarkMode()
+    val isAmoledLogin = isAppInAmoledMode()
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APP_LOCK_AND_LOGIN, isDark = isDarkLogin, isAmoled = isAmoledLogin)
+
+    Box(modifier = modifier.fillMaxSize()) {
+        if (wpActive) {
+            PremiumGlassAmbientBackdrop(
+                accentColor = MaterialTheme.colorScheme.primary,
+                isDark = isDarkLogin,
+                isAmoled = isAmoledLogin,
+                screen = WallpaperScreen.APP_LOCK_AND_LOGIN
+            )
+        }
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = if (wpActive) Color.Transparent else MaterialTheme.colorScheme.background
+        ) {
         if (verificationEmail != null) {
             Box(
                 modifier = Modifier
@@ -817,6 +831,7 @@ fun LoginScreen(
                 }
             }
         )
+    }
     }
 }
 

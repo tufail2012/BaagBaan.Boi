@@ -221,14 +221,18 @@ fun NewEntrySectionHeading(
     val context = LocalContext.current
     val isDarkOrAmoled = isDark || isAmoled
     val vis = LocalFontVisibilityLevel.current
+    val newEntryWallpaperEnabled = com.example.ui.theme.WallpaperScopePreferences.isEnabled(
+        com.example.ui.theme.WallpaperScreen.NEW_ENTRY
+    )
     val hasCustomWallpaper = remember(
         context,
         isDarkOrAmoled,
+        newEntryWallpaperEnabled,
         CustomBackgroundPreference.enabled,
         CustomBackgroundPreference.darkVersion,
         CustomBackgroundPreference.lightVersion
     ) {
-        CustomBackgroundPreference.enabled && if (isDarkOrAmoled) {
+        newEntryWallpaperEnabled && CustomBackgroundPreference.enabled && if (isDarkOrAmoled) {
             CustomBackgroundPreference.hasDark(context)
         } else {
             CustomBackgroundPreference.hasLight(context)

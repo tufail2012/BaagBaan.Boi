@@ -65,11 +65,14 @@ import com.example.security.UnlockMethod
 import com.example.ui.components.MorphPopupMenu
 import com.example.ui.components.morphMenuTriggerRecoil
 import com.example.ui.components.rememberMorphTriggerRecoilController
+import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
+import com.example.ui.components.isWallpaperActiveFor
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.WallpaperScreen
 
 private val LockErrorRed = Color(0xFFFF453A)
 private val LockEmerald = Color(0xFF30D158)
@@ -156,31 +159,48 @@ fun AppLockScreen(
         else -> "Enter your password"
     }
 
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APP_LOCK_AND_LOGIN, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else pageBg
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(pageBg)
-            .drawBehind {
-                // Subtle procedural radial accent shield glow behind top emblem (120Hz, zero bitmaps)
-                val glowCenter = Offset(size.width * 0.5f, size.height * 0.22f)
-                val glowRadius = size.minDimension * 0.55f
-                val glowAlpha = if (isAmoled) 0.14f else if (isDark) 0.18f else 0.10f
-                val glowColor = if (!errorMessage.isNullOrBlank()) LockErrorRed else accentColor
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowColor.copy(alpha = glowAlpha), Color.Transparent),
-                        center = glowCenter,
-                        radius = glowRadius
-                    ),
-                    center = glowCenter,
-                    radius = glowRadius
-                )
-            }
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp)
+            .background(paintBgColor)
     ) {
+        if (wpActive) {
+            PremiumGlassAmbientBackdrop(
+                accentColor = accentColor,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                screen = WallpaperScreen.APP_LOCK_AND_LOGIN
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (wpActive) Modifier else Modifier.drawBehind {
+                        // Subtle procedural radial accent shield glow behind top emblem (120Hz, zero bitmaps)
+                        val glowCenter = Offset(size.width * 0.5f, size.height * 0.22f)
+                        val glowRadius = size.minDimension * 0.55f
+                        val glowAlpha = if (isAmoled) 0.14f else if (isDark) 0.18f else 0.10f
+                        val glowColor = if (!errorMessage.isNullOrBlank()) LockErrorRed else accentColor
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(glowColor.copy(alpha = glowAlpha), Color.Transparent),
+                                center = glowCenter,
+                                radius = glowRadius
+                            ),
+                            center = glowCenter,
+                            radius = glowRadius
+                        )
+                    }
+                )
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 24.dp, vertical = 20.dp)
+        ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
@@ -468,6 +488,7 @@ fun AppLockScreen(
                     )
                 }
             }
+        }
         }
     }
 }

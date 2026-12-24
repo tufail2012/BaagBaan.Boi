@@ -1100,10 +1100,19 @@ fun AgriCropMainScreen(
                                                 .fillMaxSize()
                                                 .layerBackdrop(recordsBackdrop)
                                         ) {
+                                            val currentTabCategory = mainTabs.getOrElse(pagerState.currentPage) { "Local Plants" }
+                                            val isCurrentTabGarden = currentTabCategory.equals("Garden Planning", ignoreCase = true)
+                                            val isRecordsActiveNow = if (isCurrentTabGarden) gardenTabIndex == 1 else viewMode != 0
+                                            val mainWallpaperScreen = if (isRecordsActiveNow) {
+                                                com.example.ui.theme.WallpaperScreen.RECORDS
+                                            } else {
+                                                com.example.ui.theme.WallpaperScreen.NEW_ENTRY
+                                            }
                                             PremiumGlassAmbientBackdrop(
                                                 accentColor = sectionAccentColor ?: Color(0xFF4CAF50),
                                                 isDark = isDark,
-                                                isAmoled = isAmoled
+                                                isAmoled = isAmoled,
+                                                screen = mainWallpaperScreen
                                             )
                                         }
 

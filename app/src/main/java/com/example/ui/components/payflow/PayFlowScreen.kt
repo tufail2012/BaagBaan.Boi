@@ -481,20 +481,33 @@ fun PayFlowScreen(
                 }
             }
 
+            val payflowWallpaperActive = com.example.ui.components.isWallpaperActiveFor(
+                screen = com.example.ui.theme.WallpaperScreen.PAYFLOW,
+                isDark = isDark,
+                isAmoled = isAmoled
+            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(canvasBg)
+                    .background(if (payflowWallpaperActive) Color.Transparent else canvasBg)
                     .iosSwipeBack(enabled = !searchExpanded, onBack = onBack)
                     .testTag("payflow_home_screen")
             ) {
-                // Clean utility surface only — NO wallpaper
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .layerBackdrop(ambientBackdrop)
-                        .background(canvasBg)
-                )
+                        .background(if (payflowWallpaperActive) Color.Transparent else canvasBg)
+                ) {
+                    if (payflowWallpaperActive) {
+                        com.example.ui.components.PremiumGlassAmbientBackdrop(
+                            accentColor = accentColor,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            screen = com.example.ui.theme.WallpaperScreen.PAYFLOW
+                        )
+                    }
+                }
 
                 // Scrollable content captured for floating header & bottom progressive blur
                 Box(

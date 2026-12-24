@@ -89,6 +89,7 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.MotionStyle
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.TabTransitionStyle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -221,9 +222,11 @@ fun MotionFeelSubPage(
         label = "MotionAccent"
     )
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(flatBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -236,7 +239,7 @@ fun MotionFeelSubPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("motion_feel_subpage")
     ) {
         Box(
@@ -245,13 +248,22 @@ fun MotionFeelSubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            // Sibling flat backdrop for drag pill, slider & toggle (never cyclic).
+            // Non-cyclic background layer for drag pill, slider & toggle.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(paintBgColor)
                     .layerBackdrop(controlsBackdrop)
-                    .background(flatBgColor)
-            )
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = currentAccentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APPEARANCE
+                    )
+                }
+            }
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             Column(

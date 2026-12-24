@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,11 +43,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.wallpaperLegibleCardColor
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.LocalUiDensityScale
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.cardShadowElevationDp
+
+val LocalWallpaperScreen = compositionLocalOf<WallpaperScreen?> { null }
 
 /**
  * Shared flat grouped page background matching iOS 26 inset-grouped aesthetic.
@@ -62,10 +67,19 @@ fun settingsPageBackgroundColor(isDark: Boolean, isAmoled: Boolean): Color = whe
  * Shared flat inset-grouped card surface color.
  */
 @Composable
-fun settingsGroupSurfaceColor(isDark: Boolean, isAmoled: Boolean): Color = when {
-    isAmoled -> Color(0xFF141416)
-    isDark -> Color(0xFF1C1C1E)
-    else -> Color.White
+fun settingsGroupSurfaceColor(isDark: Boolean, isAmoled: Boolean): Color {
+    val solid = when {
+        isAmoled -> Color(0xFF141416)
+        isDark -> Color(0xFF1C1C1E)
+        else -> Color.White
+    }
+    val screen = LocalWallpaperScreen.current ?: return solid
+    return wallpaperLegibleCardColor(
+        screen = screen,
+        solidFallback = solid,
+        isDark = isDark,
+        isAmoled = isAmoled
+    )
 }
 
 /**

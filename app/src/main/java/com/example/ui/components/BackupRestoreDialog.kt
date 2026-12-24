@@ -113,6 +113,7 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.util.SafeFirebase
@@ -564,11 +565,13 @@ fun BackupRestoreDialog(
     ) {
         BackHandler { onDismiss() }
 
+        val wpActive = isWallpaperActiveFor(WallpaperScreen.BACKUP_AND_RECYCLE_BIN, isDark = isDark, isAmoled = isAmoled)
+        val paintBgColor = if (wpActive) Color.Transparent else pageBg
         val vaultHazeState = remember { HazeState() }
         val scrollState = rememberScrollState()
-        val vaultPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = remember(pageBg) {
+        val vaultPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = remember(paintBgColor) {
             {
-                drawRect(pageBg)
+                drawRect(paintBgColor)
                 drawContent()
             }
         }
@@ -578,16 +581,24 @@ fun BackupRestoreDialog(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(pageBg)
+                .background(paintBgColor)
         ) {
             // Scrollable Vault Content recorded into sibling backdrop + haze source for the floating header
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBg)
+                    .background(paintBgColor)
                     .hazeSource(state = vaultHazeState)
                     .layerBackdrop(vaultScrollBackdrop)
             ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = accentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.BACKUP_AND_RECYCLE_BIN
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

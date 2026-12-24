@@ -335,20 +335,33 @@ fun PayFlowPartyDetailScreen(
         }
     }
 
+    val detailWallpaperActive = com.example.ui.components.isWallpaperActiveFor(
+        screen = com.example.ui.theme.WallpaperScreen.PAYFLOW,
+        isDark = isDark,
+        isAmoled = isAmoled
+    )
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(canvasBg)
+            .background(if (detailWallpaperActive) Color.Transparent else canvasBg)
             .iosSwipeBack(enabled = true, onBack = onBack)
             .testTag("payflow_party_detail_screen")
     ) {
-        // Clean utility surface only — NO wallpaper
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(ambientBackdrop)
-                .background(canvasBg)
-        )
+                .background(if (detailWallpaperActive) Color.Transparent else canvasBg)
+        ) {
+            if (detailWallpaperActive) {
+                com.example.ui.components.PremiumGlassAmbientBackdrop(
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    screen = com.example.ui.theme.WallpaperScreen.PAYFLOW
+                )
+            }
+        }
 
         Box(
             modifier = Modifier

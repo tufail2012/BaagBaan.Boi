@@ -260,7 +260,8 @@ fun InventoryManagementDialog(
                 PremiumGlassAmbientBackdrop(
                     accentColor = inventoryAccent,
                     isDark = isDark,
-                    isAmoled = inventoryIsAmoled
+                    isAmoled = inventoryIsAmoled,
+                    screen = com.example.ui.theme.WallpaperScreen.INVENTORY
                 )
             }
 

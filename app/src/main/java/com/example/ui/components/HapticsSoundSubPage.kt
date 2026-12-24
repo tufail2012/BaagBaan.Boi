@@ -77,6 +77,7 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -128,9 +129,11 @@ fun HapticsSoundSubPage(
     val activeStrength = DisplayPreferences.hapticStrength
     val clickSoundEnabled = DisplayPreferences.tactileClickSoundEnabled
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(flatBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -196,7 +199,7 @@ fun HapticsSoundSubPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("haptics_sound_subpage")
     ) {
         Box(
@@ -205,13 +208,22 @@ fun HapticsSoundSubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            // Sibling non-cyclic flat backdrop for glass toggles & segmented drag pill.
+            // Non-cyclic background layer for glass toggles & segmented drag pill.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(paintBgColor)
                     .layerBackdrop(controlsBackdrop)
-                    .background(flatBgColor)
-            )
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = currentAccentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APPEARANCE
+                    )
+                }
+            }
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             Column(

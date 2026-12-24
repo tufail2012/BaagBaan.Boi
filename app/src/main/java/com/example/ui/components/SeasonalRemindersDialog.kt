@@ -74,6 +74,7 @@ import com.example.data.SeasonalTask
 import com.example.data.SeasonalTaskRepository
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appDialogShape
 import com.example.ui.theme.appInputShape
@@ -149,11 +150,13 @@ fun SeasonalRemindersDialog(
     val fallbackSurfaceColor = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
     val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.REMINDERS, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else seasonalBgColor
     val seasonalListState = rememberLazyListState()
     val seasonalHazeState = remember { HazeState() }
-    val seasonalPaintBackdrop: ContentDrawScope.() -> Unit = remember(seasonalBgColor) {
+    val seasonalPaintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(seasonalBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -166,7 +169,7 @@ fun SeasonalRemindersDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(seasonalBgBrush)
+            .then(if (wpActive) Modifier else Modifier.background(seasonalBgBrush))
             .testTag("seasonal_reminders_dialog")
     ) {
         // Single parent Box capturing background + scrolling list for header pill, '+' button, and scroll scrim.
@@ -176,11 +179,20 @@ fun SeasonalRemindersDialog(
                 .hazeSource(state = seasonalHazeState)
                 .layerBackdrop(seasonalOverlayBackdrop)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(seasonalBgBrush)
-            )
+            if (wpActive) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = seasonalAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    screen = WallpaperScreen.REMINDERS
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(seasonalBgBrush)
+                )
+            }
 
             LazyColumn(
                 state = seasonalListState,

@@ -83,6 +83,7 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -375,11 +376,13 @@ fun RecycleBinDialog(
     ) {
         BackHandler { onDismissRequest() }
 
+        val wpActive = isWallpaperActiveFor(WallpaperScreen.BACKUP_AND_RECYCLE_BIN, isDark = effectiveDark, isAmoled = isAmoled)
+        val paintBgColor = if (wpActive) Color.Transparent else pageBg
         val binListState = rememberLazyListState()
         val binHazeState = remember { HazeState() }
-        val binPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = remember(pageBg) {
+        val binPaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = remember(paintBgColor) {
             {
-                drawRect(pageBg)
+                drawRect(paintBgColor)
                 drawContent()
             }
         }
@@ -389,16 +392,24 @@ fun RecycleBinDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(pageBg)
+                .background(paintBgColor)
         ) {
             // Scrollable Recovery Content (recorded into sibling backdrop + haze source for floating header)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBg)
+                    .background(paintBgColor)
                     .hazeSource(state = binHazeState)
                     .layerBackdrop(binScrollBackdrop)
             ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = accentColor,
+                        isDark = effectiveDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.BACKUP_AND_RECYCLE_BIN
+                    )
+                }
                 if (deletedItems.isEmpty()) {
                     Box(
                         modifier = Modifier

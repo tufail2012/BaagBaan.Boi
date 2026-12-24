@@ -358,21 +358,34 @@ fun AttendanceHomeScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(canvasBg)) {
-        // Clean utility surface + scrollable content captured for floating header & bottom progressive blur (NO wallpaper)
+    val attWallpaperActive = com.example.ui.components.isWallpaperActiveFor(
+        screen = com.example.ui.theme.WallpaperScreen.ATTENDANCE,
+        isDark = isDark,
+        isAmoled = isAmoled
+    )
+    Box(modifier = Modifier.fillMaxSize().background(if (attWallpaperActive) Color.Transparent else canvasBg)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(canvasBg)
+                .background(if (attWallpaperActive) Color.Transparent else canvasBg)
                 .hazeSource(state = hazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(canvasBg)
+                    .background(if (attWallpaperActive) Color.Transparent else canvasBg)
                     .layerBackdrop(attendanceBackdrop)
-            )
+            ) {
+                if (attWallpaperActive) {
+                    com.example.ui.components.PremiumGlassAmbientBackdrop(
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = com.example.ui.theme.WallpaperScreen.ATTENDANCE
+                    )
+                }
+            }
 
             BrandedPullToRefreshBox(
                 isRefreshing = isRefreshing,

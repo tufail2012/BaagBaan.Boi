@@ -101,6 +101,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
@@ -162,6 +163,7 @@ import com.example.ui.theme.UiDensity
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.example.ui.AppThemeMode
+import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetDivider
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
@@ -310,6 +312,7 @@ fun ThemeColoursDialog(
                 .fillMaxSize()
                 .iosSwipeBack(enabled = subPageBack != null, onBack = { subPageBack?.invoke() })
         ) {
+            CompositionLocalProvider(LocalWallpaperScreen provides WallpaperScreen.APPEARANCE) {
             DisablePlatformOverscroll {
                 when (page) {
             AppearanceSubPage.LIQUID_GLASS -> {
@@ -420,13 +423,15 @@ fun ThemeColoursDialog(
             AppearanceSubPage.MAIN -> {
                 BackHandler(onBack = onDismissRequest)
 
+                val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
                 val themeScrollState = rememberScrollState()
                 val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(themeScrollState)
                 val themeHazeState = remember { HazeState() }
                 val flatBgColor = settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)
-                val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+                val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
+                val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
                     {
-                        drawRect(flatBgColor)
+                        drawRect(paintBgColor)
                         drawContent()
                     }
                 }
@@ -436,23 +441,32 @@ fun ThemeColoursDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("theme_colours_screen")
     ) {
-        // Single parent capturing flat background + scrolling content for floating header & scrim.
+        // Single parent capturing background + scrolling content for floating header & scrim.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = themeHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            // Separate flat background sibling captured for cards (never reads headerBackdrop).
+            // Non-cyclic background sibling captured for cards (never reads headerBackdrop).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(paintBgColor)
                     .layerBackdrop(cardBackdrop)
-                    .background(flatBgColor)
-            )
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = currentAccentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APPEARANCE
+                    )
+                }
+            }
 
             ThemeColoursContent(
                 themeMode = themeMode,
@@ -500,6 +514,7 @@ fun ThemeColoursDialog(
         )
             }
         }
+    }
     }
     }
     }

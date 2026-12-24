@@ -521,6 +521,7 @@ fun BookingRecordDetailDialog(
                             accentColor = sectionAccentColor,
                             isDark = isDark,
                             isAmoled = isAmoled,
+                            screen = com.example.ui.theme.WallpaperScreen.VIEW_DETAILS,
                             modifier = Modifier.fillMaxSize()
                         )
                         if (record.isCancelled) {

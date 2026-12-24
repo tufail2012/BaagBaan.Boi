@@ -94,6 +94,7 @@ import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.PredefinedThemePalettes
+import com.example.ui.theme.WallpaperScreen
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -309,6 +310,8 @@ fun ColorPalettesSubPage(
     val customAccentArgb = DisplayPreferences.customAccentArgb
     val isMaterialDynamicActive = MaterialLookPreference.enabled && selectedPaletteId == null
 
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop()
     val headerShape = RoundedCornerShape(percent = 50)
@@ -316,7 +319,7 @@ fun ColorPalettesSubPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("color_palettes_subpage")
     ) {
         Box(
@@ -325,6 +328,14 @@ fun ColorPalettesSubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            if (wpActive) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = previewPrimary,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    screen = WallpaperScreen.APPEARANCE
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()

@@ -80,6 +80,7 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalAppCardCornerDp
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.MotionStyle
 import com.example.ui.theme.AppLook
 import com.example.ui.theme.LookColors
@@ -161,9 +162,11 @@ fun AppearanceProfilesSubPage(
         Toast.makeText(context, "Restored My Custom Look", Toast.LENGTH_SHORT).show()
     }
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(flatBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -174,7 +177,7 @@ fun AppearanceProfilesSubPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("appearance_profiles_subpage")
     ) {
         Box(
@@ -183,6 +186,14 @@ fun AppearanceProfilesSubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            if (wpActive) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = currentAccentColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    screen = WallpaperScreen.APPEARANCE
+                )
+            }
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             Column(
                 modifier = Modifier

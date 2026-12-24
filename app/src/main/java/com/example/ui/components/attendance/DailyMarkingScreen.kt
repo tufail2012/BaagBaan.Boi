@@ -212,21 +212,34 @@ fun DailyMarkingScreen(
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
-    Box(modifier = Modifier.fillMaxSize().background(canvasBg)) {
+    val dailyWallpaperActive = com.example.ui.components.isWallpaperActiveFor(
+        screen = com.example.ui.theme.WallpaperScreen.ATTENDANCE,
+        isDark = isDark,
+        isAmoled = isAmoled
+    )
+    Box(modifier = Modifier.fillMaxSize().background(if (dailyWallpaperActive) Color.Transparent else canvasBg)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(canvasBg)
+                .background(if (dailyWallpaperActive) Color.Transparent else canvasBg)
                 .hazeSource(state = hazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            // Clean utility surface — NO wallpaper
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(canvasBg)
+                    .background(if (dailyWallpaperActive) Color.Transparent else canvasBg)
                     .layerBackdrop(screenBackdrop)
-            )
+            ) {
+                if (dailyWallpaperActive) {
+                    com.example.ui.components.PremiumGlassAmbientBackdrop(
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = com.example.ui.theme.WallpaperScreen.ATTENDANCE
+                    )
+                }
+            }
 
             DisablePlatformOverscroll {
                 LazyColumn(

@@ -98,6 +98,7 @@ import dev.chrisbanes.haze.hazeSource
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LiquidGlassSettings
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
@@ -152,8 +153,16 @@ fun LiquidGlassSettingsScreen(
     }
 
     val context = LocalContext.current
+    val isAmoled = isAppInAmoledMode()
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
     val screenBg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F7)
-    val cardFill = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
+    val paintBg = if (wpActive) Color.Transparent else screenBg
+    val cardFill = wallpaperLegibleCardColor(
+        screen = WallpaperScreen.APPEARANCE,
+        solidFallback = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF),
+        isDark = isDark,
+        isAmoled = isAmoled
+    )
     val labelColor = if (isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
     val secondaryLabelColor = if (isDark) {
         Color(0xFFEBEBF5).copy(alpha = 0.60f)
@@ -166,9 +175,9 @@ fun LiquidGlassSettingsScreen(
 
     // Backdrop for the inline Blur strength GlassSlider on the page
     val pagePaintBackdrop: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
-        remember(screenBg) {
+        remember(paintBg) {
             {
-                drawRect(screenBg)
+                drawRect(paintBg)
                 drawContent()
             }
         }
@@ -188,29 +197,35 @@ fun LiquidGlassSettingsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(screenBg)
+            .background(paintBg)
             .testTag(if (showAdvancedPage) "liquid_glass_advanced_screen" else "liquid_glass_main_screen"),
         contentAlignment = Alignment.TopCenter,
     ) {
-        // Sibling background layer for the inline Blur strength GlassSlider.
-        // Must remain a childless sibling of the scrollable content so pageBackdrop never
-        // records GlassSlider into itself (which would create a RenderNode cycle on RenderThread).
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(screenBg)
-                .layerBackdrop(pageBackdrop),
-        )
-
         // Scrollable page body captured by headerHazeState + headerBackdrop for the floating top bar
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(screenBg)
+                .background(paintBg)
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop),
             contentAlignment = Alignment.TopCenter,
         ) {
+            // Non-cyclic background layer for the inline Blur strength GlassSlider.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(paintBg)
+                    .layerBackdrop(pageBackdrop),
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = accentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APPEARANCE
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -80,6 +80,7 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -169,9 +170,11 @@ fun CornerRoundnessSubPage(
         label = "CornerPreviewGlow"
     )
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(flatBgColor) {
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(flatBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -184,7 +187,7 @@ fun CornerRoundnessSubPage(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(flatBgColor)
+            .background(paintBgColor)
             .testTag("corner_roundness_subpage")
     ) {
         Box(
@@ -193,13 +196,22 @@ fun CornerRoundnessSubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            // Sibling flat backdrop for segmented drag pill, slider & toggle (never cyclic).
+            // Non-cyclic background layer for segmented drag pill, slider & toggle.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(paintBgColor)
                     .layerBackdrop(controlsBackdrop)
-                    .background(flatBgColor)
-            )
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = currentAccentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APPEARANCE
+                    )
+                }
+            }
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
             Column(

@@ -97,6 +97,8 @@ import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.components.material3SoftBlurSurface
+import com.example.ui.components.PremiumGlassAmbientBackdrop
+import com.example.ui.components.isWallpaperActiveFor
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.data.DeviceSession
 import com.example.data.DeviceSessionManager
@@ -108,6 +110,7 @@ import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
@@ -233,12 +236,14 @@ fun AccountSettingsScreen(
     }
 
     // Non-cyclic backdrop + haze for floating pill header & progressive scroll scrim
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.SETTINGS, isDark = isDark, isAmoled = isAmoled)
+    val paintBgColor = if (wpActive) Color.Transparent else pageBgColor
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listState = rememberLazyListState()
     val hazeState = remember { HazeState() }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(pageBgColor) {
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(pageBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -248,16 +253,25 @@ fun AccountSettingsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(pageBgColor)
+            .background(paintBgColor)
             .testTag("account_settings_screen")
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(pageBgColor)
+                .background(paintBgColor)
                 .hazeSource(state = hazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            if (wpActive) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = accentTint,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    screen = WallpaperScreen.SETTINGS
+                )
+            }
+            androidx.compose.runtime.CompositionLocalProvider(LocalWallpaperScreen provides WallpaperScreen.SETTINGS) {
             DisablePlatformOverscroll {
             LazyColumn(
                 state = listState,
@@ -492,6 +506,7 @@ fun AccountSettingsScreen(
                         )
                     }
                 }
+            }
             }
             }
         }

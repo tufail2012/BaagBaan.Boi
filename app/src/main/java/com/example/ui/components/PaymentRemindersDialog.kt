@@ -120,6 +120,7 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
@@ -562,11 +563,12 @@ fun PaymentRemindersDialog(
         }
     }
 
-    // Zero-wallpaper matte/AMOLED canvas + non-cyclic dual backdrops
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.REMINDERS, isDark = isDark, isAmoled = isAmoled)
     val pageBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(pageBgColor) {
+    val paintBgColor = if (wpActive) Color.Transparent else pageBgColor
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {
-            drawRect(pageBgColor)
+            drawRect(paintBgColor)
             drawContent()
         }
     }
@@ -589,7 +591,7 @@ fun PaymentRemindersDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(pageBgColor)
+            .background(paintBgColor)
             .testTag("payment_reminders_dialog")
     ) {
         // Non-cyclic scrolling wrapper feeding headerBackdrop + hazeState
@@ -599,13 +601,22 @@ fun PaymentRemindersDialog(
                 .hazeSource(state = hazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            // Childless matte/AMOLED background layer for in-page cards
+            // Non-cyclic background layer for in-page cards (captures wallpaper or solid bg)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(pageBgColor)
+                    .background(paintBgColor)
                     .layerBackdrop(cardsBackdrop)
-            )
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.REMINDERS
+                    )
+                }
+            }
 
             BrandedPullToRefreshBox(
                 isRefreshing = isRefreshing,
