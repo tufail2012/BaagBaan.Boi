@@ -87,6 +87,30 @@ object CustomBackgroundPreference {
             prefs(context).edit().putLong(KEY_DARK_VERSION, v).apply()
         }
 
+    fun setLightBitmap(context: Context, bitmap: Bitmap): Boolean =
+        saveBitmap(bitmap, lightFile(context)) { v ->
+            lightVersion = v
+            prefs(context).edit().putLong(KEY_LIGHT_VERSION, v).apply()
+        }
+
+    fun setDarkBitmap(context: Context, bitmap: Bitmap): Boolean =
+        saveBitmap(bitmap, darkFile(context)) { v ->
+            darkVersion = v
+            prefs(context).edit().putLong(KEY_DARK_VERSION, v).apply()
+        }
+
+    private fun saveBitmap(bitmap: Bitmap, dest: File, onSuccess: (Long) -> Unit): Boolean {
+        return try {
+            dest.parentFile?.mkdirs()
+            dest.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out) }
+            onSuccess(System.currentTimeMillis())
+            true
+        } catch (e: Exception) {
+            android.util.Log.e("CustomBackground", "Failed to save cropped wallpaper bitmap", e)
+            false
+        }
+    }
+
     fun clearLight(context: Context) {
         lightFile(context).delete()
         lightVersion = 0L

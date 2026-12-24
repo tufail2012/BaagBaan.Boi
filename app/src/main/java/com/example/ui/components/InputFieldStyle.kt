@@ -1622,7 +1622,7 @@ fun PaymentStatusSelector(
                 if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF1E293B)
             }
 
-            val glassModifier = if (isSelected) {
+            val glassModifier = if (isSelected && backgroundBrush != null) {
                 Modifier
                     .shadow(
                         elevation = if (isMatteStudio) 2.dp else 4.dp,
@@ -1631,7 +1631,7 @@ fun PaymentStatusSelector(
                         ambientColor = accentColor.copy(alpha = 0.18f)
                     )
                     .clip(buttonShape)
-                    .background(brush = backgroundBrush!!, shape = buttonShape)
+                    .background(brush = backgroundBrush, shape = buttonShape)
             } else if (isMatteStudio) {
                 Modifier
                     .clip(buttonShape)

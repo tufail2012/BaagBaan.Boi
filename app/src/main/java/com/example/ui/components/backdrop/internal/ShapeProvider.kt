@@ -40,14 +40,17 @@ internal class ShapeProvider(val shapeBlock: () -> Shape) {
                 _shape = shape
                 _outline = null
             }
-            if (_outline == null || _size != size || _layoutDirection != layoutDirection || _density != density.density) {
+            val cached = _outline
+            val outline = if (cached == null || _size != size || _layoutDirection != layoutDirection || _density != density.density) {
                 _size = size
                 _layoutDirection = layoutDirection
                 _density = density.density
-                _outline = shape.createOutline(size, layoutDirection, density)
+                shape.createOutline(size, layoutDirection, density).also { _outline = it }
+            } else {
+                cached
             }
 
-            return _outline!!
+            return outline
         }
     }
 }

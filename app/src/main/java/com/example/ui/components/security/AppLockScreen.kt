@@ -151,8 +151,9 @@ fun AppLockScreen(
         }
     }
 
+    val currentError = errorMessage
     val statusText = when {
-        !errorMessage.isNullOrBlank() -> errorMessage!!
+        !currentError.isNullOrBlank() -> currentError
         activeMethod == UnlockMethod.BIOMETRIC -> "Touch sensor to unlock"
         activeMethod == UnlockMethod.PIN -> "Enter your 4-digit passcode"
         activeMethod == UnlockMethod.PATTERN -> "Draw your unlock pattern"

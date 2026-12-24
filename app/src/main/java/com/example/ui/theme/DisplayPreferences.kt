@@ -585,14 +585,12 @@ object DisplayPreferences {
 
     fun effectiveMediumCornerDp(): Float = when {
         standardMaterialShapes -> 10f
-        customCornerDp != null -> (customCornerDp!! * 0.72f).coerceIn(6f, 24f)
-        else -> cornerRoundnessPreset.mediumDp
+        else -> customCornerDp?.let { (it * 0.72f).coerceIn(6f, 24f) } ?: cornerRoundnessPreset.mediumDp
     }
 
     fun effectiveSmallCornerDp(): Float = when {
         standardMaterialShapes -> 8f
-        customCornerDp != null -> (customCornerDp!! * 0.5f).coerceIn(4f, 18f)
-        else -> cornerRoundnessPreset.smallDp
+        else -> customCornerDp?.let { (it * 0.5f).coerceIn(4f, 18f) } ?: cornerRoundnessPreset.smallDp
     }
 
     fun init(context: Context) {

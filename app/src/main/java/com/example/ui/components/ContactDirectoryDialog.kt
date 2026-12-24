@@ -2779,6 +2779,7 @@ fun ContactDetailsDialog(
         ModalBottomSheet(
             onDismissRequest = { if (!isGeneratingPdf) showStatementSheet = false },
             sheetState = sheetState,
+            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
             containerColor = if (isAmoled) Color(0xFF121214) else MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column(

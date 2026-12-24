@@ -425,8 +425,11 @@ fun PaymentRemindersDialog(
         }
     }
 
+    val isListScrolled by remember(listState) {
+        derivedStateOf { listState.canScrollBackward }
+    }
     LaunchedEffect(searchQuery) {
-        if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+        if (isListScrolled) {
             listState.scrollToItem(0)
         }
     }

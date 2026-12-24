@@ -139,10 +139,11 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            if (activeCrashLog != null) {
+            val crashLogSnapshot = activeCrashLog
+            if (crashLogSnapshot != null) {
                 com.example.util.CrashDiagnosticScreen(
                     context = this@MainActivity,
-                    crashLog = activeCrashLog!!,
+                    crashLog = crashLogSnapshot,
                     onDismiss = {
                         activeCrashLog = null
                     }

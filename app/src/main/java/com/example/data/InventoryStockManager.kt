@@ -483,7 +483,7 @@ object InventoryStockManager {
             when {
                 wasDeductible && isNowDeductible -> {
                     if (oldItem != null && newItem != null && oldItem.id == newItem.id) {
-                        val diff = newRecord.quantity - oldRecord!!.quantity
+                        val diff = newRecord.quantity - (oldRecord?.quantity ?: 0)
                         if (diff != 0) {
                             val oldQty = newItem.currentQuantity
                             val newStock = (newItem.currentQuantity - diff).coerceAtLeast(0)
@@ -499,7 +499,7 @@ object InventoryStockManager {
                     } else {
                         if (oldItem != null) {
                             val oldOldQty = oldItem.currentQuantity
-                            val restoredStock = oldItem.currentQuantity + oldRecord!!.quantity
+                            val restoredStock = oldItem.currentQuantity + (oldRecord?.quantity ?: 0)
                             inventoryDao.updateCurrentQuantity(oldItem.id, restoredStock)
                             val updatedOld = inventoryDao.getItemById(oldItem.id)
                             if (updatedOld != null) {
@@ -526,7 +526,7 @@ object InventoryStockManager {
                 wasDeductible && !isNowDeductible -> {
                     if (oldItem != null) {
                         val oldOldQty = oldItem.currentQuantity
-                        val restoredStock = oldItem.currentQuantity + oldRecord!!.quantity
+                        val restoredStock = oldItem.currentQuantity + (oldRecord?.quantity ?: 0)
                         inventoryDao.updateCurrentQuantity(oldItem.id, restoredStock)
                         val updated = inventoryDao.getItemById(oldItem.id)
                         if (updated != null) {

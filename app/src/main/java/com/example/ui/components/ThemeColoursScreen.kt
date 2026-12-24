@@ -223,6 +223,7 @@ private enum class AppearanceSubPage {
     COLOR_PALETTES,
     TYPOGRAPHY,
     DISPLAY_IDENTITY,
+    WALLPAPER,
     CORNER_ROUNDNESS,
     MOTION_FEEL,
     LAYOUT_STYLE,
@@ -351,6 +352,15 @@ fun ThemeColoursDialog(
                     currentAccentColor = currentAccentColor,
                     onBack = { activeSubPage = AppearanceSubPage.MAIN },
                     onOpenHapticsSound = { activeSubPage = AppearanceSubPage.HAPTICS_SOUND },
+                    modifier = modifier,
+                )
+            }
+            AppearanceSubPage.WALLPAPER -> {
+                WallpaperStudioSubPage(
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    currentAccentColor = currentAccentColor,
+                    onBack = { activeSubPage = AppearanceSubPage.MAIN },
                     modifier = modifier,
                 )
             }
@@ -495,6 +505,7 @@ fun ThemeColoursDialog(
                     onOpenColorPalettes = { activeSubPage = AppearanceSubPage.COLOR_PALETTES },
                     onOpenTypography = { activeSubPage = AppearanceSubPage.TYPOGRAPHY },
                     onOpenDisplayIdentity = { activeSubPage = AppearanceSubPage.DISPLAY_IDENTITY },
+                    onOpenWallpaper = { activeSubPage = AppearanceSubPage.WALLPAPER },
                     onOpenCornerRoundness = { activeSubPage = AppearanceSubPage.CORNER_ROUNDNESS },
                     onOpenMotionFeel = { activeSubPage = AppearanceSubPage.MOTION_FEEL },
                     onOpenLayoutStyle = { activeSubPage = AppearanceSubPage.LAYOUT_STYLE },
@@ -550,6 +561,7 @@ fun ThemeColoursContent(
     onOpenColorPalettes: () -> Unit = {},
     onOpenTypography: () -> Unit = {},
     onOpenDisplayIdentity: () -> Unit = {},
+    onOpenWallpaper: () -> Unit = {},
     onOpenCornerRoundness: () -> Unit = {},
     onOpenMotionFeel: () -> Unit = {},
     onOpenLayoutStyle: () -> Unit = {},
@@ -863,6 +875,78 @@ fun ThemeColoursContent(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "Open Display & Identity",
+                    tint = secondaryTextColor.copy(alpha = 0.72f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            SettingsInsetDivider()
+
+            // Row 3b: Wallpaper Studio (dedicated sub-page)
+            val wallpaperOn = CustomBackgroundPreference.enabled &&
+                (CustomBackgroundPreference.hasLight(context) || CustomBackgroundPreference.hasDark(context))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenWallpaper)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("wallpaper_studio_tab_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(appSmallShape())
+                        .background(Color(0xFFAF52DE).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Wallpaper,
+                        contentDescription = null,
+                        tint = if (isDark || isAmoled) Color(0xFFD08BFF) else Color(0xFF9333EA),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Wallpaper",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Custom photos, crop, blur & per-page control",
+                        fontSize = 12.5.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = if (wallpaperOn) {
+                        currentAccentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.24f else 0.28f)
+                    }
+                ) {
+                    Text(
+                        text = if (wallpaperOn) "On" else "Off",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (wallpaperOn) currentAccentColor else secondaryTextColor,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Open Wallpaper Studio",
                     tint = secondaryTextColor.copy(alpha = 0.72f),
                     modifier = Modifier.size(20.dp)
                 )

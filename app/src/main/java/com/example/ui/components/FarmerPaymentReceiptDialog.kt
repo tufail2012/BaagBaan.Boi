@@ -163,7 +163,8 @@ fun FarmerPaymentReceiptDialog(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isLoading || previewBitmap == null) {
+                        val currentPreview = previewBitmap
+                        if (isLoading || currentPreview == null) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -187,7 +188,7 @@ fun FarmerPaymentReceiptDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Image(
-                                    bitmap = previewBitmap!!.asImageBitmap(),
+                                    bitmap = currentPreview.asImageBitmap(),
                                     contentDescription = "Receipt Document Preview",
                                     modifier = Modifier
                                         .fillMaxWidth()

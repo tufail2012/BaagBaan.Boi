@@ -1191,9 +1191,14 @@ fun FarmerFormScreen(
                     label = "formSubTabContent"
                 ) { targetKey ->
                     val exitingListState = remember(targetKey) {
+                        val initialOffset = if (lazyListState.canScrollBackward) {
+                            lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()?.offset?.let { -it }?.coerceAtLeast(0) ?: 0
+                        } else {
+                            0
+                        }
                         androidx.compose.foundation.lazy.LazyListState(
                             firstVisibleItemIndex = lazyListState.firstVisibleItemIndex,
-                            firstVisibleItemScrollOffset = lazyListState.firstVisibleItemScrollOffset
+                            firstVisibleItemScrollOffset = initialOffset
                         )
                     }
                     val effectiveListState = if (targetKey == subTabTransitionKey) lazyListState else exitingListState

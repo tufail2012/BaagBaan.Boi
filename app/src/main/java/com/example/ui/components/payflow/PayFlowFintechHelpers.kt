@@ -457,6 +457,7 @@ fun PayFlowQuickEntrySheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) },
         containerColor = if (isAmoled) Color(0xFF121216) else MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
