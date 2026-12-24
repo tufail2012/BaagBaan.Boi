@@ -129,12 +129,14 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
+import com.example.ui.theme.boostTextWeight
 import com.example.util.SerialNumberUtils
 import com.example.util.WhatsAppHelper
 import com.example.util.rememberScrollHapticFeedback
@@ -1264,6 +1266,10 @@ fun PaymentRemindersDialog(
                                 PendingPaymentsWidgetUpdater.triggerUpdate()
                             }
                         }
+                        if (totalAmount - newPaid <= 0.01) {
+                            ReminderSnoozePreferences.clearSnooze(context, ReminderSnoozePreferences.keyFor(item.source, item.id))
+                            snoozeMap = ReminderSnoozePreferences.getAllActiveSnoozes(context)
+                        }
                         haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                         Toast.makeText(
                             context,
@@ -1307,6 +1313,10 @@ fun PaymentRemindersDialog(
                             } catch (_: Exception) {
                             }
                             PendingPaymentsWidgetUpdater.triggerUpdate()
+                        }
+                        if (newRemaining <= 0.01) {
+                            ReminderSnoozePreferences.clearSnooze(context, ReminderSnoozePreferences.keyFor(item.source, item.id))
+                            snoozeMap = ReminderSnoozePreferences.getAllActiveSnoozes(context)
                         }
                         haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                         Toast.makeText(
@@ -1403,7 +1413,7 @@ private fun RecoveryHeroCard(
                         Text(
                             text = "TOTAL PENDING COLLECTION",
                             fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = boostTextWeight(FontWeight.Bold, LocalFontVisibilityLevel.current),
                             letterSpacing = 0.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1898,7 +1908,7 @@ fun PendingPaymentRow(
                         Text(
                             text = item.farmerName.ifBlank { "Unknown Farmer" },
                             fontSize = 15.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = boostTextWeight(FontWeight.ExtraBold, LocalFontVisibilityLevel.current),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

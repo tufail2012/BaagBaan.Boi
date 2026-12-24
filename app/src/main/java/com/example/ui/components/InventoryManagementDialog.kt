@@ -70,11 +70,13 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
+import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -316,8 +318,9 @@ fun InventoryManagementDialog(
         else getAppDimBackgroundBrush(inventoryAccent, isDark = isDark)
     }
 
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.INVENTORY, isDark = isDark, isAmoled = inventoryIsAmoled)
     val inventoryHazeState = remember { HazeState() }
-    val inventoryWindowBackground = if (inventoryIsAmoled) Color.Black else MaterialTheme.colorScheme.surface
+    val inventoryWindowBackground = if (wpActive) Color.Transparent else if (inventoryIsAmoled) Color.Black else MaterialTheme.colorScheme.surface
     val inventoryPaintBackdrop: ContentDrawScope.() -> Unit =
         remember(inventoryWindowBackground) {
             {
@@ -375,7 +378,7 @@ fun InventoryManagementDialog(
         modifier = modifier
             .fillMaxSize()
             .iosSwipeBack(enabled = !isSearchExpanded, onBack = onDismissRequest)
-            .background(inventoryBgBrush)
+            .then(if (wpActive) Modifier else Modifier.background(inventoryBgBrush))
     ) {
         Box(
             modifier = Modifier
@@ -1080,10 +1083,11 @@ private fun StockHealthHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val fontVis = LocalFontVisibilityLevel.current
                 Text(
                     text = "TOTAL STOCK VALUE",
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                     letterSpacing = 0.6.sp,
                     color = textSecondary
                 )
@@ -1096,7 +1100,7 @@ private fun StockHealthHeroCard(
                         Text(
                             text = if (outCount > 0) "$outCount out • $lowCount low" else "$lowCount low stock",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                             color = alertColor,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
@@ -1109,7 +1113,7 @@ private fun StockHealthHeroCard(
                 text = if (!isDataReady) "—" else AppFormatter.formatMoneyWhole(totalStockValue),
                 style = TextStyle(
                     fontSize = 32.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = boostTextWeight(FontWeight.ExtraBold, LocalFontVisibilityLevel.current),
                     color = textPrimary,
                     fontFeatureSettings = "tnum"
                 ),
@@ -1542,7 +1546,7 @@ fun InventoryItemCard(
                 Text(
                     text = item.itemName.ifBlank { "Unnamed Item" },
                     fontSize = 16.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = boostTextWeight(FontWeight.ExtraBold, LocalFontVisibilityLevel.current),
                     color = textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -84,6 +84,7 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
@@ -91,6 +92,7 @@ import com.example.ui.theme.appDialogShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
+import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -734,7 +736,7 @@ private fun SeasonalProgressHeroCard(
                         text = "$completedTasks / $totalTasks done",
                         style = TextStyle(
                             fontSize = 24.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = boostTextWeight(FontWeight.ExtraBold, LocalFontVisibilityLevel.current),
                             color = textPrimary,
                             fontFeatureSettings = "tnum"
                         )
@@ -918,7 +920,7 @@ private fun SeasonalTaskCard(
                     }
                     Text(
                         text = task.title.ifBlank { task.category.ifBlank { "Untitled Task" } },
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = boostTextWeight(FontWeight.Bold, LocalFontVisibilityLevel.current),
                         fontSize = 15.sp,
                         textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None,
                         color = when {
@@ -1320,6 +1322,7 @@ private fun SeasonalTaskEditDialog(
                                             val isSel = selectedDay == d
                                             Box(
                                                 modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
                                                     .size(34.dp)
                                                     .clip(CircleShape)
                                                     .background(
