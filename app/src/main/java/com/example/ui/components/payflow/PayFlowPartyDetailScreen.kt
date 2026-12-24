@@ -291,11 +291,11 @@ fun PayFlowPartyDetailScreen(
         val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
         val msg = when {
             summary.netBalance > 0.01 ->
-                "Namaste ${summary.party.name}, polite payment reminder from $biz. Your pending balance is ${AppFormatter.formatMoneyWhole(summary.netBalance)}. Thank you!"
+                "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Your pending balance is ${AppFormatter.formatMoneyWhole(summary.netBalance)}. Thank you!"
             summary.netBalance < -0.01 ->
-                "Namaste ${summary.party.name}, update from $biz. Current payable balance on our side is ${AppFormatter.formatMoneyWhole(abs(summary.netBalance))}."
+                "Asalamualaikum ${summary.party.name}, update from $biz. Current payable balance on our side is ${AppFormatter.formatMoneyWhole(abs(summary.netBalance))}."
             else ->
-                "Namaste ${summary.party.name}, greetings from $biz! Your PayFlow account is currently settled (₹0)."
+                "Asalamualaikum ${summary.party.name}, greetings from $biz! Your PayFlow account is currently settled (₹0)."
         }
         WhatsAppHelper.openWhatsAppChat(
             context = context,

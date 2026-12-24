@@ -1840,9 +1840,9 @@ fun ContactDetailsDialog(
 
     fun openWhatsAppGreeting() {
         val msg = if (totals.netPending > 0.01) {
-            "Namaste ${contact.name.ifBlank { "ji" }}, reminder from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }}. Your current pending balance is ${formatRupeesCompact(totals.netPending)}."
+            "Asalamualaikum${if (contact.name.isNotBlank()) " ${contact.name}" else ""}, reminder from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }}. Your current pending balance is ${formatRupeesCompact(totals.netPending)}."
         } else {
-            "Namaste ${contact.name.ifBlank { "ji" }}, greetings from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }}!"
+            "Asalamualaikum${if (contact.name.isNotBlank()) " ${contact.name}" else ""}, greetings from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }}!"
         }
         shareStatementOnWhatsApp(context, contact.phone, msg)
     }

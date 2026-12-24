@@ -811,7 +811,7 @@ fun PayFlowScreen(
                                             onWhatsAppRemind = {
                                                 haptics.play(Haptic.Tick)
                                                 val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
-                                                val msg = "Namaste ${summary.party.name}, polite payment reminder from $biz. Pending balance in PayFlow is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
+                                                val msg = "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Pending balance in PayFlow is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
                                                 WhatsAppHelper.openWhatsAppChat(
                                                     context = context,
                                                     rawPhone = summary.party.phone,
