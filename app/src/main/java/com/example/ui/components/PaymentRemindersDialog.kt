@@ -49,6 +49,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -57,15 +58,20 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Snooze
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -107,12 +113,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AppDatabase
+import com.example.data.BusinessInfoRepository
 import com.example.data.CropRecord
 import com.example.data.FirestoreSyncManager
 import com.example.data.GardenPlanningEntry
 import com.example.data.calculateRemainingBalance
 import com.example.data.calculateTotalAmountMultiVariety
 import com.example.ui.CropViewModel
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosSwipeBack
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
@@ -169,6 +179,13 @@ private enum class DueSortOption(val label: String) {
         val list = entries
         return list[(ordinal + 1) % list.size]
     }
+}
+
+private enum class PriorityFilter(val label: String) {
+    ALL_DUE("All Due"),
+    OVERDUE("Overdue"),
+    TODAY("Today"),
+    UPCOMING("Upcoming")
 }
 
 private enum class UrgencyFilter(val label: String) {
@@ -262,8 +279,14 @@ private fun initialsForName(name: String): String {
     }
 }
 
-private fun buildToneReminderMessage(item: PendingPaymentItem, tone: ReminderTone): String {
-    val farmerName = item.farmerName.ifBlank { "Valued Customer" }
+private fun buildToneReminderMessage(
+    item: PendingPaymentItem,
+    tone: ReminderTone,
+    businessName: String
+): String {
+    val farmerName = item.farmerName.trim()
+    val greeting = if (farmerName.isNotBlank()) "Asalamualaikum $farmerName," else "Asalamualaikum,"
+    val biz = businessName.trim().ifBlank { "BaagBaan Boi" }
     val totalStr = AppFormatter.formatMoneyWhole(item.totalCost)
     val paidStr = AppFormatter.formatMoneyWhole(item.amountPaid)
     val dueStr = AppFormatter.formatMoneyWhole(item.amountDue)
@@ -271,11 +294,11 @@ private fun buildToneReminderMessage(item: PendingPaymentItem, tone: ReminderTon
     val header = "Booking$serialLine — ${item.serviceType}\nTotal: $totalStr | Paid: $paidStr | Balance Due: $dueStr"
     return when (tone) {
         ReminderTone.POLITE ->
-            "Assalamu Alaikum / Hello $farmerName,\n\nThis is a friendly reminder regarding your pending balance with BaagBaan.\n\n$header\n\nKindly share an update at your convenience. Thank you!"
+            "$greeting\n\nThis is a polite reminder regarding your pending balance of $dueStr with $biz.\n\n$header\n\nKindly share an update at your convenience. JazakAllah / Thank you!"
         ReminderTone.FIRM ->
-            "Hello $farmerName,\n\nYour balance payment with BaagBaan is currently pending.\n\n$header\n\nPlease arrange the remaining payment of $dueStr at the earliest and share confirmation once paid. Thank you."
+            "$greeting\n\nYour pending balance of $dueStr with $biz is due for payment.\n\n$header\n\nPlease arrange the remaining payment at the earliest and share confirmation once paid. Thank you."
         ReminderTone.URGENT ->
-            "Urgent Payment Reminder — $farmerName\n\nYour account has an overdue balance awaiting immediate clearance.\n\n$header\n\nPlease clear the balance of $dueStr today or call us immediately to confirm payment timing."
+            "$greeting\n\nUrgent payment reminder from $biz: your account has an overdue balance of $dueStr awaiting immediate clearance.\n\n$header\n\nPlease clear the balance of $dueStr today or call us to confirm payment timing."
     }
 }
 
@@ -338,9 +361,15 @@ fun PaymentRemindersDialog(
         }
     }
 
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
+    var snoozeMap by remember { mutableStateOf(ReminderSnoozePreferences.getAllActiveSnoozes(context)) }
+    var showSnoozed by rememberSaveable { mutableStateOf(false) }
+    var isExportingPdf by remember { mutableStateOf(false) }
+
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var sortOptionName by rememberSaveable { mutableStateOf(DueSortOption.HIGHEST_DUE.name) }
+    var priorityFilterName by rememberSaveable { mutableStateOf(PriorityFilter.ALL_DUE.name) }
     var urgencyFilterName by rememberSaveable { mutableStateOf(UrgencyFilter.ALL.name) }
     var serviceFilterName by rememberSaveable { mutableStateOf(ServiceFilterChip.ALL.name) }
     var reminderToneName by rememberSaveable { mutableStateOf(ReminderTone.POLITE.name) }
@@ -348,6 +377,9 @@ fun PaymentRemindersDialog(
 
     val sortOption = remember(sortOptionName) {
         DueSortOption.entries.firstOrNull { it.name == sortOptionName } ?: DueSortOption.HIGHEST_DUE
+    }
+    val priorityFilter = remember(priorityFilterName) {
+        PriorityFilter.entries.firstOrNull { it.name == priorityFilterName } ?: PriorityFilter.ALL_DUE
     }
     val urgencyFilter = remember(urgencyFilterName) {
         UrgencyFilter.entries.firstOrNull { it.name == urgencyFilterName } ?: UrgencyFilter.ALL
@@ -451,27 +483,61 @@ fun PaymentRemindersDialog(
         list
     }
 
-    val totalUnpaidZeroCount = remember(allPendingRecords) {
-        allPendingRecords.count { it.amountPaid <= 0.01 }
+    val nowMillis = System.currentTimeMillis()
+    val snoozedCount = remember(allPendingRecords, snoozeMap) {
+        allPendingRecords.count { item ->
+            val until = snoozeMap[ReminderSnoozePreferences.keyFor(item.source, item.id)] ?: 0L
+            until > nowMillis
+        }
     }
-    val totalPartialCount = remember(allPendingRecords) {
-        allPendingRecords.count { it.amountPaid > 0.01 }
-    }
-    val serviceCounts = remember(allPendingRecords) {
-        ServiceFilterChip.entries.associateWith { chip ->
-            allPendingRecords.count { serviceChipMatches(it, chip) }
+    val visiblePool = remember(allPendingRecords, snoozeMap, showSnoozed) {
+        if (showSnoozed) allPendingRecords
+        else allPendingRecords.filter { item ->
+            val until = snoozeMap[ReminderSnoozePreferences.keyFor(item.source, item.id)] ?: 0L
+            until <= nowMillis
         }
     }
 
-    val pendingItems = remember(allPendingRecords, searchQuery, urgencyFilter, serviceFilter, sortOption) {
+    val overdueCount = remember(visiblePool) {
+        visiblePool.count { computeDuePriorityBucket(it.bookingDate) == DuePriorityBucket.OVERDUE }
+    }
+    val todayCount = remember(visiblePool) {
+        visiblePool.count { computeDuePriorityBucket(it.bookingDate) == DuePriorityBucket.TODAY }
+    }
+    val upcomingCount = remember(visiblePool) {
+        visiblePool.count { computeDuePriorityBucket(it.bookingDate) == DuePriorityBucket.UPCOMING }
+    }
+    val pendingFarmerCount = remember(visiblePool) {
+        visiblePool.map { it.farmerName.trim().lowercase(Locale.ROOT) }.filter { it.isNotBlank() }.toSet().size
+    }
+
+    val totalUnpaidZeroCount = remember(visiblePool) {
+        visiblePool.count { it.amountPaid <= 0.01 }
+    }
+    val totalPartialCount = remember(visiblePool) {
+        visiblePool.count { it.amountPaid > 0.01 }
+    }
+    val serviceCounts = remember(visiblePool) {
+        ServiceFilterChip.entries.associateWith { chip ->
+            visiblePool.count { serviceChipMatches(it, chip) }
+        }
+    }
+
+    val pendingItems = remember(visiblePool, searchQuery, priorityFilter, urgencyFilter, serviceFilter, sortOption) {
         val q = searchQuery.trim().lowercase(Locale.ROOT)
-        val filtered = allPendingRecords.filter { item ->
+        val filtered = visiblePool.filter { item ->
             val matchesSearch = if (q.isBlank()) true else {
                 item.farmerName.lowercase(Locale.ROOT).contains(q) ||
                     item.serialNumber.lowercase(Locale.ROOT).contains(q) ||
                     item.contactNumber.contains(q) ||
                     item.farmerAddress.lowercase(Locale.ROOT).contains(q) ||
                     item.serviceType.lowercase(Locale.ROOT).contains(q)
+            }
+            val matchesPriority = when (priorityFilter) {
+                PriorityFilter.ALL_DUE -> true
+                PriorityFilter.OVERDUE -> computeDuePriorityBucket(item.bookingDate) == DuePriorityBucket.OVERDUE
+                PriorityFilter.TODAY -> computeDuePriorityBucket(item.bookingDate) == DuePriorityBucket.TODAY
+                PriorityFilter.UPCOMING -> computeDuePriorityBucket(item.bookingDate) == DuePriorityBucket.UPCOMING
             }
             val matchesService = serviceChipMatches(item, serviceFilter)
             val matchesUrgency = when (urgencyFilter) {
@@ -481,7 +547,7 @@ fun PaymentRemindersDialog(
                 UrgencyFilter.UNDER_50 -> paidPercentInt(item) < 50
                 UrgencyFilter.OVER_25K -> item.amountDue >= 25_000.0
             }
-            matchesSearch && matchesService && matchesUrgency
+            matchesSearch && matchesPriority && matchesService && matchesUrgency
         }
         when (sortOption) {
             DueSortOption.HIGHEST_DUE -> filtered.sortedWith(
@@ -511,6 +577,7 @@ fun PaymentRemindersDialog(
     } else 0f
 
     val hasActiveFilters = searchQuery.isNotBlank() ||
+        priorityFilter != PriorityFilter.ALL_DUE ||
         urgencyFilter != UrgencyFilter.ALL ||
         serviceFilter != ServiceFilterChip.ALL
 
@@ -518,13 +585,14 @@ fun PaymentRemindersDialog(
         haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
         searchQuery = ""
         isSearchOpen = false
+        priorityFilterName = PriorityFilter.ALL_DUE.name
         urgencyFilterName = UrgencyFilter.ALL.name
         serviceFilterName = ServiceFilterChip.ALL.name
     }
 
     val openWhatsAppReminder: (PendingPaymentItem) -> Unit = { item ->
         haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-        val message = buildToneReminderMessage(item, reminderTone)
+        val message = buildToneReminderMessage(item, reminderTone, businessInfo.businessName)
         WhatsAppHelper.openWhatsAppChat(
             context = context,
             rawPhone = item.contactNumber,
@@ -533,6 +601,25 @@ fun PaymentRemindersDialog(
                 Toast.makeText(context, "No valid phone number for ${item.farmerName.ifBlank { "farmer" }}", Toast.LENGTH_SHORT).show()
             }
         )
+    }
+
+    val exportDuePdf: () -> Unit = {
+        if (!isExportingPdf) {
+            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+            isExportingPdf = true
+            scope.launch {
+                try {
+                    generateAndSharePendingDuesPdf(
+                        context = context,
+                        items = pendingItems.ifEmpty { visiblePool },
+                        businessInfo = businessInfo,
+                        filterSummary = if (showSnoozed) "${priorityFilter.label} (incl. Snoozed)" else priorityFilter.label
+                    )
+                } finally {
+                    isExportingPdf = false
+                }
+            }
+        }
     }
 
     val makePhoneCall: (String) -> Unit = { phone ->
@@ -591,6 +678,7 @@ fun PaymentRemindersDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .iosSwipeBack(enabled = !isSearchOpen, onBack = onDismiss)
             .background(paintBgColor)
             .testTag("payment_reminders_dialog")
     ) {
@@ -633,10 +721,12 @@ fun PaymentRemindersDialog(
                 },
                 modifier = Modifier.fillMaxSize()
             ) {
+                DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .iosElasticOverscroll(allowTopPull = false, allowBottomPull = true)
                         .navigationBarsPadding(),
                     contentPadding = PaddingValues(
                         top = rememberIosLargeTitleContentTopPadding(),
@@ -647,13 +737,15 @@ fun PaymentRemindersDialog(
                     item(key = "large_title") {
                         IosLargeTitleBlock(
                             title = "Payment Reminders",
-                            subtitle = if (pendingItems.isNotEmpty()) "${pendingItems.size} pending dues" else "All caught up",
+                            subtitle = if (pendingItems.isNotEmpty()) {
+                                "${pendingItems.size} due • $overdueCount overdue"
+                            } else "All caught up",
                             isCollapsed = isLargeTitleCollapsed || isSearchOpen,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
 
-                    // 1. Collapsible Executive Recovery Hero Card
+                    // 1. Flagship 28.dp Pending Recovery Hero Card
                     item(key = "recovery_hero") {
                         Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                             RecoveryHeroCard(
@@ -661,7 +753,12 @@ fun PaymentRemindersDialog(
                                 totalPaid = totalPaidSum,
                                 totalValue = totalValueSum,
                                 collectedFraction = overallCollectedFraction,
-                                allDueCount = allPendingRecords.size,
+                                allDueCount = visiblePool.size,
+                                pendingFarmerCount = pendingFarmerCount,
+                                overdueCount = overdueCount,
+                                snoozedCount = snoozedCount,
+                                showSnoozed = showSnoozed,
+                                isExportingPdf = isExportingPdf,
                                 unpaidZeroCount = totalUnpaidZeroCount,
                                 partialCount = totalPartialCount,
                                 activeUrgency = urgencyFilter,
@@ -676,17 +773,57 @@ fun PaymentRemindersDialog(
                                 onSelectUrgency = { filter ->
                                     haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                     urgencyFilterName = filter.name
+                                },
+                                onExportDuePdf = exportDuePdf,
+                                onToggleShowSnoozed = {
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                    showSnoozed = !showSnoozed
                                 }
                             )
                         }
                     }
 
-                    // 2. Modern Sort, Urgency, Reminder Tone & Category Filter Strips
+                    // 2. Priority Bucket Strip + Sort, Tone, Urgency & Category Filter Strips
                     item(key = "filter_strips") {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            // Row 0: Priority Bucket Pills with live counts
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                items(PriorityFilter.entries, key = { "pri_${it.name}" }) { bucket ->
+                                    val count = when (bucket) {
+                                        PriorityFilter.ALL_DUE -> visiblePool.size
+                                        PriorityFilter.OVERDUE -> overdueCount
+                                        PriorityFilter.TODAY -> todayCount
+                                        PriorityFilter.UPCOMING -> upcomingCount
+                                    }
+                                    val isSelected = priorityFilter == bucket
+                                    val chipAccent = when (bucket) {
+                                        PriorityFilter.OVERDUE -> DueDangerColor
+                                        PriorityFilter.TODAY -> DueAmberColor
+                                        PriorityFilter.UPCOMING -> paymentAccent
+                                        PriorityFilter.ALL_DUE -> paymentAccent
+                                    }
+                                    CompactFilterPill(
+                                        label = "${bucket.label} ($count)",
+                                        selected = isSelected,
+                                        accent = chipAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onClick = {
+                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                            priorityFilterName = bucket.name
+                                        },
+                                        modifier = Modifier.testTag("payment_priority_${bucket.name.lowercase(Locale.ROOT)}")
+                                    )
+                                }
+                            }
+
                             // Row 1: Sort Cycle + Urgency Quick Chips + Tone Cycle
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -833,6 +970,8 @@ fun PaymentRemindersDialog(
                         }
                     } else {
                         items(pendingItems, key = { "${it.source}_${it.id}" }) { item ->
+                            val itemKey = ReminderSnoozePreferences.keyFor(item.source, item.id)
+                            val isItemSnoozed = (snoozeMap[itemKey] ?: 0L) > System.currentTimeMillis()
                             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                 PendingPaymentRow(
                                     item = item,
@@ -840,6 +979,8 @@ fun PaymentRemindersDialog(
                                     backdrop = cardsBackdrop,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
+                                    accentColor = paymentAccent,
+                                    isSnoozed = isItemSnoozed,
                                     onOpenDetails = {
                                         haptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
                                         when {
@@ -860,11 +1001,28 @@ fun PaymentRemindersDialog(
                                         selectedReceiptItem = item
                                     },
                                     onSendWhatsApp = { openWhatsAppReminder(item) },
-                                    onCall = { makePhoneCall(item.contactNumber) }
+                                    onCall = { makePhoneCall(item.contactNumber) },
+                                    onSnoozeDays = { days ->
+                                        haptics.play(Haptic.Tick, HapticArea.BUTTONS_AND_ACTIONS)
+                                        ReminderSnoozePreferences.snoozeForDays(context, itemKey, days)
+                                        snoozeMap = ReminderSnoozePreferences.getAllActiveSnoozes(context)
+                                        Toast.makeText(
+                                            context,
+                                            "Snoozed ${item.farmerName.ifBlank { "reminder" }} for $days days",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    onUnsnooze = {
+                                        haptics.play(Haptic.Tick, HapticArea.BUTTONS_AND_ACTIONS)
+                                        ReminderSnoozePreferences.clearSnooze(context, itemKey)
+                                        snoozeMap = ReminderSnoozePreferences.getAllActiveSnoozes(context)
+                                        Toast.makeText(context, "Reminder restored to active queue", Toast.LENGTH_SHORT).show()
+                                    }
                                 )
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -1171,6 +1329,11 @@ private fun RecoveryHeroCard(
     totalValue: Double,
     collectedFraction: Float,
     allDueCount: Int,
+    pendingFarmerCount: Int,
+    overdueCount: Int,
+    snoozedCount: Int,
+    showSnoozed: Boolean,
+    isExportingPdf: Boolean,
     unpaidZeroCount: Int,
     partialCount: Int,
     activeUrgency: UrgencyFilter,
@@ -1179,9 +1342,11 @@ private fun RecoveryHeroCard(
     isDark: Boolean,
     isAmoled: Boolean,
     onToggleCollapse: () -> Unit,
-    onSelectUrgency: (UrgencyFilter) -> Unit
+    onSelectUrgency: (UrgencyFilter) -> Unit,
+    onExportDuePdf: () -> Unit,
+    onToggleShowSnoozed: () -> Unit
 ) {
-    val cardShape = appCardShape()
+    val cardShape = RoundedCornerShape(28.dp)
     val animatedProgress by animateFloatAsState(
         targetValue = collectedFraction,
         animationSpec = tween(durationMillis = 550, easing = EaseOutCubic),
@@ -1205,7 +1370,7 @@ private fun RecoveryHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -1236,21 +1401,43 @@ private fun RecoveryHeroCard(
                     }
                     Column {
                         Text(
-                            text = "Total Outstanding",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            text = "TOTAL PENDING COLLECTION",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (isCollapsed) {
                             Text(
-                                text = "${AppFormatter.formatMoneyWhole(totalOutstanding)} · $allDueCount accounts",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = DueDangerColor,
+                                text = "${AppFormatter.formatMoneyWhole(totalOutstanding)} · $pendingFarmerCount farmers",
+                                style = TextStyle(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = DueDangerColor,
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
+                }
+                if (overdueCount > 0) {
+                    Surface(
+                        color = DueDangerColor.copy(alpha = if (isDark) 0.22f else 0.13f),
+                        shape = CircleShape,
+                        modifier = Modifier.padding(end = 6.dp)
+                    ) {
+                        Text(
+                            text = "$overdueCount overdue",
+                            style = TextStyle(
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = DueDangerColor,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
                     }
                 }
                 ThemedIcon(
@@ -1280,7 +1467,7 @@ private fun RecoveryHeroCard(
                         CountUpText(
                             targetValue = totalOutstanding,
                             formatter = { AppFormatter.formatMoneyWhole(it) },
-                            fontSize = 28.sp,
+                            fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = DueDangerColor
                         )
@@ -1289,10 +1476,13 @@ private fun RecoveryHeroCard(
                             shape = CircleShape
                         ) {
                             Text(
-                                text = "$allDueCount pending",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = "$pendingFarmerCount farmers • $allDueCount accts",
+                                style = TextStyle(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -1307,15 +1497,21 @@ private fun RecoveryHeroCard(
                         ) {
                             Text(
                                 text = "$collectedPct% Collected",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DueEmeraldColor
+                                style = TextStyle(
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DueEmeraldColor,
+                                    fontFeatureSettings = "tnum"
+                                )
                             )
                             Text(
                                 text = "${AppFormatter.formatMoneyWhole(totalPaid)} / ${AppFormatter.formatMoneyWhole(totalValue)}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = TextStyle(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontFeatureSettings = "tnum"
+                                )
                             )
                         }
                         Box(
@@ -1383,6 +1579,97 @@ private fun RecoveryHeroCard(
                                 .weight(1f)
                                 .testTag("hero_tile_partial_paid")
                         )
+                    }
+
+                    // Quick Action Pills: Export Due PDF + Show Snoozed toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            color = DueDangerColor,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable(enabled = !isExportingPdf, onClick = onExportDuePdf)
+                                .testTag("payment_reminders_export_pdf")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (isExportingPdf) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.White
+                                    )
+                                } else {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.PictureAsPdf,
+                                        contentDescription = "Export Due PDF",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Export Due PDF",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        val snoozeBg = if (showSnoozed) {
+                            DueAmberColor.copy(alpha = if (isDark) 0.25f else 0.16f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.72f)
+                        }
+                        val snoozeFg = if (showSnoozed) DueAmberColor else MaterialTheme.colorScheme.onSurface
+                        Surface(
+                            color = snoozeBg,
+                            shape = CircleShape,
+                            border = BorderStroke(
+                                width = if (showSnoozed) 1.dp else 0.75.dp,
+                                color = if (showSnoozed) DueAmberColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable(onClick = onToggleShowSnoozed)
+                                .testTag("payment_reminders_toggle_snoozed")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.Snooze,
+                                    contentDescription = "Toggle snoozed reminders",
+                                    tint = snoozeFg,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (showSnoozed) "Hide Snoozed" else if (snoozedCount > 0) "Snoozed ($snoozedCount)" else "Show Snoozed",
+                                    style = TextStyle(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = snoozeFg,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1511,10 +1798,20 @@ fun PendingPaymentRow(
     backdrop: Backdrop? = null,
     isAmoled: Boolean = isAppInAmoledMode(),
     onOpenDetails: () -> Unit = onOpenReceipt,
-    onQuickPay: () -> Unit = {}
+    onQuickPay: () -> Unit = {},
+    isSnoozed: Boolean = false,
+    onSnoozeDays: (Int) -> Unit = {},
+    onUnsnooze: () -> Unit = {}
 ) {
     val cardShape = appCardShape()
-    val statusBarColor = urgencyColor(item)
+    val priorityBucket = remember(item.bookingDate) { computeDuePriorityBucket(item.bookingDate) }
+    val daysPending = remember(item.bookingDate) { computeDaysPending(item.bookingDate) }
+    val hasValidDate = remember(item.bookingDate) { parseBookingDateMillis(item.bookingDate) != null }
+    val statusBarColor = when (priorityBucket) {
+        DuePriorityBucket.OVERDUE -> DueDangerColor
+        DuePriorityBucket.TODAY -> DueAmberColor
+        DuePriorityBucket.UPCOMING -> accentColor
+    }
     val svcAccent = serviceBadgeAccent(item)
     val pctInt = paidPercentInt(item)
     val targetFraction = paidFraction(item)
@@ -1524,6 +1821,7 @@ fun PendingPaymentRow(
         label = "cardPaidProgress"
     )
     val initials = remember(item.farmerName) { initialsForName(item.farmerName) }
+    var showSnoozeMenu by remember { mutableStateOf(false) }
     val insetBg = when {
         isAmoled -> Color(0xFF1A1A1F)
         isDark -> Color.White.copy(alpha = 0.045f)
@@ -1538,12 +1836,12 @@ fun PendingPaymentRow(
                 shape = cardShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
-                activeBorderColor = statusBarColor.copy(alpha = if (isDark) 0.25f else 0.16f),
+                activeBorderColor = statusBarColor.copy(alpha = if (isDark) 0.28f else 0.18f),
                 activeBorderWidthDp = 1f
             )
             .clip(cardShape)
             .drawBehind {
-                val barW = 3.5.dp.toPx()
+                val barW = 4.dp.toPx()
                 drawLine(
                     color = statusBarColor,
                     start = Offset(barW / 2f, 0f),
@@ -1560,7 +1858,7 @@ fun PendingPaymentRow(
                 .padding(start = 15.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Card Header: Avatar + Farmer Name + Badges
+            // Card Header: Avatar + Farmer Name + Receipt Shortcut + Badges
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
@@ -1592,16 +1890,34 @@ fun PendingPaymentRow(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = item.farmerName.ifBlank { "Unknown Farmer" },
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = item.farmerName.ifBlank { "Unknown Farmer" },
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = onOpenReceipt,
+                            modifier = Modifier.testTag("pending_receipt_button_${item.serialNumber}")
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.ReceiptLong,
+                                contentDescription = "View PDF Receipt",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
 
-                    // Pills: #Serial | Category | Paid %
+                    // Pills: Days Pending | #Serial | Category | Paid % | Snoozed
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1609,6 +1925,19 @@ fun PendingPaymentRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        InlineMetaPill(
+                            text = formatDaysPendingLabel(daysPending, hasValidDate),
+                            color = statusBarColor,
+                            bg = statusBarColor.copy(alpha = if (isDark) 0.22f else 0.13f)
+                        )
+                        if (isSnoozed) {
+                            InlineMetaPill(
+                                text = "Snoozed",
+                                color = DueAmberColor,
+                                bg = DueAmberColor.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                icon = Icons.Rounded.Bedtime
+                            )
+                        }
                         if (item.serialNumber.isNotBlank()) {
                             InlineMetaPill(
                                 text = "#${item.serialNumber}",
@@ -1624,8 +1953,8 @@ fun PendingPaymentRow(
                         )
                         InlineMetaPill(
                             text = "$pctInt% paid",
-                            color = statusBarColor,
-                            bg = statusBarColor.copy(alpha = if (isDark) 0.20f else 0.12f)
+                            color = urgencyColor(item),
+                            bg = urgencyColor(item).copy(alpha = if (isDark) 0.18f else 0.11f)
                         )
                     }
 
@@ -1747,22 +2076,12 @@ fun PendingPaymentRow(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.4f)
             )
 
-            // 4-Button Tactile Action Row: +₹ Pay | WhatsApp | Call | PDF Receipt
+            // 4-Action Quick Dock: WhatsApp | Call | Snooze | Mark Paid
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TactileActionPill(
-                    label = "+₹ Pay",
-                    icon = Icons.Rounded.Add,
-                    tint = DueEmeraldColor,
-                    containerColor = DueEmeraldColor.copy(alpha = if (isDark) 0.20f else 0.13f),
-                    onClick = onQuickPay,
-                    modifier = Modifier
-                        .weight(1.15f)
-                        .testTag("pending_pay_button_${item.serialNumber}")
-                )
                 TactileActionPill(
                     label = "WhatsApp",
                     icon = Icons.Rounded.Chat,
@@ -1783,15 +2102,55 @@ fun PendingPaymentRow(
                         .weight(0.9f)
                         .testTag("pending_call_button_${item.serialNumber}")
                 )
+                Box(modifier = Modifier.weight(1f)) {
+                    TactileActionPill(
+                        label = if (isSnoozed) "Snoozed" else "Snooze",
+                        icon = Icons.Rounded.Snooze,
+                        tint = DueAmberColor,
+                        containerColor = DueAmberColor.copy(alpha = if (isDark) 0.18f else 0.12f),
+                        onClick = { showSnoozeMenu = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pending_snooze_button_${item.serialNumber}")
+                    )
+                    DropdownMenu(
+                        expanded = showSnoozeMenu,
+                        onDismissRequest = { showSnoozeMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Snooze +3 Days", fontWeight = FontWeight.SemiBold) },
+                            onClick = {
+                                showSnoozeMenu = false
+                                onSnoozeDays(3)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Snooze +7 Days", fontWeight = FontWeight.SemiBold) },
+                            onClick = {
+                                showSnoozeMenu = false
+                                onSnoozeDays(7)
+                            }
+                        )
+                        if (isSnoozed) {
+                            DropdownMenuItem(
+                                text = { Text("Unsnooze Now", fontWeight = FontWeight.Bold, color = DueEmeraldColor) },
+                                onClick = {
+                                    showSnoozeMenu = false
+                                    onUnsnooze()
+                                }
+                            )
+                        }
+                    }
+                }
                 TactileActionPill(
-                    label = "PDF",
-                    icon = Icons.Rounded.ReceiptLong,
-                    tint = accentColor,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.65f),
-                    onClick = onOpenReceipt,
+                    label = "Mark Paid",
+                    icon = Icons.Rounded.CheckCircle,
+                    tint = DueEmeraldColor,
+                    containerColor = DueEmeraldColor.copy(alpha = if (isDark) 0.20f else 0.13f),
+                    onClick = onQuickPay,
                     modifier = Modifier
-                        .weight(0.85f)
-                        .testTag("pending_receipt_button_${item.serialNumber}")
+                        .weight(1.25f)
+                        .testTag("pending_pay_button_${item.serialNumber}")
                 )
             }
         }
@@ -1854,9 +2213,12 @@ private fun FinancialStatColumn(
         )
         Text(
             text = value,
-            fontSize = 13.sp,
-            fontWeight = valueWeight,
-            color = valueColor,
+            style = TextStyle(
+                fontSize = 13.sp,
+                fontWeight = valueWeight,
+                color = valueColor,
+                fontFeatureSettings = "tnum"
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

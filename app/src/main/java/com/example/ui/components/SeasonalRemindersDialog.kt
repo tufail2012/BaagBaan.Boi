@@ -1,7 +1,12 @@
 package com.example.ui.components
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -10,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -20,15 +26,14 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.AlarmOff
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EventRepeat
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -36,43 +41,49 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.BusinessInfoRepository
 import com.example.data.SeasonalTask
 import com.example.data.SeasonalTaskRepository
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosSwipeBack
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
+import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
@@ -81,16 +92,98 @@ import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.getAppDimBackgroundBrush
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.text.DateFormatSymbols
 import java.util.Calendar
+import java.util.Locale
 
 private val MONTH_NAMES = DateFormatSymbols().months.take(12)
 private val SHORT_MONTH_NAMES = DateFormatSymbols().shortMonths.take(12)
+
+private val SeasonalEmerald = Color(0xFF10B981)
+private val SeasonalAmber = Color(0xFFF59E0B)
+private val SeasonalSky = Color(0xFF0EA5E9)
+private val SeasonalViolet = Color(0xFF8B5CF6)
+private val SeasonalWhatsApp = Color(0xFF22C55E)
+
+private enum class SeasonalChecklistFilter(val label: String) {
+    ALL("All"),
+    PENDING("Pending"),
+    COMPLETED("Completed")
+}
+
+private fun currentSeasonLabel(): Pair<String, String> {
+    val cal = Calendar.getInstance()
+    val monthIdx = cal.get(Calendar.MONTH).coerceIn(0, 11)
+    val monthName = MONTH_NAMES[monthIdx]
+    val season = when (monthIdx + 1) {
+        12, 1, 2 -> "Winter Dormant"
+        3, 4, 5 -> "Spring Bloom"
+        6, 7, 8 -> "Summer Care"
+        else -> "Autumn Harvest"
+    }
+    return monthName to season
+}
+
+private fun categoryAccentColor(category: String, fallback: Color): Color {
+    val c = category.lowercase(Locale.ROOT)
+    return when {
+        c.contains("prun") -> SeasonalSky
+        c.contains("graft") -> SeasonalViolet
+        c.contains("spray") -> SeasonalAmber
+        c.contains("fertil") -> SeasonalEmerald
+        c.contains("harvest") -> Color(0xFFEC4899)
+        c.contains("irrig") -> Color(0xFF06B6D4)
+        else -> fallback
+    }
+}
+
+private fun shareSeasonalTaskViaWhatsApp(
+    context: android.content.Context,
+    task: SeasonalTask,
+    businessName: String,
+    dateFormatted: String
+) {
+    val biz = businessName.trim().ifBlank { "BaagBaan Boi" }
+    val title = task.title.ifBlank { task.category.ifBlank { "Orchard Task" } }
+    val notesLine = if (task.notes.isNotBlank()) "\n\nNotes: ${task.notes}" else ""
+    val message = "Asalamualaikum,\n\nSeasonal orchard reminder from $biz:\n\n" +
+        "• Task: $title\n" +
+        (if (task.category.isNotBlank()) "• Category: ${task.category}\n" else "") +
+        "• Timing: $dateFormatted$notesLine\n\n" +
+        "Wishing you a healthy and prosperous harvest!"
+
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, message)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        val waIntent = Intent(sendIntent).apply { setPackage("com.whatsapp") }
+        context.startActivity(waIntent)
+    } catch (_: Exception) {
+        try {
+            val w4bIntent = Intent(sendIntent).apply { setPackage("com.whatsapp.w4b") }
+            context.startActivity(w4bIntent)
+        } catch (_: Exception) {
+            try {
+                context.startActivity(
+                    Intent.createChooser(sendIntent, "Share Orchard Reminder").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            } catch (_: Exception) {
+                Toast.makeText(context, "Unable to open sharing app", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,27 +194,43 @@ fun SeasonalRemindersDialog(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val tasks by SeasonalTaskRepository.tasks.collectAsState()
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
+    val currentYear = remember { SeasonalCompletionPreferences.currentYear() }
+    var completedIds by remember { mutableStateOf(SeasonalCompletionPreferences.getCompletedTaskIdsForYear(context, currentYear)) }
+    var selectedFilterName by rememberSaveable { mutableStateOf(SeasonalChecklistFilter.ALL.name) }
+    val selectedFilter = remember(selectedFilterName) {
+        SeasonalChecklistFilter.entries.firstOrNull { it.name == selectedFilterName } ?: SeasonalChecklistFilter.ALL
+    }
 
     var taskToEdit by remember { mutableStateOf<SeasonalTask?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
     var taskToDelete by remember { mutableStateOf<SeasonalTask?>(null) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
+    val completedCount = remember(tasks, completedIds) { tasks.count { completedIds.contains(it.id) } }
+    val pendingCount = (tasks.size - completedCount).coerceAtLeast(0)
+    val filteredTasks = remember(tasks, completedIds, selectedFilter) {
+        when (selectedFilter) {
+            SeasonalChecklistFilter.ALL -> tasks
+            SeasonalChecklistFilter.PENDING -> tasks.filter { !completedIds.contains(it.id) }
+            SeasonalChecklistFilter.COMPLETED -> tasks.filter { completedIds.contains(it.id) }
+        }
+    }
+
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || isAmoled
 
-    val vmAccentHex by (viewModel?.accentColorHex ?: kotlinx.coroutines.flow.MutableStateFlow(null)).collectAsState()
+    val vmAccentHex by (viewModel?.accentColorHex ?: remember { MutableStateFlow(null) }).collectAsState()
     val isMaterialLookSeasonal = MaterialLookPreference.enabled
     val isLiquidGlassSeasonal = LiquidGlassPreference.enabled
     val useRealGlassSeasonal = !isMaterialLookSeasonal &&
         isLiquidGlassSeasonal &&
         isGlassSupported() &&
-        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
-            com.example.ui.theme.LiquidGlassArea.DASHBOARD_AND_TOOLS
-        )
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS)
     val materialSeasonalPrimary = MaterialTheme.colorScheme.primary
     val parsedPaletteColor = remember(vmAccentHex, customPaletteColor, isMaterialLookSeasonal, materialSeasonalPrimary) {
         if (isMaterialLookSeasonal) return@remember materialSeasonalPrimary
@@ -130,7 +239,7 @@ fun SeasonalRemindersDialog(
         if (hex != null) {
             try {
                 Color(android.graphics.Color.parseColor(hex))
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
         } else {
@@ -141,11 +250,8 @@ fun SeasonalRemindersDialog(
     val seasonalAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary
     val seasonalBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val seasonalBgBrush = remember(isDark, isAmoled, seasonalAccent, isMaterialLookSeasonal, seasonalBgColor) {
-        if (isMaterialLookSeasonal) {
-            SolidColor(seasonalBgColor)
-        } else {
-            getAppDimBackgroundBrush(seasonalAccent, isDark = isDark)
-        }
+        if (isMaterialLookSeasonal) SolidColor(seasonalBgColor)
+        else getAppDimBackgroundBrush(seasonalAccent, isDark = isDark)
     }
     val fallbackSurfaceColor = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
     val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
@@ -169,10 +275,10 @@ fun SeasonalRemindersDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .iosSwipeBack(onBack = onDismiss)
             .then(if (wpActive) Modifier else Modifier.background(seasonalBgBrush))
             .testTag("seasonal_reminders_dialog")
     ) {
-        // Single parent Box capturing background + scrolling list for header pill, '+' button, and scroll scrim.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -194,94 +300,125 @@ fun SeasonalRemindersDialog(
                 )
             }
 
-            LazyColumn(
-                state = seasonalListState,
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = rememberIosLargeTitleContentTopPadding(),
-                    bottom = navBarBottomPadding + 108.dp
-                )
-            ) {
-                item(key = "large_title") {
-                    IosLargeTitleBlock(
-                        title = "Seasonal Reminders",
-                        subtitle = "${tasks.count { it.isEnabled }} active • ${tasks.size} tasks",
-                        isCollapsed = isSeasonalCollapsed
+            DisablePlatformOverscroll {
+                LazyColumn(
+                    state = seasonalListState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .iosElasticOverscroll(allowTopPull = true, allowBottomPull = true),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = rememberIosLargeTitleContentTopPadding(),
+                        bottom = navBarBottomPadding + 108.dp
                     )
-                }
-
-                item(key = "section_heading") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp, bottom = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Orchard Schedule (${tasks.size})",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = if (isDarkOrAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+                ) {
+                    item(key = "large_title") {
+                        IosLargeTitleBlock(
+                            title = "Seasonal Reminders",
+                            subtitle = "$completedCount of ${tasks.size} done • $currentYear schedule",
+                            isCollapsed = isSeasonalCollapsed
                         )
                     }
-                }
 
-                if (tasks.isEmpty()) {
-                    item(key = "empty_state") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 96.dp, bottom = 48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                ThemedIcon(
-                                    imageVector = Icons.Default.CalendarMonth,
-                                    contentDescription = null,
-                                    tint = if (isDarkOrAmoled) Color(0xFF94A3B8) else Color(0xFF64748B),
-                                    modifier = Modifier.size(48.dp)
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "No seasonal tasks configured",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isDarkOrAmoled) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Tap '+' or 'Reset Seeds' to get started",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    items(tasks, key = { it.id }) { task ->
-                        SeasonalTaskCard(
-                            task = task,
+                    // 1. Flagship 28.dp Seasonal Orchard Progress Hero Card
+                    item(key = "seasonal_hero") {
+                        SeasonalProgressHeroCard(
+                            totalTasks = tasks.size,
+                            completedTasks = completedCount,
+                            pendingTasks = pendingCount,
+                            activeFilter = selectedFilter,
+                            year = currentYear,
+                            accent = seasonalAccent,
                             isDark = isDarkOrAmoled,
-                            seasonalAccent = seasonalAccent,
-                            onEdit = {
-                                taskToEdit = task
+                            isAmoled = isAmoled,
+                            backdrop = seasonalOverlayBackdrop,
+                            onSelectFilter = { filter ->
+                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                selectedFilterName = filter.name
+                            },
+                            onAddTask = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                taskToEdit = SeasonalTask(category = "Custom Task")
                                 showEditDialog = true
-                            },
-                            onDelete = {
-                                taskToDelete = task
-                            },
-                            onToggleEnabled = { isEnabled ->
-                                scope.launch {
-                                    val updated = task.copy(isEnabled = isEnabled)
-                                    SeasonalTaskRepository.addOrUpdateTask(updated, context)
+                            }
+                        )
+                    }
+
+                    if (filteredTasks.isEmpty()) {
+                        item(key = "empty_state") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 56.dp, bottom = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.CalendarMonth,
+                                        contentDescription = null,
+                                        tint = if (isDarkOrAmoled) Color(0xFF94A3B8) else Color(0xFF64748B),
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = when {
+                                            tasks.isEmpty() -> "No seasonal tasks configured"
+                                            selectedFilter == SeasonalChecklistFilter.COMPLETED -> "No completed tasks yet"
+                                            else -> "All seasonal tasks completed!"
+                                        },
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isDarkOrAmoled) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = if (tasks.isEmpty()) "Tap 'Add Task' or 'Reset' to get started" else "Switch filter pills to view other tasks",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
+                                    )
                                 }
                             }
-                        )
+                        }
+                    } else {
+                        items(filteredTasks, key = { it.id }) { task ->
+                            val isDone = completedIds.contains(task.id)
+                            SeasonalTaskCard(
+                                task = task,
+                                isCompleted = isDone,
+                                isDark = isDarkOrAmoled,
+                                seasonalAccent = seasonalAccent,
+                                onToggleCompleted = { nextDone ->
+                                    haptics.play(Haptic.Tick, HapticArea.BUTTONS_AND_ACTIONS)
+                                    SeasonalCompletionPreferences.setCompleted(context, task.id, nextDone, currentYear)
+                                    completedIds = SeasonalCompletionPreferences.getCompletedTaskIdsForYear(context, currentYear)
+                                },
+                                onEdit = {
+                                    taskToEdit = task
+                                    showEditDialog = true
+                                },
+                                onDelete = {
+                                    taskToDelete = task
+                                },
+                                onShareWhatsApp = { dateFormatted ->
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    shareSeasonalTaskViaWhatsApp(
+                                        context = context,
+                                        task = task,
+                                        businessName = businessInfo.businessName,
+                                        dateFormatted = dateFormatted
+                                    )
+                                },
+                                onToggleEnabled = { isEnabled ->
+                                    scope.launch {
+                                        val updated = task.copy(isEnabled = isEnabled)
+                                        SeasonalTaskRepository.addOrUpdateTask(updated, context)
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -393,9 +530,10 @@ fun SeasonalRemindersDialog(
     }
 
     // Edit/Add Task Dialog
-    if (showEditDialog && taskToEdit != null) {
+    val editingTask = taskToEdit
+    if (showEditDialog && editingTask != null) {
         SeasonalTaskEditDialog(
-            task = taskToEdit!!,
+            task = editingTask,
             seasonalAccent = seasonalAccent,
             onDismiss = {
                 showEditDialog = false
@@ -474,36 +612,247 @@ fun SeasonalRemindersDialog(
 }
 
 @Composable
+private fun SeasonalProgressHeroCard(
+    totalTasks: Int,
+    completedTasks: Int,
+    pendingTasks: Int,
+    activeFilter: SeasonalChecklistFilter,
+    year: Int,
+    accent: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    backdrop: Backdrop?,
+    onSelectFilter: (SeasonalChecklistFilter) -> Unit,
+    onAddTask: () -> Unit
+) {
+    val cardShape = RoundedCornerShape(28.dp)
+    val (monthName, seasonName) = remember { currentSeasonLabel() }
+    val progressTarget = if (totalTasks > 0) (completedTasks.toFloat() / totalTasks.toFloat()).coerceIn(0f, 1f) else 0f
+    val animatedProgress by animateFloatAsState(
+        targetValue = progressTarget,
+        animationSpec = tween(550, easing = EaseOutCubic),
+        label = "seasonalOrchardProgress"
+    )
+    val pct = (progressTarget * 100f).toInt().coerceIn(0, 100)
+    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = accent.copy(alpha = if (isDark) 0.28f else 0.18f),
+                activeBorderWidthDp = 1f
+            )
+            .clip(cardShape)
+            .testTag("seasonal_hero_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Top Row: Active Season / Month Pill + Quick Add Task
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = accent.copy(alpha = if (isDark) 0.22f else 0.13f),
+                    shape = CircleShape
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "$monthName • $seasonName",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Surface(
+                    color = accent,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .clickable(onClick = onAddTask)
+                        .testTag("seasonal_hero_add_task")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add Task",
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Add Task",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            // Progress Figure & Ratio Bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column {
+                    Text(
+                        text = "$year Orchard Checklist",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textSecondary
+                    )
+                    Text(
+                        text = "$completedTasks / $totalTasks done",
+                        style = TextStyle(
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = textPrimary,
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                }
+                Text(
+                    text = "$pct% • $pendingTasks left",
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SeasonalEmerald,
+                        fontFeatureSettings = "tnum"
+                    )
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(CircleShape)
+                    .background(if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedProgress)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(SeasonalEmerald)
+                )
+            }
+
+            // Filter Pills: All | Pending | Completed
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(SeasonalChecklistFilter.entries, key = { it.name }) { filter ->
+                    val count = when (filter) {
+                        SeasonalChecklistFilter.ALL -> totalTasks
+                        SeasonalChecklistFilter.PENDING -> pendingTasks
+                        SeasonalChecklistFilter.COMPLETED -> completedTasks
+                    }
+                    val isSelected = activeFilter == filter
+                    val pillAccent = when (filter) {
+                        SeasonalChecklistFilter.COMPLETED -> SeasonalEmerald
+                        SeasonalChecklistFilter.PENDING -> SeasonalAmber
+                        SeasonalChecklistFilter.ALL -> accent
+                    }
+                    Surface(
+                        color = if (isSelected) pillAccent else if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .clickable { onSelectFilter(filter) }
+                            .testTag("seasonal_filter_${filter.name.lowercase(Locale.ROOT)}")
+                    ) {
+                        Text(
+                            text = "${filter.label} ($count)",
+                            style = TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) Color.White else textSecondary,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SeasonalTaskCard(
     task: SeasonalTask,
+    isCompleted: Boolean,
     isDark: Boolean,
     seasonalAccent: Color,
+    onToggleCompleted: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onShareWhatsApp: (String) -> Unit,
     onToggleEnabled: (Boolean) -> Unit
 ) {
-    val hasDate = task.reminderMonth != null && task.reminderMonth in 1..12 &&
-            task.reminderDay != null && task.reminderDay in 1..31
-
-    val dateFormatted = if (hasDate) {
-        val monthStr = MONTH_NAMES[(task.reminderMonth!! - 1).coerceIn(0, 11)]
-        "$monthStr ${task.reminderDay}"
+    val monthVal = task.reminderMonth
+    val dayVal = task.reminderDay
+    val hasDate = monthVal != null && monthVal in 1..12 && dayVal != null && dayVal in 1..31
+    val dateFormatted = if (hasDate && monthVal != null) {
+        val monthStr = MONTH_NAMES[(monthVal - 1).coerceIn(0, 11)]
+        "$monthStr $dayVal"
     } else {
         "No date set"
     }
+    val catColor = remember(task.category, seasonalAccent) { categoryAccentColor(task.category, seasonalAccent) }
+    val checkBg by animateColorAsState(
+        targetValue = if (isCompleted) SeasonalEmerald else Color.Transparent,
+        animationSpec = tween(220),
+        label = "seasonalCheckBg"
+    )
+    val checkBorder by animateColorAsState(
+        targetValue = if (isCompleted) SeasonalEmerald else (if (isDark) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.25f)),
+        animationSpec = tween(220),
+        label = "seasonalCheckBorder"
+    )
 
     Card(
         shape = appCardShape(),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.Transparent
-        ),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         border = null,
         modifier = Modifier
             .fillMaxWidth()
             .glassCardBackground(
                 shape = appCardShape(),
-                accentColor = seasonalAccent,
-                isDark = isDark,
+                accentColor = if (isCompleted) SeasonalEmerald else catColor,
+                isDark = isDark
             )
             .clickable { onEdit() }
             .testTag("seasonal_task_card_${task.id}")
@@ -511,37 +860,58 @@ private fun SeasonalTaskCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Category Chip + Title
+                // Animated Completion Checkbox (48.dp touch target)
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { onToggleCompleted(!isCompleted) }
+                        .testTag("seasonal_task_checkbox_${task.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(checkBg)
+                            .border(width = 2.dp, color = checkBorder, shape = CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isCompleted) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Mark incomplete",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Category Badge + Title
                 Column(modifier = Modifier.weight(1f)) {
                     if (task.category.isNotBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .clip(appSmallShape())
-                                .background(
-                                    if (isDark) seasonalAccent.copy(alpha = 0.22f)
-                                    else seasonalAccent.copy(alpha = 0.12f)
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isDark) seasonalAccent.copy(alpha = 0.45f) else seasonalAccent.copy(alpha = 0.3f),
-                                    shape = appSmallShape()
-                                )
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        Surface(
+                            color = catColor.copy(alpha = if (isDark) 0.22f else 0.13f),
+                            shape = CircleShape
                         ) {
                             Text(
                                 text = task.category,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) Color(0xFF86EFAC) else Color(0xFF15803D),
+                                color = catColor,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
@@ -550,70 +920,41 @@ private fun SeasonalTaskCard(
                         text = task.title.ifBlank { task.category.ifBlank { "Untitled Task" } },
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = if (task.isEnabled) {
-                            if (isDark) Color(0xFFFFFFFF) else Color(0xFF0F172A)
-                        } else {
-                            if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                        textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                        color = when {
+                            isCompleted -> if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                            task.isEnabled -> if (isDark) Color.White else Color(0xFF0F172A)
+                            else -> if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
                         },
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Switch + Action Buttons
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GlassRefractToggle(
-                        checked = task.isEnabled,
-                        onCheckedChange = onToggleEnabled,
-                        modifier = Modifier.testTag("seasonal_task_switch_${task.id}"),
-                        description = task.title.ifBlank { task.category.ifBlank { "Untitled Task" } },
-                        activeColor = seasonalAccent,
-                        inactiveColor = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0),
-                        backdrop = null
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "Edit Task",
-                            tint = seasonalAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete Task",
-                            tint = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                GlassRefractToggle(
+                    checked = task.isEnabled,
+                    onCheckedChange = onToggleEnabled,
+                    modifier = Modifier.testTag("seasonal_task_switch_${task.id}"),
+                    description = task.title.ifBlank { task.category.ifBlank { "Untitled Task" } },
+                    activeColor = catColor,
+                    inactiveColor = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0),
+                    backdrop = null
+                )
             }
 
-            // Notes
             if (task.notes.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = task.notes,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
-                    fontWeight = FontWeight.Normal,
                     color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 48.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Date & Recurrence Metadata Chip
+            // Bottom Row: Due Date Chip + Recurring + Share via WhatsApp + Edit/Delete (48.dp targets)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -621,64 +962,93 @@ private fun SeasonalTaskCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(appSmallShape())
-                        .background(
-                            if (hasDate) {
-                                if (isDark) Color(0xFF1E293B).copy(alpha = 0.85f)
-                                else Color(0xFFF1F5F9).copy(alpha = 0.95f)
-                            } else {
-                                if (isDark) Color(0xFF0F172A).copy(alpha = 0.6f)
-                                else Color(0xFFF8FAFC).copy(alpha = 0.9f)
-                            }
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = if (hasDate) {
-                                if (isDark) seasonalAccent.copy(alpha = 0.4f) else seasonalAccent.copy(alpha = 0.3f)
-                            } else {
-                                if (isDark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.1f)
-                            },
-                            shape = appSmallShape()
-                        )
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    ThemedIcon(
-                        imageVector = if (hasDate) Icons.Default.Alarm else Icons.Default.AlarmOff,
-                        contentDescription = null,
-                        tint = if (hasDate) seasonalAccent else (if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = dateFormatted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (hasDate) {
-                            if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-                        } else {
-                            if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                    Surface(
+                        color = if (isDark) Color(0xFF1E293B).copy(alpha = 0.85f) else Color(0xFFF1F5F9),
+                        shape = CircleShape,
+                        border = BorderStroke(
+                            width = 0.75.dp,
+                            color = if (hasDate) catColor.copy(alpha = 0.35f) else Color.Gray.copy(alpha = 0.25f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            ThemedIcon(
+                                imageVector = if (hasDate) Icons.Default.Alarm else Icons.Default.AlarmOff,
+                                contentDescription = null,
+                                tint = if (hasDate) catColor else (if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = dateFormatted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (hasDate) (if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)) else (if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)),
+                                maxLines = 1
+                            )
+                            if (task.recurring && hasDate) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.EventRepeat,
+                                    contentDescription = "Yearly Recurring",
+                                    tint = catColor,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
                         }
-                    )
+                    }
+
+                    // 1-tap Share via WhatsApp pill
+                    Surface(
+                        color = SeasonalWhatsApp.copy(alpha = if (isDark) 0.18f else 0.12f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .clickable { onShareWhatsApp(dateFormatted) }
+                            .testTag("seasonal_share_wa_${task.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.Chat,
+                                contentDescription = "Share via WhatsApp",
+                                tint = SeasonalWhatsApp,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Share",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SeasonalWhatsApp,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
 
-                if (task.recurring && hasDate) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(end = 4.dp)
-                    ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onEdit) {
                         ThemedIcon(
-                            imageVector = Icons.Default.EventRepeat,
-                            contentDescription = "Yearly Recurring",
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit Task",
                             tint = seasonalAccent,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Repeats yearly",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155)
+                    }
+                    IconButton(onClick = onDelete) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete Task",
+                            tint = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626),
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -818,8 +1188,9 @@ private fun SeasonalTaskEditDialog(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    val dateText = if (selectedMonth != null && selectedDay != null) {
-                        "${MONTH_NAMES[(selectedMonth!! - 1).coerceIn(0, 11)]} $selectedDay (Every Year)"
+                    val selMonth = selectedMonth
+                    val dateText = if (selMonth != null && selectedDay != null) {
+                        "${MONTH_NAMES[(selMonth - 1).coerceIn(0, 11)]} $selectedDay (Every Year)"
                     } else {
                         "Tap to set reminder date"
                     }
@@ -926,10 +1297,10 @@ private fun SeasonalTaskEditDialog(
                                     }
                                 }
 
-                                if (selectedMonth != null) {
+                                selectedMonth?.let { activeMonth ->
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Text(
-                                        text = "2. Select Day in ${MONTH_NAMES[(selectedMonth!! - 1).coerceIn(0, 11)]}",
+                                        text = "2. Select Day in ${MONTH_NAMES[(activeMonth - 1).coerceIn(0, 11)]}",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
@@ -937,7 +1308,7 @@ private fun SeasonalTaskEditDialog(
                                     Spacer(modifier = Modifier.height(6.dp))
 
                                     val maxDays = Calendar.getInstance().apply {
-                                        set(Calendar.MONTH, (selectedMonth!! - 1).coerceIn(0, 11))
+                                        set(Calendar.MONTH, (activeMonth - 1).coerceIn(0, 11))
                                     }.getActualMaximum(Calendar.DAY_OF_MONTH)
 
                                     FlowRow(
