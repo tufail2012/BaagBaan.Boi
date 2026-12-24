@@ -2402,6 +2402,7 @@ fun InsetNumericValueRow(
     inputTestTag: String? = null,
     quickChips: List<Pair<String, () -> Unit>> = emptyList(),
     selectedChipLabel: String? = null,
+    chipHaptic: Haptic = Haptic.Tick,
     belowRowContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -2578,7 +2579,7 @@ fun InsetNumericValueRow(
                             .clip(CircleShape)
                             .background(chipBg, CircleShape)
                             .clickable {
-                                haptics.play(Haptic.Tick)
+                                haptics.play(chipHaptic)
                                 onChipClick()
                             }
                             .padding(horizontal = 12.dp, vertical = 6.dp),

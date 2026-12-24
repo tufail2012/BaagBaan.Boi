@@ -422,7 +422,7 @@ class GardenPlanningViewModel(
         resetSerialNumber()
     }
 
-    suspend fun saveEntrySync(): Boolean {
+    suspend fun saveEntrySync(onSuccess: ((GardenPlanningEntry) -> Unit)? = null): Boolean {
         if (farmerName.value.isBlank()) {
             userMessage.value = "Farmer Name is required"
             return false
@@ -503,6 +503,7 @@ class GardenPlanningViewModel(
                 repository.update(entry)
                 userMessage.value = "Garden Planning Entry Updated Successfully!"
             }
+            onSuccess?.invoke(entry)
             clearForm()
             return true
         } catch (e: Exception) {

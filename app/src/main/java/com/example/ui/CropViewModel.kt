@@ -1013,21 +1013,28 @@ class CropViewModel(
         onBookingSavedListener = listener
     }
 
-    fun saveRecord() {
+    fun saveRecord(
+        onSuccess: ((CropRecord) -> Unit)? = null,
+        onComplete: (() -> Unit)? = null
+    ) {
         if (serialNumber.value.isBlank()) {
             _userMessage.value = "Please enter and save a Serial Number"
+            onComplete?.invoke()
             return
         }
         if (farmerName.value.isBlank()) {
             _userMessage.value = "Please enter Farmer Name"
+            onComplete?.invoke()
             return
         }
         if (farmerAddress.value.isBlank()) {
             _userMessage.value = "Please enter Farmer Address"
+            onComplete?.invoke()
             return
         }
         if (contactNumber.value.isBlank() || contactNumber.value.length < 7) {
             _userMessage.value = "Please enter a valid Contact Number"
+            onComplete?.invoke()
             return
         }
 
@@ -1148,6 +1155,7 @@ class CropViewModel(
                 val validation = repository.validateStockAvailability(record, oldRecord = editingOldRecord)
                 if (validation is StockValidationResult.InsufficientStock) {
                     _userMessage.value = validation.errorMessage
+                    onComplete?.invoke()
                     return@launch
                 }
 
@@ -1161,10 +1169,13 @@ class CropViewModel(
                     onBookingSavedListener?.invoke(record.farmerName, record.serviceType, record.serialNumber, record.expectedDelivery)
                 }
 
+                onSuccess?.invoke(record)
                 resetForm()
                 _viewMode.value = 1 // Switch to records view
+                onComplete?.invoke()
             } catch (e: Exception) {
                 _userMessage.value = e.message ?: "Failed to save booking"
+                onComplete?.invoke()
             }
         }
     }

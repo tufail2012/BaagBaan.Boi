@@ -1343,6 +1343,25 @@ fun AgriCropMainScreen(
 
                             // Full-screen booking confirmation overlay
                             BookingConfirmationOverlay()
+
+                            // Dismissible post-save confirmation bar with 1-tap WhatsApp Receipt / Confirm / New Entry
+                            com.example.ui.components.PostSaveBookingActionSheet(
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                accentColor = sectionAccentColor,
+                                onDoneNewEntry = { snapshot ->
+                                    if (snapshot.recordType == "gardenplanning") {
+                                        gardenPlanningViewModel.resetToNewEntry()
+                                        viewModel.selectServiceCategory("Garden Planning")
+                                    } else {
+                                        viewModel.resetForm()
+                                        viewModel.setViewMode(0)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .zIndex(15f)
+                            )
                         }
                     }
                 }

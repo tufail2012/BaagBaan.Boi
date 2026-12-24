@@ -118,6 +118,7 @@ import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material.icons.filled.ContactPhone
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileUpload
@@ -523,6 +524,22 @@ fun FarmerFormScreen(
     val varietyLines by viewModel.varietyLines.collectAsState()
     val allRecords by viewModel.allRecords.collectAsState()
     val gardenPlanningEntries by remember { com.example.data.AppDatabase.getDatabase(context).gardenPlanningDao().getAllEntries() }.collectAsState(initial = emptyList())
+    val savedFarmerContacts by remember { com.example.data.AppDatabase.getDatabase(context).farmerContactDao().getAllContacts() }.collectAsState(initial = emptyList())
+    var showSavedFarmersSheet by remember { mutableStateOf(false) }
+    var isSavingBooking by remember { mutableStateOf(false) }
+    var pendingDuplicateMatch by remember { mutableStateOf<DuplicateBookingMatch?>(null) }
+
+    val inlinePhoneMatch by remember(contactNumber, farmerName, farmerAddress, savedFarmerContacts, allRecords, gardenPlanningEntries) {
+        derivedStateOf {
+            if (farmerName.isNotBlank() && farmerAddress.isNotBlank()) null
+            else SavedFarmerLookupHelper.findPhoneMatch(
+                rawPhone = contactNumber,
+                contacts = savedFarmerContacts,
+                cropRecords = allRecords,
+                gardenEntries = gardenPlanningEntries
+            )
+        }
+    }
 
     val matchingPreviousBookings by remember(contactNumber, allRecords, gardenPlanningEntries, editingId) {
         derivedStateOf {
@@ -1492,25 +1509,54 @@ fun FarmerFormScreen(
                                 }
                             },
                             trailingContent = {
-                                IconButton(
-                                    onClick = {
-                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                                            launchContactPicker()
-                                        } else {
-                                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("contacts_picker_button")
-                                ) {
-                                    ThemedIcon(
-                                        imageVector = Icons.Default.ContactPhone,
-                                        contentDescription = "Pick from Contacts",
-                                        tint = NewEntryFieldAccordionColors.Phone,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = { showSavedFarmersSheet = true },
+                                        modifier = Modifier.testTag("saved_farmers_picker_button")
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.People,
+                                            contentDescription = "Saved Farmers",
+                                            tint = NewEntryFieldAccordionColors.Phone,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                                                launchContactPicker()
+                                            } else {
+                                                contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("contacts_picker_button")
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.ContactPhone,
+                                            contentDescription = "Pick from Contacts",
+                                            tint = NewEntryFieldAccordionColors.Phone,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
                             }
                         )
+                        inlinePhoneMatch?.let { match ->
+                            InlinePhoneMatchPill(
+                                match = match,
+                                accentColor = NewEntryFieldAccordionColors.Phone,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onAutoFill = {
+                                    if (farmerName.isBlank() && match.name.isNotBlank()) {
+                                        viewModel.farmerName.value = match.name
+                                    }
+                                    if (farmerAddress.isBlank() && match.village.isNotBlank()) {
+                                        viewModel.farmerAddress.value = match.village
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
                 GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
@@ -2531,6 +2577,12 @@ fun FarmerFormScreen(
                         onToggle = { expandedFieldKey = if (expandedFieldKey == "rate") "" else "rate" },
                         testTag = "field_accordion_rate"
                     ) {
+                        val rateVarietyKey = if (isImportedRootstocks) scionVariety.ifBlank { plantVariety } else plantVariety
+                        val rememberedRate = remember(effectiveCategory, rateVarietyKey, landAreaAcres) {
+                            val saved = com.example.data.VarietyRateMemory.getLastRate(context, effectiveCategory, rateVarietyKey)
+                            val cur = landAreaAcres.toDoubleOrNull()
+                            if (saved != null && (landAreaAcres.isBlank() || cur == null || kotlin.math.abs(cur - saved) > 0.001)) saved else null
+                        }
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2554,7 +2606,23 @@ fun FarmerFormScreen(
                                 keyboardOptions = KeyboardOptions(keyboardType = if (isImportedRootstocks) KeyboardType.Decimal else KeyboardType.Number),
                                 isError = isUnitPriceError,
                                 supportingError = if (isUnitPriceError) "Must be > 0" else null,
-                                inputTestTag = "unit_price_input"
+                                inputTestTag = "unit_price_input",
+                                belowRowContent = rememberedRate?.let { savedRate ->
+                                    val formatted = com.example.data.VarietyRateMemory.formatRate(savedRate)
+                                    val content: @Composable ColumnScope.() -> Unit = {
+                                        LastRateQuickFillPill(
+                                            formattedRate = formatted,
+                                            accentColor = NewEntryFieldAccordionColors.Rate,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            onApply = {
+                                                viewModel.landAreaAcres.value = formatted
+                                                viewModel.updateQuantityOrPrice()
+                                            }
+                                        )
+                                    }
+                                    content
+                                }
                             )
                         }
                     }
@@ -2687,7 +2755,18 @@ fun FarmerFormScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             inputTestTag = "amount_paid_input",
                             quickChips = paidChips,
-                            selectedChipLabel = activeSplitLabel
+                            selectedChipLabel = activeSplitLabel,
+                            chipHaptic = com.example.ui.haptics.Haptic.Select,
+                            belowRowContent = if (totalPayment > 0.0) {
+                                {
+                                    AdvanceSummaryPill(
+                                        paidAmount = paidAmountNum,
+                                        dueAmount = remainingBalance,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled
+                                    )
+                                }
+                            } else null
                         )
                     }
                 }
@@ -3317,11 +3396,93 @@ fun FarmerFormScreen(
                         backdrop = backdrop
                     )
 
+                    val commitFormSave: () -> Unit = {
+                        if (!isSavingBooking) {
+                            isSavingBooking = true
+                            val wasNew = editingId == null
+                            val confirmMsgSnapshot = generatedMessage.ifBlank {
+                                "Asalamualaikum${if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""}, your booking #$serialNumber for $effectiveCategory has been confirmed with BaagBaan Boi."
+                            }
+                            viewModel.saveRecord(
+                                onSuccess = { saved ->
+                                    if (saved.landAreaAcres > 0.0 && saved.plantVariety.isNotBlank()) {
+                                        com.example.data.VarietyRateMemory.saveRate(
+                                            context = context,
+                                            serviceType = saved.serviceType,
+                                            variety = saved.plantVariety,
+                                            rate = saved.landAreaAcres
+                                        )
+                                    }
+                                    if (wasNew) {
+                                        val isRootstockForm = saved.serviceType.contains("Rootstock", ignoreCase = true)
+                                        val rData = ReceiptData(
+                                            serialNumber = saved.serialNumber.ifBlank { "N/A" },
+                                            bookingDate = saved.bookingDate.ifBlank { "N/A" },
+                                            farmerName = saved.farmerName.ifBlank { "N/A" },
+                                            contactNumber = saved.contactNumber.ifBlank { "N/A" },
+                                            address = saved.farmerAddress.ifBlank { "N/A" },
+                                            orchardLocation = saved.location.ifBlank { saved.farmerAddress.ifBlank { "N/A" } },
+                                            serviceCategory = if (isRootstockForm) "Imported Rootstocks" else saved.serviceType,
+                                            plantVariety = saved.plantVariety.ifBlank { saved.serviceType },
+                                            quantity = saved.quantity.toString(),
+                                            totalAmount = saved.quantity * saved.landAreaAcres,
+                                            amountPaid = saved.amountPaid,
+                                            remainingBalance = (saved.quantity * saved.landAreaAcres - saved.amountPaid).coerceAtLeast(0.0),
+                                            paymentStatus = saved.paymentStatus,
+                                            expectedDelivery = saved.expectedDelivery.ifBlank { "TBD" },
+                                            rootstock = saved.rootstock,
+                                            feathers = saved.feathers,
+                                            recordType = "croprecord",
+                                            recordId = saved.id,
+                                            varietyLinesJson = saved.varietyLinesJson
+                                        )
+                                        PostSaveBookingActionState.show(
+                                            PostSaveBookingSnapshot(
+                                                serialNumber = saved.serialNumber,
+                                                farmerName = saved.farmerName,
+                                                contactNumber = saved.contactNumber,
+                                                serviceCategory = rData.serviceCategory,
+                                                recordType = "croprecord",
+                                                receiptData = rData,
+                                                confirmationMessage = if (confirmMsgSnapshot.startsWith("Asalamualaikum", ignoreCase = true)) {
+                                                    confirmMsgSnapshot
+                                                } else {
+                                                    "Asalamualaikum ${saved.farmerName.trim()}, $confirmMsgSnapshot"
+                                                }
+                                            )
+                                        )
+                                    }
+                                },
+                                onComplete = {
+                                    isSavingBooking = false
+                                }
+                            )
+                        }
+                    }
+
                     Button(
                         onClick = {
+                            if (isSavingBooking) return@Button
                             saveHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
-                            viewModel.saveRecord()
+                            if (editingId == null) {
+                                val checkDate = if (isSiteVisit && visitDate.isNotBlank()) visitDate else bookingDate
+                                val dup = SavedFarmerLookupHelper.findDuplicateCropBooking(
+                                    existingRecords = allRecords,
+                                    phone = contactNumber,
+                                    farmerName = farmerName,
+                                    serviceType = serviceType,
+                                    bookingDate = checkDate
+                                )
+                                if (dup != null) {
+                                    pendingDuplicateMatch = dup
+                                } else {
+                                    commitFormSave()
+                                }
+                            } else {
+                                commitFormSave()
+                            }
                         },
+                        enabled = !isSavingBooking,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
@@ -3992,6 +4153,93 @@ fun FarmerFormScreen(
                     )
                 },
                 onDismiss = { pendingUnsavedFormReceipt = null }
+            )
+        }
+
+        if (showSavedFarmersSheet) {
+            SavedFarmersPickerSheet(
+                contacts = savedFarmerContacts,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                accentColor = formAccent,
+                onSelectFarmer = { selected ->
+                    if (selected.name.isNotBlank()) viewModel.farmerName.value = selected.name
+                    if (selected.phone.isNotBlank()) {
+                        viewModel.contactNumber.value = selected.phone
+                        contactTextFieldValue = TextFieldValue(
+                            text = selected.phone,
+                            selection = TextRange(selected.phone.length)
+                        )
+                    }
+                    if (selected.village.isNotBlank()) viewModel.farmerAddress.value = selected.village
+                },
+                onDismiss = { showSavedFarmersSheet = false }
+            )
+        }
+
+        pendingDuplicateMatch?.let { dup ->
+            DuplicateBookingGuardDialog(
+                match = dup,
+                onCancel = { pendingDuplicateMatch = null },
+                onSaveAnyway = {
+                    pendingDuplicateMatch = null
+                    if (!isSavingBooking) {
+                        isSavingBooking = true
+                        val confirmMsgSnapshot = generatedMessage.ifBlank {
+                            "Asalamualaikum${if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""}, your booking #$serialNumber for $effectiveCategory has been confirmed with BaagBaan Boi."
+                        }
+                        viewModel.saveRecord(
+                            onSuccess = { saved ->
+                                if (saved.landAreaAcres > 0.0 && saved.plantVariety.isNotBlank()) {
+                                    com.example.data.VarietyRateMemory.saveRate(
+                                        context = context,
+                                        serviceType = saved.serviceType,
+                                        variety = saved.plantVariety,
+                                        rate = saved.landAreaAcres
+                                    )
+                                }
+                                val isRootstockForm = saved.serviceType.contains("Rootstock", ignoreCase = true)
+                                val rData = ReceiptData(
+                                    serialNumber = saved.serialNumber.ifBlank { "N/A" },
+                                    bookingDate = saved.bookingDate.ifBlank { "N/A" },
+                                    farmerName = saved.farmerName.ifBlank { "N/A" },
+                                    contactNumber = saved.contactNumber.ifBlank { "N/A" },
+                                    address = saved.farmerAddress.ifBlank { "N/A" },
+                                    orchardLocation = saved.location.ifBlank { saved.farmerAddress.ifBlank { "N/A" } },
+                                    serviceCategory = if (isRootstockForm) "Imported Rootstocks" else saved.serviceType,
+                                    plantVariety = saved.plantVariety.ifBlank { saved.serviceType },
+                                    quantity = saved.quantity.toString(),
+                                    totalAmount = saved.quantity * saved.landAreaAcres,
+                                    amountPaid = saved.amountPaid,
+                                    remainingBalance = (saved.quantity * saved.landAreaAcres - saved.amountPaid).coerceAtLeast(0.0),
+                                    paymentStatus = saved.paymentStatus,
+                                    expectedDelivery = saved.expectedDelivery.ifBlank { "TBD" },
+                                    rootstock = saved.rootstock,
+                                    feathers = saved.feathers,
+                                    recordType = "croprecord",
+                                    recordId = saved.id,
+                                    varietyLinesJson = saved.varietyLinesJson
+                                )
+                                PostSaveBookingActionState.show(
+                                    PostSaveBookingSnapshot(
+                                        serialNumber = saved.serialNumber,
+                                        farmerName = saved.farmerName,
+                                        contactNumber = saved.contactNumber,
+                                        serviceCategory = rData.serviceCategory,
+                                        recordType = "croprecord",
+                                        receiptData = rData,
+                                        confirmationMessage = if (confirmMsgSnapshot.startsWith("Asalamualaikum", ignoreCase = true)) {
+                                            confirmMsgSnapshot
+                                        } else {
+                                            "Asalamualaikum ${saved.farmerName.trim()}, $confirmMsgSnapshot"
+                                        }
+                                    )
+                                )
+                            },
+                            onComplete = { isSavingBooking = false }
+                        )
+                    }
+                }
             )
         }
     }

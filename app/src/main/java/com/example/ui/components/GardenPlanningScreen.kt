@@ -178,6 +178,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContactPhone
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -782,6 +783,21 @@ fun GardenPlanningFormTab(
     val isMultiVarietyEnabled by viewModel.isMultiVarietyEnabled.collectAsState()
     val allGardenEntries by viewModel.allEntries.collectAsState()
     val allCropRecords by remember { com.example.data.AppDatabase.getDatabase(context).cropRecordDao().getAllRecords() }.collectAsState(initial = emptyList())
+    val savedFarmerContacts by remember { com.example.data.AppDatabase.getDatabase(context).farmerContactDao().getAllContacts() }.collectAsState(initial = emptyList())
+    var showSavedFarmersSheet by remember { mutableStateOf(false) }
+    var pendingDuplicateMatch by remember { mutableStateOf<DuplicateBookingMatch?>(null) }
+
+    val inlinePhoneMatch by remember(contactNumber, farmerName, farmerAddress, savedFarmerContacts, allCropRecords, allGardenEntries) {
+        derivedStateOf {
+            if (farmerName.isNotBlank() && farmerAddress.isNotBlank()) null
+            else SavedFarmerLookupHelper.findPhoneMatch(
+                rawPhone = contactNumber,
+                contacts = savedFarmerContacts,
+                cropRecords = allCropRecords,
+                gardenEntries = allGardenEntries
+            )
+        }
+    }
 
     val matchingPreviousBookings by remember(contactNumber, allCropRecords, allGardenEntries, editingEntryId) {
         derivedStateOf {
@@ -1329,19 +1345,48 @@ fun GardenPlanningFormTab(
                                         }
                                     },
                                     trailingContent = {
-                                        IconButton(
-                                            onClick = { launchContactPicker() },
-                                            modifier = Modifier.testTag("contacts_picker_button")
-                                        ) {
-                                            ThemedIcon(
-                                                imageVector = Icons.Default.ContactPhone,
-                                                contentDescription = "Pick from contacts",
-                                                tint = NewEntryFieldAccordionColors.Phone,
-                                                modifier = Modifier.size(20.dp)
-                                            )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(
+                                                onClick = { showSavedFarmersSheet = true },
+                                                modifier = Modifier.testTag("saved_farmers_picker_button")
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.People,
+                                                    contentDescription = "Saved Farmers",
+                                                    tint = NewEntryFieldAccordionColors.Phone,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { launchContactPicker() },
+                                                modifier = Modifier.testTag("contacts_picker_button")
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.ContactPhone,
+                                                    contentDescription = "Pick from contacts",
+                                                    tint = NewEntryFieldAccordionColors.Phone,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 )
+                                inlinePhoneMatch?.let { match ->
+                                    InlinePhoneMatchPill(
+                                        match = match,
+                                        accentColor = NewEntryFieldAccordionColors.Phone,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onAutoFill = {
+                                            if (farmerName.isBlank() && match.name.isNotBlank()) {
+                                                viewModel.farmerName.value = match.name
+                                            }
+                                            if (farmerAddress.isBlank() && match.village.isNotBlank()) {
+                                                viewModel.farmerAddress.value = match.village
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                         GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
@@ -2033,6 +2078,11 @@ fun GardenPlanningFormTab(
                             onToggle = { expandedFieldKey = if (expandedFieldKey == "rate") "" else "rate" },
                             testTag = "garden_row_cost_per_plant"
                         ) {
+                                val rememberedRate = remember(plantVariety, costPerPlant) {
+                                    val saved = com.example.data.VarietyRateMemory.getLastRate(context, "Garden Planning", plantVariety)
+                                    val cur = costPerPlant.toDoubleOrNull()
+                                    if (saved != null && (costPerPlant.isBlank() || cur == null || kotlin.math.abs(cur - saved) > 0.001)) saved else null
+                                }
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -2055,20 +2105,35 @@ fun GardenPlanningFormTab(
                                         isAmoled = isAmoled,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         inputTestTag = "garden_cost_per_plant_input",
-                                        belowRowContent = if (isAllCostFieldsFilled && totalPVal != null && costVal != null) {
-                                            val calcTotalCost = totalPVal * costVal
-                                            val calculatedTotalPlants = Math.round(totalPVal).toInt()
-                                            val areaDisplay = areaVal?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "—"
-                                            val plantsDisplay = plantsVal?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "—"
+                                        belowRowContent = if (rememberedRate != null || (isAllCostFieldsFilled && totalPVal != null && costVal != null)) {
                                             {
-                                                Text(
-                                                    text = "$areaDisplay Kanal × $plantsDisplay/Kanal = ${AppFormatter.formatNumber(calculatedTotalPlants)} plants • ${AppFormatter.formatMoneyWhole(calcTotalCost)}",
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = NewEntryFieldAccordionColors.Rate,
-                                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
-                                                    modifier = Modifier.testTag("garden_total_cost_card")
-                                                )
+                                                if (rememberedRate != null) {
+                                                    val formatted = com.example.data.VarietyRateMemory.formatRate(rememberedRate)
+                                                    LastRateQuickFillPill(
+                                                        formattedRate = formatted,
+                                                        accentColor = NewEntryFieldAccordionColors.Rate,
+                                                        isDark = isDark,
+                                                        isAmoled = isAmoled,
+                                                        onApply = {
+                                                            viewModel.costPerPlant.value = formatted
+                                                            viewModel.recalculatePaymentStatus()
+                                                        }
+                                                    )
+                                                }
+                                                if (isAllCostFieldsFilled && totalPVal != null && costVal != null) {
+                                                    val calcTotalCost = totalPVal * costVal
+                                                    val calculatedTotalPlants = Math.round(totalPVal).toInt()
+                                                    val areaDisplay = areaVal?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "—"
+                                                    val plantsDisplay = plantsVal?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "—"
+                                                    Text(
+                                                        text = "$areaDisplay Kanal × $plantsDisplay/Kanal = ${AppFormatter.formatNumber(calculatedTotalPlants)} plants • ${AppFormatter.formatMoneyWhole(calcTotalCost)}",
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = NewEntryFieldAccordionColors.Rate,
+                                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                                                        modifier = Modifier.testTag("garden_total_cost_card")
+                                                    )
+                                                }
                                             }
                                         } else {
                                             null
@@ -2137,6 +2202,17 @@ fun GardenPlanningFormTab(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     inputTestTag = "garden_amount_paid_input",
                                     selectedChipLabel = selectedSplitLabel,
+                                    chipHaptic = com.example.ui.haptics.Haptic.Select,
+                                    belowRowContent = if (calculatedCost > 0.0) {
+                                        {
+                                            AdvanceSummaryPill(
+                                                paidAmount = amountPaidDouble,
+                                                dueAmount = remainingBalance,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled
+                                            )
+                                        }
+                                    } else null,
                                     quickChips = listOf(
                                         "0%" to {
                                             viewModel.onAmountPaidChanged("0")
@@ -2504,22 +2580,98 @@ fun GardenPlanningFormTab(
                                 backdrop = backdrop
                             )
 
+                            val commitGardenSave: () -> Unit = {
+                                if (!isSaving) {
+                                    isSaving = true
+                                    val wasNew = editingEntryId == null
+                                    val confirmMsgSnapshot = previewMsg.ifBlank {
+                                        "Asalamualaikum${if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""}, your Garden Planning booking #$serialNumber has been confirmed with BaagBaan Boi."
+                                    }
+                                    scope.launch {
+                                        val success = viewModel.saveEntrySync(
+                                            onSuccess = { saved ->
+                                                if (saved.costPerPlant > 0.0 && saved.plantVariety.isNotBlank()) {
+                                                    com.example.data.VarietyRateMemory.saveRate(
+                                                        context = context,
+                                                        serviceType = "Garden Planning",
+                                                        variety = saved.plantVariety,
+                                                        rate = saved.costPerPlant
+                                                    )
+                                                }
+                                                if (wasNew) {
+                                                    val totalPlantsCount = Math.round(saved.totalKanalArea * saved.plantsPerKanal).toInt()
+                                                    val rData = ReceiptData(
+                                                        serialNumber = saved.serialNumber.ifBlank { "N/A" },
+                                                        bookingDate = saved.bookingDate.ifBlank { "N/A" },
+                                                        farmerName = saved.farmerName.ifBlank { "N/A" },
+                                                        contactNumber = saved.contactNumber.ifBlank { "N/A" },
+                                                        address = saved.farmerAddress.ifBlank { "N/A" },
+                                                        orchardLocation = saved.farmerAddress.ifBlank { "N/A" },
+                                                        serviceCategory = "Garden Planning",
+                                                        plantVariety = saved.plantVariety.ifBlank { "Apple Plants" },
+                                                        quantity = totalPlantsCount.toString(),
+                                                        totalAmount = saved.totalCost,
+                                                        amountPaid = saved.amountPaid,
+                                                        remainingBalance = saved.remainingBalance,
+                                                        paymentStatus = saved.paymentStatus,
+                                                        expectedDelivery = saved.expectedDelivery.ifBlank { "TBD" },
+                                                        plantOrigin = saved.plantOrigin.ifBlank { "Local Plants" },
+                                                        feathers = saved.feathers,
+                                                        rootstock = saved.rootStock,
+                                                        recordType = "gardenplanning",
+                                                        recordId = saved.id,
+                                                        totalKanalArea = saved.totalKanalArea,
+                                                        costPerPlant = saved.costPerPlant,
+                                                        varietyLinesJson = saved.varietyLinesJson
+                                                    )
+                                                    PostSaveBookingActionState.show(
+                                                        PostSaveBookingSnapshot(
+                                                            serialNumber = saved.serialNumber,
+                                                            farmerName = saved.farmerName,
+                                                            contactNumber = saved.contactNumber,
+                                                            serviceCategory = "Garden Planning",
+                                                            recordType = "gardenplanning",
+                                                            receiptData = rData,
+                                                            confirmationMessage = if (confirmMsgSnapshot.startsWith("Asalamualaikum", ignoreCase = true)) {
+                                                                confirmMsgSnapshot
+                                                            } else {
+                                                                "Asalamualaikum ${saved.farmerName.trim()}, $confirmMsgSnapshot"
+                                                            }
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        )
+                                        isSaving = false
+                                        if (success) {
+                                            expandedFieldKey = null
+                                            gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+                                            onSaved()
+                                        } else {
+                                            gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Error, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+                                        }
+                                    }
+                                }
+                            }
+
                             Button(
                                 onClick = {
-                                    if (!isSaving) {
-                                        gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
-                                        isSaving = true
-                                        scope.launch {
-                                            val success = viewModel.saveEntrySync()
-                                            isSaving = false
-                                            if (success) {
-                                                expandedFieldKey = null
-                                                gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
-                                                onSaved()
-                                            } else {
-                                                gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Error, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
-                                            }
+                                    if (isSaving) return@Button
+                                    gardenSaveHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                                    if (editingEntryId == null) {
+                                        val dup = SavedFarmerLookupHelper.findDuplicateGardenBooking(
+                                            existingEntries = allGardenEntries,
+                                            phone = contactNumber,
+                                            farmerName = farmerName,
+                                            bookingDate = bookingDate
+                                        )
+                                        if (dup != null) {
+                                            pendingDuplicateMatch = dup
+                                        } else {
+                                            commitGardenSave()
                                         }
+                                    } else {
+                                        commitGardenSave()
                                     }
                                 },
                                 shape = CircleShape,
@@ -2812,6 +2964,102 @@ fun GardenPlanningFormTab(
                 )
             },
             onDismiss = { pendingUnsavedFormReceipt = null }
+        )
+    }
+
+    if (showSavedFarmersSheet) {
+        SavedFarmersPickerSheet(
+            contacts = savedFarmerContacts,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            accentColor = gardenAccent,
+            onSelectFarmer = { selected ->
+                if (selected.name.isNotBlank()) viewModel.farmerName.value = selected.name
+                if (selected.phone.isNotBlank()) {
+                    viewModel.contactNumber.value = selected.phone
+                    contactTextFieldValue = TextFieldValue(
+                        text = selected.phone,
+                        selection = TextRange(selected.phone.length)
+                    )
+                }
+                if (selected.village.isNotBlank()) viewModel.farmerAddress.value = selected.village
+            },
+            onDismiss = { showSavedFarmersSheet = false }
+        )
+    }
+
+    pendingDuplicateMatch?.let { dup ->
+        DuplicateBookingGuardDialog(
+            match = dup,
+            onCancel = { pendingDuplicateMatch = null },
+            onSaveAnyway = {
+                pendingDuplicateMatch = null
+                if (!isSaving) {
+                    isSaving = true
+                    val confirmMsgSnapshot = previewMsg.ifBlank {
+                        "Asalamualaikum${if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""}, your Garden Planning booking #$serialNumber has been confirmed with BaagBaan Boi."
+                    }
+                    scope.launch {
+                        val success = viewModel.saveEntrySync(
+                            onSuccess = { saved ->
+                                if (saved.costPerPlant > 0.0 && saved.plantVariety.isNotBlank()) {
+                                    com.example.data.VarietyRateMemory.saveRate(
+                                        context = context,
+                                        serviceType = "Garden Planning",
+                                        variety = saved.plantVariety,
+                                        rate = saved.costPerPlant
+                                    )
+                                }
+                                val totalPlantsCount = Math.round(saved.totalKanalArea * saved.plantsPerKanal).toInt()
+                                val rData = ReceiptData(
+                                    serialNumber = saved.serialNumber.ifBlank { "N/A" },
+                                    bookingDate = saved.bookingDate.ifBlank { "N/A" },
+                                    farmerName = saved.farmerName.ifBlank { "N/A" },
+                                    contactNumber = saved.contactNumber.ifBlank { "N/A" },
+                                    address = saved.farmerAddress.ifBlank { "N/A" },
+                                    orchardLocation = saved.farmerAddress.ifBlank { "N/A" },
+                                    serviceCategory = "Garden Planning",
+                                    plantVariety = saved.plantVariety.ifBlank { "Apple Plants" },
+                                    quantity = totalPlantsCount.toString(),
+                                    totalAmount = saved.totalCost,
+                                    amountPaid = saved.amountPaid,
+                                    remainingBalance = saved.remainingBalance,
+                                    paymentStatus = saved.paymentStatus,
+                                    expectedDelivery = saved.expectedDelivery.ifBlank { "TBD" },
+                                    plantOrigin = saved.plantOrigin.ifBlank { "Local Plants" },
+                                    feathers = saved.feathers,
+                                    rootstock = saved.rootStock,
+                                    recordType = "gardenplanning",
+                                    recordId = saved.id,
+                                    totalKanalArea = saved.totalKanalArea,
+                                    costPerPlant = saved.costPerPlant,
+                                    varietyLinesJson = saved.varietyLinesJson
+                                )
+                                PostSaveBookingActionState.show(
+                                    PostSaveBookingSnapshot(
+                                        serialNumber = saved.serialNumber,
+                                        farmerName = saved.farmerName,
+                                        contactNumber = saved.contactNumber,
+                                        serviceCategory = "Garden Planning",
+                                        recordType = "gardenplanning",
+                                        receiptData = rData,
+                                        confirmationMessage = if (confirmMsgSnapshot.startsWith("Asalamualaikum", ignoreCase = true)) {
+                                            confirmMsgSnapshot
+                                        } else {
+                                            "Asalamualaikum ${saved.farmerName.trim()}, $confirmMsgSnapshot"
+                                        }
+                                    )
+                                )
+                            }
+                        )
+                        isSaving = false
+                        if (success) {
+                            expandedFieldKey = null
+                            onSaved()
+                        }
+                    }
+                }
+            }
         )
     }
 }
