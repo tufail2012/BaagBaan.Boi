@@ -130,32 +130,95 @@ fun GlassSlider(
             .height(SLIDER_TOUCH_HEIGHT)
             .alpha(if (enabled) 1f else 0.4f)
             .onSizeChanged { trackWidthPx = it.width.toFloat() }
-            // Single unified gesture handler for both tap and horizontal drag.
+            // Single unified scroll-safe gesture handler for tap, hold-to-scrub, and horizontal drag.
             // Never keyed on value/targetFraction/trackWidthPx so active drags never restart.
             .pointerInput(enabled, isRtl, reduceMotion) {
                 if (!enabled) return@pointerInput
                 val touchSlop = viewConfiguration.touchSlop
                 val direction = if (isRtl) -1f else 1f
+                val holdEngageMs = 120L
+
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val pointerId = down.id
                     var isDragging = false
+                    var lastPosition = down.position
+                    var lastUptime = down.uptimeMillis
                     val velocityTracker = if (!reduceMotion) VelocityTracker() else null
 
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                    fun engageDrag(position: Offset, uptimeMillis: Long) {
+                        isDragging = true
+                        thumbState.dragging = true
+                        thumbState.startPress()
+                        haptics.play(Haptic.Tick, HapticArea.SWITCHES_AND_SLIDERS)
                         val width = currentTrackWidthPx
+                        if (width > 0f && width.isFinite()) {
+                            val startFraction = positionToFraction(position.x, width)
+                            thumbState.snapValue(startFraction)
+                            currentOnValueChange(fractionToValue(startFraction))
+                            velocityTracker?.resetTracking()
+                            velocityTracker?.addPosition(uptimeMillis, position)
+                        }
+                    }
+
+                    while (true) {
+                        val event = if (!isDragging) {
+                            val elapsed = (lastUptime - down.uptimeMillis).coerceAtLeast(0L)
+                            val remaining = holdEngageMs - elapsed
+                            if (remaining <= 0L) {
+                                null
+                            } else {
+                                withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                            }
+                        } else {
+                            awaitPointerEvent()
+                        }
+
+                        if (event == null) {
+                            // Stationary hold for ~120ms without vertical scrolling -> engage scrubbing.
+                            if (!isDragging) {
+                                engageDrag(lastPosition, lastUptime)
+                            }
+                            continue
+                        }
+
+                        val change = event.changes.firstOrNull { it.id == pointerId } ?: run {
+                            if (isDragging) {
+                                thumbState.dragging = false
+                                thumbState.resetVelocity()
+                                thumbState.finishRelease(currentTargetFraction)
+                                scope.launch {
+                                    if (reduceMotion) {
+                                        edgeOvershootPx.snapTo(0f)
+                                    } else {
+                                        edgeOvershootPx.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.68f,
+                                                stiffness = IosMotion.scaledStiffness(480f)
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            break
+                        }
+
+                        val width = currentTrackWidthPx
+                        lastPosition = change.position
+                        lastUptime = change.uptimeMillis
 
                         if (!change.pressed) {
                             if (!isDragging) {
-                                // Release before exceeding touch slop -> treat as tap on track
-                                if (width > 0f && width.isFinite()) {
+                                val dx = abs(change.position.x - down.position.x)
+                                val dy = abs(change.position.y - down.position.y)
+                                // Release before exceeding touch slop and unconsumed -> clean stationary tap
+                                if (!change.isConsumed && dx < touchSlop && dy < touchSlop && width > 0f && width.isFinite()) {
                                     val tappedFraction = positionToFraction(down.position.x, width)
                                     thumbState.startPress()
                                     currentOnValueChange(fractionToValue(tappedFraction))
                                     thumbState.finishRelease(tappedFraction, holdPressForTap = true)
-                                    haptics.play(Haptic.Tick, HapticArea.SWITCHES_AND_SLIDERS)
+                                    haptics.play(Haptic.Select, HapticArea.SWITCHES_AND_SLIDERS)
                                     currentOnValueChangeFinished?.invoke()
                                 }
                             } else {
@@ -207,21 +270,14 @@ fun GlassSlider(
                         if (!isDragging) {
                             val dx = change.position.x - down.position.x
                             val dy = change.position.y - down.position.y
-                            if (abs(dx) > touchSlop && abs(dx) >= abs(dy)) {
-                                isDragging = true
-                                thumbState.dragging = true
-                                thumbState.startPress()
-                                if (width > 0f && width.isFinite()) {
-                                    val startFraction = positionToFraction(change.position.x, width)
-                                    thumbState.snapValue(startFraction)
-                                    currentOnValueChange(fractionToValue(startFraction))
-                                    velocityTracker?.resetTracking()
-                                    velocityTracker?.addPosition(change.uptimeMillis, change.position)
-                                }
-                                change.consume()
-                            } else if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
-                                // Vertical swipe — yield cleanly to parent verticalScroll
+                            val isVerticalFirst = abs(dy) > touchSlop * 0.65f && abs(dy) > abs(dx) * 1.15f
+                            val isDeliberateHorizontal = abs(dx) > touchSlop * 1.1f && abs(dx) > abs(dy) * 1.6f
+                            if (isVerticalFirst) {
+                                // Vertical scroll won first — yield immediately without consuming events.
                                 break
+                            } else if (isDeliberateHorizontal) {
+                                engageDrag(change.position, change.uptimeMillis)
+                                change.consume()
                             }
                         } else {
                             if (width > 0f && width.isFinite()) {

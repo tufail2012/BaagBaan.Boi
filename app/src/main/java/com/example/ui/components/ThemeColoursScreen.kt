@@ -185,7 +185,6 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import android.os.Build
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -2028,16 +2027,22 @@ internal fun <T> SegmentedLiquidGlassPill(
                         .onSizeChanged { rowSize = it }
                         .then(if (glassActive) Modifier.vendoredLayerBackdrop(tabRow) else Modifier)
                         .pointerInput(n, segWidthPx, currentSelectedIndex, isRtl) {
-                            if (segWidthPx <= 0f) return@pointerInput
-                            val direction = if (isRtl) -1f else 1f
-                            var totalDrag = 0f
-                            detectHorizontalDragGestures(
+                            if (n <= 1 || segWidthPx <= 0f) return@pointerInput
+                            detectScrollSafePillDrag(
+                                count = n,
+                                segWidthPx = segWidthPx,
+                                selectedIndexProvider = { currentSelectedIndex },
+                                isRtl = isRtl,
                                 onDragStart = {
-                                    totalDrag = 0f
                                     motion.startDrag()
+                                    if (!suppressDefaultHaptics) {
+                                        customHaptics.play(Haptic.Tick, com.example.ui.theme.HapticArea.NAV_AND_PILLS)
+                                    }
                                 },
-                                onDragCancel = { motion.release(currentSelectedIndex) },
-                                onDragEnd = {
+                                onDragCancel = {
+                                    motion.release(currentSelectedIndex)
+                                },
+                                onDragEnd = { totalDrag ->
                                     val ratio = totalDrag / segWidthPx
                                     val shift = when {
                                         ratio > 0.35f -> maxOf(1, ratio.roundToInt())
@@ -2050,8 +2055,7 @@ internal fun <T> SegmentedLiquidGlassPill(
                                         currentOnSelect(segments[newIndex].first)
                                     }
                                 },
-                                onHorizontalDrag = { _, delta ->
-                                    totalDrag += delta * direction
+                                onDragUpdate = { totalDrag ->
                                     val dragOffset = when {
                                         totalDrag > 0 && currentSelectedIndex == n - 1 -> totalDrag * 0.25f
                                         totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f

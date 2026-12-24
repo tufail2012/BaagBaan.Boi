@@ -5,7 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,8 +42,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.abs
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -326,16 +329,20 @@ internal fun RealGlassPillBar(
                         .onSizeChanged { rowSize = it }
                         .then(if (useGlass) Modifier.vendoredLayerBackdrop(tabRow) else Modifier)
                         .pointerInput(itemCount, segWidthPx, currentSelectedIndex, isRtl) {
-                            if (segWidthPx <= 0f) return@pointerInput
-                            val direction = if (isRtl) -1f else 1f
-                            var totalDrag = 0f
-                            detectHorizontalDragGestures(
+                            if (itemCount <= 1 || segWidthPx <= 0f) return@pointerInput
+                            detectScrollSafePillDrag(
+                                count = itemCount,
+                                segWidthPx = segWidthPx,
+                                selectedIndexProvider = { currentSelectedIndex },
+                                isRtl = isRtl,
                                 onDragStart = {
-                                    totalDrag = 0f
                                     motion.startDrag()
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                 },
-                                onDragCancel = { motion.release(currentSelectedIndex) },
-                                onDragEnd = {
+                                onDragCancel = {
+                                    motion.release(currentSelectedIndex)
+                                },
+                                onDragEnd = { totalDrag ->
                                     val ratio = totalDrag / segWidthPx
                                     val shift = when {
                                         ratio > 0.35f -> maxOf(1, ratio.roundToInt())
@@ -349,10 +356,7 @@ internal fun RealGlassPillBar(
                                         currentOnSelectFromDrag(newIndex)
                                     }
                                 },
-                                onHorizontalDrag = { change, delta ->
-                                    // Consume every drag delta so parent HorizontalPager never steals the pill drag.
-                                    change.consume()
-                                    totalDrag += delta * direction
+                                onDragUpdate = { totalDrag ->
                                     val dragOffset = when {
                                         totalDrag > 0 && currentSelectedIndex == itemCount - 1 -> totalDrag * 0.25f
                                         totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
@@ -553,3 +557,105 @@ fun Modifier.waterGlassPillIndicator(
     isDark = isDark,
     isAmoled = isAmoled
 )
+
+private const val PILL_HOLD_ENGAGE_MS = 110L
+
+/**
+ * Scroll-safe iOS-style segmented pill drag recognizer:
+ * - Leaves down events unconsumed so direct 1-tap segment `.clickable` stays instant (0ms delay).
+ * - Immediately yields without consuming when vertical scrolling begins first.
+ * - Engages drag only after a deliberate horizontal swipe (or brief 110ms hold + horizontal move).
+ * - When touch starts outside the active thumb, requires the brief 110ms hold before dragging.
+ * - Consumes horizontal drag events cleanly once engaged and cancels without selection if interrupted.
+ */
+internal suspend fun PointerInputScope.detectScrollSafePillDrag(
+    count: Int,
+    segWidthPx: Float,
+    selectedIndexProvider: () -> Int,
+    isRtl: Boolean,
+    onDragStart: () -> Unit,
+    onDragUpdate: (totalDrag: Float) -> Unit,
+    onDragEnd: (totalDrag: Float) -> Unit,
+    onDragCancel: () -> Unit
+) {
+    if (count <= 1 || segWidthPx <= 0f) return
+    val direction = if (isRtl) -1f else 1f
+    val touchSlop = viewConfiguration.touchSlop
+
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val pointerId = down.id
+        val startSelectedIndex = selectedIndexProvider().coerceIn(0, count - 1)
+        val totalWidthPx = segWidthPx * count
+        val localX = if (isRtl) (totalWidthPx - down.position.x) else down.position.x
+        val downSeg = (localX / segWidthPx).toInt().coerceIn(0, count - 1)
+        val isOnActiveThumb = (downSeg == startSelectedIndex)
+
+        var dragLocked = false
+        var totalDrag = 0f
+        var lastX = down.position.x
+
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == pointerId }
+            if (change == null) {
+                if (dragLocked) onDragCancel()
+                break
+            }
+
+            if (!change.pressed) {
+                if (dragLocked) {
+                    onDragEnd(totalDrag)
+                }
+                break
+            }
+
+            if (change.isConsumed) {
+                if (dragLocked) {
+                    onDragCancel()
+                }
+                break
+            }
+
+            if (!dragLocked) {
+                val dx = change.position.x - down.position.x
+                val dy = change.position.y - down.position.y
+                val absDx = abs(dx)
+                val absDy = abs(dy)
+                val elapsedMs = (change.uptimeMillis - down.uptimeMillis).coerceAtLeast(0L)
+
+                // Vertical scroll won first — immediately yield without consuming events.
+                if (absDy > touchSlop * 0.65f && absDy > absDx * 1.15f) {
+                    break
+                }
+
+                val isDeliberateHorizontal = absDx > touchSlop * 1.4f && absDx > absDy * 1.8f
+                val isHoldAndMove = elapsedMs >= PILL_HOLD_ENGAGE_MS &&
+                    absDx > touchSlop * 0.25f &&
+                    absDx > absDy * 1.25f
+
+                val shouldEngage = if (isOnActiveThumb) {
+                    isDeliberateHorizontal || isHoldAndMove
+                } else {
+                    elapsedMs >= PILL_HOLD_ENGAGE_MS && (isDeliberateHorizontal || isHoldAndMove)
+                }
+
+                if (shouldEngage) {
+                    dragLocked = true
+                    totalDrag = dx * direction
+                    lastX = change.position.x
+                    change.consume()
+                    onDragStart()
+                    onDragUpdate(totalDrag)
+                }
+            } else {
+                val delta = (change.position.x - lastX) * direction
+                lastX = change.position.x
+                totalDrag += delta
+                change.consume()
+                onDragUpdate(totalDrag)
+            }
+        }
+    }
+}
+
