@@ -754,7 +754,7 @@ internal fun CompactFarmerRecordRow(
 internal fun QuickPayRecordDialog(
     record: CropRecord,
     onDismiss: () -> Unit,
-    onConfirmPayment: (addedAmount: Double, paymentModeNote: String) -> Unit
+    onConfirmPayment: (addedAmount: Double, paymentModeNote: String, paymentDate: String) -> Unit
 ) {
     val totalAmount = record.calculateTotalAmountMultiVariety()
     val alreadyPaid = record.amountPaid
@@ -770,6 +770,7 @@ internal fun QuickPayRecordDialog(
         )
     }
     var paymentModeInput by remember(record.id) { mutableStateOf("Cash") }
+    var selectedDateMillis by remember(record.id) { mutableStateOf(System.currentTimeMillis()) }
 
     val tnumStyle = remember { TextStyle(fontFeatureSettings = "tnum") }
 
@@ -929,6 +930,14 @@ internal fun QuickPayRecordDialog(
                     }
                 }
 
+                QuickPayDatePickerSection(
+                    selectedDateMillis = selectedDateMillis,
+                    onDateSelectedMillis = { selectedDateMillis = it },
+                    accentColor = emerald,
+                    isDark = isDark,
+                    testTagPrefix = "quick_pay"
+                )
+
                 PaymentModeInputSection(
                     paymentModeInput = paymentModeInput,
                     onPaymentModeChange = { paymentModeInput = it },
@@ -964,7 +973,7 @@ internal fun QuickPayRecordDialog(
             Button(
                 onClick = {
                     val finalModeNote = paymentModeInput.trim().ifBlank { "Cash" }
-                    onConfirmPayment(parsedAmount, finalModeNote)
+                    onConfirmPayment(parsedAmount, finalModeNote, formatDateMillisDdMmYyyy(selectedDateMillis))
                 },
                 enabled = isValid,
                 colors = ButtonDefaults.buttonColors(

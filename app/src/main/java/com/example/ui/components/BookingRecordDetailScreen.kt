@@ -348,7 +348,8 @@ fun BookingRecordDetailDialog(
     var selectedTemplate by remember { mutableStateOf("Booking Confirmation") }
     val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
-    val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
+    val todayStr = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()) }
+    val detailHaptics = com.example.ui.haptics.rememberHaptics()
 
     var installments by remember(record.paymentHistoryJson, record.amountPaid) {
         mutableStateOf(parsePaymentHistory(record.paymentHistoryJson, record.amountPaid, record.bookingDate))
@@ -522,7 +523,10 @@ fun BookingRecordDetailDialog(
             scionVariety = actualScion,
             recordType = "croprecord",
             recordId = record.id,
-            varietyLinesJson = record.varietyLinesJson
+            varietyLinesJson = record.varietyLinesJson,
+            isReceived = record.isReceived,
+            receivedDate = record.receivedDate,
+            isCancelled = record.isCancelled
         )
         val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
         receiptPreviewBitmap = bmp
@@ -676,13 +680,15 @@ fun BookingRecordDetailDialog(
                                     coroutineScope.launch {
                                         isMarkingReceived = true
                                         try {
-                                            onUpdateRecord(
-                                                record.copy(
-                                                    isReceived = false,
-                                                    receivedDate = "",
-                                                    timestamp = System.currentTimeMillis()
-                                                )
+                                            val updatedRecord = record.copy(
+                                                isReceived = false,
+                                                receivedDate = "",
+                                                timestamp = System.currentTimeMillis()
                                             )
+                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                onUpdateRecord(updatedRecord)
+                                            }
+                                            detailHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
                                             Toast.makeText(context, "Delivery status set back to pending", Toast.LENGTH_SHORT).show()
                                         } catch (e: Exception) {
                                             Toast.makeText(context, "Error updating status: ${e.message}", Toast.LENGTH_LONG).show()
@@ -983,6 +989,33 @@ fun BookingRecordDetailDialog(
                         if (record.isCancelled) showRestoreConfirm = true else showCancelConfirm = true
                     },
                     onDeleteClick = { showDeleteConfirm = true },
+                    isReceived = record.isReceived,
+                    receivedMenuLabel = if (record.isReceived) "Unmark Received" else "Mark as Received",
+                    onToggleReceivedClick = {
+                        if (!record.isReceived) {
+                            showReceivedConfirm = true
+                        } else {
+                            coroutineScope.launch {
+                                isMarkingReceived = true
+                                try {
+                                    val updatedRecord = record.copy(
+                                        isReceived = false,
+                                        receivedDate = "",
+                                        timestamp = System.currentTimeMillis()
+                                    )
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        onUpdateRecord(updatedRecord)
+                                    }
+                                    detailHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+                                    Toast.makeText(context, "Delivery status set back to pending", Toast.LENGTH_SHORT).show()
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "Error updating status: ${e.message}", Toast.LENGTH_LONG).show()
+                                } finally {
+                                    isMarkingReceived = false
+                                }
+                            }
+                        }
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
                 }
@@ -1095,14 +1128,17 @@ fun BookingRecordDetailDialog(
                         coroutineScope.launch {
                             isMarkingReceived = true
                             try {
-                                val today = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(Date())
+                                val today = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
                                 val updatedRecord = record.copy(
                                     isReceived = true,
                                     receivedDate = today,
                                     timestamp = System.currentTimeMillis()
                                 )
 
-                                onUpdateRecord(updatedRecord)
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    onUpdateRecord(updatedRecord)
+                                }
+                                detailHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
                                 Toast.makeText(context, "Booking marked as Received", Toast.LENGTH_SHORT).show()
                             } catch (e: Exception) {
                                 Toast.makeText(context, "Error updating booking: ${e.message}", Toast.LENGTH_LONG).show()

@@ -334,12 +334,33 @@ internal fun generateExecutiveEmeraldReceiptBitmap(
     // 2. Service Category & Payment Status Row
     var curY = headerH + 22f
     val statusColors = resolveStatusColors(data.paymentStatus)
+    val showReceivedTag = data.isReceived && !data.isCancelled
 
     paint.style = Paint.Style.FILL
     paint.textSize = 20f
     paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    val stLabel = data.paymentStatus.ifBlank { "Pending" }.uppercase()
+    val stWidth = (paint.measureText(stLabel) + 52f).coerceAtLeast(180f)
+    val stRect = RectF(width - 54f - stWidth, curY, width - 54f, curY + 46f)
+
+    val receivedBadgeW = if (showReceivedTag) {
+        drawReceivedPillBadge(
+            canvas = canvas,
+            rightX = stRect.left - 12f,
+            topY = curY,
+            height = 46f,
+            receivedDate = data.receivedDate,
+            maxWidth = 310f,
+            fontSize = 16.5f,
+            strokeWidth = 2f
+        )
+    } else 0f
+
+    val maxCatWidth = if (showReceivedTag) {
+        ((stRect.left - 12f - receivedBadgeW - 14f) - 54f).coerceIn(180f, 520f)
+    } else 520f
     val catLabel = data.serviceCategory.ifBlank { "Plant Booking" }.uppercase()
-    val catWidth = (paint.measureText(catLabel) + 44f).coerceAtMost(520f)
+    val catWidth = (paint.measureText(catLabel) + 44f).coerceAtMost(maxCatWidth)
     val catRect = RectF(54f, curY, 54f + catWidth, curY + 46f)
     paint.color = Color.parseColor("#E6F4EF")
     canvas.drawRoundRect(catRect, 23f, 23f, paint)
@@ -347,9 +368,7 @@ internal fun generateExecutiveEmeraldReceiptBitmap(
     paint.textAlign = Paint.Align.CENTER
     canvas.drawText(fitText(catLabel, paint, catWidth - 24f), catRect.centerX(), catRect.centerY() + 7f, paint)
 
-    val stLabel = data.paymentStatus.ifBlank { "Pending" }.uppercase()
-    val stWidth = (paint.measureText(stLabel) + 52f).coerceAtLeast(180f)
-    val stRect = RectF(width - 54f - stWidth, curY, width - 54f, curY + 46f)
+    paint.style = Paint.Style.FILL
     paint.color = statusColors.bg
     canvas.drawRoundRect(stRect, 23f, 23f, paint)
     paint.style = Paint.Style.STROKE
@@ -725,21 +744,7 @@ internal fun generateMinimalStudioReceiptBitmap(
 
     // 1. Clean Top Header
     val displayName = info.businessName.ifBlank { "BaagBaan Boi" }
-    paint.style = Paint.Style.FILL
-    paint.textAlign = Paint.Align.LEFT
-    paint.color = ink
-    paint.textSize = 36f
-    paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-    canvas.drawText(fitText(displayName, paint, 590f), padX, 82f, paint)
-
-    paint.color = muted
-    paint.textSize = 18f
-    paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-    val topMeta = buildString {
-        if (info.registrationNumber.isNotBlank()) append("Reg: ${info.registrationNumber}  ·  ")
-        append(buildContactsLines(info).firstOrNull().orEmpty())
-    }
-    canvas.drawText(fitText(topMeta, paint, 620f), padX, 118f, paint)
+    val showMinimalReceivedTag = data.isReceived && !data.isCancelled
 
     // Status Pill Right
     val statusColors = resolveStatusColors(data.paymentStatus)
@@ -748,6 +753,7 @@ internal fun generateMinimalStudioReceiptBitmap(
     paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
     val pillW = (paint.measureText(statusLabel) + 44f).coerceAtLeast(156f)
     val pillRect = RectF(width - padX - pillW, 56f, width - padX, 98f)
+    paint.style = Paint.Style.FILL
     paint.color = statusColors.bg
     canvas.drawRoundRect(pillRect, 21f, 21f, paint)
     paint.style = Paint.Style.STROKE
@@ -758,6 +764,38 @@ internal fun generateMinimalStudioReceiptBitmap(
     paint.textAlign = Paint.Align.CENTER
     paint.color = statusColors.fg
     canvas.drawText(statusLabel, pillRect.centerX(), pillRect.centerY() + 6f, paint)
+
+    val minimalReceivedW = if (showMinimalReceivedTag) {
+        drawReceivedPillBadge(
+            canvas = canvas,
+            rightX = pillRect.left - 12f,
+            topY = 56f,
+            height = 42f,
+            receivedDate = data.receivedDate,
+            maxWidth = 280f,
+            fontSize = 15f,
+            strokeWidth = 1.5f
+        )
+    } else 0f
+
+    val businessNameMaxW = if (showMinimalReceivedTag) {
+        ((pillRect.left - 12f - minimalReceivedW - 18f) - padX).coerceAtLeast(260f)
+    } else 590f
+    paint.style = Paint.Style.FILL
+    paint.textAlign = Paint.Align.LEFT
+    paint.color = ink
+    paint.textSize = 36f
+    paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    canvas.drawText(fitText(displayName, paint, businessNameMaxW), padX, 82f, paint)
+
+    paint.color = muted
+    paint.textSize = 18f
+    paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+    val topMeta = buildString {
+        if (info.registrationNumber.isNotBlank()) append("Reg: ${info.registrationNumber}  ·  ")
+        append(buildContactsLines(info).firstOrNull().orEmpty())
+    }
+    canvas.drawText(fitText(topMeta, paint, 620f), padX, 118f, paint)
 
     paint.textAlign = Paint.Align.RIGHT
     paint.color = muted
@@ -1161,6 +1199,47 @@ internal fun generateRoyalHeritageReceiptBitmap(
     }
     canvas.restore()
 
+    // Symmetric Top-left Angled Emerald RECEIVED Seal when marked received
+    if (data.isReceived && !data.isCancelled) {
+        val rx = 132f
+        val ry = 240f
+        val receivedEmerald = Color.parseColor("#047857")
+        val receivedFill = Color.parseColor("#E6F4EF")
+        canvas.save()
+        canvas.rotate(12f, rx, ry)
+        val rSealPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        rSealPaint.color = receivedFill
+        rSealPaint.alpha = 215
+        rSealPaint.style = Paint.Style.FILL
+        canvas.drawCircle(rx, ry, 58f, rSealPaint)
+
+        rSealPaint.color = receivedEmerald
+        rSealPaint.alpha = 235
+        rSealPaint.style = Paint.Style.STROKE
+        rSealPaint.strokeWidth = 4f
+        canvas.drawCircle(rx, ry, 58f, rSealPaint)
+        rSealPaint.strokeWidth = 1.5f
+        canvas.drawCircle(rx, ry, 49f, rSealPaint)
+
+        rSealPaint.style = Paint.Style.FILL
+        rSealPaint.textAlign = Paint.Align.CENTER
+        rSealPaint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        val displayRecDate = data.receivedDate.trim().takeIf { it.isNotBlank() }?.let {
+            AppFormatter.formatDisplayDateString(it).ifBlank { it }
+        }
+        if (displayRecDate != null) {
+            rSealPaint.textSize = 14.5f
+            canvas.drawText("✓ RECEIVED", rx, ry - 4f, rSealPaint)
+            rSealPaint.textSize = 11.5f
+            rSealPaint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            canvas.drawText(fitText(displayRecDate, rSealPaint, 84f), rx, ry + 16f, rSealPaint)
+        } else {
+            rSealPaint.textSize = 15.5f
+            canvas.drawText("✓ RECEIVED", rx, ry + 6f, rSealPaint)
+        }
+        canvas.restore()
+    }
+
     // 3. Boxed Farmer Particulars Ledger
     var curY = 338f
     val fRect = RectF(72f, curY, width - 72f, curY + 266f)
@@ -1417,4 +1496,46 @@ internal fun generateRoyalHeritageReceiptBitmap(
     canvas.drawText(fitText(fullAddr, paint, width - 160f), width / 2f, height - 56f, paint)
 
     return bitmap
+}
+
+internal fun drawReceivedPillBadge(
+    canvas: Canvas,
+    rightX: Float,
+    topY: Float,
+    height: Float,
+    receivedDate: String,
+    maxWidth: Float,
+    fontSize: Float = 16f,
+    strokeWidth: Float = 2f
+): Float {
+    val bg = Color.parseColor("#E6F4EF")
+    val border = Color.parseColor("#059669")
+    val fg = Color.parseColor("#047857")
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = fontSize
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    }
+    val cleanDate = receivedDate.trim().takeIf { it.isNotBlank() }?.let {
+        AppFormatter.formatDisplayDateString(it).ifBlank { it }
+    }
+    val withDate = if (cleanDate != null) "✓ RECEIVED • $cleanDate" else "✓ RECEIVED"
+    val label = if (paint.measureText(withDate) + 34f <= maxWidth) withDate else "✓ RECEIVED"
+    val pillW = (paint.measureText(label) + 34f).coerceIn(124f, maxWidth)
+    val rect = RectF(rightX - pillW, topY, rightX, topY + height)
+
+    paint.style = Paint.Style.FILL
+    paint.color = bg
+    canvas.drawRoundRect(rect, height / 2f, height / 2f, paint)
+
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = strokeWidth
+    paint.color = border
+    canvas.drawRoundRect(rect, height / 2f, height / 2f, paint)
+
+    paint.style = Paint.Style.FILL
+    paint.color = fg
+    paint.textAlign = Paint.Align.CENTER
+    val textBaseline = rect.centerY() - ((paint.descent() + paint.ascent()) / 2f)
+    canvas.drawText(label, rect.centerX(), textBaseline, paint)
+    return pillW
 }

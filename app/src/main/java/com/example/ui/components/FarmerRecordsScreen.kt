@@ -1110,7 +1110,7 @@ fun FarmerRecordsScreen(
         QuickPayRecordDialog(
             record = rec,
             onDismiss = { quickPayRecord = null },
-            onConfirmPayment = { addedAmount, paymentModeNote ->
+            onConfirmPayment = { addedAmount, paymentModeNote, paymentDate ->
                 val totalAmount = rec.calculateTotalAmountMultiVariety()
                 val newPaid = (rec.amountPaid + addedAmount).coerceAtMost(totalAmount)
                 val newStatus = when {
@@ -1125,7 +1125,7 @@ fun FarmerRecordsScreen(
                 )
                 val newInstallment = PaymentInstallment(
                     amount = addedAmount,
-                    date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()),
+                    date = paymentDate.ifBlank { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()) },
                     modeNote = paymentModeNote,
                     typeLabel = if (totalAmount - newPaid <= 0.01) "Final Payment" else "Quick Payment"
                 )

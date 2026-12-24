@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.app.DatePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -67,6 +69,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -90,6 +93,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -115,6 +119,9 @@ import com.example.ui.theme.boostTextWeight
 import com.example.util.WhatsAppHelper
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 data class DossierTimelineInstallment(
@@ -839,27 +846,32 @@ fun DossierJourneyStepperCard(
                             onToggleDelivered()
                         },
                         shape = RoundedCornerShape(percent = 50),
-                        color = pillColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f),
-                        border = BorderStroke(0.85.dp, pillColor.copy(alpha = 0.40f)),
+                        color = if (isDelivered) {
+                            pillColor.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.16f)
+                        } else {
+                            pillColor.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.10f)
+                        },
+                        border = BorderStroke(if (isDelivered) 1.1.dp else 1.dp, pillColor.copy(alpha = if (isDelivered) 0.65f else 0.50f)),
                         modifier = Modifier
-                            .heightIn(min = 34.dp)
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 38.dp)
                             .testTag("toggle_delivered_status_pill")
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                         ) {
                             Icon(
                                 imageVector = if (isDelivered) Icons.Rounded.Verified else Icons.Rounded.CheckCircle,
-                                contentDescription = null,
+                                contentDescription = if (isDelivered) completedDeliveredLabel else deliveredLabel,
                                 tint = pillColor,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = if (isDelivered) "$completedDeliveredLabel ✓" else deliveredLabel,
-                                fontSize = 11.sp,
-                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                fontSize = 11.5.sp,
+                                fontWeight = boostTextWeight(FontWeight.ExtraBold, fontVis),
                                 color = pillColor,
                                 maxLines = 1
                             )
@@ -1426,8 +1438,198 @@ fun DossierPaymentTimelineCard(
     }
 }
 
+internal fun formatDateMillisDdMmYyyy(millis: Long): String {
+    return SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(millis))
+}
+
+internal fun parseDateToMillisOrNow(dateStr: String): Long {
+    val trimmed = dateStr.trim()
+    if (trimmed.isBlank()) return System.currentTimeMillis()
+    val patterns = listOf("dd/MM/yyyy", "dd-MM-yyyy", "yyyy-MM-dd")
+    for (pattern in patterns) {
+        try {
+            val sdf = SimpleDateFormat(pattern, Locale.getDefault()).apply { isLenient = false }
+            val parsed = sdf.parse(trimmed)
+            if (parsed != null) {
+                val cal = Calendar.getInstance().apply {
+                    time = parsed
+                    set(Calendar.HOUR_OF_DAY, 12)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                return cal.timeInMillis
+            }
+        } catch (_: Exception) {
+        }
+    }
+    return System.currentTimeMillis()
+}
+
+private fun startOfNoonCalendar(offsetDays: Int = 0): Calendar {
+    return Calendar.getInstance().apply {
+        add(Calendar.DAY_OF_YEAR, offsetDays)
+        set(Calendar.HOUR_OF_DAY, 12)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+}
+
+private fun isSameCalendarDay(millisA: Long, millisB: Long): Boolean {
+    val a = Calendar.getInstance().apply { timeInMillis = millisA }
+    val b = Calendar.getInstance().apply { timeInMillis = millisB }
+    return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
+        a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+}
+
+@Composable
+internal fun QuickPayDatePickerSection(
+    selectedDateMillis: Long,
+    onDateSelectedMillis: (Long) -> Unit,
+    accentColor: Color,
+    isDark: Boolean,
+    testTagPrefix: String = "quick_pay",
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val haptics = rememberHaptics()
+    val todayMillis = remember { startOfNoonCalendar(0).timeInMillis }
+    val yesterdayMillis = remember { startOfNoonCalendar(-1).timeInMillis }
+    val isToday = isSameCalendarDay(selectedDateMillis, todayMillis)
+    val isYesterday = isSameCalendarDay(selectedDateMillis, yesterdayMillis)
+    val formattedDate = remember(selectedDateMillis) { formatDateMillisDdMmYyyy(selectedDateMillis) }
+    val displayLabel = when {
+        isToday -> "Today • $formattedDate"
+        isYesterday -> "Yesterday • $formattedDate"
+        else -> formattedDate
+    }
+
+    val chipBg = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF0F172A).copy(alpha = 0.05f)
+    val chipBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.10f)
+    val rowBg = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFF0F172A).copy(alpha = 0.035f)
+    val rowBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.12f)
+    val tnumStyle = remember { TextStyle(fontFeatureSettings = "tnum") }
+
+    val openDatePicker: () -> Unit = {
+        val cal = Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val picked = Calendar.getInstance().apply {
+                    set(year, month, dayOfMonth, 12, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                onDateSelectedMillis(picked)
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Payment Date",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    Triple("Today", isToday, todayMillis),
+                    Triple("Yesterday", isYesterday, yesterdayMillis)
+                ).forEach { (label, selected, targetMillis) ->
+                    Surface(
+                        onClick = {
+                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                            onDateSelectedMillis(targetMillis)
+                        },
+                        shape = RoundedCornerShape(percent = 50),
+                        color = if (selected) accentColor else chipBg,
+                        border = BorderStroke(0.75.dp, if (selected) accentColor else chipBorder),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("${testTagPrefix}_date_${label.lowercase()}")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Surface(
+            onClick = {
+                haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                openDatePicker()
+            },
+            shape = appInputShape(),
+            color = rowBg,
+            border = BorderStroke(0.85.dp, rowBorder),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("${testTagPrefix}_date_picker_row")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarToday,
+                        contentDescription = "Select payment date",
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = displayLabel,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = tnumStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "Change date",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
 /**
- * 5. Fast Quick-Pay Modal Sheet (+₹500 / +₹1,000 / +₹5,000 / Full Due + Payment Mode).
+ * 5. Fast Quick-Pay Modal Sheet (+₹500 / +₹1,000 / +₹5,000 / Full Due + Date Picker + Payment Mode).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1450,8 +1652,8 @@ fun DossierQuickPayDialog(
             } else ""
         )
     }
-    var dateTFV by remember {
-        mutableStateOf(TextFieldValue(text = defaultDate, selection = TextRange(defaultDate.length)))
+    var selectedDateMillis by remember(defaultDate) {
+        mutableStateOf(parseDateToMillisOrNow(defaultDate))
     }
     var selectedMode by remember { mutableStateOf("Cash") }
     val modes = remember { listOf("Cash", "mPay", "GPay", "Bank", "Cheque") }
@@ -1546,6 +1748,14 @@ fun DossierQuickPayDialog(
                         .testTag("quick_pay_amount_input")
                 )
 
+                QuickPayDatePickerSection(
+                    selectedDateMillis = selectedDateMillis,
+                    onDateSelectedMillis = { selectedDateMillis = it },
+                    accentColor = Color(0xFF059669),
+                    isDark = isDarkOrAmoled,
+                    testTagPrefix = "dossier_quick_pay"
+                )
+
                 // Payment Mode chips
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -1585,33 +1795,13 @@ fun DossierQuickPayDialog(
                         }
                     }
                 }
-
-                OutlinedTextField(
-                    value = dateTFV,
-                    onValueChange = { newVal ->
-                        val formatted = formatAutoSlashDate(dateTFV.text, newVal.text)
-                        val newPos = if (formatted.length > dateTFV.text.length && formatted.endsWith("/")) {
-                            formatted.length
-                        } else if (newVal.selection.end <= formatted.length) {
-                            newVal.selection.end
-                        } else {
-                            formatted.length
-                        }
-                        dateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                    },
-                    label = { Text("Payment Date") },
-                    singleLine = true,
-                    shape = appInputShape(),
-                    colors = elevatedInputFieldColors(isDark = isDarkOrAmoled, accentColor = accentColor),
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     if (canSave) {
-                        onSavePayment(parsedAmount, dateTFV.text.ifBlank { defaultDate }, selectedMode)
+                        onSavePayment(parsedAmount, formatDateMillisDdMmYyyy(selectedDateMillis), selectedMode)
                     }
                 },
                 enabled = canSave,
@@ -1833,6 +2023,9 @@ fun DossierFloatingBottomDock(
     onCopySummaryClick: () -> Unit,
     onToggleCancelClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    isReceived: Boolean = false,
+    receivedMenuLabel: String = if (isReceived) "Unmark Received" else "Mark as Received",
+    onToggleReceivedClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isDarkOrAmoled = isDark || isAmoled
@@ -2051,6 +2244,31 @@ fun DossierFloatingBottomDock(
                                 onCopySummaryClick()
                             }
                         )
+                        if (!isCancelled && onToggleReceivedClick != null) {
+                            val emeraldTint = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF059669)
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isReceived) Icons.Rounded.Verified else Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = emeraldTint,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = receivedMenuLabel,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = emeraldTint
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onToggleReceivedClick()
+                                },
+                                modifier = Modifier.testTag("dock_menu_toggle_received")
+                            )
+                        }
                         HorizontalDivider(
                             color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
                         )

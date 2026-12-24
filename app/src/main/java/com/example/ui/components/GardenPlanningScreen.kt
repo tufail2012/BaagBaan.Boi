@@ -3016,7 +3016,7 @@ fun GardenPlanningRecordsTab(
         QuickPayGardenDialog(
             entry = entry,
             onDismiss = { quickPayEntry = null },
-            onConfirmPayment = { addedAmount, paymentModeNote ->
+            onConfirmPayment = { addedAmount, paymentModeNote, paymentDate ->
                 val totalAmount = entry.totalCost
                 val newPaid = (entry.amountPaid + addedAmount).coerceAtMost(totalAmount)
                 val newRemaining = (totalAmount - newPaid).coerceAtLeast(0.0)
@@ -3033,7 +3033,7 @@ fun GardenPlanningRecordsTab(
                 val newInstallment = GardenInstallment(
                     amount = addedAmount,
                     paymentMode = paymentModeNote,
-                    date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()),
+                    date = paymentDate.ifBlank { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()) },
                     note = if (newRemaining <= 0.01) "Final Payment" else "Quick Payment"
                 )
                 val updatedHistoryJson = serializeGardenInstallments(existingHistory + newInstallment)
@@ -4509,7 +4509,7 @@ private fun CompactGardenRecordRow(
 private fun QuickPayGardenDialog(
     entry: GardenPlanningEntry,
     onDismiss: () -> Unit,
-    onConfirmPayment: (addedAmount: Double, paymentModeNote: String) -> Unit
+    onConfirmPayment: (addedAmount: Double, paymentModeNote: String, paymentDate: String) -> Unit
 ) {
     val totalAmount = entry.totalCost
     val alreadyPaid = entry.amountPaid
@@ -4526,6 +4526,7 @@ private fun QuickPayGardenDialog(
         )
     }
     var paymentModeInput by remember(entry.id) { mutableStateOf("Cash") }
+    var selectedDateMillis by remember(entry.id) { mutableStateOf(System.currentTimeMillis()) }
 
     val tnumStyle = remember { TextStyle(fontFeatureSettings = "tnum") }
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
@@ -4683,6 +4684,14 @@ private fun QuickPayGardenDialog(
                     }
                 }
 
+                QuickPayDatePickerSection(
+                    selectedDateMillis = selectedDateMillis,
+                    onDateSelectedMillis = { selectedDateMillis = it },
+                    accentColor = emerald,
+                    isDark = isDark,
+                    testTagPrefix = "garden_quick_pay"
+                )
+
                 PaymentModeInputSection(
                     paymentModeInput = paymentModeInput,
                     onPaymentModeChange = { paymentModeInput = it },
@@ -4718,7 +4727,7 @@ private fun QuickPayGardenDialog(
             Button(
                 onClick = {
                     val finalModeNote = paymentModeInput.trim().ifBlank { "Cash" }
-                    onConfirmPayment(parsedAmount, finalModeNote)
+                    onConfirmPayment(parsedAmount, finalModeNote, formatDateMillisDdMmYyyy(selectedDateMillis))
                 },
                 enabled = isValid,
                 colors = ButtonDefaults.buttonColors(
@@ -5897,10 +5906,36 @@ fun GardenBookingRecordDetailDialog(
             recordId = currentEntry.id,
             totalKanalArea = currentEntry.totalKanalArea,
             costPerPlant = currentEntry.costPerPlant,
-            varietyLinesJson = currentEntry.varietyLinesJson
+            varietyLinesJson = currentEntry.varietyLinesJson,
+            isReceived = isEntryReceived,
+            isCancelled = isEntryCancelled
         )
         val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
         receiptPreviewBitmap = bmp
+    }
+
+    val toggleGardenReceivedAction: () -> Unit = {
+        val nextStatus = if (isEntryReceived) {
+            when {
+                totalPaidSoFar >= totalRecordValue - 0.01 && totalRecordValue > 0.0 -> "Fully Paid"
+                totalPaidSoFar > 0.0 -> "Advance Paid"
+                else -> "Pending"
+            }
+        } else {
+            "Received"
+        }
+        val updatedEntry = currentEntry.copy(
+            paymentStatus = nextStatus,
+            timestamp = System.currentTimeMillis()
+        )
+        currentEntry = updatedEntry
+        viewModel.updateEntrySync(updatedEntry)
+        trellisHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+        Toast.makeText(
+            context,
+            if (nextStatus == "Received") "Marked as Received" else "Delivery status set back to pending",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     CompositionLocalProvider(
@@ -6036,34 +6071,13 @@ fun GardenBookingRecordDetailDialog(
                             steps = gardenLifecycleSteps,
                             isCancelled = isEntryCancelled,
                             isDelivered = isEntryReceived,
-                            deliveredLabel = "Mark Delivered",
-                            completedDeliveredLabel = "Delivered",
+                            deliveredLabel = "Mark Received",
+                            completedDeliveredLabel = "Received",
                             accentColor = paletteAccent,
                             isDarkOrAmoled = isDarkOrAmoled,
                             backdrop = detailAmbientBackdrop,
                             showTogglePill = true,
-                            onToggleDelivered = {
-                                val nextStatus = if (isEntryReceived) {
-                                    when {
-                                        totalPaidSoFar >= totalRecordValue - 0.01 && totalRecordValue > 0.0 -> "Fully Paid"
-                                        totalPaidSoFar > 0.0 -> "Advance Paid"
-                                        else -> "Pending"
-                                    }
-                                } else {
-                                    "Received"
-                                }
-                                val updatedEntry = currentEntry.copy(
-                                    paymentStatus = nextStatus,
-                                    timestamp = System.currentTimeMillis()
-                                )
-                                currentEntry = updatedEntry
-                                viewModel.updateEntrySync(updatedEntry)
-                                Toast.makeText(
-                                    context,
-                                    if (nextStatus == "Received") "Marked as Delivered" else "Delivery status set back to pending",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
+                            onToggleDelivered = toggleGardenReceivedAction
                         )
                     }
 
@@ -6416,6 +6430,9 @@ fun GardenBookingRecordDetailDialog(
                         if (isEntryCancelled) showRestoreConfirm = true else showCancelConfirm = true
                     },
                     onDeleteClick = { showDeleteConfirm = true },
+                    isReceived = isEntryReceived,
+                    receivedMenuLabel = if (isEntryReceived) "Unmark Received" else "Mark as Received",
+                    onToggleReceivedClick = toggleGardenReceivedAction,
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
                 }
@@ -6983,7 +7000,9 @@ fun GardenBookingRecordDetailDialog(
                                     recordId = currentEntry.id,
                                     totalKanalArea = currentEntry.totalKanalArea,
                                     costPerPlant = currentEntry.costPerPlant,
-                                    varietyLinesJson = currentEntry.varietyLinesJson
+                                    varietyLinesJson = currentEntry.varietyLinesJson,
+                                    isReceived = isEntryReceived,
+                                    isCancelled = isEntryCancelled
                                 )
                                 val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
                                 receiptPreviewBitmap = bmp

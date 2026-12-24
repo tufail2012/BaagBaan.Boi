@@ -88,7 +88,10 @@ data class ReceiptData(
     val recordId: Long = 0L,
     val varietyLinesJson: String = "",
     val totalKanalArea: Double = 0.0,
-    val costPerPlant: Double = 0.0
+    val costPerPlant: Double = 0.0,
+    val isReceived: Boolean = false,
+    val receivedDate: String = "",
+    val isCancelled: Boolean = false
 )
 
 object ReceiptGenerator {
@@ -290,6 +293,19 @@ object ReceiptGenerator {
                 paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 paint.textAlign = Paint.Align.CENTER
                 canvas.drawText(bText, badgeRect.centerX(), badgeRect.centerY() + 6f, paint)
+
+                if (data.isReceived && !data.isCancelled) {
+                    drawReceivedPillBadge(
+                        canvas = canvas,
+                        rightX = badgeRect.left - 12f,
+                        topY = startY + 25f,
+                        height = 43f,
+                        receivedDate = data.receivedDate,
+                        maxWidth = 310f,
+                        fontSize = 16.5f,
+                        strokeWidth = 2f
+                    )
+                }
             }
 
             currentY = startY + cardHeight + 20f
