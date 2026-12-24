@@ -87,6 +87,10 @@ import com.example.ui.theme.LookColors
 import com.example.ui.theme.SavedCustomAppearanceProfile
 import com.example.ui.theme.ThemePresets
 import com.example.ui.theme.appCardShape
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -172,6 +176,7 @@ fun AppearanceProfilesSubPage(
     }
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -186,15 +191,29 @@ fun AppearanceProfilesSubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            if (wpActive) {
-                PremiumGlassAmbientBackdrop(
-                    accentColor = currentAccentColor,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    screen = WallpaperScreen.APPEARANCE
-                )
+            // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(paintBgColor)
+                    .vendoredLayerBackdrop(pageGlassBackdrop)
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = currentAccentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APPEARANCE
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize().background(paintBgColor))
+                }
             }
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
+            CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
+                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -424,6 +443,7 @@ fun AppearanceProfilesSubPage(
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
+            }
             }
         }
 

@@ -95,6 +95,9 @@ import androidx.compose.ui.window.Dialog
 import android.graphics.Color as AndroidColor
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.settingsGroupSurfaceColor
 import com.example.ui.components.security.settingsPageBackgroundColor
@@ -286,6 +289,10 @@ fun TypographySubPage(
             }
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
+            CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
+                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1119,6 +1126,7 @@ fun TypographySubPage(
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
+            }
             }
         }
 

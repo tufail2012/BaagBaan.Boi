@@ -163,7 +163,9 @@ import com.example.ui.theme.UiDensity
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.example.ui.AppThemeMode
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
+import com.example.ui.components.security.settingsLiquidGlassSurface
 import com.example.ui.components.security.SettingsInsetDivider
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
@@ -468,35 +470,40 @@ fun ThemeColoursDialog(
                 }
             }
 
-            ThemeColoursContent(
-                themeMode = themeMode,
-                pureBlackEnabled = pureBlackEnabled,
-                selectedColorHex = selectedColorHex,
-                selectedPaletteId = selectedPaletteId,
-                onSelectThemeMode = onSelectThemeMode,
-                onSetPureBlackEnabled = onSetPureBlackEnabled,
-                onSelectColorHex = onSelectColorHex,
-                onSelectPaletteId = onSelectPaletteId,
-                onClose = onDismissRequest,
-                isDark = isDark,
-                isAmoled = isAmoled,
-                themeModeState = themeMode,
-                currentAccentColor = currentAccentColor,
-                backdrop = cardBackdrop,
-                hazeState = null,
-                scrollState = themeScrollState,
-                onOpenLiquidGlassSettings = { activeSubPage = AppearanceSubPage.LIQUID_GLASS },
-                onOpenColorPalettes = { activeSubPage = AppearanceSubPage.COLOR_PALETTES },
-                onOpenTypography = { activeSubPage = AppearanceSubPage.TYPOGRAPHY },
-                onOpenDisplayIdentity = { activeSubPage = AppearanceSubPage.DISPLAY_IDENTITY },
-                onOpenCornerRoundness = { activeSubPage = AppearanceSubPage.CORNER_ROUNDNESS },
-                onOpenMotionFeel = { activeSubPage = AppearanceSubPage.MOTION_FEEL },
-                onOpenLayoutStyle = { activeSubPage = AppearanceSubPage.LAYOUT_STYLE },
-                onOpenProfiles = { activeSubPage = AppearanceSubPage.PROFILES },
-                onOpenReceiptStyle = { activeSubPage = AppearanceSubPage.RECEIPT_STYLE },
-                isLargeTitleCollapsed = isLargeTitleCollapsed,
-                modifier = Modifier.fillMaxSize()
-            )
+            val vendoredCardBackdrop = remember(cardBackdrop) { cardBackdrop.asVendoredBackdrop() }
+            CompositionLocalProvider(
+                LocalSettingsGlassBackdrop provides vendoredCardBackdrop
+            ) {
+                ThemeColoursContent(
+                    themeMode = themeMode,
+                    pureBlackEnabled = pureBlackEnabled,
+                    selectedColorHex = selectedColorHex,
+                    selectedPaletteId = selectedPaletteId,
+                    onSelectThemeMode = onSelectThemeMode,
+                    onSetPureBlackEnabled = onSetPureBlackEnabled,
+                    onSelectColorHex = onSelectColorHex,
+                    onSelectPaletteId = onSelectPaletteId,
+                    onClose = onDismissRequest,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    themeModeState = themeMode,
+                    currentAccentColor = currentAccentColor,
+                    backdrop = cardBackdrop,
+                    hazeState = null,
+                    scrollState = themeScrollState,
+                    onOpenLiquidGlassSettings = { activeSubPage = AppearanceSubPage.LIQUID_GLASS },
+                    onOpenColorPalettes = { activeSubPage = AppearanceSubPage.COLOR_PALETTES },
+                    onOpenTypography = { activeSubPage = AppearanceSubPage.TYPOGRAPHY },
+                    onOpenDisplayIdentity = { activeSubPage = AppearanceSubPage.DISPLAY_IDENTITY },
+                    onOpenCornerRoundness = { activeSubPage = AppearanceSubPage.CORNER_ROUNDNESS },
+                    onOpenMotionFeel = { activeSubPage = AppearanceSubPage.MOTION_FEEL },
+                    onOpenLayoutStyle = { activeSubPage = AppearanceSubPage.LAYOUT_STYLE },
+                    onOpenProfiles = { activeSubPage = AppearanceSubPage.PROFILES },
+                    onOpenReceiptStyle = { activeSubPage = AppearanceSubPage.RECEIPT_STYLE },
+                    isLargeTitleCollapsed = isLargeTitleCollapsed,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         // iOS 27 Compact Floating Top Bar with progressive blur scrim
@@ -1604,13 +1611,14 @@ private fun ThemeModeGlassGroup(
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
-        Surface(
-            shape = cardShape,
-            color = containerColor,
-            border = border,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .settingsLiquidGlassSurface(
+                    shape = cardShape,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                )
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Top row: Palette icon + "Theme" title + draggable 3-segment Liquid Glass pill

@@ -78,6 +78,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.security.SettingsInsetDivider
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
 import com.example.ui.components.security.settingsGroupSurfaceColor
@@ -266,6 +269,10 @@ fun MotionFeelSubPage(
             }
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
+            CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
+                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -850,6 +857,7 @@ fun MotionFeelSubPage(
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
+            }
             }
         }
 

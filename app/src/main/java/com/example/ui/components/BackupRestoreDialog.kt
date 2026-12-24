@@ -123,8 +123,12 @@ import com.google.android.gms.auth.UserRecoverableAuthException
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.common.api.ApiException
+import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
+import com.example.ui.components.security.settingsLiquidGlassSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -576,6 +580,7 @@ fun BackupRestoreDialog(
             }
         }
         val vaultScrollBackdrop = rememberLayerBackdrop(onDraw = vaultPaintBackdrop)
+        val pageGlassBackdrop = rememberLayerBackdrop(onDraw = vaultPaintBackdrop)
         val isVaultCollapsed by rememberIsLargeTitleCollapsed(scrollState)
 
         Box(
@@ -591,14 +596,28 @@ fun BackupRestoreDialog(
                     .hazeSource(state = vaultHazeState)
                     .layerBackdrop(vaultScrollBackdrop)
             ) {
-                if (wpActive) {
-                    PremiumGlassAmbientBackdrop(
-                        accentColor = accentColor,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        screen = WallpaperScreen.BACKUP_AND_RECYCLE_BIN
-                    )
+                // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(paintBgColor)
+                        .layerBackdrop(pageGlassBackdrop)
+                ) {
+                    if (wpActive) {
+                        PremiumGlassAmbientBackdrop(
+                            accentColor = accentColor,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            screen = WallpaperScreen.BACKUP_AND_RECYCLE_BIN
+                        )
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize().background(paintBgColor))
+                    }
                 }
+                CompositionLocalProvider(
+                    LocalWallpaperScreen provides WallpaperScreen.BACKUP_AND_RECYCLE_BIN,
+                    LocalSettingsGlassBackdrop provides pageGlassBackdrop
+                ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -624,9 +643,12 @@ fun BackupRestoreDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(cardShape)
-                            .background(cardBg, cardShape)
-                            .border(0.5.dp, cardBorder, cardShape)
+                            .settingsLiquidGlassSurface(
+                                shape = cardShape,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                            )
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
@@ -795,9 +817,12 @@ fun BackupRestoreDialog(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(cardShape)
-                                            .background(cardBg, cardShape)
-                                            .border(0.5.dp, cardBorder, cardShape)
+                                            .settingsLiquidGlassSurface(
+                                                shape = cardShape,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                            )
                                     ) {
                                         // Auto-Sync Toggle
                                         Row(
@@ -913,9 +938,12 @@ fun BackupRestoreDialog(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(cardShape)
-                                                .background(cardBg, cardShape)
-                                                .border(0.5.dp, cardBorder, cardShape)
+                                                .settingsLiquidGlassSurface(
+                                                    shape = cardShape,
+                                                    isDark = isDark,
+                                                    isAmoled = isAmoled,
+                                                    area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                                )
                                                 .padding(20.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.Center
@@ -932,9 +960,12 @@ fun BackupRestoreDialog(
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(cardShape)
-                                                .background(cardBg, cardShape)
-                                                .border(0.5.dp, cardBorder, cardShape)
+                                                .settingsLiquidGlassSurface(
+                                                    shape = cardShape,
+                                                    isDark = isDark,
+                                                    isAmoled = isAmoled,
+                                                    area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                                )
                                                 .padding(24.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -970,9 +1001,12 @@ fun BackupRestoreDialog(
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(cardShape)
-                                                .background(cardBg, cardShape)
-                                                .border(0.5.dp, cardBorder, cardShape)
+                                                .settingsLiquidGlassSurface(
+                                                    shape = cardShape,
+                                                    isDark = isDark,
+                                                    isAmoled = isAmoled,
+                                                    area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                                )
                                         ) {
                                             driveBackupsList.forEachIndexed { idx, driveFile ->
                                                 if (idx > 0) {
@@ -1046,9 +1080,12 @@ fun BackupRestoreDialog(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(cardShape)
-                                            .background(cardBg, cardShape)
-                                            .border(0.5.dp, cardBorder, cardShape)
+                                            .settingsLiquidGlassSurface(
+                                                shape = cardShape,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                            )
                                     ) {
                                         VaultActionRow(
                                             icon = Icons.Default.FileDownload,
@@ -1185,9 +1222,12 @@ fun BackupRestoreDialog(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(cardShape)
-                                            .background(cardBg, cardShape)
-                                            .border(0.5.dp, cardBorder, cardShape)
+                                            .settingsLiquidGlassSurface(
+                                                shape = cardShape,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                            )
                                     ) {
                                         VaultActionRow(
                                             icon = Icons.Default.ContentCopy,
@@ -1214,9 +1254,12 @@ fun BackupRestoreDialog(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(cardShape)
-                                            .background(cardBg, cardShape)
-                                            .border(0.5.dp, cardBorder, cardShape)
+                                            .settingsLiquidGlassSurface(
+                                                shape = cardShape,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                            )
                                             .padding(16.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
@@ -1356,6 +1399,7 @@ fun BackupRestoreDialog(
                             }
                         }
                     }
+                }
                 }
             }
 

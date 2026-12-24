@@ -95,7 +95,11 @@ import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
+import com.example.ui.components.security.settingsLiquidGlassSurface
 import com.example.ui.theme.GlassStyle
+import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LiquidGlassSettings
 import com.example.ui.theme.WallpaperScreen
@@ -226,6 +230,10 @@ fun LiquidGlassSettingsScreen(
                     )
                 }
             }
+            CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
+                LocalSettingsGlassBackdrop provides pageBackdrop
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -318,7 +326,7 @@ fun LiquidGlassSettingsScreen(
                         title = "More controls",
                         secondaryLabelColor = secondaryLabelColor,
                     )
-                    SettingsGroupCard(cardFill = cardFill) {
+                    SettingsGroupCard(cardFill = cardFill, isDark = isDark, isAmoled = isAmoled) {
                         SettingsRow(
                             icon = Icons.Default.Tune,
                             title = "Advanced glass settings",
@@ -410,7 +418,7 @@ fun LiquidGlassSettingsScreen(
                         }
                     }
 
-                    SettingsGroupCard(cardFill = cardFill) {
+                    SettingsGroupCard(cardFill = cardFill, isDark = isDark, isAmoled = isAmoled) {
                         val renderScopeToggle: @Composable (Boolean, (Boolean) -> Unit, String, String) -> Unit =
                             { checked, onChange, description, tag ->
                                 if (useGlassToggles) {
@@ -583,7 +591,7 @@ fun LiquidGlassSettingsScreen(
                         title = "Effects",
                         secondaryLabelColor = secondaryLabelColor,
                     )
-                    SettingsGroupCard(cardFill = cardFill) {
+                    SettingsGroupCard(cardFill = cardFill, isDark = isDark, isAmoled = isAmoled) {
                         // a. Vibrancy
                         SettingsRow(
                             icon = Icons.Default.WbSunny,
@@ -745,7 +753,7 @@ fun LiquidGlassSettingsScreen(
                         title = "Appearance",
                         secondaryLabelColor = secondaryLabelColor,
                     )
-                    SettingsGroupCard(cardFill = cardFill) {
+                    SettingsGroupCard(cardFill = cardFill, isDark = isDark, isAmoled = isAmoled) {
                         // h. Surface tint
                         SettingsRow(
                             icon = Icons.Default.FormatColorFill,
@@ -947,6 +955,7 @@ fun LiquidGlassSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
+            }
             }
         }
 
@@ -1256,13 +1265,20 @@ private fun SettingsGroupTitle(
 @Composable
 private fun SettingsGroupCard(
     cardFill: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
     content: @Composable () -> Unit,
 ) {
+    val cardShape = appSmallShape()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(appSmallShape())
-            .background(cardFill),
+            .settingsLiquidGlassSurface(
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+            ),
     ) {
         content()
     }

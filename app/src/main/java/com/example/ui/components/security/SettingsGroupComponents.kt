@@ -3,8 +3,8 @@ package com.example.ui.components.security
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -20,12 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -34,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,15 +44,107 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.asKyantBackdrop
+import com.example.ui.components.isGlassSupported
+import com.example.ui.components.material3SoftBlurSurface
+import com.example.ui.components.navLiquidGlass
 import com.example.ui.components.wallpaperLegibleCardColor
 import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.FontVisibilityLevel
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.LocalUiDensityScale
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
+import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.cardShadowElevationDp
+import com.example.ui.components.isWallpaperActiveFor
 
 val LocalWallpaperScreen = compositionLocalOf<WallpaperScreen?> { null }
+val LocalSettingsGlassBackdrop = compositionLocalOf<com.example.ui.components.backdrop.Backdrop?> { null }
+
+/**
+ * Shared optical glass / frosted blur / flat surface modifier for Settings cards and sub-pages.
+ * Samples [LocalSettingsGlassBackdrop] (which MUST be attached only to a strictly closed sibling
+ * background Box holding PremiumGlassAmbientBackdrop — never an ancestor of the card itself).
+ */
+@Composable
+fun Modifier.settingsLiquidGlassSurface(
+    shape: CornerBasedShape,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    area: LiquidGlassArea = LiquidGlassArea.DASHBOARD_AND_TOOLS
+): Modifier {
+    val backdrop = LocalSettingsGlassBackdrop.current
+    val isMaterialLook = MaterialLookPreference.enabled
+    val useRealLiquidGlass = LiquidGlassPreference.enabled &&
+        !isMaterialLook &&
+        isGlassSupported() &&
+        LiquidGlassScopePreferences.isEnabled(area) &&
+        backdrop != null
+
+    if (useRealLiquidGlass && backdrop != null) {
+        val rimBrush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.72f),
+                Color.White.copy(alpha = if (isDark || isAmoled) 0.08f else 0.28f),
+                Color.White.copy(alpha = if (isDark || isAmoled) 0.03f else 0.14f)
+            )
+        )
+        return this
+            .clip(shape)
+            .navLiquidGlass(
+                shape = shape,
+                backdrop = backdrop,
+                area = area
+            )
+            .border(width = 0.65.dp, brush = rimBrush, shape = shape)
+    }
+
+    if (isMaterialLook && backdrop != null) {
+        val kyantBackdrop = remember(backdrop) { backdrop.asKyantBackdrop() }
+        return this.material3SoftBlurSurface(
+            backdrop = kyantBackdrop,
+            shape = shape,
+            blurRadius = 22.dp,
+            darkAlpha = 0.66f,
+            lightAlpha = 0.76f
+        )
+    }
+
+    val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
+    val shadowDp = cardShadowElevationDp(softDefault = 0.dp, strongFallback = 4.dp)
+    val shadowMod = if (shadowDp > 0.dp) {
+        Modifier.shadow(elevation = shadowDp, shape = shape)
+    } else {
+        Modifier
+    }
+    val borderMod = if (DisplayPreferences.cardBorderEnabled) {
+        Modifier.border(
+            width = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(
+                alpha = when {
+                    isAmoled -> 0.34f
+                    isDark -> 0.28f
+                    else -> 0.26f
+                }
+            ),
+            shape = shape
+        )
+    } else {
+        Modifier
+    }
+
+    return this
+        .then(shadowMod)
+        .clip(shape)
+        .background(containerColor, shape)
+        .then(borderMod)
+}
 
 /**
  * Shared flat grouped page background matching iOS 26 inset-grouped aesthetic.
@@ -83,7 +176,8 @@ fun settingsGroupSurfaceColor(isDark: Boolean, isAmoled: Boolean): Color {
 }
 
 /**
- * iOS 26 inset-grouped container with optional sentence-case section header.
+ * iOS 27 inset-grouped container supporting real optical Liquid Glass, Material 3 Soft Blur,
+ * and Pure Flat / AMOLED modes automatically via [settingsLiquidGlassSurface].
  */
 @Composable
 fun SettingsInsetGroup(
@@ -91,25 +185,20 @@ fun SettingsInsetGroup(
     modifier: Modifier = Modifier,
     title: String? = null,
     isDark: Boolean = isAmoled,
+    area: LiquidGlassArea = LiquidGlassArea.DASHBOARD_AND_TOOLS,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
     val shape = appCardShape()
     val densityScale = LocalUiDensityScale.current
-    val shadowDp = cardShadowElevationDp(softDefault = 0.dp, strongFallback = 4.dp)
-    val borderStroke = if (DisplayPreferences.cardBorderEnabled) {
-        BorderStroke(
-            width = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(
-                alpha = when {
-                    isAmoled -> 0.34f
-                    isDark -> 0.28f
-                    else -> 0.26f
-                }
-            )
-        )
-    } else {
-        null
+    val fontVis = LocalFontVisibilityLevel.current
+    val wpScreen = LocalWallpaperScreen.current
+    val wpActive = wpScreen != null && isWallpaperActiveFor(wpScreen, isDark = isDark, isAmoled = isAmoled)
+
+    val headerColor = when {
+        fontVis == FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) Color.White else Color.Black
+        wpActive && (isDark || isAmoled) -> Color.White.copy(alpha = 0.86f)
+        wpActive -> Color(0xFF0F172A).copy(alpha = 0.82f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -117,8 +206,11 @@ fun SettingsInsetGroup(
             Text(
                 text = title,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = boostTextWeight(
+                    if (wpActive) FontWeight.SemiBold else FontWeight.Medium,
+                    fontVis
+                ),
+                color = headerColor,
                 modifier = Modifier.padding(
                     start = 18.dp,
                     top = 12.dp * densityScale,
@@ -127,19 +219,17 @@ fun SettingsInsetGroup(
             )
         }
 
-        Surface(
-            shape = shape,
-            color = containerColor,
-            border = borderStroke,
-            tonalElevation = 0.dp,
-            shadowElevation = shadowDp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                content = content
-            )
-        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .settingsLiquidGlassSurface(
+                    shape = shape,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    area = area
+                ),
+            content = content
+        )
     }
 }
 

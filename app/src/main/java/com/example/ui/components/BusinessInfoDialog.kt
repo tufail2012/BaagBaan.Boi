@@ -102,6 +102,12 @@ import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
+import com.example.ui.components.security.settingsLiquidGlassSurface
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -183,6 +189,7 @@ fun BusinessInfoDialog(
     }
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
 
     val primaryPhonePreview = remember(contactNumbers) {
         contactNumbers
@@ -206,14 +213,28 @@ fun BusinessInfoDialog(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            if (wpActive) {
-                PremiumGlassAmbientBackdrop(
-                    accentColor = accentColor,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    screen = WallpaperScreen.BUSINESS_AND_TEMPLATES
-                )
+            // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(paintBgColor)
+                    .vendoredLayerBackdrop(pageGlassBackdrop)
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = accentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.BUSINESS_AND_TEMPLATES
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize().background(paintBgColor))
+                }
             }
+            CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.BUSINESS_AND_TEMPLATES,
+                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -746,6 +767,7 @@ fun BusinessInfoDialog(
 
                 Spacer(modifier = Modifier.height(28.dp))
             }
+            }
         }
 
         // iOS 27 lineless floating compact top bar with progressive blur scrim
@@ -803,14 +825,15 @@ private fun ReceiptLetterheadPreviewCard(
     val displayAddress = address.trim().ifBlank { "Business address will appear here" }
     val displayReg = registrationNumber.trim()
 
-    Surface(
-        shape = cardShape,
-        color = containerColor,
-        tonalElevation = 0.dp,
-        shadowElevation = shadowElevation,
-        border = if (DisplayPreferences.cardBorderEnabled) BorderStroke(1.dp, borderColor) else null,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .settingsLiquidGlassSurface(
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+            )
             .testTag("business_info_letterhead_preview")
     ) {
         Column(
@@ -990,13 +1013,15 @@ private fun BusinessInfoSectionCard(
         CardShadowLevel.STRONG -> if (isDark || isAmoled) 2.dp else 4.dp
     }
 
-    Surface(
-        shape = cardShape,
-        color = containerColor,
-        tonalElevation = 0.dp,
-        shadowElevation = shadowElevation,
-        border = if (DisplayPreferences.cardBorderEnabled) BorderStroke(1.dp, borderColor) else null,
-        modifier = Modifier.fillMaxWidth()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .settingsLiquidGlassSurface(
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+            )
     ) {
         Column(
             modifier = Modifier

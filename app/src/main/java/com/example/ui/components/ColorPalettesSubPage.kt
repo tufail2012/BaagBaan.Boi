@@ -77,8 +77,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
+import com.example.ui.components.security.settingsLiquidGlassSurface
 import com.example.ui.components.security.settingsGroupSurfaceColor
 import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.haptics.Haptic
@@ -314,6 +318,7 @@ fun ColorPalettesSubPage(
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop()
+    val pageGlassBackdrop = rememberVendoredLayerBackdrop()
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -328,14 +333,28 @@ fun ColorPalettesSubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            if (wpActive) {
-                PremiumGlassAmbientBackdrop(
-                    accentColor = previewPrimary,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    screen = WallpaperScreen.APPEARANCE
-                )
+            // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(paintBgColor)
+                    .vendoredLayerBackdrop(pageGlassBackdrop)
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = previewPrimary,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APPEARANCE
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize().background(paintBgColor))
+                }
             }
+            CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
+                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -357,14 +376,15 @@ fun ColorPalettesSubPage(
 
                 // 0. Custom Accent Tile (opens existing GlassColorPickerDialog)
                 val customSwatchColor = if (customAccentArgb != 0) Color(customAccentArgb) else previewPrimary
-                Surface(
-                    shape = appCardShape(),
-                    color = cardFill,
-                    border = subtleBorder,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
+                val customTileShape = appCardShape()
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .settingsLiquidGlassSurface(
+                            shape = customTileShape,
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        )
                         .clickable {
                             customHaptics.play(Haptic.Select)
                             showCustomAccentPicker = true
@@ -779,6 +799,7 @@ fun ColorPalettesSubPage(
                     fontSize = 12.sp,
                     color = secondaryTextColor
                 )
+            }
             }
         }
 

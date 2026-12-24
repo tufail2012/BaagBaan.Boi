@@ -98,6 +98,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.MessageTemplate
 import com.example.data.MessageTemplateRepository
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
+import com.example.ui.components.security.settingsLiquidGlassSurface
+import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
@@ -160,6 +167,7 @@ fun MessageTemplateManagerScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
     val isTemplateCollapsed by rememberIsLargeTitleCollapsed(templateListState)
     val searchPillShape = RoundedCornerShape(percent = 50)
     val cardShape = RoundedCornerShape(20.dp)
@@ -178,14 +186,28 @@ fun MessageTemplateManagerScreen(
                 .hazeSource(state = templateHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            if (wpActive) {
-                PremiumGlassAmbientBackdrop(
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    screen = WallpaperScreen.BUSINESS_AND_TEMPLATES
-                )
+            // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(paintBgColor)
+                    .vendoredLayerBackdrop(pageGlassBackdrop)
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.BUSINESS_AND_TEMPLATES
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize().background(paintBgColor))
+                }
             }
+            CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.BUSINESS_AND_TEMPLATES,
+                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+            ) {
             LazyColumn(
                 state = templateListState,
                 modifier = Modifier.fillMaxSize(),
@@ -207,13 +229,16 @@ fun MessageTemplateManagerScreen(
 
                 // Sleek Pill Search Bar
                 item(key = "search_bar") {
-                    Surface(
-                        shape = searchPillShape,
-                        color = flatCardContainerColor,
-                        border = flatCardBorder,
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
+                            .settingsLiquidGlassSurface(
+                                shape = searchPillShape,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                            )
                     ) {
                         Row(
                             modifier = Modifier
@@ -415,6 +440,7 @@ fun MessageTemplateManagerScreen(
                     }
                 }
             }
+            }
         }
 
         // iOS 27 lineless floating compact top bar with progressive blur scrim
@@ -456,16 +482,20 @@ private fun TemplateSummaryCard(
         categoryBadgeColors(template.category, isDark)
     }
 
-    Card(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
+            .settingsLiquidGlassSurface(
+                shape = shape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+            )
+            .then(
+                if (isCustomized) Modifier.border(border, shape) else Modifier
+            )
             .clickable(onClick = onClick)
-            .testTag("template_card_${template.id}"),
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = border,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .testTag("template_card_${template.id}")
     ) {
         Column(
             modifier = Modifier

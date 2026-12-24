@@ -127,6 +127,9 @@ import androidx.compose.ui.util.lerp
 import com.example.R
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetDivider
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.SettingsInsetRow
@@ -367,6 +370,7 @@ fun DisplayIdentitySubPage(
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val vendoredControlsBackdrop = remember(controlsBackdrop) { controlsBackdrop.asVendoredBackdrop() }
     val headerShape = RoundedCornerShape(percent = 50)
     val glassCardActive = LiquidGlassPreference.enabled &&
         isGlassSupported() &&
@@ -402,6 +406,10 @@ fun DisplayIdentitySubPage(
             }
 
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
+            CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
+                LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1458,6 +1466,7 @@ fun DisplayIdentitySubPage(
                         )
                     }
                 }
+            }
             }
         }
 

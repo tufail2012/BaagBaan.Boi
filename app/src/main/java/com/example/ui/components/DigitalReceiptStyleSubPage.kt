@@ -80,6 +80,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.security.SettingsInsetDivider
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.SettingsInsetGroup
 import com.example.ui.components.security.settingsGroupSurfaceColor
 import com.example.ui.components.security.settingsPageBackgroundColor
@@ -193,6 +198,7 @@ fun DigitalReceiptStyleSubPage(
     }
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -207,15 +213,29 @@ fun DigitalReceiptStyleSubPage(
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
-            if (wpActive) {
-                PremiumGlassAmbientBackdrop(
-                    accentColor = currentAccentColor,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    screen = WallpaperScreen.APPEARANCE
-                )
+            // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(paintBgColor)
+                    .vendoredLayerBackdrop(pageGlassBackdrop)
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = currentAccentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APPEARANCE
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize().background(paintBgColor))
+                }
             }
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
+            CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
+                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -526,6 +546,7 @@ fun DigitalReceiptStyleSubPage(
                     color = secondaryTextColor,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
+            }
             }
         }
 

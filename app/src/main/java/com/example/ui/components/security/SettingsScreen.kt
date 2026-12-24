@@ -129,9 +129,12 @@ import com.example.ui.components.isWallpaperActiveFor
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -618,6 +621,7 @@ fun SettingsScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
     val isHeaderScrolled by rememberIsLargeTitleCollapsed(settingsListState)
     val headerShape = RoundedCornerShape(percent = 50)
     val accentTint = customPaletteColor ?: MaterialTheme.colorScheme.primary
@@ -627,13 +631,12 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(paintBgColor)
     ) {
-        // Single non-cyclic capture container for floating header & top blur scrim.
+        // Strictly closed sibling background Box captured for true optical Liquid Glass cards
+        // (NEVER wraps LazyColumn — zero cyclic RenderNode / SIGSEGV risk).
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(paintBgColor)
-                .hazeSource(state = settingsHazeState)
-                .layerBackdrop(headerBackdrop)
+                .vendoredLayerBackdrop(pageGlassBackdrop)
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -642,8 +645,26 @@ fun SettingsScreen(
                     isAmoled = isAmoled,
                     screen = WallpaperScreen.SETTINGS
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(pageBgColor)
+                )
             }
-            androidx.compose.runtime.CompositionLocalProvider(LocalWallpaperScreen provides WallpaperScreen.SETTINGS) {
+        }
+
+        // Foreground capture container for floating header & top blur scrim.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = settingsHazeState)
+                .layerBackdrop(headerBackdrop)
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
+                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+            ) {
             DisablePlatformOverscroll {
             LazyColumn(
                 state = settingsListState,
@@ -1006,21 +1027,31 @@ fun SettingsScreen(
                 }
                 val searchShape = RoundedCornerShape(percent = 50)
 
-                Surface(
-                    shape = searchShape,
-                    color = searchBgColor,
-                    border = BorderStroke(
-                        width = 0.75.dp,
-                        color = if (isSearchFocused) {
-                            accentTint.copy(alpha = 0.65f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isAmoled) 0.4f else 0.45f)
-                        }
-                    ),
-                    shadowElevation = if (isDark) 0.dp else 2.dp,
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
+                    LocalSettingsGlassBackdrop provides pageGlassBackdrop
+                ) {
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp)
+                        .settingsLiquidGlassSurface(
+                            shape = searchShape,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            area = LiquidGlassArea.NAV_AND_HEADER
+                        )
+                        .then(
+                            if (isSearchFocused) {
+                                Modifier.border(
+                                    width = 1.dp,
+                                    color = accentTint.copy(alpha = 0.65f),
+                                    shape = searchShape
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
                 ) {
                     Row(
                         modifier = Modifier
@@ -1075,6 +1106,7 @@ fun SettingsScreen(
                         }
                     }
                 }
+                }
 
                 AnimatedVisibility(
                     visible = isSearchFocused || searchQuery.isNotEmpty(),
@@ -1124,21 +1156,17 @@ private fun SettingsProfileCard(
     val initial = remember(displayTitle) {
         displayTitle.firstOrNull()?.uppercase() ?: "B"
     }
-    val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
     val shape = appCardShape()
 
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = containerColor,
-        border = BorderStroke(
-            width = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isAmoled) 0.34f else 0.28f)
-        ),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .settingsLiquidGlassSurface(
+                shape = shape,
+                isDark = isDark,
+                isAmoled = isAmoled
+            )
+            .clickable(onClick = onClick)
             .testTag("settings_accounts_row")
     ) {
         Row(

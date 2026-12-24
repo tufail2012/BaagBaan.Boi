@@ -117,6 +117,8 @@ import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.userProfileChangeRequest
+import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -248,6 +250,7 @@ fun AccountSettingsScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
     Box(
@@ -256,12 +259,11 @@ fun AccountSettingsScreen(
             .background(paintBgColor)
             .testTag("account_settings_screen")
     ) {
+        // Strictly closed sibling background Box for true optical Liquid Glass cards.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(paintBgColor)
-                .hazeSource(state = hazeState)
-                .layerBackdrop(headerBackdrop)
+                .vendoredLayerBackdrop(pageGlassBackdrop)
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -270,8 +272,25 @@ fun AccountSettingsScreen(
                     isAmoled = isAmoled,
                     screen = WallpaperScreen.SETTINGS
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(pageBgColor)
+                )
             }
-            androidx.compose.runtime.CompositionLocalProvider(LocalWallpaperScreen provides WallpaperScreen.SETTINGS) {
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = hazeState)
+                .layerBackdrop(headerBackdrop)
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
+                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+            ) {
             DisablePlatformOverscroll {
             LazyColumn(
                 state = listState,
@@ -1036,27 +1055,16 @@ private fun AccountHeroProfileCard(
     isAmoled: Boolean,
     onVerifyEmail: () -> Unit
 ) {
-    val surfaceColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
     val initial = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "B"
-    val borderStroke = BorderStroke(
-        width = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(
-            alpha = when {
-                isAmoled -> 0.34f
-                isDark -> 0.28f
-                else -> 0.26f
-            }
-        )
-    )
 
-    Surface(
-        shape = appCardShape(),
-        color = surfaceColor,
-        border = borderStroke,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .settingsLiquidGlassSurface(
+                shape = appCardShape(),
+                isDark = isDark,
+                isAmoled = isAmoled
+            )
             .testTag("account_hero_card")
     ) {
         Column(
@@ -1658,13 +1666,14 @@ private fun ActiveDevicesCard(
             }
         }
 
-        Surface(
-            shape = appCardShape(),
-            color = surfaceColor,
-            border = subtleBorder,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .settingsLiquidGlassSurface(
+                    shape = appCardShape(),
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                )
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Current Device Row (pinned at top)

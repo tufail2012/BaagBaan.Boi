@@ -84,8 +84,12 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
+import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.security.LocalSettingsGlassBackdrop
+import com.example.ui.components.security.LocalWallpaperScreen
+import com.example.ui.components.security.settingsLiquidGlassSurface
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -387,6 +391,7 @@ fun RecycleBinDialog(
             }
         }
         val binScrollBackdrop = rememberLayerBackdrop(onDraw = binPaintBackdrop)
+        val pageGlassBackdrop = rememberLayerBackdrop(onDraw = binPaintBackdrop)
         val isBinCollapsed by rememberIsLargeTitleCollapsed(binListState)
 
         Box(
@@ -402,14 +407,28 @@ fun RecycleBinDialog(
                     .hazeSource(state = binHazeState)
                     .layerBackdrop(binScrollBackdrop)
             ) {
-                if (wpActive) {
-                    PremiumGlassAmbientBackdrop(
-                        accentColor = accentColor,
-                        isDark = effectiveDark,
-                        isAmoled = isAmoled,
-                        screen = WallpaperScreen.BACKUP_AND_RECYCLE_BIN
-                    )
+                // Strictly closed sibling background layer for optical Liquid Glass cards (never wraps content).
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(paintBgColor)
+                        .layerBackdrop(pageGlassBackdrop)
+                ) {
+                    if (wpActive) {
+                        PremiumGlassAmbientBackdrop(
+                            accentColor = accentColor,
+                            isDark = effectiveDark,
+                            isAmoled = isAmoled,
+                            screen = WallpaperScreen.BACKUP_AND_RECYCLE_BIN
+                        )
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize().background(paintBgColor))
+                    }
                 }
+                CompositionLocalProvider(
+                    LocalWallpaperScreen provides WallpaperScreen.BACKUP_AND_RECYCLE_BIN,
+                    LocalSettingsGlassBackdrop provides pageGlassBackdrop
+                ) {
                 if (deletedItems.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -635,9 +654,12 @@ fun RecycleBinDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .animateItem()
-                                        .clip(cardShape)
-                                        .background(cardBg, cardShape)
-                                        .border(0.5.dp, cardBorder, cardShape)
+                                        .settingsLiquidGlassSurface(
+                                            shape = cardShape,
+                                            isDark = effectiveDark,
+                                            isAmoled = isAmoled,
+                                            area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                        )
                                         .padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
@@ -804,6 +826,7 @@ fun RecycleBinDialog(
                             Spacer(modifier = Modifier.navigationBarsPadding())
                         }
                     }
+                }
                 }
             }
 
