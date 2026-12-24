@@ -58,6 +58,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.CropRecord
 import com.example.data.GardenPlanningEntry
 import com.example.util.PdfReceiptManager
+import com.example.util.WhatsAppHelper
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -73,6 +75,7 @@ fun FarmerPaymentReceiptDialog(
 
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isLoading by remember { mutableStateOf(true) }
+    var pendingUnsavedPdfUri by remember { mutableStateOf<Uri?>(null) }
 
     LaunchedEffect(item) {
         isLoading = true
@@ -274,7 +277,15 @@ fun FarmerPaymentReceiptDialog(
 
                         Button(
                             onClick = {
-                                PdfReceiptManager.sharePdfViaWhatsApp(context, item, cropRecords, gardenEntries)
+                                val isSaved = WhatsAppHelper.isPhoneSavedInContacts(context, item.contactNumber)
+                                if (isSaved == true) {
+                                    PdfReceiptManager.sharePdfViaWhatsApp(context, item, cropRecords, gardenEntries)
+                                } else {
+                                    val pdfUri = PdfReceiptManager.preparePdfReceiptUri(context, item, cropRecords, gardenEntries)
+                                    if (pdfUri != null) {
+                                        pendingUnsavedPdfUri = pdfUri
+                                    }
+                                }
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -304,5 +315,41 @@ fun FarmerPaymentReceiptDialog(
                 }
             }
         }
+    }
+
+    pendingUnsavedPdfUri?.let { pdfUri ->
+        WhatsAppUnsavedReceiptDialog(
+            farmerName = item.farmerName,
+            phoneNumber = item.contactNumber,
+            isPdf = true,
+            onOpenChatPasteReceipt = {
+                pendingUnsavedPdfUri = null
+                PdfReceiptManager.openUnsavedWhatsAppChatWithPdfReady(
+                    context = context,
+                    item = item,
+                    cropRecords = cropRecords,
+                    gardenEntries = gardenEntries,
+                    existingUri = pdfUri
+                )
+            },
+            onTryDirectSend = {
+                pendingUnsavedPdfUri = null
+                PdfReceiptManager.sharePdfViaWhatsApp(
+                    context = context,
+                    item = item,
+                    cropRecords = cropRecords,
+                    gardenEntries = gardenEntries,
+                    existingUri = pdfUri
+                )
+            },
+            onSaveContactFirst = {
+                WhatsAppHelper.openAddContactIntent(
+                    context = context,
+                    farmerName = item.farmerName,
+                    rawPhone = item.contactNumber
+                )
+            },
+            onDismiss = { pendingUnsavedPdfUri = null }
+        )
     }
 }

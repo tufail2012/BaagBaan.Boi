@@ -272,7 +272,7 @@ object PdfReceiptManager {
                 pdfFile
             )
 
-            val shareText = "Dear ${item.farmerName.ifBlank { "Valued Customer" }}, here is your official digital payment receipt (Serial #${item.serialNumber}) from Baagbaan Boi."
+            val shareText = buildReceiptCaption(item)
 
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
@@ -289,35 +289,169 @@ object PdfReceiptManager {
     }
 
     /**
+     * Builds the WhatsApp caption using the standard Asalamualaikum greeting.
+     */
+    fun buildReceiptCaption(item: PendingPaymentItem): String {
+        val greetingName = if (item.farmerName.isNotBlank()) " ${item.farmerName.trim()}" else ""
+        return "Asalamualaikum$greetingName, here is your official digital payment receipt (Serial #${item.serialNumber}) from BaagBaan Boi."
+    }
+
+    /**
+     * Generates the PDF receipt file and returns its FileProvider Uri (or null on failure).
+     */
+    fun preparePdfReceiptUri(
+        context: Context,
+        item: PendingPaymentItem,
+        cropRecords: List<CropRecord> = emptyList(),
+        gardenEntries: List<GardenPlanningEntry> = emptyList()
+    ): Uri? {
+        return try {
+            val pdfFile = generatePdfReceipt(context, item, cropRecords, gardenEntries)
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                pdfFile
+            )
+        } catch (e: Exception) {
+            Toast.makeText(context, "Failed to prepare PDF receipt: ${e.message}", Toast.LENGTH_SHORT).show()
+            null
+        }
+    }
+
+    /**
+     * Saves the PDF receipt into Downloads/BaagBaan Boi (API 29+ via MediaStore.Downloads,
+     * safe fallback on API 26-28) and copies the URI to clipboard for easy WhatsApp attach.
+     */
+    fun savePdfToDownloadsAndCopyToClipboard(
+        context: Context,
+        pdfUri: Uri,
+        fileName: String = "BaagBaan_Receipt_${System.currentTimeMillis()}.pdf"
+    ): Boolean {
+        val safeFileName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        var saved = false
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, safeFileName)
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                    put(
+                        android.provider.MediaStore.Downloads.RELATIVE_PATH,
+                        "${android.os.Environment.DIRECTORY_DOWNLOADS}/BaagBaan Boi"
+                    )
+                    put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val destUri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (destUri != null) {
+                    try {
+                        resolver.openInputStream(pdfUri)?.use { input ->
+                            resolver.openOutputStream(destUri)?.use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                        values.clear()
+                        values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                        resolver.update(destUri, values, null, null)
+                        saved = true
+                    } catch (_: Exception) {
+                        try {
+                            resolver.delete(destUri, null, null)
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_DOWNLOADS
+                )
+                val appDir = java.io.File(downloadsDir, "BaagBaan Boi")
+                if (appDir.exists() || appDir.mkdirs()) {
+                    val destFile = java.io.File(appDir, safeFileName)
+                    context.contentResolver.openInputStream(pdfUri)?.use { input ->
+                        java.io.FileOutputStream(destFile).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    saved = destFile.exists() && destFile.length() > 0L
+                }
+            }
+        } catch (_: Exception) {
+            saved = false
+        }
+
+        var copied = false
+        try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            if (clipboard != null) {
+                val clip = android.content.ClipData.newUri(context.contentResolver, "BaagBaan PDF Receipt", pdfUri)
+                clipboard.setPrimaryClip(clip)
+                copied = true
+            }
+        } catch (_: Exception) {
+            copied = false
+        }
+
+        try {
+            context.grantUriPermission("com.whatsapp", pdfUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+        try {
+            context.grantUriPermission("com.whatsapp.w4b", pdfUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+
+        return saved || copied
+    }
+
+    /**
+     * Unsaved-contact fallback for PDF receipts: saves PDF to Downloads, copies URI to clipboard,
+     * shows a helpful Toast, and opens the farmer's WhatsApp chat directly via [WhatsAppHelper.openWhatsAppChat].
+     */
+    fun openUnsavedWhatsAppChatWithPdfReady(
+        context: Context,
+        item: PendingPaymentItem,
+        cropRecords: List<CropRecord> = emptyList(),
+        gardenEntries: List<GardenPlanningEntry> = emptyList(),
+        existingUri: Uri? = null
+    ): Boolean {
+        val uri = existingUri ?: preparePdfReceiptUri(context, item, cropRecords, gardenEntries) ?: return false
+        val fileName = "BaagBaan_Receipt_${item.serialNumber.ifBlank { "PDF" }}_${System.currentTimeMillis()}.pdf"
+        savePdfToDownloadsAndCopyToClipboard(context, uri, fileName)
+        Toast.makeText(
+            context,
+            "PDF receipt saved to Downloads — tap 📎 Document in WhatsApp chat",
+            Toast.LENGTH_LONG
+        ).show()
+        return WhatsAppHelper.openWhatsAppChat(
+            context = context,
+            rawPhone = item.contactNumber,
+            messageText = buildReceiptCaption(item)
+        )
+    }
+
+    /**
      * Sends the generated PDF receipt directly to WhatsApp or WhatsApp Business.
      */
     fun sharePdfViaWhatsApp(
         context: Context,
         item: PendingPaymentItem,
         cropRecords: List<CropRecord> = emptyList(),
-        gardenEntries: List<GardenPlanningEntry> = emptyList()
+        gardenEntries: List<GardenPlanningEntry> = emptyList(),
+        existingUri: Uri? = null
     ) {
         try {
-            val pdfFile = generatePdfReceipt(context, item, cropRecords, gardenEntries)
-            val uri: Uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                pdfFile
-            )
-
-            val phone = item.contactNumber.trim()
-            var cleanDigits = phone.replace(Regex("[^0-9]"), "")
-            if (cleanDigits.startsWith("91") && cleanDigits.length > 10) {
-                cleanDigits = cleanDigits.takeLast(10)
-            } else if (cleanDigits.startsWith("0") && cleanDigits.length == 11) {
-                cleanDigits = cleanDigits.substring(1)
+            val uri: Uri = existingUri ?: run {
+                val pdfFile = generatePdfReceipt(context, item, cropRecords, gardenEntries)
+                FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    pdfFile
+                )
             }
-            if (cleanDigits.length > 10) {
-                cleanDigits = cleanDigits.takeLast(10)
-            }
-            val formattedPhone = if (cleanDigits.isNotEmpty()) "91$cleanDigits" else ""
 
-            val caption = "Dear ${item.farmerName.ifBlank { "Valued Customer" }}, here is your official digital payment receipt (Serial #${item.serialNumber}) from Baagbaan Boi."
+            val formattedPhone = WhatsAppHelper.normalizePhoneNumber(item.contactNumber).orEmpty()
+            val caption = buildReceiptCaption(item)
 
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
@@ -326,6 +460,7 @@ object PdfReceiptManager {
                 if (formattedPhone.isNotEmpty()) {
                     putExtra("jid", "$formattedPhone@s.whatsapp.net")
                 }
+                clipData = android.content.ClipData.newUri(context.contentResolver, "Digital Receipt PDF", uri)
                 setPackage("com.whatsapp")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
@@ -341,6 +476,7 @@ object PdfReceiptManager {
                         if (formattedPhone.isNotEmpty()) {
                             putExtra("jid", "$formattedPhone@s.whatsapp.net")
                         }
+                        clipData = android.content.ClipData.newUri(context.contentResolver, "Digital Receipt PDF", uri)
                         setPackage("com.whatsapp.w4b")
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }

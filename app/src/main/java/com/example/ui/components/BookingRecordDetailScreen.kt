@@ -343,6 +343,7 @@ fun BookingRecordDetailDialog(
     var showSmsConfirm by remember { mutableStateOf(false) }
     var showTrackingWaConfirm by remember { mutableStateOf(false) }
     var showShareReceiptConfirm by remember { mutableStateOf(false) }
+    var pendingUnsavedReceipt by remember { mutableStateOf<Pair<android.net.Uri, String>?>(null) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
     var installmentToDeleteIndex by remember { mutableStateOf<Int?>(null) }
     var selectedTemplate by remember { mutableStateOf("Booking Confirmation") }
@@ -1547,7 +1548,27 @@ fun BookingRecordDetailDialog(
 
                                 Button(
                                     onClick = {
-                                        showShareReceiptConfirm = true
+                                        val caption = "Asalamualaikum${if (record.farmerName.isNotBlank()) " ${record.farmerName}" else ""}, here is your official digital receipt from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} (Serial #${record.serialNumber})."
+                                        val uri = com.example.util.ReceiptGenerator.saveReceiptImageAndGetUri(context, bmp, record.serialNumber)
+                                        if (uri == null) {
+                                            com.example.util.WhatsAppHelper.openWhatsAppChat(
+                                                context = context,
+                                                rawPhone = record.contactNumber,
+                                                messageText = caption
+                                            )
+                                        } else {
+                                            val isSaved = com.example.util.WhatsAppHelper.isPhoneSavedInContacts(context, record.contactNumber)
+                                            if (isSaved == true) {
+                                                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                                    context = context,
+                                                    rawPhone = record.contactNumber,
+                                                    mediaUri = uri,
+                                                    messageText = caption
+                                                )
+                                            } else {
+                                                pendingUnsavedReceipt = uri to caption
+                                            }
+                                        }
                                     },
                                     modifier = Modifier
                                         .weight(1f)
@@ -1629,12 +1650,17 @@ fun BookingRecordDetailDialog(
                             if (previewBmp != null) {
                                 val uri = com.example.util.ReceiptGenerator.saveReceiptImageAndGetUri(context, previewBmp, record.serialNumber)
                                 if (uri != null) {
-                                    com.example.util.WhatsAppHelper.sendWhatsAppMedia(
-                                        context = context,
-                                        rawPhone = record.contactNumber,
-                                        mediaUri = uri,
-                                        messageText = caption
-                                    )
+                                    val isSaved = com.example.util.WhatsAppHelper.isPhoneSavedInContacts(context, record.contactNumber)
+                                    if (isSaved == true) {
+                                        com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                            context = context,
+                                            rawPhone = record.contactNumber,
+                                            mediaUri = uri,
+                                            messageText = caption
+                                        )
+                                    } else {
+                                        pendingUnsavedReceipt = uri to caption
+                                    }
                                 } else {
                                     com.example.util.WhatsAppHelper.openWhatsAppChat(
                                         context = context,
@@ -1659,6 +1685,41 @@ fun BookingRecordDetailDialog(
                         Text("Cancel")
                     }
                 }
+            )
+        }
+
+        pendingUnsavedReceipt?.let { (uri, caption) ->
+            WhatsAppUnsavedReceiptDialog(
+                farmerName = record.farmerName,
+                phoneNumber = record.contactNumber,
+                isPdf = false,
+                onOpenChatPasteReceipt = {
+                    pendingUnsavedReceipt = null
+                    com.example.util.WhatsAppHelper.openUnsavedWhatsAppChatWithReceiptReady(
+                        context = context,
+                        rawPhone = record.contactNumber,
+                        mediaUri = uri,
+                        messageText = caption,
+                        fileName = "BaagBaan_Receipt_${record.serialNumber.ifBlank { "Booking" }}_${System.currentTimeMillis()}.png"
+                    )
+                },
+                onTryDirectSend = {
+                    pendingUnsavedReceipt = null
+                    com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                        context = context,
+                        rawPhone = record.contactNumber,
+                        mediaUri = uri,
+                        messageText = caption
+                    )
+                },
+                onSaveContactFirst = {
+                    com.example.util.WhatsAppHelper.openAddContactIntent(
+                        context = context,
+                        farmerName = record.farmerName,
+                        rawPhone = record.contactNumber
+                    )
+                },
+                onDismiss = { pendingUnsavedReceipt = null }
             )
         }
         }

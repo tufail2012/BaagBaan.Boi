@@ -120,4 +120,51 @@ class WhatsAppReceiptDestinationTest {
         assertEquals(dummyMediaUri, receiptIntent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
         assertEquals("919876543210@s.whatsapp.net", receiptIntent.getStringExtra("jid"))
     }
+
+    @Test
+    fun testIsPhoneSavedInContactsReturnsNullWithoutPermission() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val result = WhatsAppHelper.isPhoneSavedInContacts(context, "+91 9876543210")
+        assertEquals(null, result)
+    }
+
+    @Test
+    fun testOpenAddContactIntentPrefillsNameAndPhone() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        WhatsAppHelper.openAddContactIntent(context, "Tariq Ahmad", "+91 9876543210")
+
+        val shadowApp = shadowOf(ApplicationProvider.getApplicationContext() as android.app.Application)
+        val intent = shadowApp.nextStartedActivity
+        assertNotNull(intent)
+        assertEquals(android.provider.ContactsContract.Intents.Insert.ACTION, intent.action)
+        assertEquals(android.provider.ContactsContract.RawContacts.CONTENT_TYPE, intent.type)
+        assertEquals("Tariq Ahmad", intent.getStringExtra(android.provider.ContactsContract.Intents.Insert.NAME))
+        assertEquals("+91 9876543210", intent.getStringExtra(android.provider.ContactsContract.Intents.Insert.PHONE))
+    }
+
+    @Test
+    fun testOpenUnsavedWhatsAppChatWithReceiptReadyCopiesClipboardAndOpensChat() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dummyMediaUri = Uri.parse("content://com.example.provider/receipts/LP-70.png")
+        val caption = "Asalamualaikum Tariq Ahmad, here is your official digital receipt (Serial #LP-70)."
+
+        val opened = WhatsAppHelper.openUnsavedWhatsAppChatWithReceiptReady(
+            context = context,
+            rawPhone = "+91 9876543210",
+            mediaUri = dummyMediaUri,
+            messageText = caption,
+            fileName = "BaagBaan_Receipt_LP-70.png"
+        )
+        assertTrue(opened)
+
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        assertNotNull(clipboard.primaryClip)
+        assertEquals(dummyMediaUri, clipboard.primaryClip?.getItemAt(0)?.uri)
+
+        val shadowApp = shadowOf(ApplicationProvider.getApplicationContext() as android.app.Application)
+        val chatIntent = shadowApp.nextStartedActivity
+        assertNotNull(chatIntent)
+        assertEquals(Intent.ACTION_VIEW, chatIntent.action)
+        assertTrue(chatIntent.data?.toString()?.contains("919876543210") == true)
+    }
 }

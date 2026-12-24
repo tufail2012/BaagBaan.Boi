@@ -1,9 +1,22 @@
 package com.example.util
 
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.ContactsContract
+import android.provider.MediaStore
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import java.io.File
+import java.io.FileOutputStream
 
 object WhatsAppHelper {
 
@@ -251,6 +264,205 @@ object WhatsAppHelper {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Checks whether [rawPhone] is saved in the device's Contacts app.
+     *
+     * Returns:
+     * - `null` if `READ_CONTACTS` permission is NOT granted (never throws SecurityException).
+     * - `true` if a matching contact row exists.
+     * - `false` if not saved (or invalid/blank number).
+     */
+    fun isPhoneSavedInContacts(context: Context, rawPhone: String?): Boolean? {
+        val hasPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_CONTACTS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasPermission) return null
+
+        val trimmed = rawPhone?.trim().orEmpty()
+        if (trimmed.isEmpty()) return false
+
+        val normalized = normalizePhoneNumber(trimmed)
+        val digitsOnly = trimmed.replace(Regex("[^0-9]"), "")
+
+        val candidates = linkedSetOf<String>()
+        if (!normalized.isNullOrBlank()) {
+            candidates.add("+$normalized")
+            candidates.add(normalized)
+        }
+        candidates.add(trimmed)
+        if (digitsOnly.length >= 10) {
+            candidates.add(digitsOnly.takeLast(10))
+        }
+
+        val projection = arrayOf(ContactsContract.PhoneLookup._ID)
+        for (candidate in candidates) {
+            if (candidate.isBlank()) continue
+            try {
+                val lookupUri = Uri.withAppendedPath(
+                    ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                    Uri.encode(candidate)
+                )
+                context.contentResolver.query(lookupUri, projection, null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) return true
+                }
+            } catch (_: SecurityException) {
+                return null
+            } catch (_: Exception) {
+                // Continue trying fallback candidates
+            }
+        }
+        return false
+    }
+
+    /**
+     * Copies a receipt image from [mediaUri] into the device Gallery (`Pictures/BaagBaan Boi`)
+     * so it appears as the newest image, AND copies [mediaUri] to the system clipboard so
+     * Gboard / Samsung Keyboard offers a 1-tap image paste pill inside WhatsApp.
+     */
+    fun saveReceiptToGalleryAndCopyToClipboard(
+        context: Context,
+        mediaUri: Uri,
+        fileName: String = "BaagBaan_Receipt_${System.currentTimeMillis()}.png"
+    ): Boolean {
+        val safeFileName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val mimeType = context.contentResolver.getType(mediaUri)?.takeIf { it.startsWith("image/") }
+            ?: if (safeFileName.endsWith(".jpg", ignoreCase = true) || safeFileName.endsWith(".jpeg", ignoreCase = true)) {
+                "image/jpeg"
+            } else {
+                "image/png"
+            }
+
+        var savedToGallery = false
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, safeFileName)
+                    put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/BaagBaan Boi")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val destUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (destUri != null) {
+                    try {
+                        resolver.openInputStream(mediaUri)?.use { input ->
+                            resolver.openOutputStream(destUri)?.use { output ->
+                                input.copyTo(output)
+                            } ?: throw IllegalStateException("Unable to open gallery output stream")
+                        } ?: throw IllegalStateException("Unable to open receipt input stream")
+                        values.clear()
+                        values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                        resolver.update(destUri, values, null, null)
+                        savedToGallery = true
+                    } catch (_: Exception) {
+                        try {
+                            resolver.delete(destUri, null, null)
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val picturesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+                val appDir = File(picturesDir, "BaagBaan Boi")
+                if (appDir.exists() || appDir.mkdirs()) {
+                    val destFile = File(appDir, safeFileName)
+                    context.contentResolver.openInputStream(mediaUri)?.use { input ->
+                        FileOutputStream(destFile).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    if (destFile.exists() && destFile.length() > 0L) {
+                        MediaScannerConnection.scanFile(
+                            context,
+                            arrayOf(destFile.absolutePath),
+                            arrayOf(mimeType),
+                            null
+                        )
+                        savedToGallery = true
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            savedToGallery = false
+        }
+
+        var copiedToClipboard = false
+        try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            if (clipboard != null) {
+                val clip = ClipData.newUri(context.contentResolver, "BaagBaan Digital Receipt", mediaUri)
+                clipboard.setPrimaryClip(clip)
+                copiedToClipboard = true
+            }
+        } catch (_: Exception) {
+            copiedToClipboard = false
+        }
+
+        // Best-effort read URI grant for WhatsApp / WhatsApp Business so pasted image loads seamlessly
+        try {
+            context.grantUriPermission("com.whatsapp", mediaUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+        try {
+            context.grantUriPermission("com.whatsapp.w4b", mediaUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+
+        return savedToGallery || copiedToClipboard
+    }
+
+    /**
+     * Unsaved-number fallback flow: saves the receipt to Gallery, copies it to clipboard,
+     * shows a helpful Toast, and immediately opens the farmer's WhatsApp chat via [openWhatsAppChat].
+     */
+    fun openUnsavedWhatsAppChatWithReceiptReady(
+        context: Context,
+        rawPhone: String?,
+        mediaUri: Uri,
+        messageText: String = "",
+        fileName: String = "BaagBaan_Receipt.png"
+    ): Boolean {
+        val uniqueName = if (fileName == "BaagBaan_Receipt.png") {
+            "BaagBaan_Receipt_${System.currentTimeMillis()}.png"
+        } else {
+            fileName
+        }
+        saveReceiptToGalleryAndCopyToClipboard(context, mediaUri, uniqueName)
+        Toast.makeText(
+            context,
+            "Receipt copied & saved to Gallery — tap Paste or 📎 in WhatsApp chat",
+            Toast.LENGTH_LONG
+        ).show()
+        return openWhatsAppChat(context, rawPhone, messageText)
+    }
+
+    /**
+     * Opens the system "Add Contact" screen pre-filled with the farmer's name and phone number.
+     */
+    fun openAddContactIntent(context: Context, farmerName: String, rawPhone: String?) {
+        try {
+            val intent = Intent(ContactsContract.Intents.Insert.ACTION).apply {
+                type = ContactsContract.RawContacts.CONTENT_TYPE
+                if (farmerName.isNotBlank()) {
+                    putExtra(ContactsContract.Intents.Insert.NAME, farmerName.trim())
+                }
+                if (!rawPhone.isNullOrBlank()) {
+                    putExtra(ContactsContract.Intents.Insert.PHONE, rawPhone.trim())
+                }
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(
+                context,
+                "Unable to open Contacts app on this device",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 }

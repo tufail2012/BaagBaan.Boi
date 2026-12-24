@@ -230,17 +230,25 @@ fun WhatsAppTemplateDialog(
         mutableStateOf(generateMessage(selectedTemplateIndex))
     }
 
+    var pendingUnsavedReceipt by remember { mutableStateOf<Triple<String, Uri, String>?>(null) }
+
     fun launchWhatsAppText(phone: String, text: String) {
         com.example.util.WhatsAppHelper.openWhatsAppChat(context, phone, text)
     }
 
-    fun launchWhatsAppImage(phone: String, uri: Uri, caption: String) {
-        com.example.util.WhatsAppHelper.sendWhatsAppMedia(
-            context = context,
-            rawPhone = phone,
-            mediaUri = uri,
-            messageText = caption
-        )
+    fun launchWhatsAppImage(phone: String, uri: Uri, caption: String, onSentDirectly: () -> Unit = {}) {
+        val isSaved = com.example.util.WhatsAppHelper.isPhoneSavedInContacts(context, phone)
+        if (isSaved == true) {
+            com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                context = context,
+                rawPhone = phone,
+                mediaUri = uri,
+                messageText = caption
+            )
+            onSentDirectly()
+        } else {
+            pendingUnsavedReceipt = Triple(phone, uri, caption)
+        }
     }
 
     ModalBottomSheet(
@@ -667,12 +675,13 @@ fun WhatsAppTemplateDialog(
                                 onClick = {
                                     val safeUri = receiptUri
                                     if (safeUri != null) {
+                                        val greetingName = if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""
                                         launchWhatsAppImage(
                                             phone = contactNumber,
                                             uri = safeUri,
-                                            caption = "Dear $farmerName, here is your official digital receipt from Baagbaan Boi ($effectiveSerialNumber)."
+                                            caption = "Asalamualaikum$greetingName, here is your official digital receipt from BaagBaan Boi ($effectiveSerialNumber).",
+                                            onSentDirectly = onDismiss
                                         )
-                                        onDismiss()
                                     } else {
                                         Toast.makeText(context, "Unable to generate the digital receipt. Please try again.", Toast.LENGTH_SHORT).show()
                                     }
@@ -921,12 +930,13 @@ fun WhatsAppTemplateDialog(
                                 showFullScreenReceipt = false
                                 val safeUri = receiptUri
                                 if (safeUri != null) {
+                                    val greetingName = if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""
                                     launchWhatsAppImage(
                                         phone = contactNumber,
                                         uri = safeUri,
-                                        caption = "Dear $farmerName, here is your official digital receipt from Baagbaan Boi ($effectiveSerialNumber)."
+                                        caption = "Asalamualaikum$greetingName, here is your official digital receipt from BaagBaan Boi ($effectiveSerialNumber).",
+                                        onSentDirectly = onDismiss
                                     )
-                                    onDismiss()
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
@@ -949,5 +959,42 @@ fun WhatsAppTemplateDialog(
                 }
             }
         }
+    }
+
+    pendingUnsavedReceipt?.let { (phone, uri, caption) ->
+        WhatsAppUnsavedReceiptDialog(
+            farmerName = farmerName,
+            phoneNumber = phone,
+            isPdf = false,
+            onOpenChatPasteReceipt = {
+                pendingUnsavedReceipt = null
+                com.example.util.WhatsAppHelper.openUnsavedWhatsAppChatWithReceiptReady(
+                    context = context,
+                    rawPhone = phone,
+                    mediaUri = uri,
+                    messageText = caption,
+                    fileName = "BaagBaan_Receipt_${effectiveSerialNumber.ifBlank { "Template" }}_${System.currentTimeMillis()}.png"
+                )
+                onDismiss()
+            },
+            onTryDirectSend = {
+                pendingUnsavedReceipt = null
+                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                    context = context,
+                    rawPhone = phone,
+                    mediaUri = uri,
+                    messageText = caption
+                )
+                onDismiss()
+            },
+            onSaveContactFirst = {
+                com.example.util.WhatsAppHelper.openAddContactIntent(
+                    context = context,
+                    farmerName = farmerName,
+                    rawPhone = phone
+                )
+            },
+            onDismiss = { pendingUnsavedReceipt = null }
+        )
     }
 }

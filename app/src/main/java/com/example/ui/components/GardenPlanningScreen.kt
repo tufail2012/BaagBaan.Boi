@@ -755,6 +755,7 @@ fun GardenPlanningFormTab(
     val pillShape = textFieldShape
 
     var lastEdited by remember { mutableStateOf(LastEditedField.NONE) }
+    var pendingUnsavedFormReceipt by remember { mutableStateOf<Pair<Uri, String>?>(null) }
 
     val serialNumber by viewModel.serialNumber.collectAsState()
     val isSerialLocked by viewModel.isSerialLocked.collectAsState()
@@ -2667,12 +2668,19 @@ fun GardenPlanningFormTab(
                                             null
                                         }
                                         if (uri != null) {
-                                            com.example.util.WhatsAppHelper.sendWhatsAppMedia(
-                                                context = context,
-                                                rawPhone = contactNumber,
-                                                mediaUri = uri,
-                                                messageText = "Dear ${farmerName.ifBlank { "Farmer" }}, here is your official digital receipt for Garden Planning ($serialNumber)."
-                                            )
+                                            val greetingName = if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""
+                                            val caption = "Asalamualaikum$greetingName, here is your official digital receipt for Garden Planning ($serialNumber)."
+                                            val isSaved = com.example.util.WhatsAppHelper.isPhoneSavedInContacts(context, contactNumber)
+                                            if (isSaved == true) {
+                                                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                                    context = context,
+                                                    rawPhone = contactNumber,
+                                                    mediaUri = uri,
+                                                    messageText = caption
+                                                )
+                                            } else {
+                                                pendingUnsavedFormReceipt = uri to caption
+                                            }
                                         } else {
                                             Toast.makeText(
                                                 context,
@@ -2769,6 +2777,41 @@ fun GardenPlanningFormTab(
                 showDatePickerDialog = false
             },
             onDismissRequest = { showDatePickerDialog = false }
+        )
+    }
+
+    pendingUnsavedFormReceipt?.let { (uri, caption) ->
+        WhatsAppUnsavedReceiptDialog(
+            farmerName = farmerName,
+            phoneNumber = contactNumber,
+            isPdf = false,
+            onOpenChatPasteReceipt = {
+                pendingUnsavedFormReceipt = null
+                com.example.util.WhatsAppHelper.openUnsavedWhatsAppChatWithReceiptReady(
+                    context = context,
+                    rawPhone = contactNumber,
+                    mediaUri = uri,
+                    messageText = caption,
+                    fileName = "BaagBaan_Receipt_${serialNumber.ifBlank { "Garden" }}_${System.currentTimeMillis()}.png"
+                )
+            },
+            onTryDirectSend = {
+                pendingUnsavedFormReceipt = null
+                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                    context = context,
+                    rawPhone = contactNumber,
+                    mediaUri = uri,
+                    messageText = caption
+                )
+            },
+            onSaveContactFirst = {
+                com.example.util.WhatsAppHelper.openAddContactIntent(
+                    context = context,
+                    farmerName = farmerName,
+                    rawPhone = contactNumber
+                )
+            },
+            onDismiss = { pendingUnsavedFormReceipt = null }
         )
     }
 }
@@ -5739,6 +5782,7 @@ fun GardenBookingRecordDetailDialog(
     var showCancelConfirm by remember { mutableStateOf(false) }
     var receiptPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showShareReceiptConfirm by remember { mutableStateOf(false) }
+    var pendingUnsavedReceipt by remember { mutableStateOf<Pair<Uri, String>?>(null) }
     var showWhatsAppConfirm by remember { mutableStateOf(false) }
     var showWhatsAppQuickSheet by remember { mutableStateOf(false) }
     var showQuickPayDialog by remember { mutableStateOf(false) }
@@ -6899,7 +6943,27 @@ fun GardenBookingRecordDetailDialog(
 
                                 Button(
                                     onClick = {
-                                        showShareReceiptConfirm = true
+                                        val caption = "Asalamualaikum${if (currentEntry.farmerName.isNotBlank()) " ${currentEntry.farmerName}" else ""}, here is your official digital receipt from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} (Serial #${currentEntry.serialNumber})."
+                                        val uri = com.example.util.ReceiptGenerator.saveReceiptImageAndGetUri(context, bmp, currentEntry.serialNumber)
+                                        if (uri != null) {
+                                            val isSaved = com.example.util.WhatsAppHelper.isPhoneSavedInContacts(context, currentEntry.contactNumber)
+                                            if (isSaved == true) {
+                                                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                                    context = context,
+                                                    rawPhone = currentEntry.contactNumber,
+                                                    mediaUri = uri,
+                                                    messageText = caption
+                                                )
+                                            } else {
+                                                pendingUnsavedReceipt = uri to caption
+                                            }
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                "Unable to generate the digital receipt. Please try again.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     },
                                     modifier = Modifier
                                         .weight(1f)
@@ -7014,12 +7078,17 @@ fun GardenBookingRecordDetailDialog(
                             }
 
                             if (uri != null) {
-                                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
-                                    context = context,
-                                    rawPhone = currentEntry.contactNumber,
-                                    mediaUri = uri,
-                                    messageText = caption
-                                )
+                                val isSaved = com.example.util.WhatsAppHelper.isPhoneSavedInContacts(context, currentEntry.contactNumber)
+                                if (isSaved == true) {
+                                    com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                        context = context,
+                                        rawPhone = currentEntry.contactNumber,
+                                        mediaUri = uri,
+                                        messageText = caption
+                                    )
+                                } else {
+                                    pendingUnsavedReceipt = uri to caption
+                                }
                             } else {
                                 Toast.makeText(
                                     context,
@@ -7037,6 +7106,41 @@ fun GardenBookingRecordDetailDialog(
                         Text("Cancel")
                     }
                 }
+            )
+        }
+
+        pendingUnsavedReceipt?.let { (uri, caption) ->
+            WhatsAppUnsavedReceiptDialog(
+                farmerName = currentEntry.farmerName,
+                phoneNumber = currentEntry.contactNumber,
+                isPdf = false,
+                onOpenChatPasteReceipt = {
+                    pendingUnsavedReceipt = null
+                    com.example.util.WhatsAppHelper.openUnsavedWhatsAppChatWithReceiptReady(
+                        context = context,
+                        rawPhone = currentEntry.contactNumber,
+                        mediaUri = uri,
+                        messageText = caption,
+                        fileName = "BaagBaan_Receipt_${currentEntry.serialNumber.ifBlank { "Garden" }}_${System.currentTimeMillis()}.png"
+                    )
+                },
+                onTryDirectSend = {
+                    pendingUnsavedReceipt = null
+                    com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                        context = context,
+                        rawPhone = currentEntry.contactNumber,
+                        mediaUri = uri,
+                        messageText = caption
+                    )
+                },
+                onSaveContactFirst = {
+                    com.example.util.WhatsAppHelper.openAddContactIntent(
+                        context = context,
+                        farmerName = currentEntry.farmerName,
+                        rawPhone = currentEntry.contactNumber
+                    )
+                },
+                onDismiss = { pendingUnsavedReceipt = null }
             )
         }
         }

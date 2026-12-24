@@ -601,6 +601,7 @@ fun FarmerFormScreen(
     var showSmsFormConfirmDialog by remember { mutableStateOf(false) }
     var showShareFormReceiptConfirmDialog by remember { mutableStateOf(false) }
     var showWaFormReceiptConfirmDialog by remember { mutableStateOf(false) }
+    var pendingUnsavedFormReceipt by remember { mutableStateOf<Pair<Uri, String>?>(null) }
 
     val proofPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -3720,11 +3721,24 @@ fun FarmerFormScreen(
 
                         Button(
                             onClick = {
-                                if (generatedReceiptUri != null) {
+                                val safeUri = generatedReceiptUri
+                                if (safeUri != null) {
                                     if (contactNumber.isBlank()) {
                                         Toast.makeText(context, "Please enter farmer's contact phone number first", Toast.LENGTH_SHORT).show()
                                     } else {
-                                        showWaFormReceiptConfirmDialog = true
+                                        val greetingName = if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""
+                                        val caption = "Asalamualaikum$greetingName, here is your official digital receipt from BaagBaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}."
+                                        val isSaved = com.example.util.WhatsAppHelper.isPhoneSavedInContacts(context, contactNumber)
+                                        if (isSaved == true) {
+                                            com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                                context = context,
+                                                rawPhone = contactNumber,
+                                                mediaUri = safeUri,
+                                                messageText = caption
+                                            )
+                                        } else {
+                                            pendingUnsavedFormReceipt = safeUri to caption
+                                        }
                                     }
                                 } else {
                                     Toast.makeText(context, "Failed to load receipt image file", Toast.LENGTH_SHORT).show()
@@ -3881,7 +3895,7 @@ fun FarmerFormScreen(
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "image/png"
                                     putExtra(Intent.EXTRA_STREAM, generatedReceiptUri)
-                                    putExtra(Intent.EXTRA_TEXT, "Dear ${if (farmerName.isBlank()) "Farmer" else farmerName}, here is your official digital receipt from Baagbaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}.")
+                                    putExtra(Intent.EXTRA_TEXT, "Asalamualaikum${if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""}, here is your official digital receipt from BaagBaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}.")
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share Digital Receipt"))
@@ -3911,15 +3925,21 @@ fun FarmerFormScreen(
                     TextButton(
                         onClick = {
                             showWaFormReceiptConfirmDialog = false
-                            val caption = "Dear ${if (farmerName.isBlank()) "Farmer" else farmerName}, here is your official digital receipt from Baagbaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}."
+                            val greetingName = if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""
+                            val caption = "Asalamualaikum$greetingName, here is your official digital receipt from BaagBaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}."
                             val safeUri = generatedReceiptUri
                             if (safeUri != null) {
-                                com.example.util.WhatsAppHelper.sendWhatsAppMedia(
-                                    context = context,
-                                    rawPhone = contactNumber,
-                                    mediaUri = safeUri,
-                                    messageText = caption
-                                )
+                                val isSaved = com.example.util.WhatsAppHelper.isPhoneSavedInContacts(context, contactNumber)
+                                if (isSaved == true) {
+                                    com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                                        context = context,
+                                        rawPhone = contactNumber,
+                                        mediaUri = safeUri,
+                                        messageText = caption
+                                    )
+                                } else {
+                                    pendingUnsavedFormReceipt = safeUri to caption
+                                }
                             } else {
                                 com.example.util.WhatsAppHelper.openWhatsAppChat(
                                     context = context,
@@ -3937,6 +3957,41 @@ fun FarmerFormScreen(
                         Text("Cancel")
                     }
                 }
+            )
+        }
+
+        pendingUnsavedFormReceipt?.let { (uri, caption) ->
+            WhatsAppUnsavedReceiptDialog(
+                farmerName = farmerName,
+                phoneNumber = contactNumber,
+                isPdf = false,
+                onOpenChatPasteReceipt = {
+                    pendingUnsavedFormReceipt = null
+                    com.example.util.WhatsAppHelper.openUnsavedWhatsAppChatWithReceiptReady(
+                        context = context,
+                        rawPhone = contactNumber,
+                        mediaUri = uri,
+                        messageText = caption,
+                        fileName = "BaagBaan_Receipt_${serialNumber.ifBlank { "Form" }}_${System.currentTimeMillis()}.png"
+                    )
+                },
+                onTryDirectSend = {
+                    pendingUnsavedFormReceipt = null
+                    com.example.util.WhatsAppHelper.sendWhatsAppMedia(
+                        context = context,
+                        rawPhone = contactNumber,
+                        mediaUri = uri,
+                        messageText = caption
+                    )
+                },
+                onSaveContactFirst = {
+                    com.example.util.WhatsAppHelper.openAddContactIntent(
+                        context = context,
+                        farmerName = farmerName,
+                        rawPhone = contactNumber
+                    )
+                },
+                onDismiss = { pendingUnsavedFormReceipt = null }
             )
         }
     }
