@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
+import com.kyant.backdrop.backdrops.LayerBackdrop
 
 private val PasswordErrorRed = Color(0xFFFF453A)
 
@@ -62,6 +63,7 @@ fun PasswordLockView(
     onPasswordChange: (String) -> Unit,
     onUnlock: () -> Unit,
     errorMessage: String? = null,
+    backdrop: LayerBackdrop? = null,
     modifier: Modifier = Modifier
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
@@ -109,18 +111,21 @@ fun PasswordLockView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Recessed frosted password input with animated glowing focus ring
+        // Recessed frosted Liquid Glass password input with animated glowing focus ring
+        val fieldShape = RoundedCornerShape(16.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
                 .graphicsLayer { translationX = shakeOffset.value.dp.toPx() }
-                .clip(RoundedCornerShape(16.dp))
-                .background(wellBg, RoundedCornerShape(16.dp))
-                .border(
-                    width = if (isFocused || isError) 1.5.dp else 0.6.dp,
-                    color = ringColor,
-                    shape = RoundedCornerShape(16.dp)
+                .appLockGlassSurface(
+                    shape = fieldShape,
+                    backdrop = backdrop,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    fallbackBg = wellBg,
+                    fallbackBorder = baseBorder,
+                    accentBorder = if (isFocused || isError) ringColor else null
                 )
                 .padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -172,26 +177,46 @@ fun PasswordLockView(
             }
         }
 
-        Button(
-            onClick = onUnlock,
-            enabled = password.isNotBlank(),
-            shape = CircleShape,
+        val unlockEnabled = password.isNotBlank()
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
-                .testTag("password_unlock_button"),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = accentColor,
-                contentColor = Color.White,
-                disabledContainerColor = accentColor.copy(alpha = 0.35f),
-                disabledContentColor = Color.White.copy(alpha = 0.65f)
-            )
+                .appLockGlassSurface(
+                    shape = CircleShape,
+                    backdrop = backdrop,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    fallbackBg = if (unlockEnabled) accentColor else accentColor.copy(alpha = 0.35f),
+                    fallbackBorder = Color.White.copy(alpha = if (unlockEnabled) 0.28f else 0.12f),
+                    accentBorder = if (unlockEnabled) accentColor.copy(alpha = 0.65f) else null
+                )
+                .background(
+                    if (unlockEnabled) accentColor.copy(alpha = 0.78f) else accentColor.copy(alpha = 0.26f),
+                    CircleShape
+                )
+                .testTag("password_unlock_button")
         ) {
-            Text(
-                text = "Unlock",
-                fontSize = 15.5.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Button(
+                onClick = onUnlock,
+                enabled = unlockEnabled,
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = Color.White,
+                    disabledContainerColor = Color.Transparent,
+                    disabledContentColor = Color.White.copy(alpha = 0.65f)
+                )
+            ) {
+                Text(
+                    text = "Unlock",
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

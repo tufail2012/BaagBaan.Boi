@@ -60,8 +60,10 @@ import com.example.ui.animation.iosSheetUpwardRubberBand
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -75,11 +77,20 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import com.example.security.BiometricHelper
 import com.example.security.UnlockMethod
+import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
+import com.example.ui.components.isWallpaperActiveFor
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 private val SetupBlue = Color(0xFF0A84FF)
 private val SetupPurple = Color(0xFF5E5CE6)
@@ -150,110 +161,197 @@ fun AppLockSetupSheet(
     val biometricStatus = remember { BiometricHelper.getBiometricStatus(context) }
     val isBiometricAvailable = biometricStatus == BiometricHelper.BiometricStatus.AVAILABLE
 
+    val wpActive = isWallpaperActiveFor(WallpaperScreen.APP_LOCK_AND_LOGIN, isDark = isDark, isAmoled = isAmoled)
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val setupPaintBackdrop: ContentDrawScope.() -> Unit = remember(sheetBg) {
+        {
+            drawRect(sheetBg)
+            drawContent()
+        }
+    }
+    val setupBackdrop = rememberLayerBackdrop(onDraw = setupPaintBackdrop)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = sheetBg,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled) Color.Transparent else sheetBg,
+        shape = sheetShape,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 4.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(if (isDark || isAmoled) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.16f))
-            )
-        }
+        dragHandle = null
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(sheetShape)
                 .iosSheetUpwardRubberBand()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            // Strictly CLOSED in-sheet background-only sibling Box (zero cross-window or cyclic sampling)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .layerBackdrop(setupBackdrop)
             ) {
-                if (currentStep != SetupStep.SELECT_METHOD) {
-                    IconButton(
-                        onClick = {
-                            currentStep = SetupStep.SELECT_METHOD
-                            pinError = null
-                            patternError = null
-                            passwordError = null
-                        }
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = primaryText,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = accentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.APP_LOCK_AND_LOGIN
+                    )
                 } else {
-                    Spacer(modifier = Modifier.size(48.dp))
-                }
-
-                Text(
-                    text = if (isChangeMethodFlow) "Change Unlock Method" else "Protect BaagBaan Boi",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = primaryText
-                )
-
-                IconButton(onClick = onDismiss) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = secondaryText,
-                        modifier = Modifier.size(22.dp)
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        accentColor.copy(alpha = if (isDark || isAmoled) 0.16f else 0.11f),
+                                        sheetBg,
+                                        SetupPurple.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f)
+                                    )
+                                )
+                            )
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .appLockGlassSurface(
+                        shape = sheetShape,
+                        backdrop = setupBackdrop,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        area = LiquidGlassArea.MENUS_AND_DIALOGS,
+                        fallbackBg = sheetBg,
+                        fallbackBorder = cardBorder,
+                        isMenu = true
+                    )
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Drag Handle Pill
+                Box(
+                    modifier = Modifier
+                        .padding(top = 2.dp, bottom = 10.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(if (isDark || isAmoled) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f))
+                )
 
-            AnimatedContent(
-                targetState = currentStep,
-                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-                label = "SetupStepTransition"
-            ) { step ->
-                when (step) {
-                    SetupStep.SELECT_METHOD -> {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                // Header Bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (currentStep != SetupStep.SELECT_METHOD) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .padding(4.dp)
+                                .appLockGlassSurface(
+                                    shape = CircleShape,
+                                    backdrop = setupBackdrop,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    fallbackBg = cardBg,
+                                    fallbackBorder = cardBorder
+                                )
+                                .clickable {
+                                    currentStep = SetupStep.SELECT_METHOD
+                                    pinError = null
+                                    patternError = null
+                                    passwordError = null
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "Choose how you want to unlock your app.",
-                                fontSize = 13.5.sp,
-                                color = secondaryText,
-                                modifier = Modifier.padding(bottom = 16.dp)
+                            ThemedIcon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = primaryText,
+                                modifier = Modifier.size(20.dp)
                             )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.size(48.dp))
+                    }
 
-                            val bioSubtitle = when (biometricStatus) {
-                                BiometricHelper.BiometricStatus.AVAILABLE -> "Use your device fingerprint"
-                                BiometricHelper.BiometricStatus.NONE_ENROLLED -> "No fingerprint enrolled in settings"
-                                BiometricHelper.BiometricStatus.NOT_SUPPORTED -> "Biometric hardware not supported"
-                                BiometricHelper.BiometricStatus.UNAVAILABLE -> "Biometric currently unavailable"
-                            }
+                    Text(
+                        text = if (isChangeMethodFlow) "Change Unlock Method" else "Protect BaagBaan Boi",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryText
+                    )
 
-                            val cardShape = RoundedCornerShape(20.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .padding(4.dp)
+                            .appLockGlassSurface(
+                                shape = CircleShape,
+                                backdrop = setupBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                fallbackBg = cardBg,
+                                fallbackBorder = cardBorder
+                            )
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = secondaryText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                AnimatedContent(
+                    targetState = currentStep,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                    label = "SetupStepTransition"
+                ) { step ->
+                    when (step) {
+                        SetupStep.SELECT_METHOD -> {
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(cardShape)
-                                    .background(cardBg, cardShape)
-                                    .border(0.5.dp, cardBorder, cardShape)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                Text(
+                                    text = "Choose how you want to unlock your app.",
+                                    fontSize = 13.5.sp,
+                                    color = secondaryText,
+                                    modifier = Modifier.padding(bottom = 16.dp)
+                                )
+
+                                val bioSubtitle = when (biometricStatus) {
+                                    BiometricHelper.BiometricStatus.AVAILABLE -> "Use your device fingerprint"
+                                    BiometricHelper.BiometricStatus.NONE_ENROLLED -> "No fingerprint enrolled in settings"
+                                    BiometricHelper.BiometricStatus.NOT_SUPPORTED -> "Biometric hardware not supported"
+                                    BiometricHelper.BiometricStatus.UNAVAILABLE -> "Biometric currently unavailable"
+                                }
+
+                                val cardShape = RoundedCornerShape(20.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .appLockGlassSurface(
+                                            shape = cardShape,
+                                            backdrop = setupBackdrop,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            fallbackBg = cardBg,
+                                            fallbackBorder = cardBorder
+                                        )
+                                ) {
                                 SetupMethodRow(
                                     icon = Icons.Default.Pin,
                                     badgeColor = SetupBlue,
@@ -359,7 +457,8 @@ fun AppLockSetupSheet(
                                         currentStep = SetupStep.SETUP_PIN_CONFIRM
                                     }
                                 },
-                                errorMessage = pinError
+                                errorMessage = pinError,
+                                backdrop = setupBackdrop
                             )
                         }
                     }
@@ -393,7 +492,8 @@ fun AppLockSetupSheet(
                                         }
                                     }
                                 },
-                                errorMessage = pinError
+                                errorMessage = pinError,
+                                backdrop = setupBackdrop
                             )
                         }
                     }
@@ -424,7 +524,8 @@ fun AppLockSetupSheet(
                                     }
                                 },
                                 isError = isPatternError,
-                                errorMessage = patternError
+                                errorMessage = patternError,
+                                backdrop = setupBackdrop
                             )
                         }
                     }
@@ -455,7 +556,8 @@ fun AppLockSetupSheet(
                                     }
                                 },
                                 isError = isPatternError,
-                                errorMessage = patternError
+                                errorMessage = patternError,
+                                backdrop = setupBackdrop
                             )
                         }
                     }
@@ -482,7 +584,9 @@ fun AppLockSetupSheet(
                                 visible = passVisible1,
                                 onToggleVisible = { passVisible1 = !passVisible1 },
                                 isError = !passwordError.isNullOrBlank(),
-                                isDarkOrAmoled = isDark || isAmoled,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                backdrop = setupBackdrop,
                                 accentColor = accentColor,
                                 primaryText = primaryText,
                                 secondaryText = secondaryText,
@@ -498,21 +602,44 @@ fun AppLockSetupSheet(
                                 )
                             }
 
-                            Button(
-                                onClick = {
-                                    if (firstPassword.length < 4) {
-                                        passwordError = "Password must be at least 4 characters"
-                                    } else {
-                                        passwordError = null
-                                        currentStep = SetupStep.SETUP_PASSWORD_CONFIRM
-                                    }
-                                },
-                                enabled = firstPassword.isNotBlank(),
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                                modifier = Modifier.fillMaxWidth().height(50.dp)
+                            val continueEnabled = firstPassword.isNotBlank()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .appLockGlassSurface(
+                                        shape = CircleShape,
+                                        backdrop = setupBackdrop,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        fallbackBg = if (continueEnabled) accentColor else accentColor.copy(alpha = 0.35f),
+                                        fallbackBorder = Color.White.copy(alpha = 0.22f),
+                                        accentBorder = if (continueEnabled) accentColor.copy(alpha = 0.6f) else null
+                                    )
+                                    .background(
+                                        if (continueEnabled) accentColor.copy(alpha = 0.78f) else accentColor.copy(alpha = 0.26f),
+                                        CircleShape
+                                    )
                             ) {
-                                Text("Continue", fontWeight = FontWeight.Bold, color = Color.White)
+                                Button(
+                                    onClick = {
+                                        if (firstPassword.length < 4) {
+                                            passwordError = "Password must be at least 4 characters"
+                                        } else {
+                                            passwordError = null
+                                            currentStep = SetupStep.SETUP_PASSWORD_CONFIRM
+                                        }
+                                    },
+                                    enabled = continueEnabled,
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.Transparent,
+                                        disabledContainerColor = Color.Transparent
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                                ) {
+                                    Text("Continue", fontWeight = FontWeight.Bold, color = Color.White)
+                                }
                             }
                         }
                     }
@@ -539,7 +666,9 @@ fun AppLockSetupSheet(
                                 visible = passVisible2,
                                 onToggleVisible = { passVisible2 = !passVisible2 },
                                 isError = !passwordError.isNullOrBlank(),
-                                isDarkOrAmoled = isDark || isAmoled,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                backdrop = setupBackdrop,
                                 accentColor = accentColor,
                                 primaryText = primaryText,
                                 secondaryText = secondaryText,
@@ -555,23 +684,46 @@ fun AppLockSetupSheet(
                                 )
                             }
 
-                            Button(
-                                onClick = {
-                                    if (confirmPassword == firstPassword) {
-                                        passwordError = null
-                                        haptics.play(Haptic.Success)
-                                        onCompleteSetup(UnlockMethod.PASSWORD, confirmPassword)
-                                    } else {
-                                        haptics.play(Haptic.Error)
-                                        passwordError = "Passwords do not match"
-                                    }
-                                },
-                                enabled = confirmPassword.isNotBlank(),
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                                modifier = Modifier.fillMaxWidth().height(50.dp)
+                            val confirmEnabled = confirmPassword.isNotBlank()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .appLockGlassSurface(
+                                        shape = CircleShape,
+                                        backdrop = setupBackdrop,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        fallbackBg = if (confirmEnabled) accentColor else accentColor.copy(alpha = 0.35f),
+                                        fallbackBorder = Color.White.copy(alpha = 0.22f),
+                                        accentBorder = if (confirmEnabled) accentColor.copy(alpha = 0.6f) else null
+                                    )
+                                    .background(
+                                        if (confirmEnabled) accentColor.copy(alpha = 0.78f) else accentColor.copy(alpha = 0.26f),
+                                        CircleShape
+                                    )
                             ) {
-                                Text("Confirm & Save", fontWeight = FontWeight.Bold, color = Color.White)
+                                Button(
+                                    onClick = {
+                                        if (confirmPassword == firstPassword) {
+                                            passwordError = null
+                                            haptics.play(Haptic.Success)
+                                            onCompleteSetup(UnlockMethod.PASSWORD, confirmPassword)
+                                        } else {
+                                            haptics.play(Haptic.Error)
+                                            passwordError = "Passwords do not match"
+                                        }
+                                    },
+                                    enabled = confirmEnabled,
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.Transparent,
+                                        disabledContainerColor = Color.Transparent
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                                ) {
+                                    Text("Confirm & Save", fontWeight = FontWeight.Bold, color = Color.White)
+                                }
                             }
                         }
                     }
@@ -579,6 +731,7 @@ fun AppLockSetupSheet(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+            }
         }
     }
 }
@@ -649,12 +802,15 @@ private fun SetupPasswordField(
     visible: Boolean,
     onToggleVisible: () -> Unit,
     isError: Boolean,
-    isDarkOrAmoled: Boolean,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    backdrop: LayerBackdrop?,
     accentColor: Color,
     primaryText: Color,
     secondaryText: Color,
     testTag: String
 ) {
+    val isDarkOrAmoled = isDark || isAmoled
     var focused by remember { mutableStateOf(false) }
     val bg = if (isDarkOrAmoled) Color.White.copy(alpha = 0.08f) else Color.White
     val baseBorder = if (isDarkOrAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
@@ -667,13 +823,20 @@ private fun SetupPasswordField(
         animationSpec = tween(160),
         label = "SetupPwdBorder"
     )
+    val fieldShape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(bg, RoundedCornerShape(16.dp))
-            .border(if (focused || isError) 1.5.dp else 0.6.dp, borderColor, RoundedCornerShape(16.dp))
+            .appLockGlassSurface(
+                shape = fieldShape,
+                backdrop = backdrop,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                fallbackBg = bg,
+                fallbackBorder = baseBorder,
+                accentBorder = if (focused || isError) borderColor else null
+            )
             .padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)

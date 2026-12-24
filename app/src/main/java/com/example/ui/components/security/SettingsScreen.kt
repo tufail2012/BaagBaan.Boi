@@ -3,13 +3,18 @@ package com.example.ui.components.security
 import android.app.Activity
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -93,6 +98,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -140,6 +147,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private data class SettingsSearchEntry(
@@ -191,6 +199,29 @@ fun SettingsScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val haptics = com.example.ui.haptics.rememberHaptics()
+    val softwareKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(isSearchExpanded) {
+        if (isSearchExpanded) {
+            delay(80)
+            try {
+                searchFocusRequester.requestFocus()
+                softwareKeyboard?.show()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    val collapseSearch: () -> Unit = {
+        searchQuery = ""
+        isSearchExpanded = false
+        isSearchFocused = false
+        focusManager.clearFocus()
+        softwareKeyboard?.hide()
+    }
 
     BackHandler {
         when {
@@ -199,11 +230,7 @@ fun SettingsScreen(
             showChangeMethodAuthDialog -> showChangeMethodAuthDialog = false
             showLockAfterSheet -> showLockAfterSheet = false
             showSetupSheet -> showSetupSheet = false
-            searchQuery.isNotEmpty() || isSearchFocused -> {
-                searchQuery = ""
-                isSearchFocused = false
-                focusManager.clearFocus()
-            }
+            isSearchExpanded || searchQuery.isNotEmpty() || isSearchFocused -> collapseSearch()
             else -> onBack()
         }
     }
@@ -251,95 +278,178 @@ fun SettingsScreen(
         )
     }
 
-    // Lock After Bottom Sheet
+    // Lock After Bottom Sheet (safe in-sheet closed sibling backdrop — zero cross-window sampling)
     if (showLockAfterSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetDark = when (themeMode) {
+            AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.DARK, AppThemeMode.AMOLED -> true
+        }
+        val sheetAmoled = themeMode == AppThemeMode.AMOLED ||
+            (sheetDark && MaterialTheme.colorScheme.background == Color(0xFF000000))
+        val sheetAccent = customPaletteColor ?: MaterialTheme.colorScheme.primary
+        val sheetBaseBg = when {
+            sheetAmoled -> Color(0xFF0B0C10)
+            sheetDark -> Color(0xFF14161D)
+            else -> Color(0xFFF3F4F8)
+        }
+        val sheetPaint: ContentDrawScope.() -> Unit = remember(sheetBaseBg) {
+            {
+                drawRect(sheetBaseBg)
+                drawContent()
+            }
+        }
+        val lockAfterBackdrop = rememberVendoredLayerBackdrop(onDraw = sheetPaint)
+        val wpLockAfter = isWallpaperActiveFor(WallpaperScreen.SETTINGS, isDark = sheetDark, isAmoled = sheetAmoled)
+
         ModalBottomSheet(
             onDismissRequest = { showLockAfterSheet = false },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled) Color.Transparent else sheetBaseBg,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = null
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .iosSheetUpwardRubberBand()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // Closed background-only sibling layer inside the sheet window
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .vendoredLayerBackdrop(lockAfterBackdrop)
                 ) {
-                    val isDarkDialog = MaterialTheme.colorScheme.surface.let {
-                        (0.299f * it.red + 0.587f * it.green + 0.114f * it.blue) < 0.5f
-                    }
-                    Text(
-                        text = "Lock After",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    IconButton(onClick = { showLockAfterSheet = false }) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = if (isDarkDialog) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    if (wpLockAfter) {
+                        PremiumGlassAmbientBackdrop(
+                            accentColor = sheetAccent,
+                            isDark = sheetDark,
+                            isAmoled = sheetAmoled,
+                            screen = WallpaperScreen.SETTINGS
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            sheetAccent.copy(alpha = if (sheetDark || sheetAmoled) 0.16f else 0.10f),
+                                            sheetBaseBg
+                                        )
+                                    )
+                                )
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                LockAfterDuration.entries.forEach { option ->
-                    val isSelected = option == lockAfterDuration
-                    val isDarkDialog = MaterialTheme.colorScheme.surface.let {
-                        (0.299f * it.red + 0.587f * it.green + 0.114f * it.blue) < 0.5f
-                    }
-                    Surface(
-                        onClick = {
-                            appLockManager.updateLockAfterDuration(option)
-                            showLockAfterSheet = false
-                        },
-                        shape = appInputShape(),
-                        color = if (isSelected) {
-                            if (isDarkDialog) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                            else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                        } else Color.Transparent,
+                // Foreground sheet content sampling only the in-sheet sibling backdrop
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalSettingsGlassBackdrop provides lockAfterBackdrop
+                ) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp)
+                            .settingsLiquidGlassSurface(
+                                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                                isDark = sheetDark,
+                                isAmoled = sheetAmoled,
+                                area = LiquidGlassArea.MENUS_AND_DIALOGS
+                            )
+                            .navigationBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .align(Alignment.CenterHorizontally)
+                                .padding(bottom = 12.dp)
+                                .size(width = 36.dp, height = 4.dp)
+                                .clip(CircleShape)
+                                .background(if (sheetDark || sheetAmoled) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f))
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = option.label,
-                                fontSize = 15.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) {
-                                    if (isDarkDialog) Color.White else MaterialTheme.colorScheme.primary
-                                } else MaterialTheme.colorScheme.onSurface
+                                text = "Lock After",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            if (isSelected) {
+                            IconButton(onClick = { showLockAfterSheet = false }) {
                                 ThemedIcon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Selected",
-                                    tint = if (isDarkDialog) Color.White else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Close",
+                                    tint = if (sheetDark || sheetAmoled) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        LockAfterDuration.entries.forEach { option ->
+                            val isSelected = option == lockAfterDuration
+                            val rowShape = appInputShape()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier
+                                                .clip(rowShape)
+                                                .background(sheetAccent.copy(alpha = if (sheetDark || sheetAmoled) 0.24f else 0.14f), rowShape)
+                                                .border(0.8.dp, sheetAccent.copy(alpha = 0.55f), rowShape)
+                                        } else {
+                                            Modifier.settingsLiquidGlassSurface(
+                                                shape = rowShape,
+                                                isDark = sheetDark,
+                                                isAmoled = sheetAmoled,
+                                                area = LiquidGlassArea.MENUS_AND_DIALOGS
+                                            )
+                                        }
+                                    )
+                                    .clickable {
+                                        haptics.play(com.example.ui.haptics.Haptic.Tick)
+                                        appLockManager.updateLockAfterDuration(option)
+                                        showLockAfterSheet = false
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                                    .testTag("lock_after_option_${option.name.lowercase()}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = option.label,
+                                        fontSize = 15.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) {
+                                            if (sheetDark || sheetAmoled) Color.White else sheetAccent
+                                        } else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (isSelected) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Selected",
+                                            tint = if (sheetDark || sheetAmoled) Color.White else sheetAccent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -737,7 +847,7 @@ fun SettingsScreen(
                                         trailingValue = entry.trailingValue,
                                         isDestructive = entry.isDestructive,
                                         onClick = {
-                                            focusManager.clearFocus()
+                                            collapseSearch()
                                             entry.onClick()
                                         }
                                     )
@@ -995,137 +1105,275 @@ fun SettingsScreen(
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
-        // Docked Bottom Floating Search Bar with subtle vertical page fade
+        // Expandable Bottom-End Liquid Glass Search Control (collapsed 52.dp circle -> full-width pill)
+        val searchActive = isSearchExpanded || searchQuery.isNotEmpty()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            pageBgColor.copy(alpha = 0.88f),
-                            pageBgColor
+                .align(Alignment.BottomEnd)
+                .then(
+                    if (searchActive) {
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    pageBgColor.copy(alpha = 0.72f),
+                                    pageBgColor.copy(alpha = 0.94f)
+                                )
+                            )
                         )
-                    )
+                    } else {
+                        Modifier
+                    }
                 )
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.BottomEnd
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val searchBgColor = if (isAmoled) {
-                    Color(0xFF1A1A1E)
-                } else if (isDark) {
-                    Color(0xFF232326)
-                } else {
-                    Color.White
-                }
-                val searchShape = RoundedCornerShape(percent = 50)
-
-                androidx.compose.runtime.CompositionLocalProvider(
-                    LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
-                    LocalSettingsGlassBackdrop provides pageGlassBackdrop
-                ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .settingsLiquidGlassSurface(
-                            shape = searchShape,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            area = LiquidGlassArea.NAV_AND_HEADER
-                        )
-                        .then(
-                            if (isSearchFocused) {
-                                Modifier.border(
-                                    width = 1.dp,
-                                    color = accentTint.copy(alpha = 0.65f),
-                                    shape = searchShape
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
-                ) {
-                    Row(
+            AnimatedContent(
+                targetState = searchActive,
+                transitionSpec = {
+                    if (targetState) {
+                        (fadeIn(spring(dampingRatio = 0.85f, stiffness = 360f)) +
+                            expandHorizontally(
+                                expandFrom = Alignment.End,
+                                animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f)
+                            )) togetherWith
+                            (fadeOut(spring(dampingRatio = 0.9f, stiffness = 420f)) +
+                                scaleOut(targetScale = 0.8f))
+                    } else {
+                        (fadeIn(spring(dampingRatio = 0.85f, stiffness = 360f)) +
+                            scaleIn(initialScale = 0.82f, animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f))) togetherWith
+                            (fadeOut(spring(dampingRatio = 0.9f, stiffness = 420f)) +
+                                shrinkHorizontally(
+                                    shrinkTowards = Alignment.End,
+                                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f)
+                                ))
+                    }
+                },
+                label = "SettingsExpandableSearch"
+            ) { expanded ->
+                if (!expanded) {
+                    val fabShape = CircleShape
+                    Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 16.dp, end = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .size(52.dp)
+                            .then(
+                                when {
+                                    LiquidGlassPreference.enabled && !isMaterialLook && com.example.ui.components.isGlassSupported() ->
+                                        Modifier
+                                            .liquidGlassNav(
+                                                shape = fabShape,
+                                                backdrop = headerBackdrop,
+                                                area = LiquidGlassArea.NAV_AND_HEADER
+                                            )
+                                            .glassEdge(fabShape, LiquidGlassArea.NAV_AND_HEADER)
+                                    isMaterialLook ->
+                                        Modifier.material3SoftBlurSurface(
+                                            backdrop = headerBackdrop,
+                                            shape = fabShape,
+                                            blurRadius = 22.dp,
+                                            darkAlpha = 0.68f,
+                                            lightAlpha = 0.78f
+                                        )
+                                    else ->
+                                        Modifier
+                                            .clip(fabShape)
+                                            .background(
+                                                if (isAmoled) Color(0xFF1A1A1E)
+                                                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                fabShape
+                                            )
+                                            .border(
+                                                0.75.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                                fabShape
+                                            )
+                                }
+                            )
+                            .clip(fabShape)
+                            .clickable {
+                                haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.NAV_AND_PILLS)
+                                isSearchExpanded = true
+                            }
+                            .testTag("settings_search_fab"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search settings",
-                            tint = if (isSearchFocused) accentTint else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                            tint = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                    }
+                } else {
+                    val searchShape = RoundedCornerShape(percent = 50)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    text = "Search settings...",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 15.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp)
+                                .then(
+                                    when {
+                                        LiquidGlassPreference.enabled && !isMaterialLook && com.example.ui.components.isGlassSupported() ->
+                                            Modifier
+                                                .liquidGlassNav(
+                                                    shape = searchShape,
+                                                    backdrop = headerBackdrop,
+                                                    area = LiquidGlassArea.NAV_AND_HEADER
+                                                )
+                                                .glassEdge(searchShape, LiquidGlassArea.NAV_AND_HEADER)
+                                        isMaterialLook ->
+                                            Modifier.material3SoftBlurSurface(
+                                                backdrop = headerBackdrop,
+                                                shape = searchShape,
+                                                blurRadius = 22.dp,
+                                                darkAlpha = 0.68f,
+                                                lightAlpha = 0.78f
+                                            )
+                                        else ->
+                                            Modifier
+                                                .clip(searchShape)
+                                                .background(
+                                                    if (isAmoled) Color(0xFF1A1A1E)
+                                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                    searchShape
+                                                )
+                                                .border(
+                                                    0.75.dp,
+                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                                    searchShape
+                                                )
+                                    }
                                 )
-                            }
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 15.sp
-                                ),
-                                cursorBrush = SolidColor(accentTint),
+                                .then(
+                                    if (isSearchFocused) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            color = accentTint.copy(alpha = 0.70f),
+                                            shape = searchShape
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                        ) {
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onFocusChanged { isSearchFocused = it.isFocused }
-                                    .testTag("settings_search_input")
+                                    .fillMaxSize()
+                                    .padding(start = 16.dp, end = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "Search settings",
+                                    tint = if (isSearchFocused) accentTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    if (searchQuery.isEmpty()) {
+                                        Text(
+                                            text = "Search settings...",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 15.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = searchQuery,
+                                        onValueChange = { searchQuery = it },
+                                        singleLine = true,
+                                        textStyle = TextStyle(
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 15.sp
+                                        ),
+                                        cursorBrush = SolidColor(accentTint),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(searchFocusRequester)
+                                            .onFocusChanged { isSearchFocused = it.isFocused }
+                                            .testTag("settings_search_input")
+                                    )
+                                }
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { searchQuery = "" },
+                                        modifier = Modifier.testTag("settings_search_clear")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Clear search",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Circular Liquid Glass Collapse / Close button
+                        val closeShape = CircleShape
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .then(
+                                    when {
+                                        LiquidGlassPreference.enabled && !isMaterialLook && com.example.ui.components.isGlassSupported() ->
+                                            Modifier
+                                                .liquidGlassNav(
+                                                    shape = closeShape,
+                                                    backdrop = headerBackdrop,
+                                                    area = LiquidGlassArea.NAV_AND_HEADER
+                                                )
+                                                .glassEdge(closeShape, LiquidGlassArea.NAV_AND_HEADER)
+                                        isMaterialLook ->
+                                            Modifier.material3SoftBlurSurface(
+                                                backdrop = headerBackdrop,
+                                                shape = closeShape,
+                                                blurRadius = 22.dp,
+                                                darkAlpha = 0.68f,
+                                                lightAlpha = 0.78f
+                                            )
+                                        else ->
+                                            Modifier
+                                                .clip(closeShape)
+                                                .background(
+                                                    if (isAmoled) Color(0xFF1A1A1E)
+                                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                    closeShape
+                                                )
+                                                .border(
+                                                    0.75.dp,
+                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                                    closeShape
+                                                )
+                                    }
+                                )
+                                .clip(closeShape)
+                                .clickable {
+                                    haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.NAV_AND_PILLS)
+                                    collapseSearch()
+                                }
+                                .testTag("settings_search_close"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close search",
+                                tint = accentTint,
+                                modifier = Modifier.size(21.dp)
                             )
                         }
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear search",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                }
-
-                AnimatedVisibility(
-                    visible = isSearchFocused || searchQuery.isNotEmpty(),
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = fadeOut() + shrinkHorizontally()
-                ) {
-                    TextButton(
-                        onClick = {
-                            searchQuery = ""
-                            isSearchFocused = false
-                            focusManager.clearFocus()
-                        }
-                    ) {
-                        Text(
-                            text = "Cancel",
-                            color = accentTint,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
                     }
                 }
             }

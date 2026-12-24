@@ -282,35 +282,36 @@ fun SeasonalRemindersDialog(
             .then(if (wpActive) Modifier else Modifier.background(seasonalBgBrush))
             .testTag("seasonal_reminders_dialog")
     ) {
-        // Sibling Layer 1: Background only — STRICTLY CLOSED before LazyColumn so cards never cycle.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(seasonalCardsBackdrop)
-        ) {
-            if (wpActive) {
-                PremiumGlassAmbientBackdrop(
-                    accentColor = seasonalAccent,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    screen = WallpaperScreen.REMINDERS
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(seasonalBgBrush)
-                )
-            }
-        }
-
-        // Sibling Layer 2: Scrollable content recorded ONLY for top bar & floating FAB overlays outside it.
+        // Outer content Box recorded into hazeSource + seasonalOverlayBackdrop for floating overlays outside it.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = seasonalHazeState)
                 .layerBackdrop(seasonalOverlayBackdrop)
         ) {
+            // Strictly CLOSED background-only sibling Box recorded into seasonalCardsBackdrop (ZERO cycles).
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(seasonalCardsBackdrop)
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = seasonalAccent,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.REMINDERS
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(seasonalBgBrush)
+                    )
+                }
+            }
+
+            // Scrollable sibling AFTER the closed background Box — cards sample ONLY seasonalCardsBackdrop.
             DisablePlatformOverscroll {
                 LazyColumn(
                     state = seasonalListState,
@@ -362,7 +363,16 @@ fun SeasonalRemindersDialog(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 56.dp, bottom = 48.dp),
+                                    .padding(top = 24.dp, bottom = 36.dp)
+                                    .recordsCardSurface(
+                                        backdrop = seasonalCardsBackdrop,
+                                        shape = appCardShape(),
+                                        isDark = isDarkOrAmoled,
+                                        isAmoled = isAmoled,
+                                        activeBorderColor = seasonalAccent.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.16f),
+                                        activeBorderWidthDp = 1f
+                                    )
+                                    .padding(horizontal = 24.dp, vertical = 40.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -400,7 +410,9 @@ fun SeasonalRemindersDialog(
                                 task = task,
                                 isCompleted = isDone,
                                 isDark = isDarkOrAmoled,
+                                isAmoled = isAmoled,
                                 seasonalAccent = seasonalAccent,
+                                backdrop = seasonalCardsBackdrop,
                                 onToggleCompleted = { nextDone ->
                                     haptics.play(Haptic.Tick, HapticArea.BUTTONS_AND_ACTIONS)
                                     SeasonalCompletionPreferences.setCompleted(context, task.id, nextDone, currentYear)
@@ -795,14 +807,46 @@ private fun SeasonalProgressHeroCard(
                         SeasonalChecklistFilter.PENDING -> SeasonalAmber
                         SeasonalChecklistFilter.ALL -> accent
                     }
-                    Surface(
-                        color = if (isSelected) pillAccent else if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f),
-                        shape = CircleShape,
+                    val useRealGlassFilter = LiquidGlassPreference.enabled &&
+                        !MaterialLookPreference.enabled &&
+                        isGlassSupported() &&
+                        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS) &&
+                        backdrop != null
+                    Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clip(CircleShape)
+                            .then(
+                                when {
+                                    isSelected -> Modifier
+                                        .background(pillAccent, CircleShape)
+                                        .border(0.75.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                                    useRealGlassFilter -> Modifier
+                                        .liquidGlassNav(
+                                            shape = CircleShape,
+                                            backdrop = backdrop,
+                                            area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                        )
+                                        .border(
+                                            0.75.dp,
+                                            Color.White.copy(alpha = if (isDark) 0.22f else 0.55f),
+                                            CircleShape
+                                        )
+                                    else -> Modifier
+                                        .background(
+                                            if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f),
+                                            CircleShape
+                                        )
+                                        .border(
+                                            0.6.dp,
+                                            if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
+                                            CircleShape
+                                        )
+                                }
+                            )
                             .clickable { onSelectFilter(filter) }
-                            .testTag("seasonal_filter_${filter.name.lowercase(Locale.ROOT)}")
+                            .testTag("seasonal_filter_${filter.name.lowercase(Locale.ROOT)}"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "${filter.label} ($count)",
@@ -826,7 +870,9 @@ private fun SeasonalTaskCard(
     task: SeasonalTask,
     isCompleted: Boolean,
     isDark: Boolean,
+    isAmoled: Boolean,
     seasonalAccent: Color,
+    backdrop: Backdrop?,
     onToggleCompleted: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -853,18 +899,21 @@ private fun SeasonalTaskCard(
         animationSpec = tween(220),
         label = "seasonalCheckBorder"
     )
+    val cardShape = appCardShape()
+    val cardTintColor = if (isCompleted) SeasonalEmerald else catColor
 
-    Card(
-        shape = appCardShape(),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = null,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .glassCardBackground(
-                shape = appCardShape(),
-                accentColor = if (isCompleted) SeasonalEmerald else catColor,
-                isDark = isDark
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = cardTintColor.copy(alpha = if (isDark) 0.30f else 0.22f),
+                activeBorderWidthDp = 1f
             )
+            .clip(cardShape)
             .clickable { onEdit() }
             .testTag("seasonal_task_card_${task.id}")
     ) {
@@ -949,7 +998,7 @@ private fun SeasonalTaskCard(
                     description = task.title.ifBlank { task.category.ifBlank { "Untitled Task" } },
                     activeColor = catColor,
                     inactiveColor = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0),
-                    backdrop = null
+                    backdrop = backdrop
                 )
             }
 
@@ -1097,6 +1146,27 @@ private fun SeasonalTaskEditDialog(
         "Cover Crop"
     )
 
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val isMaterialLook = MaterialLookPreference.enabled
+    val useDialogGlass = LiquidGlassPreference.enabled &&
+        !isMaterialLook &&
+        isGlassSupported() &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS)
+    val dialogBaseBg = when {
+        isAmoled -> Color(0xFF0E1015)
+        isDark -> Color(0xFF151820)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val dialogPaint: ContentDrawScope.() -> Unit = remember(dialogBaseBg) {
+        {
+            drawRect(dialogBaseBg)
+            drawContent()
+        }
+    }
+    val dialogBackdrop = rememberLayerBackdrop(onDraw = dialogPaint)
+    val dialogShape = appDialogShape()
+
     MorphDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1107,15 +1177,65 @@ private fun SeasonalTaskEditDialog(
                 .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
-            Surface(
+            Box(
                 modifier = Modifier
                     .widthIn(max = 540.dp)
                     .fillMaxWidth()
-                    .testTag("seasonal_task_edit_dialog"),
-                shape = appDialogShape(),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
+                    .clip(dialogShape)
+                    .testTag("seasonal_task_edit_dialog")
             ) {
+                // Safe in-dialog closed background-only sibling layer (zero cross-window sampling)
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .layerBackdrop(dialogBackdrop)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(getAppDimBackgroundBrush(seasonalAccent, isDark = isDark || isAmoled))
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            when {
+                                useDialogGlass -> Modifier
+                                    .liquidGlassNav(
+                                        shape = dialogShape,
+                                        backdrop = dialogBackdrop,
+                                        isMenu = true,
+                                        area = LiquidGlassArea.MENUS_AND_DIALOGS
+                                    )
+                                    .border(
+                                        0.9.dp,
+                                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = if (isDark || isAmoled) 0.30f else 0.78f),
+                                                Color.White.copy(alpha = if (isDark || isAmoled) 0.08f else 0.24f)
+                                            )
+                                        ),
+                                        dialogShape
+                                    )
+                                isMaterialLook -> Modifier.material3SoftBlurSurface(
+                                    backdrop = dialogBackdrop,
+                                    shape = dialogShape,
+                                    blurRadius = 24.dp,
+                                    darkAlpha = 0.76f,
+                                    lightAlpha = 0.86f
+                                )
+                                else -> Modifier
+                                    .background(dialogBaseBg, dialogShape)
+                                    .border(
+                                        0.75.dp,
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                        dialogShape
+                                    )
+                            }
+                        )
+                ) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1399,7 +1519,7 @@ private fun SeasonalTaskEditDialog(
                                     modifier = Modifier.testTag("seasonal_recurring_switch"),
                                     description = "Recurring Annual Alarm",
                                     activeColor = seasonalAccent,
-                                    backdrop = null
+                                    backdrop = dialogBackdrop
                                 )
                             }
 
@@ -1418,7 +1538,7 @@ private fun SeasonalTaskEditDialog(
                                     modifier = Modifier.testTag("seasonal_enabled_switch"),
                                     description = "Enable Reminder",
                                     activeColor = seasonalAccent,
-                                    backdrop = null
+                                    backdrop = dialogBackdrop
                                 )
                             }
                         }
@@ -1468,6 +1588,7 @@ private fun SeasonalTaskEditDialog(
                         }
                     }
                 }
+            }
             }
         }
     }

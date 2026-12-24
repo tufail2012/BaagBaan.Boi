@@ -45,6 +45,7 @@ import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.kyant.backdrop.backdrops.LayerBackdrop
 
 private val PinErrorRed = Color(0xFFFF453A)
 
@@ -66,6 +67,7 @@ fun PinKeypadView(
     onPinChange: (String) -> Unit,
     errorMessage: String? = null,
     onBiometricClick: (() -> Unit)? = null,
+    backdrop: LayerBackdrop? = null,
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberHaptics()
@@ -117,39 +119,53 @@ fun PinKeypadView(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // ── Animated PIN Dots Row ─────────────────────────────────────────────
-        Row(
+        // ── Animated PIN Dots Indicator Pill (Liquid Glass) ───────────────────
+        Box(
             modifier = Modifier
                 .graphicsLayer { translationX = shakeOffset.value.dp.toPx() }
-                .padding(vertical = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            for (i in 0 until pinLength) {
-                val isFilled = i < currentPin.length
-                val scale = dotPopScales[i].value
-                val dotFill = when {
-                    !errorMessage.isNullOrBlank() -> PinErrorRed
-                    isFilled -> accentColor
-                    else -> Color.Transparent
-                }
-                val dotBorder = when {
-                    !errorMessage.isNullOrBlank() -> PinErrorRed
-                    isFilled -> accentColor
-                    else -> dotEmptyBorder
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(16.dp)
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        .clip(CircleShape)
-                        .background(dotFill, CircleShape)
-                        .border(1.5.dp, dotBorder, CircleShape)
+                .padding(vertical = 12.dp)
+                .appLockGlassSurface(
+                    shape = CircleShape,
+                    backdrop = backdrop,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    fallbackBg = if (isDark || isAmoled) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.80f),
+                    fallbackBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f),
+                    accentBorder = if (!errorMessage.isNullOrBlank()) PinErrorRed.copy(alpha = 0.55f) else null
                 )
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (i in 0 until pinLength) {
+                    val isFilled = i < currentPin.length
+                    val scale = dotPopScales[i].value
+                    val dotFill = when {
+                        !errorMessage.isNullOrBlank() -> PinErrorRed
+                        isFilled -> accentColor
+                        else -> Color.Transparent
+                    }
+                    val dotBorder = when {
+                        !errorMessage.isNullOrBlank() -> PinErrorRed
+                        isFilled -> accentColor
+                        else -> dotEmptyBorder
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .clip(CircleShape)
+                            .background(dotFill, CircleShape)
+                            .border(1.5.dp, dotBorder, CircleShape)
+                    )
+                }
             }
         }
 
@@ -182,8 +198,10 @@ fun PinKeypadView(
                                             onPinChange(currentPin.dropLast(1))
                                         }
                                     },
-                                    isDarkOrAmoled = isDark || isAmoled,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
                                     isSubtle = true,
+                                    backdrop = backdrop,
                                     testTag = "keypad_delete"
                                 ) {
                                     ThemedIcon(
@@ -200,8 +218,10 @@ fun PinKeypadView(
                                         haptics.play(Haptic.Tick)
                                         onBiometricClick?.invoke()
                                     },
-                                    isDarkOrAmoled = isDark || isAmoled,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
                                     isSubtle = true,
+                                    backdrop = backdrop,
                                     testTag = "keypad_biometric"
                                 ) {
                                     ThemedIcon(
@@ -224,8 +244,10 @@ fun PinKeypadView(
                                             onPinChange(currentPin + key)
                                         }
                                     },
-                                    isDarkOrAmoled = isDark || isAmoled,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
                                     isSubtle = false,
+                                    backdrop = backdrop,
                                     testTag = "keypad_digit_$key"
                                 ) {
                                     Column(
@@ -262,11 +284,14 @@ fun PinKeypadView(
 @Composable
 private fun GlassKeyCircle(
     onClick: () -> Unit,
-    isDarkOrAmoled: Boolean,
+    isDark: Boolean,
+    isAmoled: Boolean,
     isSubtle: Boolean,
+    backdrop: LayerBackdrop?,
     testTag: String,
     content: @Composable () -> Unit
 ) {
+    val isDarkOrAmoled = isDark || isAmoled
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -276,6 +301,7 @@ private fun GlassKeyCircle(
     )
 
     val bgColor = when {
+        isSubtle && isPressed -> if (isDarkOrAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.06f)
         isSubtle -> Color.Transparent
         isDarkOrAmoled -> Color.White.copy(alpha = if (isPressed) 0.22f else 0.10f)
         else -> if (isPressed) Color(0xFFE2E8F0) else Color.White
@@ -294,21 +320,31 @@ private fun GlassKeyCircle(
                 scaleY = scale
             }
             .then(
-                if (!isSubtle && !isDarkOrAmoled) {
-                    Modifier.shadow(
-                        elevation = 3.dp,
+                if (!isSubtle) {
+                    Modifier.appLockGlassSurface(
                         shape = CircleShape,
-                        spotColor = Color.Black.copy(alpha = 0.10f),
-                        ambientColor = Color.Black.copy(alpha = 0.05f)
+                        backdrop = backdrop,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        fallbackBg = bgColor,
+                        fallbackBorder = borderColor,
+                        borderWidth = 0.6.dp
+                    )
+                } else {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(bgColor, CircleShape)
+                }
+            )
+            .then(
+                if (!isSubtle && isPressed) {
+                    Modifier.background(
+                        if (isDarkOrAmoled) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.35f),
+                        CircleShape
                     )
                 } else {
                     Modifier
                 }
-            )
-            .clip(CircleShape)
-            .background(bgColor, CircleShape)
-            .then(
-                if (!isSubtle) Modifier.border(0.6.dp, borderColor, CircleShape) else Modifier
             )
             .clickable(
                 interactionSource = interactionSource,

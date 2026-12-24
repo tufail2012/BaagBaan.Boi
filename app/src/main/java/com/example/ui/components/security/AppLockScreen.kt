@@ -50,6 +50,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -69,10 +72,94 @@ import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
+import com.example.ui.components.isGlassSupported
 import com.example.ui.components.isWallpaperActiveFor
+import com.example.ui.components.liquidGlassNav
+import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+
+/**
+ * Shared 3-mode optical glass surface helper for App Lock and all its sub-tabs/sub-screens.
+ * [backdrop] MUST always come from a strictly closed background-only sibling Box (or in-window
+ * backdrop inside Dialog/ModalBottomSheet) — never an ancestor of the consumer.
+ */
+@Composable
+internal fun Modifier.appLockGlassSurface(
+    shape: CornerBasedShape,
+    backdrop: LayerBackdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    area: LiquidGlassArea = LiquidGlassArea.DASHBOARD_AND_TOOLS,
+    fallbackBg: Color = if (isDark || isAmoled) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.90f),
+    fallbackBorder: Color = if (isDark || isAmoled) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f),
+    borderWidth: Dp = 0.75.dp,
+    accentBorder: Color? = null,
+    isMenu: Boolean = false
+): Modifier {
+    val isMaterialLook = MaterialLookPreference.enabled
+    val useRealGlass = LiquidGlassPreference.enabled &&
+        !isMaterialLook &&
+        isGlassSupported() &&
+        LiquidGlassScopePreferences.isEnabled(area) &&
+        backdrop != null
+
+    return when {
+        useRealGlass && backdrop != null -> {
+            val rimBrush = if (accentBorder != null) {
+                Brush.verticalGradient(colors = listOf(accentBorder, accentBorder.copy(alpha = 0.55f)))
+            } else {
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (isDark || isAmoled) 0.34f else 0.80f),
+                        Color.White.copy(alpha = if (isDark || isAmoled) 0.10f else 0.30f),
+                        Color.White.copy(alpha = if (isDark || isAmoled) 0.04f else 0.16f)
+                    )
+                )
+            }
+            this
+                .clip(shape)
+                .liquidGlassNav(
+                    shape = shape,
+                    backdrop = backdrop,
+                    isMenu = isMenu,
+                    area = area
+                )
+                .border(width = if (accentBorder != null) 1.25.dp else 0.85.dp, brush = rimBrush, shape = shape)
+        }
+        isMaterialLook && backdrop != null -> {
+            this
+                .material3SoftBlurSurface(
+                    backdrop = backdrop,
+                    shape = shape,
+                    blurRadius = 22.dp,
+                    darkAlpha = 0.66f,
+                    lightAlpha = 0.76f
+                )
+                .then(
+                    if (accentBorder != null) Modifier.border(1.25.dp, accentBorder, shape) else Modifier
+                )
+        }
+        else -> {
+            this
+                .clip(shape)
+                .background(fallbackBg, shape)
+                .border(
+                    width = if (accentBorder != null) 1.25.dp else borderWidth,
+                    color = accentBorder ?: fallbackBorder,
+                    shape = shape
+                )
+        }
+    }
+}
 
 private val LockErrorRed = Color(0xFFFF453A)
 private val LockEmerald = Color(0xFF30D158)
@@ -162,41 +249,70 @@ fun AppLockScreen(
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APP_LOCK_AND_LOGIN, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else pageBg
+    val appLockPaintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
+        {
+            drawRect(paintBgColor)
+            drawContent()
+        }
+    }
+    val appLockBackdrop = rememberLayerBackdrop(onDraw = appLockPaintBackdrop)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(paintBgColor)
     ) {
-        if (wpActive) {
-            PremiumGlassAmbientBackdrop(
-                accentColor = accentColor,
-                isDark = isDark,
-                isAmoled = isAmoled,
-                screen = WallpaperScreen.APP_LOCK_AND_LOGIN
-            )
-        }
+        // Strictly CLOSED background-only sibling Box feeding appLockBackdrop (zero cyclic RenderNode risk)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (wpActive) Modifier else Modifier.drawBehind {
-                        // Subtle procedural radial accent shield glow behind top emblem (120Hz, zero bitmaps)
-                        val glowCenter = Offset(size.width * 0.5f, size.height * 0.22f)
-                        val glowRadius = size.minDimension * 0.55f
-                        val glowAlpha = if (isAmoled) 0.14f else if (isDark) 0.18f else 0.10f
-                        val glowColor = if (!errorMessage.isNullOrBlank()) LockErrorRed else accentColor
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(glowColor.copy(alpha = glowAlpha), Color.Transparent),
+                .layerBackdrop(appLockBackdrop)
+        ) {
+            if (wpActive) {
+                PremiumGlassAmbientBackdrop(
+                    accentColor = accentColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    screen = WallpaperScreen.APP_LOCK_AND_LOGIN
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(pageBg)
+                        .drawBehind {
+                            val glowCenter = Offset(size.width * 0.5f, size.height * 0.22f)
+                            val glowRadius = size.minDimension * 0.62f
+                            val glowAlpha = if (isAmoled) 0.16f else if (isDark) 0.22f else 0.14f
+                            val glowColor = if (!errorMessage.isNullOrBlank()) LockErrorRed else accentColor
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(glowColor.copy(alpha = glowAlpha), Color.Transparent),
+                                    center = glowCenter,
+                                    radius = glowRadius
+                                ),
                                 center = glowCenter,
                                 radius = glowRadius
-                            ),
-                            center = glowCenter,
-                            radius = glowRadius
-                        )
-                    }
+                            )
+                            val lowCenter = Offset(size.width * 0.78f, size.height * 0.80f)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(LockPurple.copy(alpha = if (isAmoled) 0.10f else if (isDark) 0.14f else 0.08f), Color.Transparent),
+                                    center = lowCenter,
+                                    radius = size.minDimension * 0.55f
+                                ),
+                                center = lowCenter,
+                                radius = size.minDimension * 0.55f
+                            )
+                        }
                 )
+            }
+        }
+
+        // Foreground sibling Box — strictly AFTER the closed background Box
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
@@ -217,9 +333,15 @@ fun AppLockScreen(
                 Box(
                     modifier = Modifier
                         .size(76.dp)
-                        .clip(CircleShape)
-                        .background(emblemBg, CircleShape)
-                        .border(0.75.dp, emblemBorder, CircleShape),
+                        .appLockGlassSurface(
+                            shape = CircleShape,
+                            backdrop = appLockBackdrop,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            fallbackBg = emblemBg,
+                            fallbackBorder = emblemBorder,
+                            accentBorder = if (!errorMessage.isNullOrBlank()) LockErrorRed.copy(alpha = 0.65f) else null
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     ThemedIcon(
@@ -239,20 +361,44 @@ fun AppLockScreen(
                     color = primaryText
                 )
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 AnimatedContent(
                     targetState = statusText to (!errorMessage.isNullOrBlank()),
                     transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
                     label = "LockStatusSubtitle"
                 ) { (text, isErr) ->
-                    Text(
-                        text = text,
-                        fontSize = 14.sp,
-                        fontWeight = if (isErr) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isErr) LockErrorRed else secondaryText,
-                        textAlign = TextAlign.Center
-                    )
+                    if (isErr) {
+                        Box(
+                            modifier = Modifier
+                                .appLockGlassSurface(
+                                    shape = CircleShape,
+                                    backdrop = appLockBackdrop,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    fallbackBg = LockErrorRed.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f),
+                                    fallbackBorder = LockErrorRed.copy(alpha = 0.45f),
+                                    accentBorder = LockErrorRed.copy(alpha = 0.55f)
+                                )
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = text,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = LockErrorRed,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = secondaryText,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
 
@@ -278,9 +424,14 @@ fun AppLockScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(104.dp)
-                                        .clip(CircleShape)
-                                        .background(emblemBg, CircleShape)
-                                        .border(0.75.dp, emblemBorder, CircleShape)
+                                        .appLockGlassSurface(
+                                            shape = CircleShape,
+                                            backdrop = appLockBackdrop,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            fallbackBg = emblemBg,
+                                            fallbackBorder = emblemBorder
+                                        )
                                         .clickable {
                                             haptics.play(Haptic.Tap)
                                             errorMessage = null
@@ -300,9 +451,15 @@ fun AppLockScreen(
                                 Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .clip(CircleShape)
-                                        .background(accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f), CircleShape)
-                                        .border(0.5.dp, accentColor.copy(alpha = 0.28f), CircleShape)
+                                        .appLockGlassSurface(
+                                            shape = CircleShape,
+                                            backdrop = appLockBackdrop,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            fallbackBg = accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f),
+                                            fallbackBorder = accentColor.copy(alpha = 0.28f),
+                                            accentBorder = accentColor.copy(alpha = 0.35f)
+                                        )
                                         .clickable {
                                             haptics.play(Haptic.Tap)
                                             errorMessage = null
@@ -342,7 +499,8 @@ fun AppLockScreen(
                                 errorMessage = errorMessage,
                                 onBiometricClick = if (BiometricHelper.isBiometricAvailable(context)) {
                                     { triggerBiometricPrompt() }
-                                } else null
+                                } else null,
+                                backdrop = appLockBackdrop
                             )
                         }
 
@@ -361,7 +519,8 @@ fun AppLockScreen(
                                     }
                                 },
                                 isError = isPatternError,
-                                errorMessage = errorMessage
+                                errorMessage = errorMessage,
+                                backdrop = appLockBackdrop
                             )
                         }
 
@@ -382,7 +541,8 @@ fun AppLockScreen(
                                         errorMessage = "Incorrect password"
                                     }
                                 },
-                                errorMessage = errorMessage
+                                errorMessage = errorMessage,
+                                backdrop = appLockBackdrop
                             )
                         }
                     }
@@ -401,9 +561,15 @@ fun AppLockScreen(
                         .minimumInteractiveComponentSize()
                         .onGloballyPositioned { methodPickerAnchorBounds = it.boundsInWindow() }
                         .morphMenuTriggerRecoil(controller = methodPickerRecoil)
-                        .clip(CircleShape)
-                        .background(pillBg, CircleShape)
-                        .border(0.6.dp, pillBorder, CircleShape)
+                        .appLockGlassSurface(
+                            shape = CircleShape,
+                            backdrop = appLockBackdrop,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            area = LiquidGlassArea.NAV_AND_HEADER,
+                            fallbackBg = pillBg,
+                            fallbackBorder = pillBorder
+                        )
                         .clickable {
                             haptics.play(Haptic.Tap)
                             showMethodPicker = true

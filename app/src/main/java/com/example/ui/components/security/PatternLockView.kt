@@ -35,6 +35,7 @@ import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import kotlinx.coroutines.delay
 import kotlin.math.hypot
 
@@ -49,6 +50,7 @@ fun PatternLockView(
     onPatternCompleted: (List<Int>) -> Unit,
     isError: Boolean = false,
     errorMessage: String? = null,
+    backdrop: LayerBackdrop? = null,
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberHaptics()
@@ -91,13 +93,20 @@ fun PatternLockView(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val plateShape = RoundedCornerShape(28.dp)
         Box(
             modifier = Modifier
                 .size(286.dp)
                 .graphicsLayer { translationX = shakeOffset.value.dp.toPx() }
-                .clip(RoundedCornerShape(28.dp))
-                .background(plateBg, RoundedCornerShape(28.dp))
-                .border(0.6.dp, plateBorder, RoundedCornerShape(28.dp))
+                .appLockGlassSurface(
+                    shape = plateShape,
+                    backdrop = backdrop,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    fallbackBg = plateBg,
+                    fallbackBorder = plateBorder,
+                    accentBorder = if (isError) PatternErrorRed.copy(alpha = 0.65f) else null
+                )
                 .padding(8.dp)
                 .testTag("pattern_lock_canvas")
                 .pointerInput(isError) {
