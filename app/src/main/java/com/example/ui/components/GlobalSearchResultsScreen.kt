@@ -72,6 +72,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.data.AppDatabase
 import com.example.data.GlobalSearchResult
 import com.example.ui.CropViewModel
 import com.example.ui.GardenPlanningViewModel
@@ -84,6 +86,7 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
+import com.example.util.WhatsAppHelper
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -103,10 +106,16 @@ fun GlobalSearchResultsScreen(
     viewModel: CropViewModel,
     gardenPlanningViewModel: GardenPlanningViewModel? = null,
     onBack: () -> Unit,
+    onOpenContactDirectory: (() -> Unit)? = null,
+    onOpenPayFlowParty: ((String) -> Unit)? = null,
+    onOpenInventory: (() -> Unit)? = null,
+    onOpenWorkers: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val db = remember { AppDatabase.getDatabase(context, scope) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptics = rememberHaptics()
     val isDark = isAppInDarkMode()
@@ -124,7 +133,17 @@ fun GlobalSearchResultsScreen(
     val allGardenEntries by remember(gardenPlanningViewModel) {
         gardenPlanningViewModel?.allEntries ?: flowOf(emptyList())
     }.collectAsState(initial = emptyList())
+    val allContacts by remember(db) { db.farmerContactDao().getAllContacts() }.collectAsState(initial = emptyList())
+    val allPayFlowParties by remember(db) { db.payFlowDao().getAllParties() }.collectAsState(initial = emptyList())
+    val allPayFlowTransactions by remember(db) { db.payFlowDao().getAllTransactions() }.collectAsState(initial = emptyList())
+    val allInventoryItems by viewModel.inventoryItems.collectAsState()
+    val allWorkers by remember(db) { db.attendanceDao().getAllWorkers() }.collectAsState(initial = emptyList())
 
+    val payFlowSnapshot = remember(allPayFlowParties, allPayFlowTransactions) {
+        computePayFlowUdhaarSnapshot(allPayFlowParties, allPayFlowTransactions)
+    }
+
+    var selectedModule by remember { mutableStateOf(SpotlightModuleFilter.ALL) }
     var selectedCategory by remember { mutableStateOf(SpotlightCategoryFilter.ALL) }
     var selectedStatus by remember { mutableStateOf(SpotlightStatusFilter.ALL) }
     var sortOrder by remember { mutableStateOf(SpotlightSortOrder.NEWEST) }
@@ -229,7 +248,49 @@ fun GlobalSearchResultsScreen(
         }
     }
 
-    val isDefaultDiscoveryState = !isActiveTextSearch && !hasExtraFilter
+    val matchedContacts = remember(allContacts, searchQuery) {
+        filterContactsForSearch(allContacts, searchQuery)
+    }
+    val matchedPayFlow = remember(payFlowSnapshot, searchQuery) {
+        filterPayFlowForSearch(payFlowSnapshot.computedParties, searchQuery)
+    }
+    val matchedInventory = remember(allInventoryItems, searchQuery) {
+        filterInventoryForSearch(allInventoryItems, searchQuery)
+    }
+    val matchedWorkers = remember(allWorkers, searchQuery) {
+        filterWorkersForSearch(allWorkers, searchQuery)
+    }
+
+    val cropMatches = remember(finalResults) { finalResults.filterIsInstance<GlobalSearchResult.Crop>() }
+    val gardenMatches = remember(finalResults) { finalResults.filterIsInstance<GlobalSearchResult.Garden>() }
+
+    val showBookings = selectedModule == SpotlightModuleFilter.ALL || selectedModule == SpotlightModuleFilter.BOOKINGS
+    val showGarden = selectedModule == SpotlightModuleFilter.ALL || selectedModule == SpotlightModuleFilter.GARDEN
+    val showPayFlow = selectedModule == SpotlightModuleFilter.ALL || selectedModule == SpotlightModuleFilter.PAYFLOW
+    val showContacts = selectedModule == SpotlightModuleFilter.ALL || selectedModule == SpotlightModuleFilter.CONTACTS
+    val showInventory = selectedModule == SpotlightModuleFilter.ALL || selectedModule == SpotlightModuleFilter.INVENTORY
+    val showWorkers = selectedModule == SpotlightModuleFilter.ALL || selectedModule == SpotlightModuleFilter.WORKERS
+
+    val moduleCounts = remember(cropMatches, gardenMatches, matchedPayFlow, matchedContacts, matchedInventory, matchedWorkers) {
+        mapOf(
+            SpotlightModuleFilter.ALL to (cropMatches.size + gardenMatches.size + matchedPayFlow.size + matchedContacts.size + matchedInventory.size + matchedWorkers.size),
+            SpotlightModuleFilter.BOOKINGS to cropMatches.size,
+            SpotlightModuleFilter.GARDEN to gardenMatches.size,
+            SpotlightModuleFilter.PAYFLOW to matchedPayFlow.size,
+            SpotlightModuleFilter.CONTACTS to matchedContacts.size,
+            SpotlightModuleFilter.INVENTORY to matchedInventory.size,
+            SpotlightModuleFilter.WORKERS to matchedWorkers.size
+        )
+    }
+
+    val totalVisibleAcrossModules = (if (showBookings) cropMatches.size else 0) +
+        (if (showGarden) gardenMatches.size else 0) +
+        (if (showPayFlow) matchedPayFlow.size else 0) +
+        (if (showContacts) matchedContacts.size else 0) +
+        (if (showInventory) matchedInventory.size else 0) +
+        (if (showWorkers) matchedWorkers.size else 0)
+
+    val isDefaultDiscoveryState = !isActiveTextSearch && !hasExtraFilter && selectedModule == SpotlightModuleFilter.ALL
 
     val summary = remember(finalResults) {
         computeSpotlightSummary(finalResults)
@@ -268,6 +329,7 @@ fun GlobalSearchResultsScreen(
 
     val resetAllFilters: () -> Unit = {
         viewModel.setSearchQuery("")
+        selectedModule = SpotlightModuleFilter.ALL
         selectedCategory = SpotlightCategoryFilter.ALL
         selectedStatus = SpotlightStatusFilter.ALL
         sortOrder = SpotlightSortOrder.NEWEST
@@ -327,6 +389,145 @@ fun GlobalSearchResultsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val emitModuleFilterStrip: LazyListScope.() -> Unit = {
+                    item(key = "module_filter_strip") {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(horizontal = 2.dp)
+                        ) {
+                            items(SpotlightModuleFilter.entries, key = { "mod_${it.name}" }) { mod ->
+                                val isSelected = selectedModule == mod
+                                val count = moduleCounts[mod] ?: 0
+                                val pillColor = if (mod == SpotlightModuleFilter.ALL) accentColor else mod.accent
+                                FilterPillChip(
+                                    label = "${mod.label} ($count)",
+                                    selected = isSelected,
+                                    accentColor = pillColor,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onClick = {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        selectedModule = mod
+                                    },
+                                    testTag = "spotlight_module_${mod.name.lowercase(Locale.ROOT)}"
+                                )
+                            }
+                        }
+                    }
+                }
+
+                val emitCrossModuleResults: LazyListScope.() -> Unit = {
+                    if (showPayFlow && matchedPayFlow.isNotEmpty()) {
+                        item(key = "header_payflow") {
+                            SpotlightSectionHeader("PayFlow Parties", matchedPayFlow.size, SpotlightModuleFilter.PAYFLOW.accent)
+                        }
+                        items(matchedPayFlow, key = { "pf_${it.party.id}" }) { cp ->
+                            SpotlightPayFlowResultCard(
+                                item = cp,
+                                searchQuery = searchQuery,
+                                accentColor = accentColor,
+                                backdrop = cardsBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onCall = { dialFarmer(context, cp.party.phone) },
+                                onWhatsApp = {
+                                    val msg = buildString {
+                                        append("Asalamualaikum")
+                                        if (cp.party.name.isNotBlank()) append(" ${cp.party.name}")
+                                        append(",")
+                                        if (cp.netBalance > 0.01) {
+                                            append(" gentle reminder regarding your pending balance of ${AppFormatter.formatMoneyWhole(cp.netBalance)}.")
+                                        }
+                                    }
+                                    WhatsAppHelper.openWhatsAppChat(context, cp.party.phone, msg) {
+                                        Toast.makeText(context, "No valid phone number", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onClick = {
+                                    if (searchQuery.trim().length >= 2) {
+                                        recentQueries = SearchHistoryStore.add(context, searchQuery)
+                                    }
+                                    onOpenPayFlowParty?.invoke(cp.party.id)
+                                }
+                            )
+                        }
+                    }
+
+                    if (showContacts && matchedContacts.isNotEmpty()) {
+                        item(key = "header_contacts") {
+                            SpotlightSectionHeader("Contacts", matchedContacts.size, SpotlightModuleFilter.CONTACTS.accent)
+                        }
+                        items(matchedContacts, key = { "ct_${it.id}" }) { contact ->
+                            SpotlightContactResultCard(
+                                contact = contact,
+                                searchQuery = searchQuery,
+                                accentColor = accentColor,
+                                backdrop = cardsBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onCall = { dialFarmer(context, contact.phone) },
+                                onWhatsApp = {
+                                    val msg = "Asalamualaikum${if (contact.name.isNotBlank()) " ${contact.name}" else ""}"
+                                    WhatsAppHelper.openWhatsAppChat(context, contact.phone, msg) {
+                                        Toast.makeText(context, "No valid phone number", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onClick = {
+                                    if (searchQuery.trim().length >= 2) {
+                                        recentQueries = SearchHistoryStore.add(context, searchQuery)
+                                    }
+                                    onOpenContactDirectory?.invoke()
+                                }
+                            )
+                        }
+                    }
+
+                    if (showInventory && matchedInventory.isNotEmpty()) {
+                        item(key = "header_inventory") {
+                            SpotlightSectionHeader("Inventory", matchedInventory.size, SpotlightModuleFilter.INVENTORY.accent)
+                        }
+                        items(matchedInventory, key = { "inv_${it.id}" }) { inv ->
+                            SpotlightInventoryResultCard(
+                                item = inv,
+                                searchQuery = searchQuery,
+                                accentColor = accentColor,
+                                backdrop = cardsBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onClick = {
+                                    if (searchQuery.trim().length >= 2) {
+                                        recentQueries = SearchHistoryStore.add(context, searchQuery)
+                                    }
+                                    onOpenInventory?.invoke()
+                                }
+                            )
+                        }
+                    }
+
+                    if (showWorkers && matchedWorkers.isNotEmpty()) {
+                        item(key = "header_workers") {
+                            SpotlightSectionHeader("Workers", matchedWorkers.size, SpotlightModuleFilter.WORKERS.accent)
+                        }
+                        items(matchedWorkers, key = { "wk_${it.workerId}" }) { worker ->
+                            SpotlightWorkerResultCard(
+                                worker = worker,
+                                searchQuery = searchQuery,
+                                accentColor = accentColor,
+                                backdrop = cardsBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onCall = { dialFarmer(context, worker.phoneNumber) },
+                                onClick = {
+                                    if (searchQuery.trim().length >= 2) {
+                                        recentQueries = SearchHistoryStore.add(context, searchQuery)
+                                    }
+                                    onOpenWorkers?.invoke()
+                                }
+                            )
+                        }
+                    }
+                }
+
                 val emitCategoryFilterStrip: LazyListScope.() -> Unit = {
                     item(key = "category_filter_strip") {
                         LazyRow(
@@ -551,7 +752,7 @@ fun GlobalSearchResultsScreen(
                 }
 
                 if (isActiveTextSearch) {
-                    // Active text search: show matching bookings IMMEDIATELY at the very top with zero clutter above them
+                    emitModuleFilterStrip()
                     if (hasExtraFilter) {
                         item(key = "active_filter_inline_row") {
                             Row(
@@ -575,11 +776,80 @@ fun GlobalSearchResultsScreen(
                         }
                     }
 
-                    if (finalResults.isEmpty()) {
+                    if (totalVisibleAcrossModules == 0) {
                         emitEmptyState()
                     } else {
-                        emitResultCards()
-                        if (finalResults.size > 1) {
+                        if (showBookings && cropMatches.isNotEmpty()) {
+                            item(key = "header_bookings") {
+                                SpotlightSectionHeader("Bookings", cropMatches.size, SpotlightModuleFilter.BOOKINGS.accent)
+                            }
+                            items(
+                                items = cropMatches,
+                                key = { "crop_${it.id}_${it.serialNumber}" }
+                            ) { item ->
+                                SpotlightResultCard(
+                                    item = item,
+                                    searchQuery = searchQuery,
+                                    accentColor = accentColor,
+                                    backdrop = cardsBackdrop,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onCall = { dialFarmer(context, item.contactNumber) },
+                                    onWhatsApp = { sendSpotlightWhatsApp(context, item) },
+                                    onOpenDetail = {
+                                        if (searchQuery.trim().length >= 2) {
+                                            recentQueries = SearchHistoryStore.add(context, searchQuery)
+                                        }
+                                        viewModel.openCropRecordDetail(item.record)
+                                    },
+                                    onEdit = {
+                                        if (searchQuery.trim().length >= 2) {
+                                            recentQueries = SearchHistoryStore.add(context, searchQuery)
+                                        }
+                                        viewModel.loadRecordForEditing(item.record)
+                                        onBack()
+                                    },
+                                    onDelete = { itemToDelete = item }
+                                )
+                            }
+                        }
+                        if (showGarden && gardenMatches.isNotEmpty()) {
+                            item(key = "header_garden") {
+                                SpotlightSectionHeader("Garden Planning", gardenMatches.size, SpotlightModuleFilter.GARDEN.accent)
+                            }
+                            items(
+                                items = gardenMatches,
+                                key = { "garden_${it.id}_${it.serialNumber}" }
+                            ) { item ->
+                                SpotlightResultCard(
+                                    item = item,
+                                    searchQuery = searchQuery,
+                                    accentColor = accentColor,
+                                    backdrop = cardsBackdrop,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onCall = { dialFarmer(context, item.contactNumber) },
+                                    onWhatsApp = { sendSpotlightWhatsApp(context, item) },
+                                    onOpenDetail = {
+                                        if (searchQuery.trim().length >= 2) {
+                                            recentQueries = SearchHistoryStore.add(context, searchQuery)
+                                        }
+                                        viewModel.openGardenEntryDetail(item.entry)
+                                    },
+                                    onEdit = {
+                                        if (searchQuery.trim().length >= 2) {
+                                            recentQueries = SearchHistoryStore.add(context, searchQuery)
+                                        }
+                                        gardenPlanningViewModel?.loadEntryForEdit(item.entry)
+                                        viewModel.selectServiceCategory("Garden Planning")
+                                        onBack()
+                                    },
+                                    onDelete = { itemToDelete = item }
+                                )
+                            }
+                        }
+                        emitCrossModuleResults()
+                        if ((showBookings || showGarden) && finalResults.size > 1) {
                             item(key = "summary_bar") {
                                 SpotlightSummaryBar(
                                     summary = summary,
@@ -594,9 +864,12 @@ fun GlobalSearchResultsScreen(
                         }
                     }
                 } else {
-                    // Discovery / browsing mode (blank query): keep original layout intact
-                    emitCategoryFilterStrip()
-                    emitStatusAndSortStrip()
+                    // Discovery / browsing mode (blank query)
+                    emitModuleFilterStrip()
+                    if (selectedModule == SpotlightModuleFilter.ALL || selectedModule == SpotlightModuleFilter.BOOKINGS || selectedModule == SpotlightModuleFilter.GARDEN) {
+                        emitCategoryFilterStrip()
+                        emitStatusAndSortStrip()
+                    }
 
                     if (isDefaultDiscoveryState) {
                         item(key = "discovery_section") {
@@ -633,19 +906,63 @@ fun GlobalSearchResultsScreen(
                                 }
                             )
                         }
-                    } else if (finalResults.isEmpty()) {
+                    } else if (totalVisibleAcrossModules == 0) {
                         emitEmptyState()
                     } else {
-                        item(key = "summary_bar") {
-                            SpotlightSummaryBar(
-                                summary = summary,
-                                accentColor = accentColor,
-                                backdrop = cardsBackdrop,
-                                isDark = isDark,
-                                isAmoled = isAmoled
-                            )
+                        if ((showBookings || showGarden) && finalResults.isNotEmpty()) {
+                            item(key = "summary_bar") {
+                                SpotlightSummaryBar(
+                                    summary = summary,
+                                    accentColor = accentColor,
+                                    backdrop = cardsBackdrop,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled
+                                )
+                            }
+                            if (showBookings && showGarden) {
+                                emitResultCards()
+                            } else if (showBookings) {
+                                items(cropMatches, key = { "bc_${it.id}_${it.serialNumber}" }) { item ->
+                                    SpotlightResultCard(
+                                        item = item,
+                                        searchQuery = searchQuery,
+                                        accentColor = accentColor,
+                                        backdrop = cardsBackdrop,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onCall = { dialFarmer(context, item.contactNumber) },
+                                        onWhatsApp = { sendSpotlightWhatsApp(context, item) },
+                                        onOpenDetail = { viewModel.openCropRecordDetail(item.record) },
+                                        onEdit = {
+                                            viewModel.loadRecordForEditing(item.record)
+                                            onBack()
+                                        },
+                                        onDelete = { itemToDelete = item }
+                                    )
+                                }
+                            } else if (showGarden) {
+                                items(gardenMatches, key = { "bg_${it.id}_${it.serialNumber}" }) { item ->
+                                    SpotlightResultCard(
+                                        item = item,
+                                        searchQuery = searchQuery,
+                                        accentColor = accentColor,
+                                        backdrop = cardsBackdrop,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        onCall = { dialFarmer(context, item.contactNumber) },
+                                        onWhatsApp = { sendSpotlightWhatsApp(context, item) },
+                                        onOpenDetail = { viewModel.openGardenEntryDetail(item.entry) },
+                                        onEdit = {
+                                            gardenPlanningViewModel?.loadEntryForEdit(item.entry)
+                                            viewModel.selectServiceCategory("Garden Planning")
+                                            onBack()
+                                        },
+                                        onDelete = { itemToDelete = item }
+                                    )
+                                }
+                            }
                         }
-                        emitResultCards()
+                        emitCrossModuleResults()
                     }
                 }
 
@@ -735,7 +1052,7 @@ fun GlobalSearchResultsScreen(
                 ) {
                     if (searchQuery.isEmpty()) {
                         Text(
-                            text = "Search name, phone, #serial, village, variety...",
+                            text = "Search bookings, PayFlow, contacts, stock, workers...",
                             fontSize = 13.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

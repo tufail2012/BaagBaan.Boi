@@ -46,11 +46,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.AppDatabase
 import com.example.ui.AppThemeMode
 import com.example.ui.CropViewModel
 import com.example.ui.GardenPlanningViewModel
@@ -91,6 +93,7 @@ fun AgriDashboardScreen(
     onNavigateToCalendar: (() -> Unit)? = null,
     onNavigateToSeasonalReminders: (() -> Unit)? = null,
     onNavigateToQrCode: (() -> Unit)? = null,
+    onNavigateToPayFlow: (() -> Unit)? = null,
     hazeState: HazeState? = null,
     modifier: Modifier = Modifier
 ) {
@@ -112,10 +115,18 @@ fun AgriDashboardScreen(
 
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
+    val db = remember { AppDatabase.getDatabase(context, coroutineScope) }
+
     // Live data streams
     val allRecords by viewModel.allRecords.collectAsState()
     val gardenEntries by gardenPlanningViewModel.allEntries.collectAsState()
     val inventoryItems by viewModel.inventoryItems.collectAsState()
+    val payFlowParties by db.payFlowDao().getAllParties().collectAsState(initial = emptyList())
+    val payFlowTransactions by db.payFlowDao().getAllTransactions().collectAsState(initial = emptyList())
+    val payFlowSnapshot = remember(payFlowParties, payFlowTransactions) {
+        computePayFlowUdhaarSnapshot(payFlowParties, payFlowTransactions)
+    }
 
     // Interactive filter & selection state
     var selectedTimeRange by remember { mutableStateOf(DashboardTimeRange.ALL) }
@@ -254,6 +265,17 @@ fun AgriDashboardScreen(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             onTapPendingDues = { onNavigateToPaymentReminders?.invoke() }
+                        )
+                    }
+
+                    // 1b. PayFlow Cash & Udhaar Snapshot Card
+                    item(key = "payflow_udhaar_snapshot") {
+                        PayFlowUdhaarSnapshotCard(
+                            snapshot = payFlowSnapshot,
+                            backdrop = dashboardBackdrop,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            onOpenPayFlow = { onNavigateToPayFlow?.invoke() }
                         )
                     }
 

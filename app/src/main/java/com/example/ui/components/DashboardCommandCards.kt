@@ -796,3 +796,185 @@ private fun QuickCommandTile(
         )
     }
 }
+
+/**
+ * Compact glass-aware PayFlow Cash & Udhaar snapshot card for the Dashboard.
+ * Shows recoverable Udhaar ("Wapas Lena") strictly excluding `PAID` transactions
+ * alongside total normal paid out (`type == "PAID"`).
+ */
+@Composable
+internal fun PayFlowUdhaarSnapshotCard(
+    snapshot: PayFlowUdhaarSnapshot,
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onOpenPayFlow: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberHaptics()
+    val cardShape = appCardShape()
+    val tileShape = appMediumShape()
+    val indigo = Color(0xFF6366F1)
+    val rose = if (isDark || isAmoled) Color(0xFFFB7185) else Color(0xFFDC2626)
+    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val slateInk = if (isDark || isAmoled) Color(0xFFC7D2FE) else Color(0xFF4338CA)
+    val innerBg = when {
+        isAmoled -> Color.White.copy(alpha = 0.055f)
+        isDark -> Color.White.copy(alpha = 0.06f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
+    }
+    val hasPending = snapshot.pendingUdhaarPartyCount > 0
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .dashboardCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled
+            )
+            .iosPressable(onClick = {
+                haptics.play(Haptic.Tap, HapticArea.CARDS_AND_GESTURES)
+                onOpenPayFlow()
+            })
+            .padding(16.dp)
+            .testTag("dashboard_payflow_udhaar_card")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(appSmallShape())
+                            .background(indigo.copy(alpha = if (isDark || isAmoled) 0.22f else 0.13f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Payments,
+                            contentDescription = "PayFlow",
+                            tint = indigo,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "PayFlow Cash & Udhaar",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (hasPending) {
+                                "${snapshot.pendingUdhaarPartyCount} ${if (snapshot.pendingUdhaarPartyCount == 1) "party" else "parties"} pending Udhaar"
+                            } else {
+                                "All Udhaar settled"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (hasPending) rose else emerald
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Open",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = indigo
+                    )
+                    ThemedIcon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Open PayFlow",
+                        tint = indigo,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(tileShape)
+                        .background(innerBg, tileShape)
+                        .border(
+                            0.75.dp,
+                            rose.copy(alpha = if (hasPending) 0.30f else 0.14f),
+                            tileShape
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Wapas Lena",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = AppFormatter.formatMoneyWhole(snapshot.recoverableUdhaarTotal),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = if (hasPending) rose else emerald,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(tileShape)
+                        .background(innerBg, tileShape)
+                        .border(
+                            0.75.dp,
+                            indigo.copy(alpha = if (isDark || isAmoled) 0.28f else 0.20f),
+                            tileShape
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Paid Out",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = AppFormatter.formatMoneyWhole(snapshot.totalNormalPaidOut),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = slateInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+

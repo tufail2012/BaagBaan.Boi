@@ -8,6 +8,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -23,12 +24,18 @@ data class RestoreSummary(
     val workersCount: Int = 0,
     val attendanceRecordsCount: Int = 0,
     val advancePaymentsCount: Int = 0,
+    val inventoryItemsCount: Int = 0,
+    val farmerContactsCount: Int = 0,
+    val payFlowPartiesCount: Int = 0,
+    val payFlowTransactionsCount: Int = 0,
     val userBookingsCount: Int = 0,
     val userAttendanceCount: Int = 0,
     val timestamp: Long = System.currentTimeMillis()
 ) {
     val totalCount: Int
-        get() = cropRecordsCount + gardenPlanningCount + workersCount + attendanceRecordsCount + advancePaymentsCount + userBookingsCount + userAttendanceCount
+        get() = cropRecordsCount + gardenPlanningCount + workersCount + attendanceRecordsCount +
+            advancePaymentsCount + inventoryItemsCount + farmerContactsCount +
+            payFlowPartiesCount + payFlowTransactionsCount + userBookingsCount + userAttendanceCount
 }
 
 class BackupRestoreManager {
@@ -43,6 +50,9 @@ class BackupRestoreManager {
         const val COLLECTION_WORKERS = "workers"
         const val COLLECTION_ATTENDANCE = "attendance_records"
         const val COLLECTION_ADVANCE = "advance_payments"
+        const val COLLECTION_FARMER_CONTACTS = "farmer_contacts"
+        const val COLLECTION_PAYFLOW_PARTIES = "payflow_parties"
+        const val COLLECTION_PAYFLOW_TRANSACTIONS = "payflow_transactions"
         const val COLLECTION_USERS = "users"
         const val COLLECTION_BOOKINGS = "bookings"
         const val COLLECTION_USER_ATTENDANCE = "attendance"
@@ -364,6 +374,68 @@ class BackupRestoreManager {
                 gardenPlanningJson.put(obj)
             }
 
+            // 5C. Fetch Farmer Contacts (local Room DB)
+            val farmerContactsJson = JSONArray()
+            val localContacts = try {
+                database.farmerContactDao().getAllContactsSync()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error fetching farmer contacts for backup: ${e.message}")
+                emptyList()
+            }
+            localContacts.forEach { contact ->
+                val obj = JSONObject()
+                obj.put("id", contact.id)
+                obj.put("name", contact.name)
+                obj.put("phone", contact.phone)
+                obj.put("address", contact.address)
+                obj.put("category", contact.category)
+                obj.put("notes", contact.notes)
+                obj.put("timestamp", contact.timestamp)
+                farmerContactsJson.put(obj)
+            }
+
+            // 5D. Fetch PayFlow Parties (local Room DB)
+            val payFlowPartiesJson = JSONArray()
+            val localPayFlowParties = try {
+                database.payFlowDao().getAllParties().first()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error fetching PayFlow parties for backup: ${e.message}")
+                emptyList()
+            }
+            localPayFlowParties.forEach { party ->
+                val obj = JSONObject()
+                obj.put("id", party.id)
+                obj.put("name", party.name)
+                obj.put("phone", party.phone)
+                obj.put("address", party.address)
+                obj.put("category", party.category)
+                obj.put("notes", party.notes)
+                obj.put("createdAt", party.createdAt)
+                obj.put("updatedAt", party.updatedAt)
+                payFlowPartiesJson.put(obj)
+            }
+
+            // 5E. Fetch PayFlow Transactions (local Room DB — preserves PAID / GAVE / GOT)
+            val payFlowTransactionsJson = JSONArray()
+            val localPayFlowTransactions = try {
+                database.payFlowDao().getAllTransactions().first()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error fetching PayFlow transactions for backup: ${e.message}")
+                emptyList()
+            }
+            localPayFlowTransactions.forEach { tx ->
+                val obj = JSONObject()
+                obj.put("id", tx.id)
+                obj.put("partyId", tx.partyId)
+                obj.put("type", tx.type)
+                obj.put("amount", tx.amount)
+                obj.put("reason", tx.reason)
+                obj.put("paymentMode", tx.paymentMode)
+                obj.put("dateMillis", tx.dateMillis)
+                obj.put("createdAt", tx.createdAt)
+                payFlowTransactionsJson.put(obj)
+            }
+
             // 6. Fetch User Bookings & User Attendance (if user is authenticated)
             val userBookingsJson = JSONArray()
             val userAttendanceJson = JSONArray()
@@ -419,10 +491,10 @@ class BackupRestoreManager {
 
             val metadata = JSONObject()
             val nowStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
-            metadata.put("backupVersion", 1)
+            metadata.put("backupVersion", 2)
             metadata.put("exportedAt", nowStr)
             metadata.put("timestamp", System.currentTimeMillis())
-            metadata.put("app", "AgriCrop Orchard Manager")
+            metadata.put("app", "BaagBaan Boi")
 
             val counts = JSONObject()
             counts.put("crop_records", cropRecordsJson.length())
@@ -431,6 +503,9 @@ class BackupRestoreManager {
             counts.put("attendance_records", attendanceJson.length())
             counts.put("advance_payments", paymentsJson.length())
             counts.put("inventory_items", inventoryJson.length())
+            counts.put("farmer_contacts", farmerContactsJson.length())
+            counts.put("payflow_parties", payFlowPartiesJson.length())
+            counts.put("payflow_transactions", payFlowTransactionsJson.length())
             counts.put("user_bookings", userBookingsJson.length())
             counts.put("user_attendance", userAttendanceJson.length())
             metadata.put("counts", counts)
@@ -444,6 +519,9 @@ class BackupRestoreManager {
             dataObj.put("attendance_records", attendanceJson)
             dataObj.put("advance_payments", paymentsJson)
             dataObj.put("inventory_items", inventoryJson)
+            dataObj.put("farmer_contacts", farmerContactsJson)
+            dataObj.put("payflow_parties", payFlowPartiesJson)
+            dataObj.put("payflow_transactions", payFlowTransactionsJson)
             dataObj.put("user_bookings", userBookingsJson)
             dataObj.put("user_attendance", userAttendanceJson)
 
@@ -486,6 +564,10 @@ class BackupRestoreManager {
             var restoredWorkers = 0
             var restoredAttendance = 0
             var restoredPayments = 0
+            var restoredInventory = 0
+            var restoredContacts = 0
+            var restoredPayFlowParties = 0
+            var restoredPayFlowTransactions = 0
             var restoredUserBookings = 0
             var restoredUserAttendance = 0
 
@@ -819,10 +901,9 @@ class BackupRestoreManager {
             }
 
             // 6. Restore Inventory Items (if present)
-            if (dataObj.has("inventory_items")) {
-                val array = dataObj.getJSONArray("inventory_items")
+            dataObj.optJSONArray("inventory_items")?.let { array ->
                 for (i in 0 until array.length()) {
-                    val obj = array.getJSONObject(i)
+                    val obj = array.optJSONObject(i) ?: continue
                     val item = InventoryItem(
                         id = obj.optLong("id", 0L),
                         itemName = obj.optString("itemName", ""),
@@ -838,6 +919,72 @@ class BackupRestoreManager {
                         createdAt = obj.optLong("createdAt", System.currentTimeMillis())
                     )
                     database.inventoryDao().insertItem(item)
+                    restoredInventory++
+                }
+            }
+
+            // 6B. Restore Farmer Contacts (backward compatible via optJSONArray)
+            dataObj.optJSONArray("farmer_contacts")?.let { array ->
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val contact = FarmerContact(
+                        id = obj.optLong("id", 0L),
+                        name = obj.optString("name", ""),
+                        phone = obj.optString("phone", ""),
+                        address = obj.optString("address", ""),
+                        category = obj.optString("category", "Farmer"),
+                        notes = obj.optString("notes", ""),
+                        timestamp = obj.optLong("timestamp", System.currentTimeMillis())
+                    )
+                    database.farmerContactDao().insertContact(contact)
+                    restoredContacts++
+                }
+            }
+
+            // 6C. Restore PayFlow Parties (backward compatible via optJSONArray)
+            dataObj.optJSONArray("payflow_parties")?.let { array ->
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val pId = obj.optString("id", "").ifBlank { java.util.UUID.randomUUID().toString() }
+                    val party = PayFlowParty(
+                        id = pId,
+                        name = obj.optString("name", ""),
+                        phone = obj.optString("phone", ""),
+                        address = obj.optString("address", ""),
+                        category = obj.optString("category", "Customer"),
+                        notes = obj.optString("notes", ""),
+                        createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
+                        updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
+                    )
+                    database.payFlowDao().upsertParty(party)
+                    restoredPayFlowParties++
+                }
+            }
+
+            // 6D. Restore PayFlow Transactions (preserves PAID / GAVE / GOT verbatim)
+            dataObj.optJSONArray("payflow_transactions")?.let { array ->
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val partyId = obj.optString("partyId", "")
+                    if (partyId.isBlank()) continue
+                    val txId = obj.optString("id", "").ifBlank { java.util.UUID.randomUUID().toString() }
+                    val rawType = obj.optString("type", PayFlowTxType.GAVE).trim().uppercase(Locale.ROOT)
+                    val normalizedType = when (rawType) {
+                        "PAID", PayFlowTxType.GOT, PayFlowTxType.GAVE -> rawType
+                        else -> PayFlowTxType.GAVE
+                    }
+                    val tx = PayFlowTransaction(
+                        id = txId,
+                        partyId = partyId,
+                        type = normalizedType,
+                        amount = obj.optDouble("amount", 0.0),
+                        reason = obj.optString("reason", ""),
+                        paymentMode = obj.optString("paymentMode", "Cash"),
+                        dateMillis = obj.optLong("dateMillis", System.currentTimeMillis()),
+                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                    )
+                    database.payFlowDao().upsertTransaction(tx)
+                    restoredPayFlowTransactions++
                 }
             }
 
@@ -883,6 +1030,10 @@ class BackupRestoreManager {
                 workersCount = restoredWorkers,
                 attendanceRecordsCount = restoredAttendance,
                 advancePaymentsCount = restoredPayments,
+                inventoryItemsCount = restoredInventory,
+                farmerContactsCount = restoredContacts,
+                payFlowPartiesCount = restoredPayFlowParties,
+                payFlowTransactionsCount = restoredPayFlowTransactions,
                 userBookingsCount = restoredUserBookings,
                 userAttendanceCount = restoredUserAttendance
             )

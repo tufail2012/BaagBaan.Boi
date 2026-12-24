@@ -257,6 +257,7 @@ internal fun formatPayFlowShortDate(millis: Long): String =
 fun PayFlowScreen(
     viewModel: PayFlowViewModel,
     onBack: () -> Unit,
+    initialPartyId: String? = null,
     modifier: Modifier = Modifier
 ) {
     val isDark = isAppInDarkMode()
@@ -288,7 +289,12 @@ fun PayFlowScreen(
     val totalGotAll by viewModel.totalGotAll.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
 
-    var selectedPartyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedPartyId by rememberSaveable { mutableStateOf<String?>(initialPartyId) }
+    LaunchedEffect(initialPartyId) {
+        if (!initialPartyId.isNullOrBlank()) {
+            selectedPartyId = initialPartyId
+        }
+    }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var statusFilter by rememberSaveable { mutableStateOf(PayFlowStatusFilter.ALL) }

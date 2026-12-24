@@ -130,8 +130,10 @@ import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -262,6 +264,11 @@ fun BackupRestoreDialog(
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
 
     var cropCount by remember { mutableIntStateOf(0) }
+    var gardenCount by remember { mutableIntStateOf(0) }
+    var inventoryCount by remember { mutableIntStateOf(0) }
+    var contactsCount by remember { mutableIntStateOf(0) }
+    var payFlowPartiesCount by remember { mutableIntStateOf(0) }
+    var payFlowTxCount by remember { mutableIntStateOf(0) }
     var workerCount by remember { mutableIntStateOf(0) }
     var attendanceCount by remember { mutableIntStateOf(0) }
 
@@ -279,6 +286,11 @@ fun BackupRestoreDialog(
         withContext(Dispatchers.IO) {
             try {
                 cropCount = database.cropRecordDao().getAllRecordsList().size
+                gardenCount = database.gardenPlanningDao().getAllEntriesList().size
+                inventoryCount = database.inventoryDao().getAllItemsSync().size
+                contactsCount = database.farmerContactDao().getAllContactsSync().size
+                payFlowPartiesCount = database.payFlowDao().getAllParties().first().size
+                payFlowTxCount = database.payFlowDao().getAllTransactions().first().size
                 workerCount = database.attendanceDao().getAllWorkersSync().size
                 attendanceCount = database.attendanceDao().getAllAttendanceRecordsSync().size
             } catch (_: Exception) {
@@ -460,10 +472,49 @@ fun BackupRestoreDialog(
             },
             title = { Text("Confirm Data Restore", fontWeight = FontWeight.Bold) },
             text = {
-                Text(
-                    "Restoring from this backup will write all crop records, workers, attendance logs, and payments into Firestore and local storage. Continue?",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                val preview = remember(pendingRestoreJson) {
+                    try {
+                        val raw = pendingRestoreJson.orEmpty()
+                        val root = JSONObject(raw)
+                        val data = if (root.has("data")) root.optJSONObject("data") ?: root else root
+                        listOf(
+                            "Bookings" to (data.optJSONArray("crop_records")?.length() ?: 0),
+                            "Garden Planning" to (data.optJSONArray("garden_planning_entries")?.length() ?: 0),
+                            "Inventory" to (data.optJSONArray("inventory_items")?.length() ?: 0),
+                            "Contacts" to (data.optJSONArray("farmer_contacts")?.length() ?: 0),
+                            "PayFlow Parties" to (data.optJSONArray("payflow_parties")?.length() ?: 0),
+                            "PayFlow Entries" to (data.optJSONArray("payflow_transactions")?.length() ?: 0),
+                            "Workers" to (data.optJSONArray("workers")?.length() ?: 0),
+                            "Attendance" to (data.optJSONArray("attendance_records")?.length() ?: 0)
+                        ).filter { it.second > 0 }
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Restoring from this backup will update your bookings, garden plans, inventory, contacts, PayFlow ledger, workers, attendance, and payments. Older backups without newer tables are handled safely.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (preview.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(wellBg)
+                                .border(0.5.dp, wellBorder, RoundedCornerShape(12.dp))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            preview.forEach { (label, count) ->
+                                VaultSummaryRow(label, "$count", primaryText, secondaryText)
+                            }
+                        }
+                    }
+                }
             },
             confirmButton = {
                 Button(
@@ -535,7 +586,12 @@ fun BackupRestoreDialog(
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        VaultSummaryRow("Crop & Bookings", "${summary.cropRecordsCount}", primaryText, secondaryText)
+                        VaultSummaryRow("Bookings", "${summary.cropRecordsCount}", primaryText, secondaryText)
+                        VaultSummaryRow("Garden Planning", "${summary.gardenPlanningCount}", primaryText, secondaryText)
+                        VaultSummaryRow("Inventory Items", "${summary.inventoryItemsCount}", primaryText, secondaryText)
+                        VaultSummaryRow("Contacts", "${summary.farmerContactsCount}", primaryText, secondaryText)
+                        VaultSummaryRow("PayFlow Parties", "${summary.payFlowPartiesCount}", primaryText, secondaryText)
+                        VaultSummaryRow("PayFlow Transactions", "${summary.payFlowTransactionsCount}", primaryText, secondaryText)
                         VaultSummaryRow("Farm Workers", "${summary.workersCount}", primaryText, secondaryText)
                         VaultSummaryRow("Attendance Log", "${summary.attendanceRecordsCount}", primaryText, secondaryText)
                         VaultSummaryRow("Advance Payments", "${summary.advancePaymentsCount}", primaryText, secondaryText)
@@ -690,19 +746,35 @@ fun BackupRestoreDialog(
                             }
                         }
 
-                        // Compact Database Metrics Well
-                        Row(
+                        // Compact Full-Coverage Database Metrics Well
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(wellBg)
                                 .border(0.5.dp, wellBorder, RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            VaultStatChip("Bookings", "$cropCount", primaryText, secondaryText)
-                            VaultStatChip("Workers", "$workerCount", primaryText, secondaryText)
-                            VaultStatChip("Attendance", "$attendanceCount", primaryText, secondaryText)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                VaultStatChip("Bookings", "$cropCount", primaryText, secondaryText)
+                                VaultStatChip("Garden", "$gardenCount", primaryText, secondaryText)
+                                VaultStatChip("Inventory", "$inventoryCount", primaryText, secondaryText)
+                                VaultStatChip("Contacts", "$contactsCount", primaryText, secondaryText)
+                            }
+                            HorizontalDivider(color = dividerColor)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                VaultStatChip("Parties", "$payFlowPartiesCount", primaryText, secondaryText)
+                                VaultStatChip("PayFlow Tx", "$payFlowTxCount", primaryText, secondaryText)
+                                VaultStatChip("Workers", "$workerCount", primaryText, secondaryText)
+                                VaultStatChip("Attendance", "$attendanceCount", primaryText, secondaryText)
+                            }
                         }
 
                         // Primary Backup Now Pill Button

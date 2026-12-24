@@ -216,7 +216,8 @@ private enum class ServiceFilterChip(val label: String, val accent: Color) {
     ROOTSTOCKS("Rootstocks", Color(0xFF8B5CF6)),
     PRUNING("Pruning", Color(0xFFF59E0B)),
     SITE_VISIT("Site Visit", Color(0xFF06B6D4)),
-    GARDEN("Garden", Color(0xFF16A34A))
+    GARDEN("Garden", Color(0xFF16A34A)),
+    PAYFLOW("PayFlow", Color(0xFF6366F1))
 }
 
 private val DueDangerColor = Color(0xFFEF4444)
@@ -333,6 +334,7 @@ fun PaymentRemindersDialog(
     onDismiss: () -> Unit,
     viewModel: CropViewModel? = null,
     customPaletteColor: Color? = null,
+    onOpenPayFlowParty: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -399,6 +401,8 @@ fun PaymentRemindersDialog(
 
     val cropRecords by db.cropRecordDao().getAllRecords().collectAsState(initial = emptyList())
     val gardenEntries by db.gardenPlanningDao().getAllEntries().collectAsState(initial = emptyList())
+    val payFlowParties by db.payFlowDao().getAllParties().collectAsState(initial = emptyList())
+    val payFlowTransactions by db.payFlowDao().getAllTransactions().collectAsState(initial = emptyList())
 
     var isInitialLoading by remember { mutableStateOf(true) }
     LaunchedEffect(cropRecords, gardenEntries) {
@@ -522,13 +526,42 @@ fun PaymentRemindersDialog(
     val totalPartialCount = remember(visiblePool) {
         visiblePool.count { it.amountPaid > 0.01 }
     }
-    val serviceCounts = remember(visiblePool) {
+    val payFlowSnapshot = remember(payFlowParties, payFlowTransactions) {
+        computePayFlowUdhaarSnapshot(payFlowParties, payFlowTransactions)
+    }
+    val payFlowRecoverable = remember(payFlowSnapshot, searchQuery) {
+        val q = searchQuery.trim().lowercase(Locale.ROOT)
+        val qDigits = q.filter { it.isDigit() }
+        payFlowSnapshot.computedParties
+            .filter { it.netBalance > 0.01 }
+            .filter { cp ->
+                if (q.isBlank()) true else {
+                    cp.party.name.lowercase(Locale.ROOT).contains(q) ||
+                        cp.party.notes.lowercase(Locale.ROOT).contains(q) ||
+                        cp.party.address.lowercase(Locale.ROOT).contains(q) ||
+                        cp.party.category.lowercase(Locale.ROOT).contains(q) ||
+                        (qDigits.isNotEmpty() && cp.party.phone.filter { it.isDigit() }.contains(qDigits)) ||
+                        cp.party.phone.lowercase(Locale.ROOT).contains(q)
+                }
+            }
+            .sortedByDescending { it.netBalance }
+    }
+
+    val showPayFlowSection = (serviceFilter == ServiceFilterChip.ALL || serviceFilter == ServiceFilterChip.PAYFLOW) &&
+        payFlowRecoverable.isNotEmpty()
+
+    val serviceCounts = remember(visiblePool, payFlowRecoverable) {
         ServiceFilterChip.entries.associateWith { chip ->
-            visiblePool.count { serviceChipMatches(it, chip) }
+            when (chip) {
+                ServiceFilterChip.PAYFLOW -> payFlowRecoverable.size
+                ServiceFilterChip.ALL -> visiblePool.size + payFlowRecoverable.size
+                else -> visiblePool.count { serviceChipMatches(it, chip) }
+            }
         }
     }
 
     val pendingItems = remember(visiblePool, searchQuery, priorityFilter, urgencyFilter, serviceFilter, sortOption) {
+        if (serviceFilter == ServiceFilterChip.PAYFLOW) return@remember emptyList()
         val q = searchQuery.trim().lowercase(Locale.ROOT)
         val filtered = visiblePool.filter { item ->
             val matchesSearch = if (q.isBlank()) true else {
@@ -575,6 +608,17 @@ fun PaymentRemindersDialog(
     }
 
     val totalOutstanding = remember(pendingItems) { pendingItems.sumOf { it.amountDue } }
+    val payFlowUdhaarTotal = remember(payFlowRecoverable) { payFlowRecoverable.sumOf { it.netBalance } }
+    val combinedTotalOutstanding = when (serviceFilter) {
+        ServiceFilterChip.PAYFLOW -> payFlowUdhaarTotal
+        ServiceFilterChip.ALL -> totalOutstanding + payFlowUdhaarTotal
+        else -> totalOutstanding
+    }
+    val combinedDueCount = when (serviceFilter) {
+        ServiceFilterChip.PAYFLOW -> payFlowRecoverable.size
+        ServiceFilterChip.ALL -> visiblePool.size + payFlowRecoverable.size
+        else -> visiblePool.size
+    }
     val totalPaidSum = remember(pendingItems) { pendingItems.sumOf { it.amountPaid } }
     val totalValueSum = remember(pendingItems) { pendingItems.sumOf { it.totalCost } }
     val overallCollectedFraction = if (totalValueSum > 0.0) {
@@ -742,9 +786,15 @@ fun PaymentRemindersDialog(
                     item(key = "large_title") {
                         IosLargeTitleBlock(
                             title = "Payment Reminders",
-                            subtitle = if (pendingItems.isNotEmpty()) {
-                                "${pendingItems.size} due • $overdueCount overdue"
-                            } else "All caught up",
+                            subtitle = when {
+                                pendingItems.isNotEmpty() && payFlowRecoverable.isNotEmpty() && serviceFilter == ServiceFilterChip.ALL ->
+                                    "${pendingItems.size} due • ${payFlowRecoverable.size} PayFlow • $overdueCount overdue"
+                                serviceFilter == ServiceFilterChip.PAYFLOW && payFlowRecoverable.isNotEmpty() ->
+                                    "${payFlowRecoverable.size} PayFlow Udhaar pending"
+                                pendingItems.isNotEmpty() ->
+                                    "${pendingItems.size} due • $overdueCount overdue"
+                                else -> "All caught up"
+                            },
                             isCollapsed = isLargeTitleCollapsed || isSearchOpen,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
@@ -754,12 +804,12 @@ fun PaymentRemindersDialog(
                     item(key = "recovery_hero") {
                         Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                             RecoveryHeroCard(
-                                totalOutstanding = totalOutstanding,
+                                totalOutstanding = combinedTotalOutstanding,
                                 totalPaid = totalPaidSum,
                                 totalValue = totalValueSum,
                                 collectedFraction = overallCollectedFraction,
-                                allDueCount = visiblePool.size,
-                                pendingFarmerCount = pendingFarmerCount,
+                                allDueCount = combinedDueCount,
+                                pendingFarmerCount = pendingFarmerCount + if (showPayFlowSection) payFlowRecoverable.size else 0,
                                 overdueCount = overdueCount,
                                 snoozedCount = snoozedCount,
                                 showSnoozed = showSnoozed,
@@ -957,23 +1007,74 @@ fun PaymentRemindersDialog(
                         }
                     }
 
-                    // 3. Loading Skeletons / Empty States / Dues List
+                    // 3. Loading Skeletons / Empty States / PayFlow Udhaar / Dues List
+                    if (showPayFlowSection) {
+                        item(key = "payflow_udhaar_header") {
+                            SpotlightSectionHeader(
+                                title = "PayFlow Recoverable Udhaar",
+                                count = payFlowRecoverable.size,
+                                accent = ServiceFilterChip.PAYFLOW.accent,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                            )
+                        }
+                        items(payFlowRecoverable, key = { "pf_${it.party.id}" }) { cp ->
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                PayFlowUdhaarReminderCard(
+                                    item = cp,
+                                    backdrop = cardsBackdrop,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onCall = { makePhoneCall(cp.party.phone) },
+                                    onWhatsApp = {
+                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                        val partyName = cp.party.name.trim()
+                                        val greeting = if (partyName.isNotBlank()) "Asalamualaikum $partyName," else "Asalamualaikum,"
+                                        val biz = businessInfo.businessName.trim().ifBlank { "BaagBaan Boi" }
+                                        val msg = "$greeting\n\nThis is a polite reminder regarding your pending Udhaar balance of ${AppFormatter.formatMoneyWhole(cp.netBalance)} with $biz.\n\nKindly share an update at your convenience. JazakAllah / Thank you!"
+                                        WhatsAppHelper.openWhatsAppChat(
+                                            context = context,
+                                            rawPhone = cp.party.phone,
+                                            messageText = msg,
+                                            onInvalidNumber = {
+                                                Toast.makeText(context, "No valid phone number for ${cp.party.name.ifBlank { "party" }}", Toast.LENGTH_SHORT).show()
+                                            }
+                                        )
+                                    },
+                                    onOpenParty = {
+                                        haptics.play(Haptic.Tap, HapticArea.CARDS_AND_GESTURES)
+                                        onOpenPayFlowParty?.invoke(cp.party.id)
+                                    }
+                                )
+                            }
+                        }
+                    }
+
                     if (pendingItems.isEmpty()) {
-                        if (isInitialLoading) {
+                        if (isInitialLoading && !showPayFlowSection) {
                             items(4, key = { "skeleton_$it" }) {
                                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     SkeletonCard(isDark = isDark, lineCount = 3, hasActionRow = true)
                                 }
                             }
-                        } else {
+                        } else if (!showPayFlowSection) {
                             item(key = "empty_state") {
                                 PaymentEmptyState(
-                                    allCleared = allPendingRecords.isEmpty(),
+                                    allCleared = allPendingRecords.isEmpty() && payFlowSnapshot.pendingUdhaarPartyCount == 0,
                                     onResetFilters = resetAllFilters
                                 )
                             }
                         }
                     } else {
+                        if (showPayFlowSection) {
+                            item(key = "bookings_dues_header") {
+                                SpotlightSectionHeader(
+                                    title = "Bookings & Garden Dues",
+                                    count = pendingItems.size,
+                                    accent = DueDangerColor,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         items(pendingItems, key = { "${it.source}_${it.id}" }) { item ->
                             val itemKey = ReminderSnoozePreferences.keyFor(item.source, item.id)
                             val isItemSnoozed = (snoozeMap[itemKey] ?: 0L) > System.currentTimeMillis()
@@ -2577,3 +2678,171 @@ private fun QuickReceiveDueDialog(
         }
     )
 }
+
+@Composable
+private fun PayFlowUdhaarReminderCard(
+    item: PayFlowComputedParty,
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onCall: () -> Unit,
+    onWhatsApp: () -> Unit,
+    onOpenParty: () -> Unit
+) {
+    val cardShape = appCardShape()
+    val accent = ServiceFilterChip.PAYFLOW.accent
+    val rose = if (isDark || isAmoled) Color(0xFFFB7185) else Color(0xFFDC2626)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = cardShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = accent.copy(alpha = if (isDark) 0.30f else 0.22f),
+                activeBorderWidthDp = 0.9f
+            )
+            .clip(cardShape)
+            .clickable(onClick = onOpenParty)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("payment_reminder_payflow_${item.party.id}")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.13f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = initialsForName(item.party.name),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = accent
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.party.name.ifBlank { "PayFlow Party" },
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val meta = listOf(item.party.category, item.party.phone, item.party.notes)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                        if (meta.isNotBlank()) {
+                            Text(
+                                text = meta,
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = AppFormatter.formatMoneyWhole(item.netBalance),
+                        style = TextStyle(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = rose,
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                    Text(
+                        text = "Wapas Lena",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = DueWhatsAppColor.copy(alpha = if (isDark || isAmoled) 0.20f else 0.13f),
+                    border = BorderStroke(0.6.dp, DueWhatsAppColor.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .clickable(onClick = onWhatsApp)
+                        .testTag("payment_reminder_payflow_wa_${item.party.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Chat,
+                            contentDescription = "Send WhatsApp reminder",
+                            tint = DueWhatsAppColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Remind",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DueWhatsAppColor
+                        )
+                    }
+                }
+                if (item.party.phone.isNotBlank()) {
+                    IconButton(
+                        onClick = onCall,
+                        modifier = Modifier.testTag("payment_reminder_payflow_call_${item.party.id}")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Phone,
+                            contentDescription = "Call party",
+                            tint = DueEmeraldColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = accent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.12f),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .clickable(onClick = onOpenParty)
+                        .testTag("payment_reminder_payflow_open_${item.party.id}")
+                ) {
+                    Text(
+                        text = "Open →",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+

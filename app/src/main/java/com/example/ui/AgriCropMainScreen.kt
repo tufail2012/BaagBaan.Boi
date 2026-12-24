@@ -160,6 +160,7 @@ fun AgriCropMainScreen(
         mutableStateOf(com.example.ui.theme.DisplayPreferences.defaultOpenTab == "Dashboard")
     }
     var isPayFlowActive by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var payFlowInitialPartyId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var isSettingsActive by remember { mutableStateOf(false) }
     var isAccountSettingsActive by remember { mutableStateOf(false) }
 
@@ -720,6 +721,10 @@ fun AgriCropMainScreen(
                     },
                     onNavigateToSeasonalReminders = { showSeasonalRemindersDialog = true },
                     onNavigateToQrCode = { showQrScannerDialog = true },
+                    onNavigateToPayFlow = {
+                        payFlowInitialPartyId = null
+                        isPayFlowActive = true
+                    },
                     hazeState = hazeState,
                     modifier = modifier
                 )
@@ -770,6 +775,13 @@ fun AgriCropMainScreen(
                     viewModel = viewModel,
                     gardenPlanningViewModel = gardenPlanningViewModel,
                     onBack = { viewModel.closeGlobalSearch() },
+                    onOpenContactDirectory = { showContactDirectoryDialog = true },
+                    onOpenPayFlowParty = { partyId ->
+                        payFlowInitialPartyId = partyId
+                        isPayFlowActive = true
+                    },
+                    onOpenInventory = { showInventoryDialog = true },
+                    onOpenWorkers = { isAttendanceActive = true },
                     modifier = modifier,
                     backdrop = recordsBackdrop
                 )
@@ -795,6 +807,10 @@ fun AgriCropMainScreen(
                     },
                     viewModel = viewModel,
                     customPaletteColor = parsedPaletteColor,
+                    onOpenPayFlowParty = { partyId ->
+                        payFlowInitialPartyId = partyId
+                        isPayFlowActive = true
+                    },
                     modifier = modifier
                 )
             }
@@ -1415,6 +1431,7 @@ fun AgriCropMainScreen(
 
         androidx.activity.compose.BackHandler(enabled = isPayFlowActive) {
             isPayFlowActive = false
+            payFlowInitialPartyId = null
         }
 
         AnimatedVisibility(
@@ -1427,7 +1444,11 @@ fun AgriCropMainScreen(
         ) {
             com.example.ui.components.payflow.PayFlowScreen(
                 viewModel = resolvedPayFlowViewModel,
-                onBack = { isPayFlowActive = false }
+                initialPartyId = payFlowInitialPartyId,
+                onBack = {
+                    isPayFlowActive = false
+                    payFlowInitialPartyId = null
+                }
             )
         }
 
