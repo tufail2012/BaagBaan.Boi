@@ -2,6 +2,10 @@ package com.example.ui.components.security
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Pattern
 import androidx.compose.material.icons.filled.Pin
@@ -50,6 +55,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.unit.Dp
@@ -86,6 +92,7 @@ import com.example.ui.theme.WallpaperScreen
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.delay
 
 /**
  * Shared 3-mode optical glass surface helper for App Lock and all its sub-tabs/sub-screens.
@@ -204,7 +211,49 @@ fun AppLockScreen(
     var enteredPassword by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isPatternError by remember { mutableStateOf(false) }
+    var isUnlockingSuccess by remember { mutableStateOf(false) }
+    var isPinErrorAnimating by remember { mutableStateOf(false) }
     var showMethodPicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isUnlockingSuccess) {
+        if (isUnlockingSuccess) {
+            delay(300L)
+            appLockManager.unlockApp()
+        }
+    }
+
+    LaunchedEffect(isPinErrorAnimating) {
+        if (isPinErrorAnimating) {
+            delay(400L)
+            enteredPin = ""
+            isPinErrorAnimating = false
+        }
+    }
+
+    val overlayAlpha by animateFloatAsState(
+        targetValue = if (isUnlockingSuccess) 0f else 1f,
+        animationSpec = tween(durationMillis = 280),
+        label = "AppLockOverlayAlpha"
+    )
+    val overlayScale by animateFloatAsState(
+        targetValue = if (isUnlockingSuccess) 1.04f else 1f,
+        animationSpec = tween(durationMillis = 280),
+        label = "AppLockOverlayScale"
+    )
+    val emblemScale by animateFloatAsState(
+        targetValue = if (isUnlockingSuccess) 1.18f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+        label = "AppLockEmblemScale"
+    )
+    val emblemIconTint by animateColorAsState(
+        targetValue = when {
+            isUnlockingSuccess -> LockEmerald
+            !errorMessage.isNullOrBlank() -> LockErrorRed
+            else -> accentColor
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "AppLockEmblemTint"
+    )
 
     fun triggerBiometricPrompt() {
         if (fragmentActivity != null && BiometricHelper.isBiometricAvailable(context)) {
@@ -260,6 +309,11 @@ fun AppLockScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer {
+                alpha = overlayAlpha
+                scaleX = overlayScale
+                scaleY = overlayScale
+            }
             .background(paintBgColor)
     ) {
         // Strictly CLOSED background-only sibling Box feeding appLockBackdrop (zero cyclic RenderNode risk)
@@ -333,23 +387,37 @@ fun AppLockScreen(
                 Box(
                     modifier = Modifier
                         .size(76.dp)
+                        .graphicsLayer {
+                            scaleX = emblemScale
+                            scaleY = emblemScale
+                        }
                         .appLockGlassSurface(
                             shape = CircleShape,
                             backdrop = appLockBackdrop,
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            fallbackBg = emblemBg,
+                            fallbackBg = if (isUnlockingSuccess) LockEmerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f) else emblemBg,
                             fallbackBorder = emblemBorder,
-                            accentBorder = if (!errorMessage.isNullOrBlank()) LockErrorRed.copy(alpha = 0.65f) else null
+                            accentBorder = when {
+                                isUnlockingSuccess -> LockEmerald.copy(alpha = 0.70f)
+                                !errorMessage.isNullOrBlank() -> LockErrorRed.copy(alpha = 0.65f)
+                                else -> null
+                            }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = "App Locked",
-                        tint = if (!errorMessage.isNullOrBlank()) LockErrorRed else accentColor,
-                        modifier = Modifier.size(34.dp)
-                    )
+                    AnimatedContent(
+                        targetState = isUnlockingSuccess,
+                        transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
+                        label = "AppLockIconMorph"
+                    ) { unlocked ->
+                        ThemedIcon(
+                            imageVector = if (unlocked) Icons.Default.LockOpen else Icons.Default.Lock,
+                            contentDescription = if (unlocked) "App Unlocked" else "App Locked",
+                            tint = emblemIconTint,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -483,22 +551,24 @@ fun AppLockScreen(
                                 pinLength = 4,
                                 currentPin = enteredPin,
                                 onPinChange = { newPin ->
+                                    if (isUnlockingSuccess || isPinErrorAnimating) return@PinKeypadView
                                     errorMessage = null
                                     enteredPin = newPin
                                     if (newPin.length == 4) {
                                         if (appLockManager.verifyCredential(newPin)) {
                                             errorMessage = null
                                             haptics.play(Haptic.Success)
-                                            appLockManager.unlockApp()
+                                            isUnlockingSuccess = true
                                         } else {
                                             errorMessage = "Incorrect PIN"
-                                            enteredPin = ""
+                                            isPinErrorAnimating = true
                                         }
                                     }
                                 },
                                 errorMessage = errorMessage,
+                                isSuccess = isUnlockingSuccess,
                                 onBiometricClick = if (BiometricHelper.isBiometricAvailable(context)) {
-                                    { triggerBiometricPrompt() }
+                                    { if (!isUnlockingSuccess) triggerBiometricPrompt() }
                                 } else null,
                                 backdrop = appLockBackdrop
                             )

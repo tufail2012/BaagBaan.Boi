@@ -798,6 +798,7 @@ fun DossierJourneyStepperCard(
     isDarkOrAmoled: Boolean,
     backdrop: Backdrop?,
     showTogglePill: Boolean = true,
+    cancelledDate: String = "",
     onToggleDelivered: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -882,8 +883,13 @@ fun DossierJourneyStepperCard(
                         shape = RoundedCornerShape(percent = 50),
                         color = rose.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)
                     ) {
+                        val badgeLabel = if (cancelledDate.isNotBlank()) {
+                            "Cancelled • ${AppFormatter.formatDisplayDateString(cancelledDate)}"
+                        } else {
+                            "Cancelled"
+                        }
                         Text(
-                            text = "Cancelled",
+                            text = badgeLabel,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = rose,

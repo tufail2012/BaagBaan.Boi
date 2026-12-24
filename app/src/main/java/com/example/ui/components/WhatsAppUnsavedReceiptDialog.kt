@@ -244,7 +244,7 @@ fun WhatsAppUnsavedReceiptDialog(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp)
+                                .height(48.dp)
                                 .testTag("unsaved_wa_open_chat_paste_button")
                         ) {
                             Icon(
@@ -254,26 +254,14 @@ fun WhatsAppUnsavedReceiptDialog(
                                 modifier = Modifier.size(19.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Column(
-                                horizontalAlignment = Alignment.Start,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = if (isPdf) "Open Chat + Attach PDF (No Save Needed)" else "Open Chat + Paste Receipt (No Save Needed)",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (isPdf) "Recommended · Saves PDF to Downloads & opens chat" else "Recommended · Copies & saves to Gallery, opens chat",
-                                    color = Color.White.copy(alpha = 0.88f),
-                                    fontSize = 10.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = "Open Chat + Paste Receipt",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
                         // Secondary: Try direct send (works if WhatsApp chat is already cached)

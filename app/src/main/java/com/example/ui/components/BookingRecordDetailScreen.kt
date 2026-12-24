@@ -333,8 +333,12 @@ fun BookingRecordDetailDialog(
     BackHandler(onBack = onDismiss)
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
+    var showCancelDatePicker by remember { mutableStateOf(false) }
+    var pendingCancelDate by remember { mutableStateOf("") }
     var isCancelling by remember { mutableStateOf(false) }
     var showReceivedConfirm by remember { mutableStateOf(false) }
+    var showReceivedDatePicker by remember { mutableStateOf(false) }
+    var pendingReceivedDate by remember { mutableStateOf("") }
     var isMarkingReceived by remember { mutableStateOf(false) }
     var receiptPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showWhatsAppConfirm by remember { mutableStateOf(false) }
@@ -676,7 +680,7 @@ fun BookingRecordDetailDialog(
                             showTogglePill = true,
                             onToggleDelivered = {
                                 if (!record.isReceived) {
-                                    showReceivedConfirm = true
+                                    showReceivedDatePicker = true
                                 } else {
                                     coroutineScope.launch {
                                         isMarkingReceived = true
@@ -987,14 +991,14 @@ fun BookingRecordDetailDialog(
                     onTrackingClick = { showTrackingWaConfirm = true },
                     onCopySummaryClick = copySummaryAction,
                     onToggleCancelClick = {
-                        if (record.isCancelled) showRestoreConfirm = true else showCancelConfirm = true
+                        if (record.isCancelled) showRestoreConfirm = true else showCancelDatePicker = true
                     },
                     onDeleteClick = { showDeleteConfirm = true },
                     isReceived = record.isReceived,
                     receivedMenuLabel = if (record.isReceived) "Unmark Received" else "Mark as Received",
                     onToggleReceivedClick = {
                         if (!record.isReceived) {
-                            showReceivedConfirm = true
+                            showReceivedDatePicker = true
                         } else {
                             coroutineScope.launch {
                                 isMarkingReceived = true
@@ -1038,8 +1042,24 @@ fun BookingRecordDetailDialog(
         )
     }
 
+    // Date Picker FIRST: Cancel Booking Date
+    if (showCancelDatePicker) {
+        AppDatePickerDialog(
+            initialDateStr = todayStr,
+            onDateSelected = { pickedDate ->
+                pendingCancelDate = pickedDate
+                showCancelDatePicker = false
+                showCancelConfirm = true
+            },
+            onDismissRequest = {
+                showCancelDatePicker = false
+            }
+        )
+    }
+
     // Cancel Booking Confirmation Dialog
     if (showCancelConfirm) {
+        val displayCancelDate = AppFormatter.formatDisplayDateString(pendingCancelDate.ifBlank { todayStr })
         MorphAlertDialog(
             onDismissRequest = { 
                 if (!isCancelling) showCancelConfirm = false 
@@ -1052,12 +1072,13 @@ fun BookingRecordDetailDialog(
                 ) 
             },
             text = { 
-                Text("Are you sure you want to cancel this booking? This will restore allocated stock back to inventory and mark the booking as cancelled.") 
+                Text("Are you sure you want to cancel this booking on $displayCancelDate? This will restore allocated stock back to inventory and mark the booking as cancelled.") 
             },
             confirmButton = {
                 Button(
                     onClick = {
                         showCancelConfirm = false
+                        val dateToSave = pendingCancelDate.ifBlank { todayStr }
                         coroutineScope.launch {
                             isCancelling = true
                             try {
@@ -1074,10 +1095,9 @@ fun BookingRecordDetailDialog(
                                 )
 
                                 // 2. Update booking record status to isCancelled = true
-                                val today = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(Date())
                                 val updatedRecord = record.copy(
                                     isCancelled = true,
-                                    cancelledDate = today,
+                                    cancelledDate = dateToSave,
                                     timestamp = System.currentTimeMillis()
                                 )
 
@@ -1106,8 +1126,24 @@ fun BookingRecordDetailDialog(
         )
     }
 
+    // Date Picker FIRST: Mark as Received Date
+    if (showReceivedDatePicker) {
+        AppDatePickerDialog(
+            initialDateStr = todayStr,
+            onDateSelected = { pickedDate ->
+                pendingReceivedDate = pickedDate
+                showReceivedDatePicker = false
+                showReceivedConfirm = true
+            },
+            onDismissRequest = {
+                showReceivedDatePicker = false
+            }
+        )
+    }
+
     // Mark Booking as Received Confirmation Dialog
     if (showReceivedConfirm) {
+        val displayReceivedDate = AppFormatter.formatDisplayDateString(pendingReceivedDate.ifBlank { todayStr })
         MorphAlertDialog(
             onDismissRequest = { 
                 if (!isMarkingReceived) showReceivedConfirm = false 
@@ -1120,19 +1156,19 @@ fun BookingRecordDetailDialog(
                 ) 
             },
             text = { 
-                Text("Are you sure you want to mark this booking as Received?") 
+                Text("Are you sure you want to mark this booking as Received on $displayReceivedDate?") 
             },
             confirmButton = {
                 Button(
                     onClick = {
                         showReceivedConfirm = false
+                        val dateToSave = pendingReceivedDate.ifBlank { todayStr }
                         coroutineScope.launch {
                             isMarkingReceived = true
                             try {
-                                val today = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
                                 val updatedRecord = record.copy(
                                     isReceived = true,
-                                    receivedDate = today,
+                                    receivedDate = dateToSave,
                                     timestamp = System.currentTimeMillis()
                                 )
 

@@ -5780,6 +5780,11 @@ fun GardenBookingRecordDetailDialog(
     var isCancelling by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
+    var showCancelDatePicker by remember { mutableStateOf(false) }
+    var pendingCancelDate by remember { mutableStateOf("") }
+    var showReceivedConfirm by remember { mutableStateOf(false) }
+    var showReceivedDatePicker by remember { mutableStateOf(false) }
+    var pendingReceivedDate by remember { mutableStateOf("") }
     var receiptPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showShareReceiptConfirm by remember { mutableStateOf(false) }
     var pendingUnsavedReceipt by remember { mutableStateOf<Pair<Uri, String>?>(null) }
@@ -5891,6 +5896,18 @@ fun GardenBookingRecordDetailDialog(
     // Derived Executive Dossier state hoisted above LazyColumn so item recycling never resets form state
     val isEntryCancelled = currentEntry.paymentStatus.equals("Cancelled", ignoreCase = true)
     val isEntryReceived = currentEntry.paymentStatus.equals("Received", ignoreCase = true)
+    val storedReceivedDate = remember(currentEntry.notes) {
+        Regex("""\[Received Date:\s*([^\]]+)\]""").find(currentEntry.notes)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+    }
+    val storedCancelledDate = remember(currentEntry.notes) {
+        Regex("""\[Cancelled Date:\s*([^\]]+)\]""").find(currentEntry.notes)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+    }
+    val stripReceivedTag: (String) -> String = { raw ->
+        raw.replace(Regex("""\s*\[Received Date:\s*[^\]]+\]"""), "").trim()
+    }
+    val stripCancelledTag: (String) -> String = { raw ->
+        raw.replace(Regex("""\s*\[Cancelled Date:\s*[^\]]+\]"""), "").trim()
+    }
     val isSettledPayment = remainingBalance <= 0.01 && (totalRecordValue > 0.0 || totalPaidSoFar > 0.0)
     val heroStatusLabel = when {
         isEntryCancelled -> "Cancelled"
@@ -5952,6 +5969,7 @@ fun GardenBookingRecordDetailDialog(
             costPerPlant = currentEntry.costPerPlant,
             varietyLinesJson = currentEntry.varietyLinesJson,
             isReceived = isEntryReceived,
+            receivedDate = if (isEntryReceived) storedReceivedDate else "",
             isCancelled = isEntryCancelled
         )
         val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
@@ -5959,27 +5977,24 @@ fun GardenBookingRecordDetailDialog(
     }
 
     val toggleGardenReceivedAction: () -> Unit = {
-        val nextStatus = if (isEntryReceived) {
-            when {
+        if (!isEntryReceived) {
+            showReceivedDatePicker = true
+        } else {
+            val nextStatus = when {
                 totalPaidSoFar >= totalRecordValue - 0.01 && totalRecordValue > 0.0 -> "Fully Paid"
                 totalPaidSoFar > 0.0 -> "Advance Paid"
                 else -> "Pending"
             }
-        } else {
-            "Received"
+            val updatedEntry = currentEntry.copy(
+                paymentStatus = nextStatus,
+                notes = stripReceivedTag(currentEntry.notes),
+                timestamp = System.currentTimeMillis()
+            )
+            currentEntry = updatedEntry
+            viewModel.updateEntrySync(updatedEntry)
+            trellisHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+            Toast.makeText(context, "Delivery status set back to pending", Toast.LENGTH_SHORT).show()
         }
-        val updatedEntry = currentEntry.copy(
-            paymentStatus = nextStatus,
-            timestamp = System.currentTimeMillis()
-        )
-        currentEntry = updatedEntry
-        viewModel.updateEntrySync(updatedEntry)
-        trellisHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
-        Toast.makeText(
-            context,
-            if (nextStatus == "Received") "Marked as Received" else "Delivery status set back to pending",
-            Toast.LENGTH_SHORT
-        ).show()
     }
 
     CompositionLocalProvider(
@@ -6107,7 +6122,11 @@ fun GardenBookingRecordDetailDialog(
                             ),
                             OrderLifecycleStep(
                                 title = "Delivered",
-                                subtitle = if (isEntryReceived) "Completed" else "Pending",
+                                subtitle = when {
+                                    isEntryReceived && storedReceivedDate.isNotBlank() -> AppFormatter.formatDisplayDateString(storedReceivedDate)
+                                    isEntryReceived -> "Completed"
+                                    else -> "Pending"
+                                },
                                 state = if (isEntryReceived) LifecycleStepState.COMPLETED else LifecycleStepState.PENDING
                             )
                         )
@@ -6121,6 +6140,7 @@ fun GardenBookingRecordDetailDialog(
                             isDarkOrAmoled = isDarkOrAmoled,
                             backdrop = detailAmbientBackdrop,
                             showTogglePill = true,
+                            cancelledDate = if (isEntryCancelled) storedCancelledDate else "",
                             onToggleDelivered = toggleGardenReceivedAction
                         )
                     }
@@ -6471,7 +6491,7 @@ fun GardenBookingRecordDetailDialog(
                     onTrackingClick = { showTrackingWaConfirm = true },
                     onCopySummaryClick = copyGardenSummaryAction,
                     onToggleCancelClick = {
-                        if (isEntryCancelled) showRestoreConfirm = true else showCancelConfirm = true
+                        if (isEntryCancelled) showRestoreConfirm = true else showCancelDatePicker = true
                     },
                     onDeleteClick = { showDeleteConfirm = true },
                     isReceived = isEntryReceived,
@@ -6556,6 +6576,7 @@ fun GardenBookingRecordDetailDialog(
                         }
                         val updatedEntry = currentEntry.copy(
                             paymentStatus = restoredStatus,
+                            notes = stripCancelledTag(currentEntry.notes),
                             timestamp = System.currentTimeMillis()
                         )
                         currentEntry = updatedEntry
@@ -6700,8 +6721,86 @@ fun GardenBookingRecordDetailDialog(
         )
     }
 
+    // Date Picker FIRST: Mark Garden Planning Booking as Received
+    if (showReceivedDatePicker) {
+        AppDatePickerDialog(
+            initialDateStr = todayStr,
+            onDateSelected = { pickedDate ->
+                pendingReceivedDate = pickedDate
+                showReceivedDatePicker = false
+                showReceivedConfirm = true
+            },
+            onDismissRequest = {
+                showReceivedDatePicker = false
+            }
+        )
+    }
+
+    // Mark Garden Planning Booking as Received Confirmation Dialog
+    if (showReceivedConfirm) {
+        val displayReceivedDate = AppFormatter.formatDisplayDateString(pendingReceivedDate.ifBlank { todayStr })
+        MorphAlertDialog(
+            onDismissRequest = { showReceivedConfirm = false },
+            title = {
+                Text(
+                    text = "Mark Booking as Received?",
+                    fontWeight = FontWeight.Bold,
+                    color = if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
+                )
+            },
+            text = {
+                Text("Are you sure you want to mark this booking as Received on $displayReceivedDate?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showReceivedConfirm = false
+                        val dateToSave = pendingReceivedDate.ifBlank { todayStr }
+                        val cleaned = stripReceivedTag(currentEntry.notes)
+                        val updatedNotes = if (cleaned.isNotEmpty()) "$cleaned\n[Received Date: $dateToSave]" else "[Received Date: $dateToSave]"
+                        val updatedEntry = currentEntry.copy(
+                            paymentStatus = "Received",
+                            notes = updatedNotes,
+                            timestamp = System.currentTimeMillis()
+                        )
+                        currentEntry = updatedEntry
+                        viewModel.updateEntrySync(updatedEntry)
+                        trellisHaptics.play(com.example.ui.haptics.Haptic.Success, com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(context, "Marked as Received", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDark) Color(0xFF16A34A) else Color(0xFF22C55E)
+                    )
+                ) {
+                    Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReceivedConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Date Picker FIRST: Cancel Garden Planning Booking
+    if (showCancelDatePicker) {
+        AppDatePickerDialog(
+            initialDateStr = todayStr,
+            onDateSelected = { pickedDate ->
+                pendingCancelDate = pickedDate
+                showCancelDatePicker = false
+                showCancelConfirm = true
+            },
+            onDismissRequest = {
+                showCancelDatePicker = false
+            }
+        )
+    }
+
     // Cancel Booking Confirmation Dialog
     if (showCancelConfirm) {
+        val displayCancelDate = AppFormatter.formatDisplayDateString(pendingCancelDate.ifBlank { todayStr })
         MorphAlertDialog(
             onDismissRequest = { 
                 if (!isCancelling) showCancelConfirm = false 
@@ -6714,17 +6813,21 @@ fun GardenBookingRecordDetailDialog(
                 ) 
             },
             text = { 
-                Text("Are you sure you want to cancel this booking? This will mark the booking as cancelled.") 
+                Text("Are you sure you want to cancel this booking on $displayCancelDate? This will mark the booking as cancelled.") 
             },
             confirmButton = {
                 Button(
                     onClick = {
                         showCancelConfirm = false
+                        val dateToSave = pendingCancelDate.ifBlank { todayStr }
                         coroutineScope.launch {
                             isCancelling = true
                             try {
+                                val cleaned = stripCancelledTag(currentEntry.notes)
+                                val updatedNotes = if (cleaned.isNotEmpty()) "$cleaned\n[Cancelled Date: $dateToSave]" else "[Cancelled Date: $dateToSave]"
                                 val updatedEntry = currentEntry.copy(
                                     paymentStatus = "Cancelled",
+                                    notes = updatedNotes,
                                     timestamp = System.currentTimeMillis()
                                 )
                                 currentEntry = updatedEntry
@@ -7066,6 +7169,7 @@ fun GardenBookingRecordDetailDialog(
                                     costPerPlant = currentEntry.costPerPlant,
                                     varietyLinesJson = currentEntry.varietyLinesJson,
                                     isReceived = isEntryReceived,
+                                    receivedDate = if (isEntryReceived) storedReceivedDate else "",
                                     isCancelled = isEntryCancelled
                                 )
                                 val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
