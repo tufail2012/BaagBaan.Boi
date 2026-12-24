@@ -229,7 +229,8 @@ private enum class AppearanceSubPage {
     LAYOUT_STYLE,
     PROFILES,
     HAPTICS_SOUND,
-    RECEIPT_STYLE
+    RECEIPT_STYLE,
+    SCREEN_EFFECTS
 }
 
 @Composable
@@ -432,6 +433,15 @@ fun ThemeColoursDialog(
                     modifier = modifier,
                 )
             }
+            AppearanceSubPage.SCREEN_EFFECTS -> {
+                ScreenEffectsSubPage(
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    currentAccentColor = currentAccentColor,
+                    onBack = { activeSubPage = AppearanceSubPage.MAIN },
+                    modifier = modifier,
+                )
+            }
             AppearanceSubPage.MAIN -> {
                 BackHandler(onBack = onDismissRequest)
 
@@ -511,6 +521,7 @@ fun ThemeColoursDialog(
                     onOpenLayoutStyle = { activeSubPage = AppearanceSubPage.LAYOUT_STYLE },
                     onOpenProfiles = { activeSubPage = AppearanceSubPage.PROFILES },
                     onOpenReceiptStyle = { activeSubPage = AppearanceSubPage.RECEIPT_STYLE },
+                    onOpenScreenEffects = { activeSubPage = AppearanceSubPage.SCREEN_EFFECTS },
                     isLargeTitleCollapsed = isLargeTitleCollapsed,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -567,6 +578,7 @@ fun ThemeColoursContent(
     onOpenLayoutStyle: () -> Unit = {},
     onOpenProfiles: () -> Unit = {},
     onOpenReceiptStyle: () -> Unit = {},
+    onOpenScreenEffects: () -> Unit = {},
     isLargeTitleCollapsed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -1252,6 +1264,80 @@ fun ThemeColoursContent(
                     modifier = Modifier.size(20.dp)
                 )
             }
+
+            SettingsInsetDivider()
+
+            // Row 9: Live Ambient Screen Effects
+            val ambientEffect = DisplayPreferences.ambientScreenEffect
+            val ambientIntensity = DisplayPreferences.ambientEffectIntensity
+            val ambientLabel = if (ambientEffect == AmbientScreenEffect.NONE) {
+                "Off"
+            } else {
+                ambientIntensity.displayName
+            }
+            val ambientSubtitle = if (ambientEffect == AmbientScreenEffect.NONE) {
+                "Snow, rain, chinar leaves, blossoms & fireflies"
+            } else {
+                "Live: ${ambientEffect.displayName}"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenScreenEffects)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("screen_effects_tab_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(appSmallShape())
+                        .background(Color(0xFF0EA5E9).copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = if (isDark || isAmoled) Color(0xFF38BDF8) else Color(0xFF0284C7),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Screen Effects",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = primaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = ambientSubtitle,
+                        fontSize = 12.5.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = ambientLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (ambientEffect != AmbientScreenEffect.NONE) currentAccentColor else secondaryTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Open Screen Effects",
+                    tint = secondaryTextColor.copy(alpha = 0.72f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
 
         // ============================================================
@@ -1333,6 +1419,8 @@ fun ThemeColoursContent(
                             DisplayPreferences.setNumberGrouping(context, NumberGrouping.INDIAN)
                             DisplayPreferences.setDateDisplayFormat(context, DateDisplayFormat.DD_MM_YYYY)
                             DisplayPreferences.setDialogScrimAlpha(context, DisplayPreferences.DEFAULT_DIALOG_SCRIM_ALPHA)
+                            DisplayPreferences.setAmbientScreenEffect(context, AmbientScreenEffect.NONE)
+                            DisplayPreferences.setAmbientEffectIntensity(context, AmbientEffectIntensity.BALANCED)
                             showResetDialog = false
                             Toast.makeText(context, "Appearance reset to defaults", Toast.LENGTH_SHORT).show()
                         }

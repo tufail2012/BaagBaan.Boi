@@ -69,6 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.UserBooking
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -81,6 +83,7 @@ fun NewBookingModal(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val bookingTypes = listOf("Local Plants", "Imported Plants", "Imported Rootstock", "Pruning", "Site Visit", "Garden Planning")
     val rootstockVarieties = listOf("M9T337", "MM111", "Geneva G-41", "Geneva G-11", "Geneva G-214", "Geneva G-969", "Geneva G-35", "Geneva G-979", "Geneva G-890")
     val pruningSeasons = listOf("Summer", "Winter")
@@ -216,7 +219,10 @@ fun NewBookingModal(
                 val typeRecoil = rememberMorphTriggerRecoilController(intensity = 0.42f)
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
-                        onClick = { typeMenuExpanded = true },
+                        onClick = {
+                            haptics.play(Haptic.Select)
+                            typeMenuExpanded = true
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -275,7 +281,10 @@ fun NewBookingModal(
                     val varietyRecoil = rememberMorphTriggerRecoilController(intensity = 0.42f)
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
-                            onClick = { varietyMenuExpanded = true },
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                varietyMenuExpanded = true
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -334,7 +343,10 @@ fun NewBookingModal(
                     val seasonRecoil = rememberMorphTriggerRecoilController(intensity = 0.42f)
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
-                            onClick = { seasonMenuExpanded = true },
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                seasonMenuExpanded = true
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -479,6 +491,7 @@ fun NewBookingModal(
                     trailingIcon = {
                         IconButton(
                             onClick = {
+                                haptics.play(Haptic.Tap)
                                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                     launchSpeechToText()
                                 } else {
@@ -523,6 +536,7 @@ fun NewBookingModal(
                     Button(
                         onClick = {
                             if (farmerName.trim().isEmpty()) {
+                                haptics.play(Haptic.Error)
                                 farmerNameError = "Farmer Name is required"
                                 return@Button
                             }
@@ -539,6 +553,7 @@ fun NewBookingModal(
                                 notes = notes.trim(),
                                 createdAt = System.currentTimeMillis()
                             )
+                            haptics.play(Haptic.Success)
                             onSave(booking)
                         },
                         enabled = !isSaving,

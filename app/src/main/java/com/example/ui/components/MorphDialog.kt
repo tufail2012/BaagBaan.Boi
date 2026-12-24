@@ -9,6 +9,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -51,6 +56,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.example.ui.animation.IosMotion
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassPreference
@@ -74,6 +81,7 @@ fun MorphDialog(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
     // Skip dialog open and close animations when global or dialog animations are disabled.
     val skipDialogAnim = reduceMotion || !DisplayPreferences.animationsEnabled || !DisplayPreferences.dialogAnimationsEnabled
@@ -83,6 +91,7 @@ fun MorphDialog(
     var pendingAfterClose by remember { mutableStateOf<(() -> Unit)?>(null) }
     val requestClose: ((() -> Unit)?) -> Unit = { after ->
         if (!closeRequested) {
+            haptics.play(Haptic.Tap)
             pendingAfterClose = after
             closeRequested = true
         }
@@ -250,6 +259,7 @@ fun MorphAlertDialog(
     tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
 ) {
+    val haptics = rememberHaptics()
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: appDialogShape()
@@ -385,7 +395,17 @@ fun MorphAlertDialog(
                     }
                 }
                 Row(
-                    modifier = Modifier.align(Alignment.End),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                                if (up != null) {
+                                    haptics.play(Haptic.Tap)
+                                }
+                            }
+                        },
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

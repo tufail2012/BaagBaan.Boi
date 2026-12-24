@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import kotlin.math.roundToInt
 
 private enum class ColorPickerTab(val label: String) {
@@ -105,6 +107,7 @@ fun GlassColorPickerDialog(
     onDismiss: () -> Unit,
     onDone: (selectedColor: Color, isResetToDefault: Boolean) -> Unit,
 ) {
+    val haptics = rememberHaptics()
     val dialogBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
     val labelColor = if (isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
     val secondaryLabelColor = if (isDark) {
@@ -186,7 +189,10 @@ fun GlassColorPickerDialog(
                     fontWeight = FontWeight.Normal,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onDismiss)
+                        .clickable {
+                            haptics.play(Haptic.Tap)
+                            onDismiss()
+                        }
                         .padding(horizontal = 6.dp, vertical = 4.dp)
                         .testTag("color_picker_cancel"),
                 )
@@ -222,7 +228,10 @@ fun GlassColorPickerDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (isSelected) segmentedSelectedColor else Color.Transparent)
-                            .clickable { selectedTab = index }
+                            .clickable {
+                                haptics.play(Haptic.Select)
+                                selectedTab = index
+                            }
                             .padding(vertical = 7.dp)
                             .testTag("color_picker_tab_${tab.name.lowercase()}"),
                         contentAlignment = Alignment.Center,
@@ -281,6 +290,7 @@ fun GlassColorPickerDialog(
                                                 }
                                             )
                                             .clickable {
+                                                haptics.play(Haptic.Tick)
                                                 updateFromColor(cellColor, isReset = false)
                                             }
                                             .testTag("color_grid_${rowIdx}_$colIdx"),
@@ -537,6 +547,7 @@ fun GlassColorPickerDialog(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable {
+                            haptics.play(Haptic.Tap)
                             updateFromColor(defaultColor, isReset = true)
                         }
                         .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -551,6 +562,7 @@ fun GlassColorPickerDialog(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable {
+                            haptics.play(Haptic.Select)
                             onDone(currentColor, isResetToDefault)
                             onDismiss()
                         }

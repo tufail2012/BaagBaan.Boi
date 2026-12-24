@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.UserAttendance
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -74,6 +76,7 @@ fun MarkAttendanceModal(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val currentDateStr = remember {
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
     }
@@ -256,7 +259,10 @@ fun MarkAttendanceModal(
                                 .weight(1f)
                                 .padding(horizontal = 4.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { selectedStatus = status }
+                                .clickable {
+                                    haptics.play(Haptic.Select)
+                                    selectedStatus = status
+                                }
                                 .testTag("status_option_$status"),
                             color = if (isSelected) bgColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             shape = RoundedCornerShape(12.dp)
@@ -269,7 +275,10 @@ fun MarkAttendanceModal(
                             ) {
                                 RadioButton(
                                     selected = isSelected,
-                                    onClick = { selectedStatus = status },
+                                    onClick = {
+                                        haptics.play(Haptic.Select)
+                                        selectedStatus = status
+                                    },
                                     colors = RadioButtonDefaults.colors(
                                         selectedColor = activeColor,
                                         unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -299,6 +308,7 @@ fun MarkAttendanceModal(
                     trailingIcon = {
                         IconButton(
                             onClick = {
+                                haptics.play(Haptic.Tap)
                                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                     launchSpeechToText()
                                 } else {
@@ -341,6 +351,7 @@ fun MarkAttendanceModal(
                     Button(
                         onClick = {
                             if (workerName.trim().isEmpty()) {
+                                haptics.play(Haptic.Error)
                                 workerNameError = "Worker Name is required"
                                 return@Button
                             }
@@ -352,6 +363,7 @@ fun MarkAttendanceModal(
                                 notes = notes.trim(),
                                 createdAt = System.currentTimeMillis()
                             )
+                            haptics.play(Haptic.Success)
                             onSave(record)
                         },
                         enabled = !isSaving,

@@ -91,6 +91,8 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.WallpaperScreen
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
@@ -122,6 +124,7 @@ fun LoginScreen(
     }
 
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val hostActivity = remember(context) { context.findActivity() ?: context }
     val credentialManager = remember(context) { CredentialManager.create(context) }
     fun getAuth() = com.example.util.SafeFirebase.getAuth(context)
@@ -339,7 +342,10 @@ fun LoginScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = onContinueAsGuest,
+                        onClick = {
+                            haptics.play(Haptic.Tap)
+                            onContinueAsGuest()
+                        },
                         modifier = Modifier.testTag("login_back_button")
                     ) {
                         ThemedIcon(
@@ -350,7 +356,10 @@ fun LoginScreen(
                     }
 
                     TextButton(
-                        onClick = onContinueAsGuest,
+                        onClick = {
+                            haptics.play(Haptic.Tap)
+                            onContinueAsGuest()
+                        },
                         modifier = Modifier.testTag("skip_login_button")
                     ) {
                         Text(
@@ -495,7 +504,10 @@ fun LoginScreen(
                                 )
                             },
                             trailingIcon = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                IconButton(onClick = {
+                                    haptics.play(Haptic.Tick)
+                                    passwordVisible = !passwordVisible
+                                }) {
                                     ThemedIcon(
                                         imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                                         contentDescription = if (passwordVisible) "Hide password" else "Show password",
@@ -526,6 +538,7 @@ fun LoginScreen(
                                     fontSize = 13.sp,
                                     modifier = Modifier
                                         .clickable {
+                                            haptics.play(Haptic.Tap)
                                             forgotEmailInput = email
                                             showForgotPasswordDialog = true
                                         }
@@ -540,9 +553,11 @@ fun LoginScreen(
                         Button(
                             onClick = {
                                 if (email.isBlank() || password.isBlank()) {
+                                    haptics.play(Haptic.Error)
                                     errorMessage = "Please enter email and password"
                                     return@Button
                                 }
+                                haptics.play(Haptic.Select)
                                 isLoading = true
                                 errorMessage = null
                                 val cleanEmail = email.trim()
@@ -651,7 +666,10 @@ fun LoginScreen(
 
                         // Sign in with Google Button
                         OutlinedButton(
-                            onClick = { performGoogleSignIn() },
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                performGoogleSignIn()
+                            },
                             enabled = !isGoogleLoading,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -722,6 +740,7 @@ fun LoginScreen(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .clickable {
+                                haptics.play(Haptic.Select)
                                 isSignUpMode = !isSignUpMode
                                 errorMessage = null
                             }

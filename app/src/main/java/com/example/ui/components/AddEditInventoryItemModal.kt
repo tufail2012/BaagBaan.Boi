@@ -34,6 +34,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.AppDatabase
 import com.example.data.FirestoreSyncManager
 import com.example.data.InventoryItem
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +50,7 @@ fun AddEditInventoryItemModal(
     isDark: Boolean = false
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val firestoreSyncManager = remember { FirestoreSyncManager() }
 
@@ -164,7 +167,10 @@ fun AddEditInventoryItemModal(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onGloballyPositioned { categoryAnchor = it.boundsInWindow() }
-                            .clickable { categoryExpanded = true }
+                            .clickable {
+                                haptics.play(Haptic.Select)
+                                categoryExpanded = true
+                            }
                     ) {
                         OutlinedTextField(
                             value = selectedCategory,
@@ -172,14 +178,20 @@ fun AddEditInventoryItemModal(
                             readOnly = true,
                             label = { Text("Category *") },
                             trailingIcon = {
-                                IconButton(onClick = { categoryExpanded = true }) {
+                                IconButton(onClick = {
+                                    haptics.play(Haptic.Select)
+                                    categoryExpanded = true
+                                }) {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded)
                                 }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .morphMenuTriggerRecoil(controller = categoryRecoil)
-                                .clickable { categoryExpanded = true }
+                                .clickable {
+                                    haptics.play(Haptic.Select)
+                                    categoryExpanded = true
+                                }
                                 .testTag("inventory_category_dropdown"),
                             shape = RoundedCornerShape(12.dp)
                         )
@@ -217,7 +229,10 @@ fun AddEditInventoryItemModal(
                                 onValueChange = { variety = it },
                                 label = { Text("Variety / Rootstock Type *") },
                                 trailingIcon = {
-                                    IconButton(onClick = { varietyExpanded = !varietyExpanded }) {
+                                    IconButton(onClick = {
+                                        haptics.play(Haptic.Select)
+                                        varietyExpanded = !varietyExpanded
+                                    }) {
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = varietyExpanded)
                                     }
                                 },
@@ -393,6 +408,7 @@ fun AddEditInventoryItemModal(
                         onClick = {
                             val trimmedName = itemName.trim()
                             if (trimmedName.isEmpty()) {
+                                haptics.play(Haptic.Error)
                                 Toast.makeText(context, "Please enter Item Name", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
@@ -427,12 +443,14 @@ fun AddEditInventoryItemModal(
 
                                     withContext(Dispatchers.Main) {
                                         isSaving = false
+                                        haptics.play(Haptic.Success)
                                         Toast.makeText(context, if (itemToEdit == null) "Item added to inventory" else "Inventory updated", Toast.LENGTH_SHORT).show()
                                         requestClose { onSaveSuccess() }
                                     }
                                 } catch (e: Exception) {
                                     withContext(Dispatchers.Main) {
                                         isSaving = false
+                                        haptics.play(Haptic.Error)
                                         Toast.makeText(context, "Failed to save item: ${e.message}", Toast.LENGTH_SHORT).show()
                                     }
                                 }

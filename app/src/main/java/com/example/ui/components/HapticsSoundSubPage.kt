@@ -1,8 +1,13 @@
 package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,16 +34,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.SmartButton
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -76,6 +88,9 @@ import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.HapticScopePreferences
 import com.example.ui.theme.HapticStrength
+import com.example.ui.theme.HapticStyle
+import com.example.ui.theme.TouchSoundPreset
+import kotlin.math.roundToInt
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -130,7 +145,10 @@ fun HapticsSoundSubPage(
 
     val hapticsEnabled = DisplayPreferences.hapticsEnabled
     val activeStrength = DisplayPreferences.hapticStrength
-    val clickSoundEnabled = DisplayPreferences.tactileClickSoundEnabled
+    val activeHapticStyle = HapticScopePreferences.hapticStyle
+    val activeSoundPreset = HapticScopePreferences.touchSoundPreset
+    val soundVolume = HapticScopePreferences.touchSoundVolume
+    val clickSoundEnabled = activeSoundPreset != TouchSoundPreset.NONE || DisplayPreferences.tactileClickSoundEnabled
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
@@ -364,16 +382,25 @@ fun HapticsSoundSubPage(
                     SettingsInsetDivider()
 
                     SettingsInsetRow(
-                        icon = Icons.Default.VolumeUp,
+                        icon = if (clickSoundEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
                         tileColor = Color(0xFF007AFF),
                         title = "Tactile UI Click Sound",
-                        subtitle = "Ultra-soft micro-tick when dragging glass pills & switching",
+                        subtitle = if (activeSoundPreset != TouchSoundPreset.NONE) {
+                            "${activeSoundPreset.displayName} · ${(soundVolume * 100f).roundToInt()}% volume"
+                        } else {
+                            "Off · Silent taps"
+                        },
                         trailingContent = {
                             GlassRefractToggle(
                                 checked = clickSoundEnabled,
                                 onCheckedChange = { enabled ->
-                                    DisplayPreferences.setTactileClickSoundEnabled(context, enabled)
-                                    if (enabled) customHaptics.playClickPreview()
+                                    val nextPreset = if (enabled) {
+                                        if (activeSoundPreset == TouchSoundPreset.NONE) TouchSoundPreset.IOS_POP else activeSoundPreset
+                                    } else {
+                                        TouchSoundPreset.NONE
+                                    }
+                                    HapticScopePreferences.setTouchSoundPreset(context, nextPreset)
+                                    if (enabled) customHaptics.playSoundPreview(nextPreset, soundVolume)
                                 },
                                 modifier = Modifier.testTag("tactile_click_sound_switch"),
                                 description = "Tactile UI Click Sound",
@@ -382,12 +409,165 @@ fun HapticsSoundSubPage(
                             )
                         },
                         onClick = {
-                            val next = !clickSoundEnabled
-                            DisplayPreferences.setTactileClickSoundEnabled(context, next)
-                            if (next) customHaptics.playClickPreview()
+                            val nextEnabled = !clickSoundEnabled
+                            val nextPreset = if (nextEnabled) {
+                                if (activeSoundPreset == TouchSoundPreset.NONE) TouchSoundPreset.IOS_POP else activeSoundPreset
+                            } else {
+                                TouchSoundPreset.NONE
+                            }
+                            HapticScopePreferences.setTouchSoundPreset(context, nextPreset)
+                            if (nextEnabled) customHaptics.playSoundPreview(nextPreset, soundVolume)
                         },
                         enableClickHaptic = false
                     )
+                }
+
+                // 2. Haptic Style Selector (4 tactile feel curves)
+                SettingsInsetGroup(
+                    title = "Haptic Style",
+                    isAmoled = isAmoled,
+                    isDark = isDark
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (hapticsEnabled) 1f else 0.45f)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val styles = HapticStyle.entries
+                        styles.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                pair.forEach { style ->
+                                    val selected = style == activeHapticStyle
+                                    HapticStyleOptionCard(
+                                        style = style,
+                                        selected = selected,
+                                        accentColor = currentAccentColor,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        enabled = hapticsEnabled,
+                                        onClick = {
+                                            HapticScopePreferences.setHapticStyle(context, style)
+                                            customHaptics.playStylePreview(Haptic.Select, style)
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Touch Sound Selector (Off + 4 procedural PCM presets + Volume GlassSlider)
+                SettingsInsetGroup(
+                    title = "Touch Sound",
+                    isAmoled = isAmoled,
+                    isDark = isDark
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        TouchSoundPreset.entries.forEachIndexed { index, preset ->
+                            if (index > 0) SettingsInsetDivider()
+                            val selected = preset == activeSoundPreset
+                            val (presetIcon, presetTint) = when (preset) {
+                                TouchSoundPreset.NONE -> Icons.Default.VolumeOff to Color(0xFF64748B)
+                                TouchSoundPreset.LIQUID_DROP -> Icons.Default.WaterDrop to Color(0xFF0EA5E9)
+                                TouchSoundPreset.IOS_POP -> Icons.Default.TouchApp to Color(0xFF6366F1)
+                                TouchSoundPreset.MECHANICAL_CLICK -> Icons.Default.Bolt to Color(0xFFF59E0B)
+                                TouchSoundPreset.ORCHARD_WOOD -> Icons.Default.MusicNote to Color(0xFF10B981)
+                            }
+                            SettingsInsetRow(
+                                icon = presetIcon,
+                                tileColor = presetTint,
+                                title = preset.displayName,
+                                subtitle = preset.subtitle,
+                                trailingContent = {
+                                    if (selected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(currentAccentColor),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Selected",
+                                                tint = if (currentAccentColor.luminance() > 0.5f) Color.Black else Color.White,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    HapticScopePreferences.setTouchSoundPreset(context, preset)
+                                    if (preset != TouchSoundPreset.NONE) {
+                                        customHaptics.playSoundPreview(preset, soundVolume)
+                                    } else {
+                                        customHaptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                    }
+                                },
+                                enableClickHaptic = false,
+                                testTag = "touch_sound_preset_${preset.name.lowercase()}"
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = activeSoundPreset != TouchSoundPreset.NONE,
+                            enter = expandVertically(tween(180)) + fadeIn(tween(160)),
+                            exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                SettingsInsetDivider()
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Sound Volume",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = primaryTextColor
+                                        )
+                                        Text(
+                                            text = "${(soundVolume * 100f).roundToInt()}%",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = currentAccentColor
+                                        )
+                                    }
+                                    GlassSlider(
+                                        value = soundVolume,
+                                        onValueChange = { nextVol ->
+                                            HapticScopePreferences.setTouchSoundVolume(context, nextVol)
+                                        },
+                                        onValueChangeFinished = {
+                                            customHaptics.playSoundPreview(
+                                                preset = HapticScopePreferences.touchSoundPreset,
+                                                volume = HapticScopePreferences.touchSoundVolume
+                                            )
+                                        },
+                                        valueRange = HapticScopePreferences.MIN_TOUCH_SOUND_VOLUME..HapticScopePreferences.MAX_TOUCH_SOUND_VOLUME,
+                                        activeColor = currentAccentColor,
+                                        backdrop = controlsBackdrop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("touch_sound_volume_slider")
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // 2. Haptic Control (Where Active) Card
@@ -597,6 +777,118 @@ private fun HapticPresetChip(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = contentColor,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun HapticStyleOptionCard(
+    style: HapticStyle,
+    selected: Boolean,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val icon = when (style) {
+        HapticStyle.TAPTIC_CRISP -> Icons.Default.TouchApp
+        HapticStyle.SOFT_VELVET -> Icons.Default.Spa
+        HapticStyle.MECHANICAL_THOCK -> Icons.Default.Bolt
+        HapticStyle.ORGANIC_PULSE -> Icons.Default.Waves
+    }
+    val iconTint = when (style) {
+        HapticStyle.TAPTIC_CRISP -> Color(0xFF007AFF)
+        HapticStyle.SOFT_VELVET -> Color(0xFFAF52DE)
+        HapticStyle.MECHANICAL_THOCK -> Color(0xFFF59E0B)
+        HapticStyle.ORGANIC_PULSE -> Color(0xFF10B981)
+    }
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            selected -> accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f)
+            isAmoled -> Color(0xFF1C1C22)
+            isDark -> Color.White.copy(alpha = 0.06f)
+            else -> Color(0xFFF4F5F8)
+        },
+        animationSpec = tween(160),
+        label = "HapticStyleCardBg_${style.name}"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            selected -> accentColor.copy(alpha = 0.85f)
+            isDark || isAmoled -> Color.White.copy(alpha = 0.12f)
+            else -> Color.Black.copy(alpha = 0.08f)
+        },
+        animationSpec = tween(160),
+        label = "HapticStyleCardBorder_${style.name}"
+    )
+    val primaryText = if (isDark || isAmoled) Color.White else Color(0xFF0F172A)
+    val secondaryText = if (isDark || isAmoled) Color(0xFF94A3B8) else Color(0xFF64748B)
+
+    Surface(
+        shape = shape,
+        color = bgColor,
+        border = BorderStroke(if (selected) 1.5.dp else 0.75.dp, borderColor),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .testTag("haptic_style_card_${style.name.lowercase()}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(iconTint.copy(alpha = if (isDark || isAmoled) 0.24f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (isDark || isAmoled) iconTint.copy(alpha = 0.95f) else iconTint,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                if (selected) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "Selected",
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Text(
+                text = style.displayName,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                color = primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = style.subtitle,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                color = secondaryText,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

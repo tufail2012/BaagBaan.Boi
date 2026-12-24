@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -45,7 +49,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -188,6 +195,7 @@ fun IosCompactFloatingTopBar(
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val density = LocalDensity.current
     val fontVisibility = LocalFontVisibilityLevel.current
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
@@ -232,7 +240,10 @@ fun IosCompactFloatingTopBar(
         ) {
             // Left: Circular iOS back button (48.dp touch target, 40.dp visual glass circle).
             IconButton(
-                onClick = onBack,
+                onClick = {
+                    haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                    onBack()
+                },
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .size(48.dp)
@@ -290,6 +301,12 @@ fun IosCompactFloatingTopBar(
                             backdrop = backdrop,
                             isAmoled = isAmoled
                         )
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                            }
+                        }
                         .padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     content = trailingContent

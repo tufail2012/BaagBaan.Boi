@@ -36,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -253,6 +255,7 @@ fun CompactRecordsSummaryBar(
         if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
     }
 
+    val haptics = rememberHaptics()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -263,7 +266,10 @@ fun CompactRecordsSummaryBar(
                 isAmoled = isAmoled
             )
             .clip(barShape)
-            .clickable(onClick = onExpandClick)
+            .clickable {
+                haptics.play(Haptic.Tap)
+                onExpandClick()
+            }
             .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("compact_records_summary_bar"),
         verticalAlignment = Alignment.CenterVertically,
@@ -359,6 +365,7 @@ private fun SummaryMetricCardItem(
             !LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS)
         )
 
+    val haptics = rememberHaptics()
     Box(
         modifier = modifier
             .recordsCardSurface(
@@ -372,7 +379,10 @@ private fun SummaryMetricCardItem(
             .clip(cardShape)
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(onClick = onClick)
+                    Modifier.clickable {
+                        haptics.play(Haptic.Select)
+                        onClick()
+                    }
                 } else {
                     Modifier
                 }

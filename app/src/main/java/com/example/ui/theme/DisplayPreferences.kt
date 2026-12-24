@@ -21,6 +21,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.example.R
+import com.example.ui.components.AmbientEffectIntensity
+import com.example.ui.components.AmbientScreenEffect
 import java.io.DataInputStream
 import kotlin.math.abs
 
@@ -411,6 +413,8 @@ object DisplayPreferences {
     private const val KEY_DIALOG_SCRIM_ALPHA = "dialog_scrim_alpha"
     private const val KEY_CUSTOM_TEXT_COLOR_ARGB = "custom_text_color_argb"
     private const val KEY_RECEIPT_TEMPLATE_STYLE = "receipt_template_style"
+    private const val KEY_AMBIENT_SCREEN_EFFECT = "ambient_screen_effect"
+    private const val KEY_AMBIENT_EFFECT_INTENSITY = "ambient_effect_intensity"
     private const val KEY_ACTIVE_PROFILE_ID = "active_appearance_profile_id"
     private const val KEY_ACTIVE_LOOK_ID = "active_look_id"
     private const val KEY_HAS_SAVED_CUSTOM_PROFILE = "has_saved_custom_profile"
@@ -566,6 +570,12 @@ object DisplayPreferences {
     var receiptTemplateStyle by mutableStateOf(ReceiptTemplateStyle.CLASSIC)
         private set
 
+    var ambientScreenEffect by mutableStateOf(AmbientScreenEffect.NONE)
+        private set
+
+    var ambientEffectIntensity by mutableStateOf(AmbientEffectIntensity.BALANCED)
+        private set
+
     var activeAppearanceProfileId by mutableStateOf<String?>(null)
         private set
 
@@ -655,6 +665,12 @@ object DisplayPreferences {
         customTextColorArgb = prefs.getInt(KEY_CUSTOM_TEXT_COLOR_ARGB, 0)
         receiptTemplateStyle = ReceiptTemplateStyle.fromId(
             prefs.getString(KEY_RECEIPT_TEMPLATE_STYLE, ReceiptTemplateStyle.CLASSIC.id)
+        )
+        ambientScreenEffect = AmbientScreenEffect.fromName(
+            prefs.getString(KEY_AMBIENT_SCREEN_EFFECT, AmbientScreenEffect.NONE.name)
+        )
+        ambientEffectIntensity = AmbientEffectIntensity.fromName(
+            prefs.getString(KEY_AMBIENT_EFFECT_INTENSITY, AmbientEffectIntensity.BALANCED.name)
         )
         val rawProfileId = prefs.getString(KEY_ACTIVE_PROFILE_ID, null)
         val rawLookId = prefs.getString(KEY_ACTIVE_LOOK_ID, null)
@@ -1046,6 +1062,24 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_RECEIPT_TEMPLATE_STYLE, style.id)
+            .apply()
+    }
+
+    fun setAmbientScreenEffect(context: Context, effect: AmbientScreenEffect) {
+        ambientScreenEffect = effect
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_AMBIENT_SCREEN_EFFECT, effect.name)
+            .apply()
+    }
+
+    fun setAmbientEffectIntensity(context: Context, intensity: AmbientEffectIntensity) {
+        ambientEffectIntensity = intensity
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_AMBIENT_EFFECT_INTENSITY, intensity.name)
             .apply()
     }
 

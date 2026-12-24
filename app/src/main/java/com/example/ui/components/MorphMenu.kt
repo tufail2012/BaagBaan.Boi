@@ -8,6 +8,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +45,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
@@ -59,6 +64,8 @@ import androidx.compose.ui.zIndex
 import com.example.ui.animation.IosMotion
 import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.profileMenuLiquidGlass
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassPreference
@@ -453,6 +460,11 @@ fun MorphPopupMenu(
     val currentContent by rememberUpdatedState(content)
     val menuKey = remember { Any() }
 
+    val haptics = rememberHaptics()
+    LaunchedEffect(expanded) {
+        if (expanded) haptics.play(Haptic.Expand)
+    }
+
     var isPresent by remember { mutableStateOf(expanded) }
     var closeRequested by remember { mutableStateOf(false) }
     var previousExpanded by remember { mutableStateOf(expanded) }
@@ -636,6 +648,11 @@ fun MorphMenu(
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
     val currentTriggerRecoil by rememberUpdatedState(triggerRecoil)
 
+    val haptics = rememberHaptics()
+    LaunchedEffect(expanded) {
+        if (expanded) haptics.play(Haptic.Expand)
+    }
+
     var isPresent by remember { mutableStateOf(expanded) }
     var closeRequested by remember { mutableStateOf(false) }
     var previousExpanded by remember { mutableStateOf(expanded) }
@@ -733,6 +750,7 @@ private fun MorphPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val density = LocalDensity.current
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
     // Skip popup open and close animations when global or popup animations are disabled.
@@ -1049,6 +1067,15 @@ private fun MorphPanel(
                 indication = null,
                 onClick = {},
             )
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                    if (up != null) {
+                        haptics.play(Haptic.Select)
+                    }
+                }
+            }
             .padding(vertical = 8.dp)
             .testTag("conversation_overflow_glass_menu"),
     ) {

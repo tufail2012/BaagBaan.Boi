@@ -58,6 +58,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.MaterialLookPreference
 import com.example.util.RootstockFilter
 import com.example.util.RootstockFilterOption
@@ -91,6 +93,7 @@ fun SearchBarWithStatusFilter(
     backdrop: Backdrop? = null,
     leadingFilterContent: (@Composable RowScope.() -> Unit)? = null
 ) {
+    val haptics = rememberHaptics()
     var dropdownExpanded by remember { mutableStateOf(false) }
     var filterAnchorBounds by remember { mutableStateOf(Rect.Zero) }
     val isFilterActive = selectedFilter != "All Records"
@@ -235,7 +238,10 @@ fun SearchBarWithStatusFilter(
 
                 if (searchQuery.isNotEmpty()) {
                     IconButton(
-                        onClick = { onSearchQueryChange("") },
+                        onClick = {
+                            haptics.play(Haptic.Tick)
+                            onSearchQueryChange("")
+                        },
                         modifier = Modifier.size(28.dp)
                     ) {
                         ThemedIcon(
@@ -293,7 +299,10 @@ fun SearchBarWithStatusFilter(
                             hazeState = hazeState,
                             backdrop = backdrop
                         )
-                        .clickable { dropdownExpanded = true }
+                        .clickable {
+                            haptics.play(Haptic.Select)
+                            dropdownExpanded = true
+                        }
                         .padding(horizontal = 14.dp)
                         .testTag("${testTagPrefix}_filter_dropdown_btn"),
                     contentAlignment = Alignment.Center
@@ -642,6 +651,7 @@ fun RootstockFilterDropdown(
     hazeState: HazeState? = LocalAppGlassHazeState.current,
     backdrop: Backdrop? = null
 ) {
+    val haptics = rememberHaptics()
     var dropdownExpanded by remember { mutableStateOf(false) }
     var filterAnchorBounds by remember { mutableStateOf(Rect.Zero) }
     val effectiveDark = isDark || isAmoled
@@ -679,7 +689,10 @@ fun RootstockFilterDropdown(
                     hazeState = hazeState,
                     backdrop = backdrop
                 )
-                .clickable { dropdownExpanded = true }
+                .clickable {
+                    haptics.play(Haptic.Select)
+                    dropdownExpanded = true
+                }
                 .padding(horizontal = 14.dp)
                 .testTag("${testTagPrefix}_dropdown_btn"),
             contentAlignment = Alignment.Center

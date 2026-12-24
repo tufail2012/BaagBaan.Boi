@@ -4,9 +4,12 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -196,13 +199,20 @@ class MainActivity : FragmentActivity() {
                         isDark = effectiveIsDark,
                         isAmoled = effectiveIsAmoled
                     )
-                    AgriCropMainScreen(
-                        viewModel = cropViewModel,
-                        attendanceViewModel = attendanceViewModel,
-                        notificationViewModel = notificationViewModel,
-                        appLockManager = appLockManager,
-                        payFlowViewModel = payFlowViewModel
-                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AgriCropMainScreen(
+                            viewModel = cropViewModel,
+                            attendanceViewModel = attendanceViewModel,
+                            notificationViewModel = notificationViewModel,
+                            appLockManager = appLockManager,
+                            payFlowViewModel = payFlowViewModel
+                        )
+                        com.example.ui.components.AmbientScreenEffectOverlay(
+                            effect = com.example.ui.theme.DisplayPreferences.ambientScreenEffect,
+                            intensity = com.example.ui.theme.DisplayPreferences.ambientEffectIntensity,
+                            isDark = effectiveIsDark
+                        )
+                    }
                 }
             }
         }

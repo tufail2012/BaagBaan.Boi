@@ -104,6 +104,8 @@ import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rem
 import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
@@ -120,6 +122,7 @@ fun MessageTemplateManagerScreen(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onNavigateBack)
+    val haptics = rememberHaptics()
 
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
@@ -281,7 +284,10 @@ fun MessageTemplateManagerScreen(
                                 )
                             }
                             if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
+                                IconButton(onClick = {
+                                    haptics.play(Haptic.Tick)
+                                    searchQuery = ""
+                                }) {
                                     ThemedIcon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Clear search",
@@ -339,7 +345,10 @@ fun MessageTemplateManagerScreen(
                                             Modifier
                                         }
                                     )
-                                    .clickable { selectedCategory = cat }
+                                    .clickable {
+                                        haptics.play(Haptic.Select)
+                                        selectedCategory = cat
+                                    }
                                     .padding(horizontal = 16.dp)
                                     .testTag("category_chip_$cat"),
                                 contentAlignment = Alignment.Center
@@ -402,6 +411,7 @@ fun MessageTemplateManagerScreen(
                                 )
                                 TextButton(
                                     onClick = {
+                                        haptics.play(Haptic.Tap)
                                         searchQuery = ""
                                         selectedCategory = "All"
                                     }
@@ -435,7 +445,10 @@ fun MessageTemplateManagerScreen(
                                 flatCardBorder
                             },
                             shape = cardShape,
-                            onClick = { editingTemplate = template }
+                            onClick = {
+                                haptics.play(Haptic.Tap)
+                                editingTemplate = template
+                            }
                         )
                     }
                 }
@@ -602,6 +615,7 @@ fun TemplateEditorDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
     val isDark = isAppInDarkMode()
@@ -649,6 +663,7 @@ fun TemplateEditorDialog(
             append(current.text.substring(end))
         }
         val newCursor = start + token.length
+        haptics.play(Haptic.Tick)
         draftValue = TextFieldValue(
             text = newText,
             selection = TextRange(newCursor)
@@ -718,7 +733,10 @@ fun TemplateEditorDialog(
                 // Segmented Pill Switch: Edit Message | Preview
                 EditorSegmentedSwitch(
                     selectedIndex = activeTab,
-                    onSelect = { activeTab = it },
+                    onSelect = {
+                        haptics.play(Haptic.Select)
+                        activeTab = it
+                    },
                     isDark = isDark,
                     isAmoled = isAmoled
                 )
@@ -875,6 +893,7 @@ fun TemplateEditorDialog(
 
                                 TextButton(
                                     onClick = {
+                                        haptics.play(Haptic.Success)
                                         clipboardManager.setText(AnnotatedString(livePreview))
                                         Toast.makeText(context, "Preview copied", Toast.LENGTH_SHORT).show()
                                     }
@@ -1043,9 +1062,11 @@ fun TemplateEditorDialog(
                                             context = context
                                         )
                                         if (result.isSuccess) {
+                                            haptics.play(Haptic.Success)
                                             Toast.makeText(context, "Template saved", Toast.LENGTH_SHORT).show()
                                             onDismiss()
                                         } else {
+                                            haptics.play(Haptic.Error)
                                             Toast.makeText(
                                                 context,
                                                 "Failed to save: ${result.exceptionOrNull()?.message}",
@@ -1053,6 +1074,7 @@ fun TemplateEditorDialog(
                                             ).show()
                                         }
                                     } catch (e: Exception) {
+                                        haptics.play(Haptic.Error)
                                         Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
                                     } finally {
                                         isSaving = false
@@ -1104,8 +1126,10 @@ fun TemplateEditorDialog(
                         coroutineScope.launch {
                             try {
                                 MessageTemplateRepository.resetTemplate(template.id, context)
+                                haptics.play(Haptic.Success)
                                 Toast.makeText(context, "Reset to default wording", Toast.LENGTH_SHORT).show()
                             } catch (e: Exception) {
+                                haptics.play(Haptic.Error)
                                 Toast.makeText(context, "Error resetting: ${e.message}", Toast.LENGTH_SHORT).show()
                             }
                         }
