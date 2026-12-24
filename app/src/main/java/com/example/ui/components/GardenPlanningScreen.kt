@@ -158,9 +158,19 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.Grass
 import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Park
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.SquareFoot
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewHeadline
@@ -5721,10 +5731,14 @@ fun GardenBookingRecordDetailDialog(
     var receiptPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showShareReceiptConfirm by remember { mutableStateOf(false) }
     var showWhatsAppConfirm by remember { mutableStateOf(false) }
+    var showWhatsAppQuickSheet by remember { mutableStateOf(false) }
+    var showQuickPayDialog by remember { mutableStateOf(false) }
     var showSmsConfirm by remember { mutableStateOf(false) }
     var showTrackingWaConfirm by remember { mutableStateOf(false) }
+    var showRestoreConfirm by remember { mutableStateOf(false) }
     var installmentToDeleteIndex by remember { mutableStateOf<Int?>(null) }
     var selectedTemplate by remember { mutableStateOf("Booking Confirmation") }
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
     val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
 
@@ -5825,19 +5839,41 @@ fun GardenBookingRecordDetailDialog(
     val isEntryCancelled = currentEntry.paymentStatus.equals("Cancelled", ignoreCase = true)
     val isEntryReceived = currentEntry.paymentStatus.equals("Received", ignoreCase = true)
     val isSettledPayment = remainingBalance <= 0.01 && (totalRecordValue > 0.0 || totalPaidSoFar > 0.0)
-    var showInstallmentForm by remember(currentEntry.id, isSettledPayment, isEntryCancelled) {
-        mutableStateOf(remainingBalance > 0.01 && !isEntryCancelled)
-    }
     val heroStatusLabel = when {
         isEntryCancelled -> "Cancelled"
-        isEntryReceived -> "Received"
-        isSettledPayment -> "Fully Paid"
-        totalPaidSoFar > 0.0 -> "Advance Paid"
-        else -> "Pending"
+        isEntryReceived -> "Delivered"
+        isSettledPayment -> "Paid"
+        totalPaidSoFar > 0.0 -> "Partial"
+        else -> "Booked"
     }
     val paymentPct = if (totalRecordValue > 0.0) {
         ((totalPaidSoFar / totalRecordValue) * 100.0).toInt().coerceIn(0, 100)
     } else 0
+    val copyGardenSummaryAction: () -> Unit = {
+        val summary = buildBookingSummaryText(
+            serialNumber = currentEntry.serialNumber,
+            farmerName = currentEntry.farmerName,
+            contactNumber = currentEntry.contactNumber,
+            address = currentEntry.farmerAddress,
+            serviceCategory = "Garden Planning",
+            statusLabel = heroStatusLabel,
+            totalQuantityLabel = "${AppFormatter.formatNumber(totalPlants)} Plants",
+            totalAmount = totalRecordValue,
+            amountPaid = totalPaidSoFar,
+            remainingBalance = remainingBalance,
+            bookingDate = currentEntry.bookingDate.ifBlank { todayStr },
+            expectedDelivery = currentEntry.expectedDelivery.ifBlank { "Not set" },
+            notes = currentEntry.notes,
+            extraLines = buildList {
+                if (aggregateKanalArea > 0.0) {
+                    add("Total Area" to "${AppFormatter.formatNumber(aggregateKanalArea)} Kanals")
+                }
+                add("Plant Origin" to currentEntry.plantOrigin.ifBlank { "Local Plants" })
+                add("Trellis" to if (currentEntry.trellisCompleted) "Completed on site" else "Pending")
+            }
+        )
+        copyTextToClipboard(context, "Booking Summary", summary, "Booking summary copied")
+    }
     val openReceiptPreview: () -> Unit = {
         val rData = ReceiptData(
             serialNumber = currentEntry.serialNumber,
@@ -5916,15 +5952,14 @@ fun GardenBookingRecordDetailDialog(
                     modifier = Modifier
                         .fillMaxSize()
                         .iosElasticOverscroll()
-                        .navigationBarsPadding()
                         .imePadding(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = scrollUnderTop,
-                        bottom = 32.dp
+                        bottom = 124.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item(key = "garden_large_title") {
                         IosLargeTitleBlock(
@@ -5939,688 +5974,407 @@ fun GardenBookingRecordDetailDialog(
                         )
                     }
 
-                // 1. Hero Farmer Profile Card + 4-Button Quick Action Dock
-                item(key = "garden_hero_farmer_card") {
-                ExecutiveHeroFarmerCard(
-                    farmerName = currentEntry.farmerName,
-                    serviceCategory = "Garden Planning",
-                    bookingDate = currentEntry.bookingDate.ifBlank { todayStr },
-                    statusLabel = heroStatusLabel,
-                    contactNumber = currentEntry.contactNumber,
-                    address = currentEntry.farmerAddress,
-                    location = "",
-                    accentColor = paletteAccent,
-                    isDarkOrAmoled = isDarkOrAmoled,
-                    backdrop = detailAmbientBackdrop,
-                    context = context,
-                    onWhatsAppClick = { showWhatsAppConfirm = true },
-                    onReceiptClick = openReceiptPreview,
-                    onCopySummary = {
-                        val summary = buildBookingSummaryText(
-                            serialNumber = currentEntry.serialNumber,
-                            farmerName = currentEntry.farmerName,
-                            contactNumber = currentEntry.contactNumber,
-                            address = currentEntry.farmerAddress,
+                    // 1. Apple Wallet-Style Booking Hero Pass Card
+                    item(key = "garden_wallet_hero_pass") {
+                        WalletBookingHeroPassCard(
                             serviceCategory = "Garden Planning",
+                            serialNumber = currentEntry.serialNumber,
                             statusLabel = heroStatusLabel,
-                            totalQuantityLabel = "${AppFormatter.formatNumber(totalPlants)} Plants",
+                            farmerName = currentEntry.farmerName,
+                            address = currentEntry.farmerAddress,
+                            bookingDate = currentEntry.bookingDate.ifBlank { todayStr },
+                            contactNumber = currentEntry.contactNumber,
                             totalAmount = totalRecordValue,
                             amountPaid = totalPaidSoFar,
                             remainingBalance = remainingBalance,
-                            bookingDate = currentEntry.bookingDate.ifBlank { todayStr },
-                            expectedDelivery = currentEntry.expectedDelivery.ifBlank { "Not set" },
-                            notes = currentEntry.notes,
-                            extraLines = buildList {
-                                if (aggregateKanalArea > 0.0) {
-                                    add("Total Area" to "${AppFormatter.formatNumber(aggregateKanalArea)} Kanals")
-                                }
-                                add("Plant Origin" to currentEntry.plantOrigin.ifBlank { "Local Plants" })
-                                add("Trellis" to if (currentEntry.trellisCompleted) "Completed on site" else "Pending")
-                            }
-                        )
-                        copyTextToClipboard(context, "Booking Summary", summary, "Booking summary copied")
-                    }
-                )
-                }
-
-                // 2. Visual Order Lifecycle Timeline Stepper (4-step: Booked -> Payment -> Trellis -> Received; NO date on Trellis)
-                item(key = "garden_lifecycle_stepper_card") {
-                val gardenLifecycleSteps = listOf(
-                    OrderLifecycleStep(
-                        title = "Booked",
-                        subtitle = currentEntry.bookingDate.takeIf { it.isNotBlank() }?.let { AppFormatter.formatDisplayDateString(it) } ?: "Confirmed",
-                        state = LifecycleStepState.COMPLETED
-                    ),
-                    OrderLifecycleStep(
-                        title = "Payment",
-                        subtitle = when {
-                            isSettledPayment -> "Cleared"
-                            totalPaidSoFar > 0.0 -> "$paymentPct% Paid"
-                            else -> "Pending"
-                        },
-                        state = when {
-                            isSettledPayment -> LifecycleStepState.COMPLETED
-                            totalPaidSoFar > 0.0 -> LifecycleStepState.ACTIVE
-                            else -> LifecycleStepState.PENDING
-                        }
-                    ),
-                    OrderLifecycleStep(
-                        title = "Trellis",
-                        subtitle = if (currentEntry.trellisCompleted) "On Site" else "Pending",
-                        state = if (currentEntry.trellisCompleted) LifecycleStepState.COMPLETED else LifecycleStepState.PENDING
-                    ),
-                    OrderLifecycleStep(
-                        title = "Received",
-                        subtitle = if (isEntryReceived) "Delivered" else "Pending",
-                        state = if (isEntryReceived) LifecycleStepState.COMPLETED else LifecycleStepState.PENDING
-                    )
-                )
-                OrderLifecycleStepperCard(
-                    steps = gardenLifecycleSteps,
-                    isCancelled = isEntryCancelled,
-                    accentColor = paletteAccent,
-                    isDarkOrAmoled = isDarkOrAmoled,
-                    backdrop = detailAmbientBackdrop
-                )
-                }
-
-                // 3. Modern 2-Column Spec Grid + Itemized Variety Table + Notes Callout
-                item(key = "garden_specs_varieties_card") {
-                val gardenSpecTiles = buildList {
-                    add(SpecGridTile("Service", "Garden Planning"))
-                    add(SpecGridTile("Plant Origin", currentEntry.plantOrigin.ifBlank { "Local Plants" }))
-                    if (aggregateKanalArea > 0.0) {
-                        add(SpecGridTile("Total Area", "${AppFormatter.formatNumber(aggregateKanalArea)} Kanals"))
-                    }
-                    add(
-                        SpecGridTile(
-                            "Total Plants",
-                            "${AppFormatter.formatNumber(totalPlants)} Plants",
-                            accentValueColor = sectionTitleColor
-                        )
-                    )
-                    if (!isMultiVariety && currentEntry.plantsPerKanal > 0) {
-                        add(SpecGridTile("Plants / Kanal", "${AppFormatter.formatNumber(currentEntry.plantsPerKanal)}"))
-                    }
-                    if (currentEntry.costPerPlant > 0.0) {
-                        add(SpecGridTile("Rate / Plant", AppFormatter.formatMoneyWhole(currentEntry.costPerPlant)))
-                    }
-                    if (currentEntry.saplingAge.isNotBlank()) {
-                        add(SpecGridTile("Sapling Age", currentEntry.saplingAge))
-                    }
-                    if (!isMultiVariety) {
-                        if (currentEntry.plantVariety.isNotBlank()) {
-                            add(SpecGridTile("Plant Variety", currentEntry.plantVariety))
-                        }
-                        if (currentEntry.rootStock.isNotBlank()) {
-                            add(SpecGridTile("Rootstock", currentEntry.rootStock))
-                        }
-                        if (currentEntry.feathers.isNotBlank()) {
-                            add(
-                                SpecGridTile(
-                                    "Feathers",
-                                    if (currentEntry.feathers.all { it.isDigit() }) "${currentEntry.feathers} branches" else currentEntry.feathers
-                                )
-                            )
-                        }
-                    }
-                    add(
-                        SpecGridTile(
-                            "Booking Date",
-                            currentEntry.bookingDate.takeIf { it.isNotBlank() }?.let { AppFormatter.formatDisplayDateString(it) }
-                                ?: AppFormatter.formatDisplayDateString(todayStr)
-                        )
-                    )
-                    add(
-                        SpecGridTile(
-                            "Expected Delivery",
-                            currentEntry.expectedDelivery.takeIf { it.isNotBlank() }?.let { AppFormatter.formatDisplayDateString(it) } ?: "Not set"
-                        )
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bookingDetailLiquidGlass(
+                            isCancelled = isEntryCancelled,
+                            accentColor = paletteAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
                             backdrop = detailAmbientBackdrop,
-                            shape = appCardShape()
+                            context = context,
+                            onWhatsAppClick = { showWhatsAppQuickSheet = true },
+                            onReceiptClick = openReceiptPreview,
+                            onQuickPayClick = { showQuickPayDialog = true },
+                            onCopyClick = copyGardenSummaryAction
                         )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Description,
-                                contentDescription = null,
-                                tint = paletteAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Specifications & Varieties",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = sectionTitleColor
-                            )
-                        }
-
-                        ExecutiveSpecGrid(
-                            tiles = gardenSpecTiles,
-                            isDarkOrAmoled = isDarkOrAmoled
-                        )
-
-                        if (parsedLines.isNotEmpty()) {
-                            ItemizedVarietyTable(
-                                lines = parsedLines,
-                                totalFallback = totalRecordValue,
-                                accentColor = paletteAccent,
-                                isDarkOrAmoled = isDarkOrAmoled,
-                                unitLabel = "plants"
-                            )
-                        }
-
-                        if (currentEntry.notes.isNotBlank()) {
-                            BookingNotesCallout(
-                                notes = currentEntry.notes,
-                                accentColor = paletteAccent,
-                                isDarkOrAmoled = isDarkOrAmoled
-                            )
-                        }
                     }
-                }
 
-                }
-
-                // 3B. Site Trellis Work Status Card (strictly NO date shown)
-                item(key = "garden_trellis_work_card") {
-                val trellisEmeraldColor = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF047857)
-                val trellisTintBg = Color(0xFF10B981).copy(
-                    alpha = when {
-                        currentEntry.trellisCompleted && isDarkOrAmoled -> 0.22f
-                        currentEntry.trellisCompleted -> 0.16f
-                        isDarkOrAmoled -> 0.12f
-                        else -> 0.10f
-                    }
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bookingDetailLiquidGlass(
-                            backdrop = detailAmbientBackdrop,
-                            shape = appCardShape()
-                        )
-                        .testTag("site_trellis_work_card")
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "SITE TRELLIS WORK",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.6.sp,
-                            color = sectionTitleColor
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            val trellisIconShape = appInputShape()
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(trellisIconShape)
-                                    .background(trellisTintBg)
-                                    .border(
-                                        width = 1.dp,
-                                        color = Color(0xFF10B981).copy(alpha = if (currentEntry.trellisCompleted) 0.55f else 0.28f),
-                                        shape = trellisIconShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (currentEntry.trellisCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.GridOn,
-                                    contentDescription = if (currentEntry.trellisCompleted) "Trellis Completed" else "Trellis Pending",
-                                    tint = trellisEmeraldColor,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = "Trellis Completed",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = detailValueColor
-                                )
-                                Text(
-                                    text = if (currentEntry.trellisCompleted) {
-                                        "Trellis completed on site"
-                                    } else {
-                                        "Mark when trellis is installed on site"
-                                    },
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (currentEntry.trellisCompleted) trellisEmeraldColor else detailLabelColor
-                                )
-                            }
-                            GlassRefractToggle(
-                                checked = currentEntry.trellisCompleted,
-                                onCheckedChange = { newValue ->
-                                    viewModel.setTrellisCompleted(currentEntry, newValue)
-                                    currentEntry = currentEntry.copy(
-                                        trellisCompleted = newValue,
-                                        trellisCompletedDate = "",
-                                        timestamp = System.currentTimeMillis()
-                                    )
-                                    trellisHaptics.play(
-                                        if (newValue) com.example.ui.haptics.Haptic.Success else com.example.ui.haptics.Haptic.ToggleOff,
-                                        com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS
-                                    )
+                    // 2. Visual Order Journey Stepper Card (4-stage: Booked -> Payment -> Trellis -> Delivered)
+                    item(key = "garden_journey_stepper_card") {
+                        val gardenLifecycleSteps = listOf(
+                            OrderLifecycleStep(
+                                title = "Booked",
+                                subtitle = currentEntry.bookingDate.takeIf { it.isNotBlank() }?.let { AppFormatter.formatDisplayDateString(it) } ?: "Confirmed",
+                                state = LifecycleStepState.COMPLETED
+                            ),
+                            OrderLifecycleStep(
+                                title = "Payment",
+                                subtitle = when {
+                                    isSettledPayment -> "Paid"
+                                    totalPaidSoFar > 0.0 -> "$paymentPct% Paid"
+                                    else -> "Pending"
                                 },
-                                description = "Toggle Trellis Completed",
-                                activeColor = Color(0xFF10B981),
-                                backdrop = detailAmbientBackdrop,
-                                modifier = Modifier.testTag("trellis_completed_toggle")
+                                state = when {
+                                    isSettledPayment -> LifecycleStepState.COMPLETED
+                                    totalPaidSoFar > 0.0 -> LifecycleStepState.ACTIVE
+                                    else -> LifecycleStepState.PENDING
+                                }
+                            ),
+                            OrderLifecycleStep(
+                                title = "Trellis",
+                                subtitle = if (currentEntry.trellisCompleted) "On Site" else "Pending",
+                                state = if (currentEntry.trellisCompleted) LifecycleStepState.COMPLETED else LifecycleStepState.PENDING
+                            ),
+                            OrderLifecycleStep(
+                                title = "Delivered",
+                                subtitle = if (isEntryReceived) "Completed" else "Pending",
+                                state = if (isEntryReceived) LifecycleStepState.COMPLETED else LifecycleStepState.PENDING
                             )
+                        )
+                        DossierJourneyStepperCard(
+                            steps = gardenLifecycleSteps,
+                            isCancelled = isEntryCancelled,
+                            isDelivered = isEntryReceived,
+                            deliveredLabel = "Mark Delivered",
+                            completedDeliveredLabel = "Delivered",
+                            accentColor = paletteAccent,
+                            isDarkOrAmoled = isDarkOrAmoled,
+                            backdrop = detailAmbientBackdrop,
+                            showTogglePill = true,
+                            onToggleDelivered = {
+                                val nextStatus = if (isEntryReceived) {
+                                    when {
+                                        totalPaidSoFar >= totalRecordValue - 0.01 && totalRecordValue > 0.0 -> "Fully Paid"
+                                        totalPaidSoFar > 0.0 -> "Advance Paid"
+                                        else -> "Pending"
+                                    }
+                                } else {
+                                    "Received"
+                                }
+                                val updatedEntry = currentEntry.copy(
+                                    paymentStatus = nextStatus,
+                                    timestamp = System.currentTimeMillis()
+                                )
+                                currentEntry = updatedEntry
+                                viewModel.updateEntrySync(updatedEntry)
+                                Toast.makeText(
+                                    context,
+                                    if (nextStatus == "Received") "Marked as Delivered" else "Delivery status set back to pending",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                    }
+
+                    // 3. Grouped iOS Garden Plan & Varieties Breakdown Card
+                    item(key = "garden_order_varieties_card") {
+                        val gardenDetailRows = buildList {
+                            add(
+                                DossierDetailRowItem(
+                                    icon = Icons.Rounded.Park,
+                                    iconTint = paletteAccent,
+                                    label = "Total Plants",
+                                    value = "${AppFormatter.formatNumber(totalPlants)} Plants",
+                                    valueColor = sectionTitleColor
+                                )
+                            )
+                            if (aggregateKanalArea > 0.0) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.SquareFoot,
+                                        iconTint = Color(0xFF0EA5E9),
+                                        label = "Orchard Area",
+                                        value = "${AppFormatter.formatNumber(aggregateKanalArea)} Kanals"
+                                    )
+                                )
+                            }
+                            if (!isMultiVariety && currentEntry.plantsPerKanal > 0) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.GridOn,
+                                        iconTint = Color(0xFF6366F1),
+                                        label = "Plants / Kanal",
+                                        value = AppFormatter.formatNumber(currentEntry.plantsPerKanal)
+                                    )
+                                )
+                            }
+                            add(
+                                DossierDetailRowItem(
+                                    icon = Icons.Rounded.Eco,
+                                    iconTint = Color(0xFF10B981),
+                                    label = "Plant Origin",
+                                    value = currentEntry.plantOrigin.ifBlank { "Local Plants" }
+                                )
+                            )
+                            if (currentEntry.costPerPlant > 0.0) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.Payments,
+                                        iconTint = Color(0xFFF59E0B),
+                                        label = "Rate / Plant",
+                                        value = AppFormatter.formatMoneyWhole(currentEntry.costPerPlant)
+                                    )
+                                )
+                            }
+                            if (currentEntry.saplingAge.isNotBlank()) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.Straighten,
+                                        iconTint = Color(0xFF8B5CF6),
+                                        label = "Sapling Age",
+                                        value = currentEntry.saplingAge
+                                    )
+                                )
+                            }
+                            if (!isMultiVariety) {
+                                if (currentEntry.plantVariety.isNotBlank()) {
+                                    add(
+                                        DossierDetailRowItem(
+                                            icon = Icons.Rounded.Eco,
+                                            iconTint = Color(0xFF10B981),
+                                            label = "Plant Variety",
+                                            value = currentEntry.plantVariety
+                                        )
+                                    )
+                                }
+                                if (currentEntry.rootStock.isNotBlank()) {
+                                    add(
+                                        DossierDetailRowItem(
+                                            icon = Icons.Rounded.Grass,
+                                            iconTint = Color(0xFF84CC16),
+                                            label = "Rootstock",
+                                            value = currentEntry.rootStock
+                                        )
+                                    )
+                                }
+                                if (currentEntry.feathers.isNotBlank()) {
+                                    add(
+                                        DossierDetailRowItem(
+                                            icon = Icons.Rounded.Spa,
+                                            iconTint = Color(0xFF14B8A6),
+                                            label = "Feathers",
+                                            value = if (currentEntry.feathers.all { it.isDigit() }) "${currentEntry.feathers} branches" else currentEntry.feathers
+                                        )
+                                    )
+                                }
+                            }
+                            if (currentEntry.expectedDelivery.isNotBlank()) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.Schedule,
+                                        iconTint = Color(0xFF0EA5E9),
+                                        label = "Expected Delivery",
+                                        value = AppFormatter.formatDisplayDateString(currentEntry.expectedDelivery)
+                                    )
+                                )
+                            }
+                            if (currentEntry.contactNumber.isNotBlank()) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.Call,
+                                        iconTint = Color(0xFF22C55E),
+                                        label = "Contact",
+                                        value = currentEntry.contactNumber,
+                                        valueColor = Color(0xFF059669),
+                                        onClick = {
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${currentEntry.contactNumber.trim()}")))
+                                            } catch (_: Exception) {
+                                                Toast.makeText(context, "Could not open phone dialer", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                )
+                            }
+                            if (currentEntry.farmerAddress.isNotBlank()) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.LocationOn,
+                                        iconTint = Color(0xFFEF4444),
+                                        label = "Village / Address",
+                                        value = currentEntry.farmerAddress
+                                    )
+                                )
+                            }
+                        }
+
+                        DossierGroupedDetailCard(
+                            headerTitle = "Garden Plan & Varieties",
+                            rows = gardenDetailRows,
+                            accentColor = paletteAccent,
+                            isDarkOrAmoled = isDarkOrAmoled,
+                            backdrop = detailAmbientBackdrop,
+                            extraContent = if (parsedLines.isNotEmpty() || currentEntry.notes.isNotBlank()) {
+                                {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (parsedLines.isNotEmpty()) {
+                                            ItemizedVarietyTable(
+                                                lines = parsedLines,
+                                                totalFallback = totalRecordValue,
+                                                accentColor = paletteAccent,
+                                                isDarkOrAmoled = isDarkOrAmoled,
+                                                unitLabel = "plants"
+                                            )
+                                        }
+                                        if (currentEntry.notes.isNotBlank()) {
+                                            BookingNotesCallout(
+                                                notes = currentEntry.notes,
+                                                accentColor = paletteAccent,
+                                                isDarkOrAmoled = isDarkOrAmoled
+                                            )
+                                        }
+                                    }
+                                }
+                            } else null
+                        )
+                    }
+
+                    // 3B. Site Trellis Work Status Card (strictly NO date shown)
+                    item(key = "garden_trellis_work_card") {
+                        val trellisEmeraldColor = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF047857)
+                        val trellisTintBg = Color(0xFF10B981).copy(
+                            alpha = when {
+                                currentEntry.trellisCompleted && isDarkOrAmoled -> 0.22f
+                                currentEntry.trellisCompleted -> 0.16f
+                                isDarkOrAmoled -> 0.12f
+                                else -> 0.10f
+                            }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .bookingDetailLiquidGlass(
+                                    backdrop = detailAmbientBackdrop,
+                                    shape = RoundedCornerShape(24.dp)
+                                )
+                                .testTag("site_trellis_work_card")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "SITE TRELLIS WORK",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp,
+                                    color = sectionTitleColor
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    val trellisIconShape = appInputShape()
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(trellisIconShape)
+                                            .background(trellisTintBg)
+                                            .border(
+                                                width = 1.dp,
+                                                color = Color(0xFF10B981).copy(alpha = if (currentEntry.trellisCompleted) 0.55f else 0.28f),
+                                                shape = trellisIconShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (currentEntry.trellisCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.GridOn,
+                                            contentDescription = if (currentEntry.trellisCompleted) "Trellis Completed" else "Trellis Pending",
+                                            tint = trellisEmeraldColor,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "Trellis Completed",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = detailValueColor
+                                        )
+                                        Text(
+                                            text = if (currentEntry.trellisCompleted) {
+                                                "Trellis completed on site"
+                                            } else {
+                                                "Mark when trellis is installed on site"
+                                            },
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (currentEntry.trellisCompleted) trellisEmeraldColor else detailLabelColor
+                                        )
+                                    }
+                                    GlassRefractToggle(
+                                        checked = currentEntry.trellisCompleted,
+                                        onCheckedChange = { newValue ->
+                                            viewModel.setTrellisCompleted(currentEntry, newValue)
+                                            currentEntry = currentEntry.copy(
+                                                trellisCompleted = newValue,
+                                                trellisCompletedDate = "",
+                                                timestamp = System.currentTimeMillis()
+                                            )
+                                            trellisHaptics.play(
+                                                if (newValue) com.example.ui.haptics.Haptic.Success else com.example.ui.haptics.Haptic.ToggleOff,
+                                                com.example.ui.theme.HapticArea.SUCCESS_AND_ALERTS
+                                            )
+                                        },
+                                        description = "Toggle Trellis Completed",
+                                        activeColor = Color(0xFF10B981),
+                                        backdrop = detailAmbientBackdrop,
+                                        modifier = Modifier.testTag("trellis_completed_toggle")
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-                }
 
-                // 4. Payment Command Center + Quick Chips + Visual Timeline
-                item(key = "garden_payment_command_center_card") {
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bookingDetailLiquidGlass(
-                            backdrop = detailAmbientBackdrop,
-                            shape = appCardShape()
-                        )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        PaymentCommandHeader(
-                            totalAmount = totalRecordValue,
+                    // 4. Vertical Payment Installment Timeline Card
+                    item(key = "garden_payment_timeline_card") {
+                        val timelineItems = remember(installments, todayStr) {
+                            installments.map { inst ->
+                                DossierTimelineInstallment(
+                                    amount = inst.amount,
+                                    date = inst.date.ifBlank { todayStr },
+                                    modeLabel = inst.paymentMode,
+                                    typeLabel = if (inst.note.isNotBlank()) inst.note else "Payment Addition"
+                                )
+                            }
+                        }
+                        DossierPaymentTimelineCard(
+                            installments = timelineItems,
                             totalPaid = totalPaidSoFar,
                             remainingBalance = remainingBalance,
                             isCancelled = isEntryCancelled,
-                            farmerName = currentEntry.farmerName,
-                            serialNumber = currentEntry.serialNumber,
-                            contactNumber = currentEntry.contactNumber,
                             accentColor = paletteAccent,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            context = context
-                        )
-
-                        // Smart Collapsible "Record New Installment" Section
-                        if (!showInstallmentForm) {
-                            OutlinedButton(
-                                onClick = { showInstallmentForm = true },
-                                shape = RoundedCornerShape(percent = 50),
-                                border = BorderStroke(1.dp, paletteAccent.copy(alpha = 0.55f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = paletteAccent.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
-                                    contentColor = sectionTitleColor
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("toggle_installment_form_button")
-                            ) {
-                                ThemedIcon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = sectionTitleColor)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isSettledPayment) "Record Additional Payment" else "Record New Installment",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = sectionTitleColor
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = showInstallmentForm,
-                            enter = expandVertically(tween(240)) + fadeIn(tween(200)),
-                            exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                HorizontalDivider(
-                                    color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color(0xFFCBD5E1),
-                                    thickness = 0.75.dp
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "RECORD NEW INSTALLMENT",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.6.sp,
-                                        color = sectionTitleColor
-                                    )
-                                    if (isSettledPayment || isEntryCancelled) {
-                                        TextButton(onClick = { showInstallmentForm = false }) {
-                                            Text("Hide", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = detailLabelColor)
-                                        }
-                                    }
-                                }
-
-                                QuickPaymentChips(
-                                    remainingBalance = remainingBalance,
-                                    selectedMode = modeNoteText,
-                                    accentColor = paletteAccent,
-                                    isDarkOrAmoled = isDarkOrAmoled,
-                                    onSelectAmount = { amount ->
-                                        newAmountText = if (amount % 1.0 == 0.0) {
-                                            amount.toLong().toString()
-                                        } else {
-                                            String.format(Locale.US, "%.2f", amount)
-                                        }
-                                    },
-                                    onSelectMode = { mode ->
-                                        modeNoteText = mode
-                                    }
-                                )
-
-                                OutlinedTextField(
-                                    value = newAmountText,
-                                    onValueChange = { newAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                    label = { Text("New Payment Amount (₹)") },
-                                    placeholder = { Text("e.g. 1000") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .boundedFormFieldRipple(shape = appInputShape(), accentColor = paletteAccent),
-                                    shape = appInputShape(),
-                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = paletteAccent)
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedTextField(
-                                        value = dateTFV,
-                                        onValueChange = { newVal ->
-                                            val formatted = formatAutoSlashDate(dateTFV.text, newVal.text)
-                                            val newPos = if (formatted.length > dateTFV.text.length && formatted.endsWith("/")) {
-                                                formatted.length
-                                            } else if (newVal.selection.end <= formatted.length) {
-                                                newVal.selection.end
-                                            } else {
-                                                formatted.length
-                                            }
-                                            dateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                                        },
-                                        label = { Text("Payment Date") },
-                                        singleLine = true,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .boundedFormFieldRipple(shape = appInputShape(), accentColor = paletteAccent),
-                                        shape = appInputShape(),
-                                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = paletteAccent)
-                                    )
-
-                                    OutlinedTextField(
-                                        value = modeNoteText,
-                                        onValueChange = { modeNoteText = capitalizeWordsNaturally(it) },
-                                        label = { Text("Mode / Note") },
-                                        singleLine = true,
-                                        keyboardOptions = AppDefaultWordKeyboardOptions,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .boundedFormFieldRipple(shape = appInputShape(), accentColor = paletteAccent),
-                                        shape = appInputShape(),
-                                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = paletteAccent)
-                                    )
-                                }
-
-                                val amtVal = newAmountText.toDoubleOrNull() ?: 0.0
-                                val canSave = amtVal > 0
-
-                                Button(
-                                    onClick = {
-                                        if (canSave && !isSavingInstallment) {
-                                            isSavingInstallment = true
-                                            val newInst = GardenInstallment(
-                                                amount = amtVal,
-                                                date = dateTFV.text.ifBlank { todayStr },
-                                                paymentMode = modeNoteText.ifBlank { "Cash" },
-                                                note = if (installments.isEmpty()) "Initial Advance Payment" else "Payment Addition"
-                                            )
-                                            val updatedList = installments + newInst
-                                            val newPaidSum = updatedList.sumOf { it.amount }
-                                            val newStatus = when {
-                                                newPaidSum >= totalRecordValue - 0.01 -> "Fully Paid"
-                                                newPaidSum > 0 -> "Advance Paid"
-                                                else -> "Pending"
-                                            }
-                                            val jsonStr = serializeGardenInstallments(updatedList)
-
-                                            val updatedEntry = currentEntry.copy(
-                                                amountPaid = newPaidSum,
-                                                remainingBalance = (totalRecordValue - newPaidSum).coerceAtLeast(0.0),
-                                                paymentStatus = newStatus,
-                                                installmentHistoryJson = jsonStr
-                                            )
-
-                                            currentEntry = updatedEntry
-                                            viewModel.updateEntrySync(updatedEntry)
-                                            installments = updatedList
-                                            Toast.makeText(context, "Installment recorded successfully!", Toast.LENGTH_SHORT).show()
-                                            newAmountText = ""
-                                            isSavingInstallment = false
-                                        }
-                                    },
-                                    enabled = canSave && !isSavingInstallment,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .testTag("save_installment_button"),
-                                    shape = RoundedCornerShape(24.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (canSave && !isSavingInstallment) paletteAccent else (if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1)),
-                                        disabledContainerColor = if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
-                                    )
-                                ) {
-                                    if (isSavingInstallment) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            color = Color.White,
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Saving Installment...", fontWeight = FontWeight.Bold, color = Color.White)
-                                    } else {
-                                        ThemedIcon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (canSave) Color.White else Color(0xFF94A3B8))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Record Installment Payment", fontWeight = FontWeight.Bold, color = if (canSave) Color.White else Color(0xFF94A3B8))
-                                    }
-                                }
-                            }
-                        }
-
-                        // Vertical Payment History Timeline
-                        HorizontalDivider(
-                            color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color(0xFFCBD5E1),
-                            thickness = 0.75.dp
-                        )
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "PAYMENT TIMELINE (${installments.size})",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.6.sp,
-                                    color = detailLabelColor
-                                )
-                                Text(
-                                    text = "Total: ${AppFormatter.formatMoneyWhole(totalPaidSoFar)}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = sectionTitleColor
-                                )
-                            }
-
-                            if (installments.isEmpty()) {
-                                Text(
-                                    text = "No payment installments recorded yet.",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = detailLabelColor,
-                                    modifier = Modifier.padding(vertical = 4.dp)
-                                )
-                            } else {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    installments.forEachIndexed { index, inst ->
-                                        PaymentHistoryTimelineRow(
-                                            amount = inst.amount,
-                                            date = inst.date.ifBlank { todayStr },
-                                            modeLabel = inst.paymentMode,
-                                            typeLabel = if (inst.note.isNotBlank()) inst.note else "Payment Addition",
-                                            isFirst = index == 0,
-                                            isLast = index == installments.lastIndex,
-                                            isDarkOrAmoled = isDarkOrAmoled,
-                                            onDelete = { installmentToDeleteIndex = index }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                }
-
-                // 5A. Collapsible Messaging Hub (Collapsed by default)
-                item(key = "garden_messaging_hub_card") {
-                val generatedRecordMsg = generateGardenMessageForEntry(currentEntry, selectedTemplate)
-                CollapsibleMessagingHub(
-                    selectedTemplate = selectedTemplate,
-                    onSelectTemplate = { selectedTemplate = it },
-                    generatedMessage = generatedRecordMsg,
-                    accentColor = paletteAccent,
-                    isDark = isDark,
-                    isDarkOrAmoled = isDarkOrAmoled,
-                    backdrop = detailAmbientBackdrop
-                )
-                }
-
-                // 5B. Streamlined 2x2 Action Grid + Cancel Booking Row
-                item(key = "garden_quick_actions_grid_card") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bookingDetailLiquidGlass(
                             backdrop = detailAmbientBackdrop,
-                            shape = appCardShape()
+                            onAddPaymentClick = { showQuickPayDialog = true },
+                            onDeleteInstallment = { idx -> installmentToDeleteIndex = idx }
                         )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Send,
-                                contentDescription = null,
-                                tint = paletteAccent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "QUICK ACTIONS",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = sectionTitleColor
-                            )
-                        }
+                    }
 
-                        ExecutiveActionGrid2x2(
+                    // 5. Collapsible Messaging Hub (Collapsed by default)
+                    item(key = "garden_messaging_hub_card") {
+                        val generatedRecordMsg = generateGardenMessageForEntry(currentEntry, selectedTemplate)
+                        CollapsibleMessagingHub(
+                            selectedTemplate = selectedTemplate,
+                            onSelectTemplate = { selectedTemplate = it },
+                            generatedMessage = generatedRecordMsg,
                             accentColor = paletteAccent,
+                            isDark = isDark,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            onReceiptClick = openReceiptPreview,
-                            onWhatsAppClick = { showWhatsAppConfirm = true },
-                            onSmsClick = { showSmsConfirm = true },
-                            onTrackingClick = { showTrackingWaConfirm = true }
+                            backdrop = detailAmbientBackdrop
                         )
-
-                        // Cancel Booking (Visible only when booking is not cancelled)
-                        if (!isEntryCancelled) {
-                            HorizontalDivider(
-                                color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color(0xFFCBD5E1),
-                                thickness = 0.75.dp
-                            )
-                            OutlinedButton(
-                                onClick = { showCancelConfirm = true },
-                                enabled = !isCancelling,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("cancel_booking_button"),
-                                shape = appMediumShape(),
-                                border = BorderStroke(1.25.dp, MaterialTheme.colorScheme.error),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
-                                    contentColor = MaterialTheme.colorScheme.error
-                                )
-                            ) {
-                                if (isCancelling) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        color = MaterialTheme.colorScheme.error,
-                                        strokeWidth = 2.dp
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Cancelling...", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                                } else {
-                                    ThemedIcon(imageVector = Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Cancel Booking", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                                }
-                            }
-                        }
                     }
                 }
                 }
                 }
 
-                }
-                }
                 // iOS 27 lineless floating compact top bar keeping wallpaper & Liquid Glass
                 IosCompactFloatingTopBar(
                     title = "Serial No. ${currentEntry.serialNumber.ifBlank { "01" }}",
@@ -6631,38 +6385,38 @@ fun GardenBookingRecordDetailDialog(
                     isDark = isDark,
                     isAmoled = isAmoled,
                     backButtonTestTag = "close_detail_dialog",
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    trailingContent = {
-                        IconButton(
-                            onClick = {
-                                onDismiss()
-                                onEdit(currentEntry)
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("edit_record_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit Record",
-                                tint = paletteAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+
+                // Floating Bottom Glass Action Dock above navigationBarsPadding()
+                DossierFloatingBottomDock(
+                    hasDue = remainingBalance > 0.01,
+                    isCancelled = isEntryCancelled,
+                    accentColor = paletteAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    hazeState = if (isMaterialLookDialog) null else detailHazeState,
+                    backdrop = detailPopupKyantBackdrop,
+                    onPrimaryClick = {
+                        if (remainingBalance > 0.01 && !isEntryCancelled) {
+                            showQuickPayDialog = true
+                        } else {
+                            openReceiptPreview()
                         }
-                        IconButton(
-                            onClick = { showDeleteConfirm = true },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("delete_record_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "Delete Record",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                    },
+                    onEditClick = {
+                        onDismiss()
+                        onEdit(currentEntry)
+                    },
+                    onReceiptPdfClick = openReceiptPreview,
+                    onSmsClick = { showSmsConfirm = true },
+                    onTrackingClick = { showTrackingWaConfirm = true },
+                    onCopySummaryClick = copyGardenSummaryAction,
+                    onToggleCancelClick = {
+                        if (isEntryCancelled) showRestoreConfirm = true else showCancelConfirm = true
+                    },
+                    onDeleteClick = { showDeleteConfirm = true },
+                    modifier = Modifier.align(Alignment.BottomCenter)
                 )
                 }
             }
@@ -6721,6 +6475,101 @@ fun GardenBookingRecordDetailDialog(
                     Text("Cancel")
                 }
             }
+        )
+    }
+
+    // Restore Cancelled Booking Confirmation Dialog
+    if (showRestoreConfirm) {
+        MorphAlertDialog(
+            onDismissRequest = { if (!isCancelling) showRestoreConfirm = false },
+            title = { Text("Restore Booking?", fontWeight = FontWeight.Bold) },
+            text = { Text("Restore Garden Planning Booking #${currentEntry.serialNumber.ifBlank { "01" }} back to active status?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreConfirm = false
+                        val restoredStatus = when {
+                            totalPaidSoFar >= totalRecordValue - 0.01 && totalRecordValue > 0.0 -> "Fully Paid"
+                            totalPaidSoFar > 0.0 -> "Advance Paid"
+                            else -> "Pending"
+                        }
+                        val updatedEntry = currentEntry.copy(
+                            paymentStatus = restoredStatus,
+                            timestamp = System.currentTimeMillis()
+                        )
+                        currentEntry = updatedEntry
+                        viewModel.updateEntrySync(updatedEntry)
+                        Toast.makeText(context, "Booking restored", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669))
+                ) {
+                    Text("Restore", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Quick-Pay Modal Sheet
+    if (showQuickPayDialog) {
+        DossierQuickPayDialog(
+            farmerName = currentEntry.farmerName,
+            remainingBalance = remainingBalance,
+            defaultDate = todayStr,
+            accentColor = paletteAccent,
+            isDarkOrAmoled = isDarkOrAmoled,
+            isSaving = isSavingInstallment,
+            onDismiss = { showQuickPayDialog = false },
+            onSavePayment = { amtVal, dateVal, modeVal ->
+                isSavingInstallment = true
+                val newInst = GardenInstallment(
+                    amount = amtVal,
+                    date = dateVal.ifBlank { todayStr },
+                    paymentMode = modeVal.ifBlank { "Cash" },
+                    note = if (installments.isEmpty()) "Initial Advance Payment" else "Payment Addition"
+                )
+                val updatedList = installments + newInst
+                val newPaidSum = updatedList.sumOf { it.amount }
+                val newStatus = when {
+                    newPaidSum >= totalRecordValue - 0.01 -> "Fully Paid"
+                    newPaidSum > 0 -> "Advance Paid"
+                    else -> "Pending"
+                }
+                val jsonStr = serializeGardenInstallments(updatedList)
+                val updatedEntry = currentEntry.copy(
+                    amountPaid = newPaidSum,
+                    remainingBalance = (totalRecordValue - newPaidSum).coerceAtLeast(0.0),
+                    paymentStatus = newStatus,
+                    installmentHistoryJson = jsonStr,
+                    timestamp = System.currentTimeMillis()
+                )
+                currentEntry = updatedEntry
+                viewModel.updateEntrySync(updatedEntry)
+                installments = updatedList
+                isSavingInstallment = false
+                showQuickPayDialog = false
+                Toast.makeText(context, "Payment recorded successfully!", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    // Quick WhatsApp Action Sheet (Confirmation, Tracking, polite Asalamualaikum Reminder)
+    if (showWhatsAppQuickSheet) {
+        DossierWhatsAppQuickSheet(
+            farmerName = currentEntry.farmerName,
+            contactNumber = currentEntry.contactNumber,
+            serialNumber = currentEntry.serialNumber,
+            businessName = businessInfo.businessName,
+            remainingBalance = remainingBalance,
+            isDarkOrAmoled = isDarkOrAmoled,
+            context = context,
+            onDismiss = { showWhatsAppQuickSheet = false },
+            onBookingConfirmation = { showWhatsAppConfirm = true },
+            onTrackingUpdate = { showTrackingWaConfirm = true }
         )
     }
 
@@ -7110,7 +6959,7 @@ fun GardenBookingRecordDetailDialog(
                     TextButton(
                         onClick = {
                             showShareReceiptConfirm = false
-                            val caption = "Dear ${if (currentEntry.farmerName.isBlank()) "Farmer" else currentEntry.farmerName}, here is your official digital receipt from Baagbaan Boi (Serial #${currentEntry.serialNumber})."
+                            val caption = "Asalamualaikum${if (currentEntry.farmerName.isNotBlank()) " ${currentEntry.farmerName}" else ""}, here is your official digital receipt from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} (Serial #${currentEntry.serialNumber})."
                             val bitmapToSend = receiptPreviewBitmap ?: run {
                                 val rData = ReceiptData(
                                     serialNumber = currentEntry.serialNumber,

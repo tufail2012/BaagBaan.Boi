@@ -79,6 +79,18 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.Grass
+import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.Park
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -97,6 +109,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -105,6 +118,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.example.data.BusinessInfoRepository
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -324,11 +338,15 @@ fun BookingRecordDetailDialog(
     var isMarkingReceived by remember { mutableStateOf(false) }
     var receiptPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showWhatsAppConfirm by remember { mutableStateOf(false) }
+    var showWhatsAppQuickSheet by remember { mutableStateOf(false) }
+    var showQuickPayDialog by remember { mutableStateOf(false) }
     var showSmsConfirm by remember { mutableStateOf(false) }
     var showTrackingWaConfirm by remember { mutableStateOf(false) }
     var showShareReceiptConfirm by remember { mutableStateOf(false) }
+    var showRestoreConfirm by remember { mutableStateOf(false) }
     var installmentToDeleteIndex by remember { mutableStateOf<Int?>(null) }
     var selectedTemplate by remember { mutableStateOf("Booking Confirmation") }
+    val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
     val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
 
@@ -436,19 +454,43 @@ fun BookingRecordDetailDialog(
     val isSiteVisit = record.serviceType.equals("Site Visit", ignoreCase = true)
     val parsedVarietyLines = remember(record.varietyLinesJson) { com.example.data.parseVarietyLines(record.varietyLinesJson) }
     val isSettledPayment = remainingBalance <= 0.01 && (totalRecordValue > 0.0 || totalPaidSoFar > 0.0)
-    var showInstallmentForm by remember(record.id, isSettledPayment, record.isCancelled) {
-        mutableStateOf(remainingBalance > 0.01 && !record.isCancelled)
-    }
     val heroStatusLabel = when {
         record.isCancelled -> "Cancelled"
         record.isReceived -> "Received"
-        isSettledPayment -> "Fully Paid"
-        totalPaidSoFar > 0.0 -> "Advance Paid"
-        else -> "Pending"
+        isSettledPayment -> "Paid"
+        totalPaidSoFar > 0.0 -> "Partial"
+        else -> "Booked"
     }
     val paymentPct = if (totalRecordValue > 0.0) {
         ((totalPaidSoFar / totalRecordValue) * 100.0).toInt().coerceIn(0, 100)
     } else 0
+    val qtyUnitLabel = if (isImportedRootstocks) "Roots" else "Trees"
+    val copySummaryAction: () -> Unit = {
+        val summary = buildBookingSummaryText(
+            serialNumber = record.serialNumber,
+            farmerName = record.farmerName,
+            contactNumber = record.contactNumber,
+            address = record.farmerAddress,
+            serviceCategory = record.serviceType.ifBlank { "Local Plants" },
+            statusLabel = heroStatusLabel,
+            totalQuantityLabel = "${AppFormatter.formatNumber(record.quantity)} $qtyUnitLabel",
+            totalAmount = totalRecordValue,
+            amountPaid = totalPaidSoFar,
+            remainingBalance = remainingBalance,
+            bookingDate = record.bookingDate.ifBlank { todayStr },
+            expectedDelivery = record.expectedDelivery.ifBlank { "Not set" },
+            notes = record.notes,
+            extraLines = buildList {
+                if (parsedVarietyLines.isEmpty() && record.plantVariety.isNotBlank()) {
+                    add("Variety" to record.plantVariety)
+                }
+                if (parsedVarietyLines.isEmpty() && record.rootstock.isNotBlank()) {
+                    add("Rootstock" to record.rootstock)
+                }
+            }
+        )
+        copyTextToClipboard(context, "Booking Summary", summary, "Booking summary copied")
+    }
     val openReceiptPreview: () -> Unit = {
         val isRootstockRec = isImportedRootstocks
         val extDiameter = Regex("Root Diameter:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
@@ -537,15 +579,14 @@ fun BookingRecordDetailDialog(
                     modifier = Modifier
                         .fillMaxSize()
                         .iosElasticOverscroll()
-                        .navigationBarsPadding()
                         .imePadding(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = scrollUnderTop,
-                        bottom = 32.dp
+                        bottom = 124.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item(key = "large_title") {
                         IosLargeTitleBlock(
@@ -559,692 +600,348 @@ fun BookingRecordDetailDialog(
                         )
                     }
 
-                // 1. Hero Farmer Profile Card + 4-Button Quick Action Dock
-                item(key = "hero_farmer_card") {
-                ExecutiveHeroFarmerCard(
-                    farmerName = record.farmerName,
-                    serviceCategory = record.serviceType.ifBlank { "Local Plants" },
-                    bookingDate = record.bookingDate.ifBlank { todayStr },
-                    statusLabel = heroStatusLabel,
-                    contactNumber = record.contactNumber,
-                    address = record.farmerAddress,
-                    location = record.location,
-                    accentColor = sectionAccentColor,
-                    isDarkOrAmoled = isDarkOrAmoled,
-                    backdrop = detailAmbientBackdrop,
-                    context = context,
-                    onWhatsAppClick = { showWhatsAppConfirm = true },
-                    onReceiptClick = openReceiptPreview,
-                    onCopySummary = {
-                        val qtyUnit = if (isImportedRootstocks) "Roots" else "Trees"
-                        val summary = buildBookingSummaryText(
-                            serialNumber = record.serialNumber,
-                            farmerName = record.farmerName,
-                            contactNumber = record.contactNumber,
-                            address = record.farmerAddress,
+                    // 1. Apple Wallet-Style Booking Hero Pass Card
+                    item(key = "wallet_hero_pass") {
+                        WalletBookingHeroPassCard(
                             serviceCategory = record.serviceType.ifBlank { "Local Plants" },
+                            serialNumber = record.serialNumber,
                             statusLabel = heroStatusLabel,
-                            totalQuantityLabel = "${AppFormatter.formatNumber(record.quantity)} $qtyUnit",
+                            farmerName = record.farmerName,
+                            address = record.farmerAddress.ifBlank {
+                                if (!MapHelper.isGoogleMapsUrl(record.location)) record.location else ""
+                            },
+                            bookingDate = record.bookingDate.ifBlank { todayStr },
+                            contactNumber = record.contactNumber,
                             totalAmount = totalRecordValue,
                             amountPaid = totalPaidSoFar,
                             remainingBalance = remainingBalance,
-                            bookingDate = record.bookingDate.ifBlank { todayStr },
-                            expectedDelivery = record.expectedDelivery.ifBlank { "Not set" },
-                            notes = record.notes,
-                            extraLines = buildList {
-                                if (parsedVarietyLines.isEmpty() && record.plantVariety.isNotBlank()) {
-                                    add("Variety" to record.plantVariety)
+                            isCancelled = record.isCancelled,
+                            accentColor = sectionAccentColor,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            backdrop = detailAmbientBackdrop,
+                            context = context,
+                            onWhatsAppClick = { showWhatsAppQuickSheet = true },
+                            onReceiptClick = openReceiptPreview,
+                            onQuickPayClick = { showQuickPayDialog = true },
+                            onCopyClick = copySummaryAction
+                        )
+                    }
+
+                    // 2. Visual Order Journey Stepper Card + 1-tap toggle Delivery/Received pill
+                    item(key = "journey_stepper_card") {
+                        val cropLifecycleSteps = listOf(
+                            OrderLifecycleStep(
+                                title = "Booked",
+                                subtitle = record.bookingDate.takeIf { it.isNotBlank() }?.let { AppFormatter.formatDisplayDateString(it) } ?: "Confirmed",
+                                state = LifecycleStepState.COMPLETED
+                            ),
+                            OrderLifecycleStep(
+                                title = "Payment",
+                                subtitle = when {
+                                    isSettledPayment -> "Paid"
+                                    totalPaidSoFar > 0.0 -> "$paymentPct% Paid"
+                                    else -> "Pending"
+                                },
+                                state = when {
+                                    isSettledPayment -> LifecycleStepState.COMPLETED
+                                    totalPaidSoFar > 0.0 -> LifecycleStepState.ACTIVE
+                                    else -> LifecycleStepState.PENDING
                                 }
-                                if (parsedVarietyLines.isEmpty() && record.rootstock.isNotBlank()) {
-                                    add("Rootstock" to record.rootstock)
+                            ),
+                            OrderLifecycleStep(
+                                title = "Delivered",
+                                subtitle = when {
+                                    record.isReceived && record.receivedDate.isNotBlank() -> AppFormatter.formatDisplayDateString(record.receivedDate)
+                                    record.isReceived -> "Received"
+                                    else -> "Pending"
+                                },
+                                state = if (record.isReceived) LifecycleStepState.COMPLETED else LifecycleStepState.PENDING
+                            )
+                        )
+                        DossierJourneyStepperCard(
+                            steps = cropLifecycleSteps,
+                            isCancelled = record.isCancelled,
+                            isDelivered = record.isReceived,
+                            deliveredLabel = "Mark Received",
+                            completedDeliveredLabel = "Received",
+                            accentColor = sectionAccentColor,
+                            isDarkOrAmoled = isDarkOrAmoled,
+                            backdrop = detailAmbientBackdrop,
+                            showTogglePill = true,
+                            onToggleDelivered = {
+                                if (!record.isReceived) {
+                                    showReceivedConfirm = true
+                                } else {
+                                    coroutineScope.launch {
+                                        isMarkingReceived = true
+                                        try {
+                                            onUpdateRecord(
+                                                record.copy(
+                                                    isReceived = false,
+                                                    receivedDate = "",
+                                                    timestamp = System.currentTimeMillis()
+                                                )
+                                            )
+                                            Toast.makeText(context, "Delivery status set back to pending", Toast.LENGTH_SHORT).show()
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "Error updating status: ${e.message}", Toast.LENGTH_LONG).show()
+                                        } finally {
+                                            isMarkingReceived = false
+                                        }
+                                    }
                                 }
                             }
                         )
-                        copyTextToClipboard(context, "Booking Summary", summary, "Booking summary copied")
                     }
-                )
-                }
 
-                // 2. Visual Order Lifecycle Timeline Stepper (3-step: Booked -> Payment -> Received)
-                item(key = "lifecycle_stepper_card") {
-                val cropLifecycleSteps = listOf(
-                    OrderLifecycleStep(
-                        title = "Booked",
-                        subtitle = record.bookingDate.takeIf { it.isNotBlank() }?.let { AppFormatter.formatDisplayDateString(it) } ?: "Confirmed",
-                        state = LifecycleStepState.COMPLETED
-                    ),
-                    OrderLifecycleStep(
-                        title = "Payment",
-                        subtitle = when {
-                            isSettledPayment -> "Cleared"
-                            totalPaidSoFar > 0.0 -> "$paymentPct% Paid"
-                            else -> "Pending"
-                        },
-                        state = when {
-                            isSettledPayment -> LifecycleStepState.COMPLETED
-                            totalPaidSoFar > 0.0 -> LifecycleStepState.ACTIVE
-                            else -> LifecycleStepState.PENDING
+                    // 3. Grouped iOS Order & Varieties Breakdown Card
+                    item(key = "order_varieties_card") {
+                        val isRootstockBooking = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
+                            record.serviceType.contains("Rootstock", ignoreCase = true)
+                        val graftTotalAmount = if (isRootstockBooking) {
+                            Regex("Grafting Charges:\\s*₹?\\s*([0-9,]+(?:\\.[0-9]+)?)")
+                                .find(record.notes)
+                                ?.groupValues
+                                ?.getOrNull(1)
+                                ?.replace(",", "")
+                                ?.toDoubleOrNull() ?: 0.0
+                        } else {
+                            0.0
                         }
-                    ),
-                    OrderLifecycleStep(
-                        title = "Received",
-                        subtitle = when {
-                            record.isReceived && record.receivedDate.isNotBlank() -> AppFormatter.formatDisplayDateString(record.receivedDate)
-                            record.isReceived -> "Delivered"
-                            else -> "Pending"
-                        },
-                        state = if (record.isReceived) LifecycleStepState.COMPLETED else LifecycleStepState.PENDING
-                    )
-                )
-                OrderLifecycleStepperCard(
-                    steps = cropLifecycleSteps,
-                    isCancelled = record.isCancelled,
-                    cancelledDate = record.cancelledDate,
-                    accentColor = sectionAccentColor,
-                    isDarkOrAmoled = isDarkOrAmoled,
-                    backdrop = detailAmbientBackdrop
-                )
-                }
+                        val effectiveQty = if (parsedVarietyLines.isNotEmpty()) {
+                            parsedVarietyLines.sumOf { it.effectiveQuantity }
+                        } else {
+                            record.quantity
+                        }
+                        val graftChargePerUnit = if (graftTotalAmount > 0.0 && effectiveQty > 0) {
+                            graftTotalAmount / effectiveQty.toDouble()
+                        } else {
+                            0.0
+                        }
+                        val roundedGraftChargePerUnit = kotlin.math.round(graftChargePerUnit * 100.0) / 100.0
+                        val graftChargePerUnitFormatted = if (roundedGraftChargePerUnit % 1.0 == 0.0) {
+                            AppFormatter.formatMoneyWhole(roundedGraftChargePerUnit)
+                        } else {
+                            "₹${AppFormatter.formatNumber(roundedGraftChargePerUnit, minFractionDigits = 0, maxFractionDigits = 2)}"
+                        }
 
-                // 3. Modern 2-Column Spec Grid + Itemized Variety Table + Notes Callout
-                item(key = "specs_varieties_card") {
-                val qtyUnitLabel = if (isImportedRootstocks) "Roots" else "Trees"
-                val isRootstockBooking = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
-                        record.serviceType.contains("Rootstock", ignoreCase = true)
-                val graftTotalAmount = if (isRootstockBooking) {
-                    Regex("Grafting Charges:\\s*₹?\\s*([0-9,]+(?:\\.[0-9]+)?)")
-                        .find(record.notes)
-                        ?.groupValues
-                        ?.getOrNull(1)
-                        ?.replace(",", "")
-                        ?.toDoubleOrNull() ?: 0.0
-                } else {
-                    0.0
-                }
-                val effectiveQty = if (parsedVarietyLines.isNotEmpty()) {
-                    parsedVarietyLines.sumOf { it.effectiveQuantity }
-                } else {
-                    record.quantity
-                }
-                val graftChargePerUnit = if (graftTotalAmount > 0.0 && effectiveQty > 0) {
-                    graftTotalAmount / effectiveQty.toDouble()
-                } else {
-                    0.0
-                }
-                val roundedGraftChargePerUnit = kotlin.math.round(graftChargePerUnit * 100.0) / 100.0
-                val graftChargePerUnitFormatted = if (roundedGraftChargePerUnit % 1.0 == 0.0) {
-                    AppFormatter.formatMoneyWhole(roundedGraftChargePerUnit)
-                } else {
-                    "₹${AppFormatter.formatNumber(roundedGraftChargePerUnit, minFractionDigits = 0, maxFractionDigits = 2)}"
-                }
-                val cropSpecTiles = buildList {
-                    add(SpecGridTile("Service", record.serviceType.ifBlank { "Local Plants" }))
-                    add(
-                        SpecGridTile(
-                            "Total Qty",
-                            "${AppFormatter.formatNumber(record.quantity)} $qtyUnitLabel",
-                            accentValueColor = sectionTitleColor
-                        )
-                    )
-                    add(
-                        SpecGridTile(
-                            "Booking Date",
-                            record.bookingDate.takeIf { it.isNotBlank() }?.let { AppFormatter.formatDisplayDateString(it) }
-                                ?: AppFormatter.formatDisplayDateString(todayStr)
-                        )
-                    )
-                    add(
-                        SpecGridTile(
-                            "Expected Delivery",
-                            record.expectedDelivery.takeIf { it.isNotBlank() }?.let { AppFormatter.formatDisplayDateString(it) } ?: "Not set"
-                        )
-                    )
-                    if (parsedVarietyLines.isEmpty()) {
-                        if (record.plantVariety.isNotBlank()) {
-                            add(SpecGridTile(if (isImportedRootstocks) "Scion Variety" else "Variety / Type", record.plantVariety))
-                        }
-                        if (record.rootstock.isNotBlank()) {
-                            add(SpecGridTile("Rootstock", record.rootstock))
-                        }
-                        if (record.landAreaAcres > 0.0) {
-                            add(SpecGridTile("Rate / Unit", AppFormatter.formatMoneyWhole(record.landAreaAcres)))
-                        }
-                        if (isRootstockBooking && graftChargePerUnit > 0.0) {
-                            add(SpecGridTile("Graft Charge / Unit", graftChargePerUnitFormatted))
-                        }
-                        if (record.feathers.isNotBlank()) {
+                        val detailRows = buildList {
                             add(
-                                SpecGridTile(
-                                    "Feathers",
-                                    if (record.feathers.all { it.isDigit() }) "${record.feathers} branches" else record.feathers
+                                DossierDetailRowItem(
+                                    icon = Icons.Rounded.Park,
+                                    iconTint = sectionAccentColor,
+                                    label = "Total Quantity",
+                                    value = "${AppFormatter.formatNumber(effectiveQty)} $qtyUnitLabel",
+                                    valueColor = sectionTitleColor
                                 )
                             )
+                            if (parsedVarietyLines.isEmpty()) {
+                                if (record.plantVariety.isNotBlank()) {
+                                    add(
+                                        DossierDetailRowItem(
+                                            icon = Icons.Rounded.Eco,
+                                            iconTint = Color(0xFF10B981),
+                                            label = if (isImportedRootstocks) "Scion Variety" else "Variety",
+                                            value = record.plantVariety
+                                        )
+                                    )
+                                }
+                                if (record.rootstock.isNotBlank()) {
+                                    add(
+                                        DossierDetailRowItem(
+                                            icon = Icons.Rounded.Grass,
+                                            iconTint = Color(0xFF84CC16),
+                                            label = "Rootstock",
+                                            value = record.rootstock
+                                        )
+                                    )
+                                }
+                                if (record.landAreaAcres > 0.0) {
+                                    add(
+                                        DossierDetailRowItem(
+                                            icon = Icons.Rounded.Payments,
+                                            iconTint = Color(0xFFF59E0B),
+                                            label = "Rate / Unit",
+                                            value = AppFormatter.formatMoneyWhole(record.landAreaAcres)
+                                        )
+                                    )
+                                }
+                                if (record.feathers.isNotBlank()) {
+                                    add(
+                                        DossierDetailRowItem(
+                                            icon = Icons.Rounded.Spa,
+                                            iconTint = Color(0xFF14B8A6),
+                                            label = "Feathers",
+                                            value = if (record.feathers.all { it.isDigit() }) "${record.feathers} branches" else record.feathers
+                                        )
+                                    )
+                                }
+                                if (!isImportedRootstocks && record.healthStage.isNotBlank()) {
+                                    add(
+                                        DossierDetailRowItem(
+                                            icon = Icons.Rounded.Straighten,
+                                            iconTint = Color(0xFF6366F1),
+                                            label = "Sapling Age",
+                                            value = record.healthStage
+                                        )
+                                    )
+                                }
+                            }
+                            if (isRootstockBooking && graftChargePerUnit > 0.0) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.Payments,
+                                        iconTint = Color(0xFFF59E0B),
+                                        label = "Graft Charge / Unit",
+                                        value = graftChargePerUnitFormatted
+                                    )
+                                )
+                            }
+                            if (record.expectedDelivery.isNotBlank()) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.Schedule,
+                                        iconTint = Color(0xFF0EA5E9),
+                                        label = if (isSiteVisit) "Visit Schedule" else "Expected Delivery",
+                                        value = AppFormatter.formatDisplayDateString(record.expectedDelivery)
+                                    )
+                                )
+                            }
+                            if (record.contactNumber.isNotBlank()) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.Call,
+                                        iconTint = Color(0xFF22C55E),
+                                        label = "Contact",
+                                        value = record.contactNumber,
+                                        valueColor = Color(0xFF059669),
+                                        onClick = {
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${record.contactNumber.trim()}")))
+                                            } catch (_: Exception) {
+                                                Toast.makeText(context, "Could not open phone dialer", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                )
+                            }
+                            if (record.farmerAddress.isNotBlank()) {
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.LocationOn,
+                                        iconTint = Color(0xFFEF4444),
+                                        label = "Village / Address",
+                                        value = record.farmerAddress
+                                    )
+                                )
+                            }
+                            if (record.location.isNotBlank()) {
+                                val isMapsLink = MapHelper.isGoogleMapsUrl(record.location)
+                                add(
+                                    DossierDetailRowItem(
+                                        icon = Icons.Rounded.LocalShipping,
+                                        iconTint = Color(0xFF8B5CF6),
+                                        label = if (isSiteVisit) "Site Location" else "Orchard / Tracking",
+                                        value = if (isMapsLink) "Open in Google Maps" else record.location,
+                                        valueColor = if (isMapsLink) sectionTitleColor else null,
+                                        onClick = if (isMapsLink) {
+                                            { MapHelper.openGoogleMaps(context, record.location) }
+                                        } else null
+                                    )
+                                )
+                            }
                         }
-                        if (!isImportedRootstocks && record.healthStage.isNotBlank()) {
-                            add(SpecGridTile("Sapling Age", record.healthStage))
-                        }
-                    } else if (isRootstockBooking && graftChargePerUnit > 0.0) {
-                        add(SpecGridTile("Graft Charge / Unit", graftChargePerUnitFormatted))
-                    }
-                    if (record.location.isNotBlank() && !MapHelper.isGoogleMapsUrl(record.location)) {
-                        add(SpecGridTile(if (isSiteVisit) "Site Location" else "Orchard Location", record.location))
-                    }
-                }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bookingDetailLiquidGlass(
+                        DossierGroupedDetailCard(
+                            headerTitle = "Order & Varieties",
+                            rows = detailRows,
+                            accentColor = sectionAccentColor,
+                            isDarkOrAmoled = isDarkOrAmoled,
                             backdrop = detailAmbientBackdrop,
-                            shape = appCardShape()
+                            extraContent = if (parsedVarietyLines.isNotEmpty() || record.notes.isNotBlank()) {
+                                {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (parsedVarietyLines.isNotEmpty()) {
+                                            ItemizedVarietyTable(
+                                                lines = parsedVarietyLines,
+                                                totalFallback = totalRecordValue,
+                                                accentColor = sectionAccentColor,
+                                                isDarkOrAmoled = isDarkOrAmoled,
+                                                unitLabel = qtyUnitLabel.lowercase()
+                                            )
+                                        }
+                                        if (record.notes.isNotBlank()) {
+                                            BookingNotesCallout(
+                                                notes = record.notes,
+                                                accentColor = sectionAccentColor,
+                                                isDarkOrAmoled = isDarkOrAmoled
+                                            )
+                                        }
+                                    }
+                                }
+                            } else null
                         )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Description,
-                                contentDescription = null,
-                                tint = sectionAccentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Specifications & Varieties",
-                                fontSize = 15.sp,
-                                fontWeight = com.example.ui.theme.boostTextWeight(FontWeight.ExtraBold, visLevel),
-                                color = sectionTitleColor
-                            )
-                        }
-
-                        ExecutiveSpecGrid(
-                            tiles = cropSpecTiles,
-                            isDarkOrAmoled = isDarkOrAmoled
-                        )
-
-                        if (parsedVarietyLines.isNotEmpty()) {
-                            ItemizedVarietyTable(
-                                lines = parsedVarietyLines,
-                                totalFallback = totalRecordValue,
-                                accentColor = sectionAccentColor,
-                                isDarkOrAmoled = isDarkOrAmoled,
-                                unitLabel = qtyUnitLabel.lowercase()
-                            )
-                        }
-
-                        if (record.notes.isNotBlank()) {
-                            BookingNotesCallout(
-                                notes = record.notes,
-                                accentColor = sectionAccentColor,
-                                isDarkOrAmoled = isDarkOrAmoled
-                            )
-                        }
                     }
-                }
 
-                }
-
-                // 4. Payment Command Center + Quick Chips + Visual Timeline
-                item(key = "payment_command_center_card") {
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bookingDetailLiquidGlass(
-                            backdrop = detailAmbientBackdrop,
-                            shape = appCardShape()
-                        )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        PaymentCommandHeader(
-                            totalAmount = totalRecordValue,
+                    // 4. Vertical Payment Installment Timeline Card
+                    item(key = "payment_timeline_card") {
+                        val timelineItems = remember(installments, todayStr) {
+                            installments.map { inst ->
+                                DossierTimelineInstallment(
+                                    amount = inst.amount,
+                                    date = inst.date.ifBlank { todayStr },
+                                    modeLabel = inst.modeNote,
+                                    typeLabel = inst.typeLabel
+                                )
+                            }
+                        }
+                        DossierPaymentTimelineCard(
+                            installments = timelineItems,
                             totalPaid = totalPaidSoFar,
                             remainingBalance = remainingBalance,
                             isCancelled = record.isCancelled,
-                            farmerName = record.farmerName,
-                            serialNumber = record.serialNumber,
-                            contactNumber = record.contactNumber,
                             accentColor = sectionAccentColor,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            context = context
-                        )
-
-                        // Smart Collapsible "Record New Installment" Section
-                        if (!showInstallmentForm) {
-                            OutlinedButton(
-                                onClick = { showInstallmentForm = true },
-                                shape = RoundedCornerShape(percent = 50),
-                                border = BorderStroke(1.dp, sectionAccentColor.copy(alpha = 0.55f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = sectionAccentColor.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
-                                    contentColor = sectionTitleColor
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("toggle_installment_form_button")
-                            ) {
-                                ThemedIcon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = sectionTitleColor)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isSettledPayment) "Record Additional Payment" else "Record New Installment",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = sectionTitleColor
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = showInstallmentForm,
-                            enter = expandVertically(tween(240)) + fadeIn(tween(200)),
-                            exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                HorizontalDivider(
-                                    color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color(0xFFCBD5E1),
-                                    thickness = 0.75.dp
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "RECORD NEW INSTALLMENT",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.6.sp,
-                                        color = sectionTitleColor
-                                    )
-                                    if (isSettledPayment || record.isCancelled) {
-                                        TextButton(onClick = { showInstallmentForm = false }) {
-                                            Text("Hide", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = detailLabelColor)
-                                        }
-                                    }
-                                }
-
-                                QuickPaymentChips(
-                                    remainingBalance = remainingBalance,
-                                    selectedMode = modeNoteText,
-                                    accentColor = sectionAccentColor,
-                                    isDarkOrAmoled = isDarkOrAmoled,
-                                    onSelectAmount = { amount ->
-                                        newAmountText = if (amount % 1.0 == 0.0) {
-                                            amount.toLong().toString()
-                                        } else {
-                                            String.format(Locale.US, "%.2f", amount)
-                                        }
-                                    },
-                                    onSelectMode = { mode ->
-                                        modeNoteText = mode
-                                    }
-                                )
-
-                                OutlinedTextField(
-                                    value = newAmountText,
-                                    onValueChange = { newAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                    label = { Text("New Payment Amount (₹)") },
-                                    placeholder = { Text("e.g. 1000") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .boundedFormFieldRipple(shape = appInputShape(), accentColor = sectionAccentColor),
-                                    shape = appInputShape(),
-                                    colors = elevatedInputFieldColors(isDark = isDark, accentColor = sectionAccentColor)
-                                )
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedTextField(
-                                        value = dateTFV,
-                                        onValueChange = { newVal ->
-                                            val formatted = formatAutoSlashDate(dateTFV.text, newVal.text)
-                                            val newPos = if (formatted.length > dateTFV.text.length && formatted.endsWith("/")) {
-                                                formatted.length
-                                            } else if (newVal.selection.end <= formatted.length) {
-                                                newVal.selection.end
-                                            } else {
-                                                formatted.length
-                                            }
-                                            dateTFV = TextFieldValue(text = formatted, selection = TextRange(newPos))
-                                        },
-                                        label = { Text("Payment Date") },
-                                        singleLine = true,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .boundedFormFieldRipple(shape = appInputShape(), accentColor = sectionAccentColor),
-                                        shape = appInputShape(),
-                                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = sectionAccentColor)
-                                    )
-
-                                    OutlinedTextField(
-                                        value = modeNoteText,
-                                        onValueChange = { modeNoteText = capitalizeWordsNaturally(it) },
-                                        label = { Text("Mode / Note") },
-                                        singleLine = true,
-                                        keyboardOptions = AppDefaultWordKeyboardOptions,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .boundedFormFieldRipple(shape = appInputShape(), accentColor = sectionAccentColor),
-                                        shape = appInputShape(),
-                                        colors = elevatedInputFieldColors(isDark = isDark, accentColor = sectionAccentColor)
-                                    )
-                                }
-
-                                val amtVal = newAmountText.toDoubleOrNull() ?: 0.0
-                                val canSave = amtVal > 0
-
-                                Button(
-                                    onClick = {
-                                        if (canSave && !isSavingInstallment) {
-                                            coroutineScope.launch {
-                                                isSavingInstallment = true
-                                                try {
-                                                    val newInst = PaymentInstallment(
-                                                        amount = amtVal,
-                                                        date = dateTFV.text.ifBlank { todayStr },
-                                                        modeNote = modeNoteText.ifBlank { "Cash" },
-                                                        typeLabel = if (installments.isEmpty()) "Initial Advance Payment" else "Payment Addition"
-                                                    )
-                                                    val updatedList = installments + newInst
-
-                                                    val newPaidSum = updatedList.sumOf { it.amount }
-                                                    val newStatus = when {
-                                                        newPaidSum >= totalRecordValue - 0.01 -> "Fully Paid"
-                                                        newPaidSum > 0 -> "Advance Paid"
-                                                        else -> "Pending"
-                                                    }
-                                                    val jsonStr = serializePaymentHistory(updatedList)
-
-                                                    val updatedRecord = record.copy(
-                                                        amountPaid = newPaidSum,
-                                                        paymentStatus = newStatus,
-                                                        paymentHistoryJson = jsonStr,
-                                                        timestamp = System.currentTimeMillis()
-                                                    )
-
-                                                    try {
-                                                        withTimeout(15000) {
-                                                            onUpdateRecord(updatedRecord)
-                                                        }
-                                                        installments = updatedList
-                                                        Toast.makeText(context, "Installment recorded successfully!", Toast.LENGTH_SHORT).show()
-                                                        newAmountText = ""
-                                                    } catch (e: TimeoutCancellationException) {
-                                                        Toast.makeText(context, "Save timed out - check connection", Toast.LENGTH_LONG).show()
-                                                    } catch (e: Throwable) {
-                                                        Toast.makeText(context, "Failed to save installment: ${e.javaClass.simpleName}: ${e.message ?: e.toString()}", Toast.LENGTH_LONG).show()
-                                                    }
-                                                } catch (e: Throwable) {
-                                                    Toast.makeText(context, "Error: ${e.javaClass.simpleName}: ${e.message ?: e.toString()}", Toast.LENGTH_LONG).show()
-                                                } finally {
-                                                    isSavingInstallment = false
-                                                }
-                                            }
-                                        }
-                                    },
-                                    enabled = canSave && !isSavingInstallment,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .testTag("save_installment_button"),
-                                    shape = RoundedCornerShape(24.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (canSave && !isSavingInstallment) sectionAccentColor else (if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1)),
-                                        disabledContainerColor = if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
-                                    )
-                                ) {
-                                    if (isSavingInstallment) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            color = Color.White,
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Saving Installment...", fontWeight = FontWeight.Bold, color = Color.White)
-                                    } else {
-                                        ThemedIcon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (canSave) Color.White else Color(0xFF94A3B8))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Record Installment Payment", fontWeight = FontWeight.Bold, color = if (canSave) Color.White else Color(0xFF94A3B8))
-                                    }
-                                }
-                            }
-                        }
-
-                        // Vertical Payment History Timeline
-                        HorizontalDivider(
-                            color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color(0xFFCBD5E1),
-                            thickness = 0.75.dp
-                        )
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "PAYMENT TIMELINE (${installments.size})",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.6.sp,
-                                    color = detailLabelColor
-                                )
-                                Text(
-                                    text = "Total: ${AppFormatter.formatMoneyWhole(totalPaidSoFar)}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = sectionTitleColor
-                                )
-                            }
-
-                            if (installments.isEmpty()) {
-                                Text(
-                                    text = "No payment installments recorded yet.",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = detailLabelColor,
-                                    modifier = Modifier.padding(vertical = 4.dp)
-                                )
-                            } else {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    installments.forEachIndexed { index, inst ->
-                                        PaymentHistoryTimelineRow(
-                                            amount = inst.amount,
-                                            date = inst.date.ifBlank { todayStr },
-                                            modeLabel = inst.modeNote,
-                                            typeLabel = inst.typeLabel,
-                                            isFirst = index == 0,
-                                            isLast = index == installments.lastIndex,
-                                            isDarkOrAmoled = isDarkOrAmoled,
-                                            onDelete = { installmentToDeleteIndex = index }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                }
-
-                // 5A. Collapsible Messaging Hub (Collapsed by default)
-                item(key = "messaging_hub_card") {
-                val generatedRecordMsg = com.example.util.MessageTemplateHelper.generateMessage(
-                    template = selectedTemplate,
-                    farmerName = record.farmerName,
-                    contactNumber = record.contactNumber,
-                    address = record.farmerAddress,
-                    location = record.location,
-                    serviceCategory = record.serviceType,
-                    plantVariety = record.plantVariety,
-                    quantity = "${record.quantity}",
-                    totalAmount = totalRecordValue,
-                    amountPaid = totalPaidSoFar,
-                    remainingBalance = remainingBalance,
-                    paymentStatus = record.paymentStatus,
-                    bookingDate = record.bookingDate,
-                    expectedDelivery = record.expectedDelivery,
-                    serialNumber = record.serialNumber
-                )
-                CollapsibleMessagingHub(
-                    selectedTemplate = selectedTemplate,
-                    onSelectTemplate = { selectedTemplate = it },
-                    generatedMessage = generatedRecordMsg,
-                    accentColor = sectionAccentColor,
-                    isDark = isDark,
-                    isDarkOrAmoled = isDarkOrAmoled,
-                    backdrop = detailAmbientBackdrop
-                )
-                }
-
-                // 5B. Streamlined 2x2 Action Grid + Fulfillment Row
-                item(key = "quick_actions_grid_card") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bookingDetailLiquidGlass(
                             backdrop = detailAmbientBackdrop,
-                            shape = appCardShape()
+                            onAddPaymentClick = { showQuickPayDialog = true },
+                            onDeleteInstallment = { idx -> installmentToDeleteIndex = idx }
                         )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Send,
-                                contentDescription = null,
-                                tint = sectionAccentColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "QUICK ACTIONS",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = sectionTitleColor
-                            )
-                        }
+                    }
 
-                        ExecutiveActionGrid2x2(
+                    // 5. Collapsible Message Templates Hub (Collapsed by default)
+                    item(key = "messaging_hub_card") {
+                        val generatedRecordMsg = com.example.util.MessageTemplateHelper.generateMessage(
+                            template = selectedTemplate,
+                            farmerName = record.farmerName,
+                            contactNumber = record.contactNumber,
+                            address = record.farmerAddress,
+                            location = record.location,
+                            serviceCategory = record.serviceType,
+                            plantVariety = record.plantVariety,
+                            quantity = "${record.quantity}",
+                            totalAmount = totalRecordValue,
+                            amountPaid = totalPaidSoFar,
+                            remainingBalance = remainingBalance,
+                            paymentStatus = record.paymentStatus,
+                            bookingDate = record.bookingDate,
+                            expectedDelivery = record.expectedDelivery,
+                            serialNumber = record.serialNumber
+                        )
+                        CollapsibleMessagingHub(
+                            selectedTemplate = selectedTemplate,
+                            onSelectTemplate = { selectedTemplate = it },
+                            generatedMessage = generatedRecordMsg,
                             accentColor = sectionAccentColor,
+                            isDark = isDark,
                             isDarkOrAmoled = isDarkOrAmoled,
-                            onReceiptClick = openReceiptPreview,
-                            onWhatsAppClick = { showWhatsAppConfirm = true },
-                            onSmsClick = { showSmsConfirm = true },
-                            onTrackingClick = { showTrackingWaConfirm = true }
+                            backdrop = detailAmbientBackdrop
                         )
-
-                        // Fulfillment Row: Mark as Received & Cancel Booking
-                        if (!record.isCancelled && !record.isReceived) {
-                            HorizontalDivider(
-                                color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color(0xFFCBD5E1),
-                                thickness = 0.75.dp
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val receivedColor = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF16A34A)
-                                OutlinedButton(
-                                    onClick = { showReceivedConfirm = true },
-                                    enabled = !isCancelling && !isMarkingReceived,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp)
-                                        .testTag("received_booking_button"),
-                                    shape = appMediumShape(),
-                                    border = BorderStroke(1.25.dp, receivedColor),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = receivedColor.copy(alpha = 0.14f),
-                                        contentColor = receivedColor
-                                    )
-                                ) {
-                                    if (isMarkingReceived) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            color = receivedColor,
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Saving...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    } else {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Mark Received", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
-                                    }
-                                }
-
-                                OutlinedButton(
-                                    onClick = { showCancelConfirm = true },
-                                    enabled = !isCancelling && !isMarkingReceived,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp)
-                                        .testTag("cancel_booking_button"),
-                                    shape = appMediumShape(),
-                                    border = BorderStroke(1.25.dp, MaterialTheme.colorScheme.error),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
-                                        contentColor = MaterialTheme.colorScheme.error
-                                    )
-                                ) {
-                                    if (isCancelling) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            color = MaterialTheme.colorScheme.error,
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Cancelling...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    } else {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Cancel,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Cancel Booking", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
                 }
                 }
 
-                }
-                }
                 // iOS 27 lineless floating compact top bar keeping wallpaper & Liquid Glass
                 IosCompactFloatingTopBar(
                     title = "Serial No. ${record.serialNumber.ifBlank { "01" }}",
@@ -1255,38 +952,38 @@ fun BookingRecordDetailDialog(
                     isDark = isDark,
                     isAmoled = isAmoled,
                     backButtonTestTag = "close_detail_dialog",
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    trailingContent = {
-                        IconButton(
-                            onClick = {
-                                onDismiss()
-                                onEdit(record)
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("edit_record_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit Record",
-                                tint = sectionAccentColor,
-                                modifier = Modifier.size(20.dp)
-                            )
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+
+                // Floating Bottom Glass Action Dock above navigationBarsPadding()
+                DossierFloatingBottomDock(
+                    hasDue = remainingBalance > 0.01,
+                    isCancelled = record.isCancelled,
+                    accentColor = sectionAccentColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    hazeState = if (isMaterialLookDialog) null else detailHazeState,
+                    backdrop = detailPopupKyantBackdrop,
+                    onPrimaryClick = {
+                        if (remainingBalance > 0.01 && !record.isCancelled) {
+                            showQuickPayDialog = true
+                        } else {
+                            openReceiptPreview()
                         }
-                        IconButton(
-                            onClick = { showDeleteConfirm = true },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("delete_record_button")
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "Delete Record",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                    },
+                    onEditClick = {
+                        onDismiss()
+                        onEdit(record)
+                    },
+                    onReceiptPdfClick = openReceiptPreview,
+                    onSmsClick = { showSmsConfirm = true },
+                    onTrackingClick = { showTrackingWaConfirm = true },
+                    onCopySummaryClick = copySummaryAction,
+                    onToggleCancelClick = {
+                        if (record.isCancelled) showRestoreConfirm = true else showCancelConfirm = true
+                    },
+                    onDeleteClick = { showDeleteConfirm = true },
+                    modifier = Modifier.align(Alignment.BottomCenter)
                 )
                 }
             }
@@ -1431,6 +1128,115 @@ fun BookingRecordDetailDialog(
                     Text("Cancel")
                 }
             }
+        )
+    }
+
+    // Restore Cancelled Booking Confirmation Dialog
+    if (showRestoreConfirm) {
+        MorphAlertDialog(
+            onDismissRequest = { if (!isCancelling) showRestoreConfirm = false },
+            title = { Text("Restore Booking?", fontWeight = FontWeight.Bold) },
+            text = { Text("Restore Booking #${record.serialNumber.ifBlank { "01" }} back to active status?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRestoreConfirm = false
+                        coroutineScope.launch {
+                            isCancelling = true
+                            try {
+                                onUpdateRecord(
+                                    record.copy(
+                                        isCancelled = false,
+                                        cancelledDate = "",
+                                        timestamp = System.currentTimeMillis()
+                                    )
+                                )
+                                Toast.makeText(context, "Booking restored", Toast.LENGTH_SHORT).show()
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Error restoring booking: ${e.message}", Toast.LENGTH_LONG).show()
+                            } finally {
+                                isCancelling = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669))
+                ) {
+                    Text("Restore", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Quick-Pay Modal Sheet
+    if (showQuickPayDialog) {
+        DossierQuickPayDialog(
+            farmerName = record.farmerName,
+            remainingBalance = remainingBalance,
+            defaultDate = todayStr,
+            accentColor = sectionAccentColor,
+            isDarkOrAmoled = isDarkOrAmoled,
+            isSaving = isSavingInstallment,
+            onDismiss = { showQuickPayDialog = false },
+            onSavePayment = { amtVal, dateVal, modeVal ->
+                coroutineScope.launch {
+                    isSavingInstallment = true
+                    try {
+                        val newInst = PaymentInstallment(
+                            amount = amtVal,
+                            date = dateVal.ifBlank { todayStr },
+                            modeNote = modeVal.ifBlank { "Cash" },
+                            typeLabel = if (installments.isEmpty()) "Initial Advance Payment" else "Payment Addition"
+                        )
+                        val updatedList = installments + newInst
+                        val newPaidSum = updatedList.sumOf { it.amount }
+                        val newStatus = when {
+                            newPaidSum >= totalRecordValue - 0.01 -> "Fully Paid"
+                            newPaidSum > 0 -> "Advance Paid"
+                            else -> "Pending"
+                        }
+                        val jsonStr = serializePaymentHistory(updatedList)
+                        val updatedRecord = record.copy(
+                            amountPaid = newPaidSum,
+                            paymentStatus = newStatus,
+                            paymentHistoryJson = jsonStr,
+                            timestamp = System.currentTimeMillis()
+                        )
+                        withTimeout(15000) {
+                            onUpdateRecord(updatedRecord)
+                        }
+                        installments = updatedList
+                        showQuickPayDialog = false
+                        Toast.makeText(context, "Payment recorded successfully!", Toast.LENGTH_SHORT).show()
+                    } catch (e: TimeoutCancellationException) {
+                        Toast.makeText(context, "Save timed out - check connection", Toast.LENGTH_LONG).show()
+                    } catch (e: Throwable) {
+                        Toast.makeText(context, "Failed to save payment: ${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                    } finally {
+                        isSavingInstallment = false
+                    }
+                }
+            }
+        )
+    }
+
+    // Quick WhatsApp Action Sheet (Confirmation, Tracking, polite Asalamualaikum Reminder)
+    if (showWhatsAppQuickSheet) {
+        DossierWhatsAppQuickSheet(
+            farmerName = record.farmerName,
+            contactNumber = record.contactNumber,
+            serialNumber = record.serialNumber,
+            businessName = businessInfo.businessName,
+            remainingBalance = remainingBalance,
+            isDarkOrAmoled = isDarkOrAmoled,
+            context = context,
+            onDismiss = { showWhatsAppQuickSheet = false },
+            onBookingConfirmation = { showWhatsAppConfirm = true },
+            onTrackingUpdate = { showTrackingWaConfirm = true }
         )
     }
 
@@ -1782,9 +1588,10 @@ fun BookingRecordDetailDialog(
                     TextButton(
                         onClick = {
                             showShareReceiptConfirm = false
-                            val caption = "Dear ${if (record.farmerName.isBlank()) "Farmer" else record.farmerName}, here is your official digital receipt from Baagbaan Boi (Serial #${record.serialNumber})."
-                            if (receiptPreviewBitmap != null) {
-                                val uri = com.example.util.ReceiptGenerator.saveReceiptImageAndGetUri(context, receiptPreviewBitmap!!, record.serialNumber)
+                            val caption = "Asalamualaikum${if (record.farmerName.isNotBlank()) " ${record.farmerName}" else ""}, here is your official digital receipt from ${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} (Serial #${record.serialNumber})."
+                            val previewBmp = receiptPreviewBitmap
+                            if (previewBmp != null) {
+                                val uri = com.example.util.ReceiptGenerator.saveReceiptImageAndGetUri(context, previewBmp, record.serialNumber)
                                 if (uri != null) {
                                     com.example.util.WhatsAppHelper.sendWhatsAppMedia(
                                         context = context,
