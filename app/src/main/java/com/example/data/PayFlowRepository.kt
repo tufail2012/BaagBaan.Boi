@@ -161,9 +161,11 @@ class PayFlowRepository(
                 val tx = PayFlowTransaction(
                     id = id,
                     partyId = data["partyId"] as? String ?: "",
-                    type = (data["type"] as? String)?.uppercase()?.let {
-                        if (it == PayFlowTxType.GOT) PayFlowTxType.GOT else PayFlowTxType.GAVE
-                    } ?: PayFlowTxType.GAVE,
+                    type = when ((data["type"] as? String)?.uppercase()) {
+                        PayFlowTxType.GOT -> PayFlowTxType.GOT
+                        PayFlowTxType.PAID -> PayFlowTxType.PAID
+                        else -> PayFlowTxType.GAVE
+                    },
                     amount = (data["amount"] as? Number)?.toDouble() ?: 0.0,
                     reason = data["reason"] as? String ?: "",
                     paymentMode = (data["paymentMode"] as? String)?.takeIf { it.isNotBlank() } ?: "Cash",

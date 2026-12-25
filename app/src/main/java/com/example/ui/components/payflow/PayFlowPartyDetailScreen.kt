@@ -52,10 +52,14 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +67,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -142,12 +147,14 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 
 private enum class DetailTxTypeFilter(val label: String) {
     ALL("All"),
-    GAVE("You Gave"),
-    GOT("You Got")
+    PAID("Paid Out"),
+    GAVE("Udhaar Diya"),
+    GOT("Wapas Mila")
 }
 
 private data class PayFlowTxDialogState(
@@ -214,8 +221,9 @@ fun PayFlowPartyDetailScreen(
             val tx = item.transaction
             val typeOk = when (typeFilter) {
                 DetailTxTypeFilter.ALL -> true
-                DetailTxTypeFilter.GAVE -> tx.type == PayFlowTxType.GAVE
-                DetailTxTypeFilter.GOT -> tx.type == PayFlowTxType.GOT
+                DetailTxTypeFilter.PAID -> tx.type.equals(PayFlowTxType.PAID, ignoreCase = true)
+                DetailTxTypeFilter.GAVE -> tx.type.equals(PayFlowTxType.GAVE, ignoreCase = true)
+                DetailTxTypeFilter.GOT -> tx.type.equals(PayFlowTxType.GOT, ignoreCase = true)
             }
             val modeOk = modeFilter == "All Modes" ||
                 tx.paymentMode.trim().ifBlank { "Cash" }.equals(modeFilter, ignoreCase = true)
@@ -236,6 +244,8 @@ fun PayFlowPartyDetailScreen(
     val canvasBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val emerald = payFlowEmerald(isDarkOrAmoled)
     val rose = payFlowRose(isDarkOrAmoled)
+    val amber = payFlowAmber(isDarkOrAmoled)
+    val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
     val slate = payFlowSlate(isDarkOrAmoled)
     val accentColor = MaterialTheme.colorScheme.primary
     val catStyle = remember(summary.party.category, isDarkOrAmoled) {
@@ -243,12 +253,12 @@ fun PayFlowPartyDetailScreen(
     }
 
     val balanceColor = when {
-        summary.netBalance > 0.01 -> emerald
+        summary.netBalance > 0.01 -> amber
         summary.netBalance < -0.01 -> rose
-        else -> slate
+        else -> emerald
     }
     val statusPillText = when {
-        summary.netBalance > 0.01 -> "You'll Get"
+        summary.netBalance > 0.01 -> "Wapas Lena"
         summary.netBalance < -0.01 -> "You'll Give"
         else -> "Settled ✓"
     }
@@ -291,11 +301,11 @@ fun PayFlowPartyDetailScreen(
         val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
         val msg = when {
             summary.netBalance > 0.01 ->
-                "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Your pending balance is ${AppFormatter.formatMoneyWhole(summary.netBalance)}. Thank you!"
+                "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Your pending Udhaar balance (Wapas Lena) is ${AppFormatter.formatMoneyWhole(summary.netBalance)}. Thank you!"
             summary.netBalance < -0.01 ->
                 "Asalamualaikum ${summary.party.name}, update from $biz. Current payable balance on our side is ${AppFormatter.formatMoneyWhole(abs(summary.netBalance))}."
             else ->
-                "Asalamualaikum ${summary.party.name}, greetings from $biz! Your PayFlow account is currently settled (₹0)."
+                "Asalamualaikum ${summary.party.name}, greetings from $biz! Your PayFlow Udhaar account is currently settled (₹0)."
         }
         WhatsAppHelper.openWhatsAppChat(
             context = context,
@@ -557,22 +567,40 @@ fun PayFlowPartyDetailScreen(
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "Got: ${AppFormatter.formatMoneyWhole(summary.totalGot)}",
-                                            fontSize = 12.sp,
+                                            text = "Wapas Mila: ${AppFormatter.formatMoneyWhole(summary.totalGot)}",
+                                            fontSize = 11.5.sp,
                                             fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                                             color = emerald,
                                             style = TextStyle(fontFeatureSettings = "tnum")
                                         )
                                         Text(
-                                            text = "Gave: ${AppFormatter.formatMoneyWhole(summary.totalGave)}",
-                                            fontSize = 12.sp,
+                                            text = "Udhaar Diya: ${AppFormatter.formatMoneyWhole(summary.totalGave)}",
+                                            fontSize = 11.5.sp,
                                             fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
-                                            color = rose,
+                                            color = amber,
                                             style = TextStyle(fontFeatureSettings = "tnum")
                                         )
+                                    }
+                                    if (summary.totalPaidOut > 0.01) {
+                                        Surface(
+                                            shape = RoundedCornerShape(percent = 50),
+                                            color = blueSlate.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.09f),
+                                            border = BorderStroke(0.75.dp, blueSlate.copy(alpha = 0.28f)),
+                                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                                        ) {
+                                            Text(
+                                                text = "Paid Out (Non-returnable): ${AppFormatter.formatMoneyWhole(summary.totalPaidOut)}",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = blueSlate,
+                                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                            )
+                                        }
                                     }
                                 }
 
@@ -669,7 +697,8 @@ fun PayFlowPartyDetailScreen(
                                     val isSelected = typeFilter == filter
                                     val color = when (filter) {
                                         DetailTxTypeFilter.ALL -> accentColor
-                                        DetailTxTypeFilter.GAVE -> rose
+                                        DetailTxTypeFilter.PAID -> blueSlate
+                                        DetailTxTypeFilter.GAVE -> amber
                                         DetailTxTypeFilter.GOT -> emerald
                                     }
                                     val bg by animateColorAsState(
@@ -943,8 +972,35 @@ fun PayFlowPartyDetailScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Button(
+                    onClick = {
+                        haptics.play(Haptic.Tick)
+                        txDialogState = PayFlowTxDialogState(
+                            existing = null,
+                            initialType = PayFlowTxType.PAID
+                        )
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDarkOrAmoled) Color(0xFF2563EB) else Color(0xFF2563EB),
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("payflow_paid_out_button")
+                ) {
+                    Text(
+                        text = "Paid Out",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                }
+
                 Button(
                     onClick = {
                         haptics.play(Haptic.Tick)
@@ -956,27 +1012,21 @@ fun PayFlowPartyDetailScreen(
                     interactionSource = gaveInteraction,
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDarkOrAmoled) Color(0xFFE11D48) else Color(0xFFDC2626),
+                        containerColor = if (isDarkOrAmoled) Color(0xFFD97706) else Color(0xFFD97706),
                         contentColor = Color.White
                     ),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(48.dp)
                         .iosPressScale(gaveInteraction, scaleDown = 0.96f)
                         .testTag("payflow_you_gave_button")
                 ) {
-                    ThemedIcon(
-                        imageVector = Icons.Rounded.ArrowUpward,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "You Gave ₹",
-                        fontSize = 13.5.sp,
+                        text = "Udhaar Diya",
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.2.sp
+                        maxLines = 1
                     )
                 }
 
@@ -991,27 +1041,21 @@ fun PayFlowPartyDetailScreen(
                     interactionSource = gotInteraction,
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDarkOrAmoled) Color(0xFF059669) else Color(0xFF059669),
+                        containerColor = Color(0xFF059669),
                         contentColor = Color.White
                     ),
+                    contentPadding = PaddingValues(horizontal = 6.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(48.dp)
                         .iosPressScale(gotInteraction, scaleDown = 0.96f)
                         .testTag("payflow_you_got_button")
                 ) {
-                    ThemedIcon(
-                        imageVector = Icons.Rounded.ArrowDownward,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "You Got ₹",
-                        fontSize = 13.5.sp,
+                        text = "Wapas Mila",
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.2.sp
+                        maxLines = 1
                     )
                 }
             }
@@ -1089,17 +1133,24 @@ fun PayFlowPartyDetailScreen(
                     }
                 },
                 onSave = { type, amount, reason, paymentMode, dateMillis ->
+                    val upperType = type.uppercase(Locale.ROOT)
                     val projectedNet = if (state.existing == null) {
-                        if (type == PayFlowTxType.GOT) summary.netBalance - amount else summary.netBalance + amount
+                        when (upperType) {
+                            PayFlowTxType.GOT -> summary.netBalance - amount
+                            PayFlowTxType.PAID -> summary.netBalance
+                            else -> summary.netBalance + amount
+                        }
                     } else {
                         summary.netBalance
                     }
-                    val settledNow = (state.existing == null && abs(summary.netBalance) > 0.01 && abs(projectedNet) <= 0.01) ||
-                        (state.initialReason.equals("Settlement", ignoreCase = true) && abs(projectedNet) <= 0.01)
+                    val settledNow = upperType != PayFlowTxType.PAID && (
+                        (state.existing == null && abs(summary.netBalance) > 0.01 && abs(projectedNet) <= 0.01) ||
+                            (state.initialReason.equals("Settlement", ignoreCase = true) && abs(projectedNet) <= 0.01)
+                        )
                     viewModel.saveTransaction(
                         existingId = state.existing?.id,
                         partyId = summary.party.id,
-                        type = type,
+                        type = upperType,
                         amount = amount,
                         reason = reason,
                         paymentMode = paymentMode,
@@ -1107,7 +1158,7 @@ fun PayFlowPartyDetailScreen(
                     )
                     if (settledNow) settleBurstCount++
                     haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
-                    val verb = if (type == PayFlowTxType.GOT) "Got" else "Gave"
+                    val verb = payFlowTxTypeShortVerb(upperType)
                     Toast.makeText(
                         context,
                         if (settledNow) "Balance settled!" else "$verb ${AppFormatter.formatMoneyWhole(amount)} via $paymentMode",
@@ -1123,7 +1174,7 @@ fun PayFlowPartyDetailScreen(
                 onDismissRequest = { txToDelete = null },
                 title = { Text("Delete entry?", fontWeight = FontWeight.Bold) },
                 text = {
-                    val verb = if (tx.type == PayFlowTxType.GOT) "You Got" else "You Gave"
+                    val verb = payFlowTxTypeLabel(tx.type)
                     Text(
                         "Remove $verb ${AppFormatter.formatMoneyWhole(tx.amount)} (${tx.paymentMode}) from ${summary.party.name}'s passbook?",
                         fontSize = 13.5.sp,
@@ -1226,16 +1277,34 @@ private fun PayFlowGroupedTransactionRow(
     onClick: () -> Unit
 ) {
     val fontVis = LocalFontVisibilityLevel.current
+    val amber = payFlowAmber(isDarkOrAmoled)
+    val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
     val tx = item.transaction
-    val isGot = tx.type == PayFlowTxType.GOT
-    val entryColor = if (isGot) emerald else rose
+    val upperType = tx.type.uppercase(Locale.ROOT)
+    val isGot = upperType == PayFlowTxType.GOT
+    val isPaid = upperType == PayFlowTxType.PAID
+    val entryColor = when {
+        isGot -> emerald
+        isPaid -> blueSlate
+        else -> amber
+    }
+    val typeIcon = when {
+        isGot -> Icons.Rounded.ArrowDownward
+        isPaid -> Icons.Rounded.Payments
+        else -> Icons.Rounded.ArrowUpward
+    }
+    val typeLabel = payFlowTxTypeLabel(upperType)
     val timeStr = remember(tx.dateMillis) {
         SimpleDateFormat("dd MMM · hh:mm a", Locale.getDefault()).format(Date(tx.dateMillis))
     }
-    val balText = when {
-        item.runningBalance > 0.01 -> "Bal: ${AppFormatter.formatMoneyWhole(item.runningBalance)} Get"
-        item.runningBalance < -0.01 -> "Bal: ${AppFormatter.formatMoneyWhole(abs(item.runningBalance))} Give"
-        else -> "Bal: Settled"
+    val balText = if (isPaid) {
+        "Non-returnable"
+    } else {
+        when {
+            item.runningBalance > 0.01 -> "Udhaar: ${AppFormatter.formatMoneyWhole(item.runningBalance)} Lena"
+            item.runningBalance < -0.01 -> "Udhaar: ${AppFormatter.formatMoneyWhole(abs(item.runningBalance))} Give"
+            else -> "Udhaar: Settled"
+        }
     }
 
     Row(
@@ -1247,7 +1316,7 @@ private fun PayFlowGroupedTransactionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Directional icon badge (down-arrow emerald for Got, up-arrow rose for Gave)
+        // Directional / Payment icon badge
         Box(
             modifier = Modifier
                 .size(38.dp)
@@ -1256,8 +1325,8 @@ private fun PayFlowGroupedTransactionRow(
             contentAlignment = Alignment.Center
         ) {
             ThemedIcon(
-                imageVector = if (isGot) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
-                contentDescription = if (isGot) "You Got" else "You Gave",
+                imageVector = typeIcon,
+                contentDescription = typeLabel,
                 tint = entryColor,
                 modifier = Modifier.size(18.dp)
             )
@@ -1268,32 +1337,44 @@ private fun PayFlowGroupedTransactionRow(
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = tx.reason.ifBlank { if (isGot) "Payment received" else "Amount given" },
+                text = tx.reason.ifBlank { typeLabel },
                 fontSize = 14.5.sp,
                 fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(percent = 50),
                     color = entryColor.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.10f)
                 ) {
                     Text(
-                        text = tx.paymentMode.ifBlank { "Cash" },
-                        fontSize = 10.sp,
+                        text = if (isPaid) "Paid Out • No Return" else typeLabel,
+                        fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = entryColor,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = slate.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
+                ) {
+                    Text(
+                        text = tx.paymentMode.ifBlank { "Cash" },
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
                     )
                 }
                 Text(
                     text = timeStr,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1305,8 +1386,13 @@ private fun PayFlowGroupedTransactionRow(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
+            val prefix = when {
+                isGot -> "+"
+                isPaid -> ""
+                else -> "-"
+            }
             Text(
-                text = "${if (isGot) "+" else "-"}${AppFormatter.formatMoneyWhole(tx.amount)}",
+                text = "$prefix${AppFormatter.formatMoneyWhole(tx.amount)}",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = entryColor,
@@ -1315,13 +1401,13 @@ private fun PayFlowGroupedTransactionRow(
             )
             Surface(
                 shape = RoundedCornerShape(percent = 50),
-                color = slate.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
+                color = (if (isPaid) blueSlate else slate).copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f)
             ) {
                 Text(
                     text = balText,
-                    fontSize = 9.5.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = slate,
+                    color = if (isPaid) blueSlate else slate,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
@@ -1331,7 +1417,7 @@ private fun PayFlowGroupedTransactionRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun AddEditPayFlowTransactionDialog(
     state: PayFlowTxDialogState,
@@ -1342,14 +1428,15 @@ private fun AddEditPayFlowTransactionDialog(
     onRequestDelete: (() -> Unit)?,
     onSave: (type: String, amount: Double, reason: String, paymentMode: String, dateMillis: Long) -> Unit
 ) {
-    val context = LocalContext.current
     val haptics = rememberHaptics()
     val isDarkOrAmoled = isDark || isAmoled
     val emerald = payFlowEmerald(isDarkOrAmoled)
     val rose = payFlowRose(isDarkOrAmoled)
+    val amber = payFlowAmber(isDarkOrAmoled)
+    val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
     val accent = MaterialTheme.colorScheme.primary
 
-    var txType by remember(state) { mutableStateOf(state.existing?.type ?: state.initialType) }
+    var txType by remember(state) { mutableStateOf((state.existing?.type ?: state.initialType).uppercase(Locale.ROOT)) }
     var amountInput by remember(state) {
         val initAmt = state.existing?.amount ?: state.initialAmount
         mutableStateOf(
@@ -1362,32 +1449,18 @@ private fun AddEditPayFlowTransactionDialog(
     var reason by remember(state) { mutableStateOf(state.existing?.reason ?: state.initialReason) }
     var paymentMode by remember(state) { mutableStateOf(state.existing?.paymentMode ?: "Cash") }
     var dateMillis by remember(state) { mutableLongStateOf(state.existing?.dateMillis ?: System.currentTimeMillis()) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
-    val activeColor = if (txType == PayFlowTxType.GOT) emerald else rose
+    val activeColor = when (txType) {
+        PayFlowTxType.GOT -> emerald
+        PayFlowTxType.PAID -> blueSlate
+        else -> amber
+    }
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = parsedAmount > 0.0
 
     val dateDisplay = remember(dateMillis) {
         SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(dateMillis))
-    }
-
-    val openDatePicker = {
-        val cal = Calendar.getInstance().apply { timeInMillis = dateMillis }
-        DatePickerDialog(
-            context,
-            { _, y, m, d ->
-                val updated = Calendar.getInstance().apply {
-                    timeInMillis = dateMillis
-                    set(Calendar.YEAR, y)
-                    set(Calendar.MONTH, m)
-                    set(Calendar.DAY_OF_MONTH, d)
-                }
-                dateMillis = updated.timeInMillis
-            },
-            cal.get(Calendar.YEAR),
-            cal.get(Calendar.MONTH),
-            cal.get(Calendar.DAY_OF_MONTH)
-        ).show()
     }
 
     MorphAlertDialog(
@@ -1425,59 +1498,66 @@ private fun AddEditPayFlowTransactionDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Type toggle pill: You Gave vs You Got
+                // Clear 3-Way Pill Selector: Paid Out | Udhaar Diya | Wapas Mila
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    val gaveSelected = txType == PayFlowTxType.GAVE
-                    Surface(
-                        shape = RoundedCornerShape(percent = 50),
-                        color = if (gaveSelected) rose else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.45f else 0.7f),
-                        border = BorderStroke(1.dp, if (gaveSelected) rose else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable {
-                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                txType = PayFlowTxType.GAVE
+                    val options = listOf(
+                        Triple(PayFlowTxType.PAID, "Paid Out", "No return") to blueSlate,
+                        Triple(PayFlowTxType.GAVE, "Udhaar Diya", "Wapas lena") to amber,
+                        Triple(PayFlowTxType.GOT, "Wapas Mila", "Recovery") to emerald
+                    )
+                    options.forEach { (meta, chipColor) ->
+                        val (key, title, subtitle) = meta
+                        val isSelected = txType == key
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) chipColor else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.45f else 0.7f),
+                            border = BorderStroke(1.dp, if (isSelected) chipColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                    txType = key
+                                }
+                                .testTag("payflow_tx_type_${key.lowercase(Locale.ROOT)}")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = title,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = subtitle,
+                                    fontSize = 8.5.sp,
+                                    color = if (isSelected) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            .testTag("payflow_tx_type_gave")
-                    ) {
-                        Text(
-                            text = "You Gave (₹)",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (gaveSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 10.dp)
-                        )
-                    }
-
-                    val gotSelected = txType == PayFlowTxType.GOT
-                    Surface(
-                        shape = RoundedCornerShape(percent = 50),
-                        color = if (gotSelected) emerald else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.45f else 0.7f),
-                        border = BorderStroke(1.dp, if (gotSelected) emerald else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable {
-                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                txType = PayFlowTxType.GOT
-                            }
-                            .testTag("payflow_tx_type_got")
-                    ) {
-                        Text(
-                            text = "You Got (₹)",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (gotSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 10.dp)
-                        )
+                        }
                     }
                 }
+
+                Text(
+                    text = when (txType) {
+                        PayFlowTxType.PAID -> "Normal payment • non-returnable, does not affect Udhaar balance."
+                        PayFlowTxType.GOT -> "Udhaar recovery • reduces pending Wapas Lena balance."
+                        else -> "Credit given • increases pending Wapas Lena balance."
+                    },
+                    fontSize = 10.5.sp,
+                    color = activeColor,
+                    fontWeight = FontWeight.Medium
+                )
 
                 // Amount Input
                 OutlinedTextField(
@@ -1495,7 +1575,7 @@ private fun AddEditPayFlowTransactionDialog(
                         .testTag("payflow_tx_amount_input")
                 )
 
-                // Smart 1-Tap Quick Amount chips (+₹500, +₹1,000, +₹5,000, Full Due)
+                // Smart 1-Tap Quick Amount chips (+₹500, +₹1,000, +₹5,000, Half, Full Settle)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1524,8 +1604,29 @@ private fun AddEditPayFlowTransactionDialog(
                         }
                     }
 
-                    if (abs(currentNetBalance) > 0.01) {
+                    if (abs(currentNetBalance) > 0.01 && txType != PayFlowTxType.PAID) {
                         val dueAbs = abs(currentNetBalance)
+                        val halfDue = dueAbs / 2.0
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = emerald.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.10f),
+                            border = BorderStroke(0.75.dp, emerald.copy(alpha = 0.42f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                    amountInput = if (halfDue % 1.0 == 0.0) halfDue.toLong().toString()
+                                    else String.format(Locale.US, "%.2f", halfDue)
+                                }
+                        ) {
+                            Text(
+                                text = "Half ${AppFormatter.formatMoneyWhole(halfDue)}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = emerald,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                         Surface(
                             shape = RoundedCornerShape(percent = 50),
                             color = accent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f),
@@ -1540,7 +1641,7 @@ private fun AddEditPayFlowTransactionDialog(
                                 }
                         ) {
                             Text(
-                                text = "Full Due ${AppFormatter.formatMoneyWhole(dueAbs)}",
+                                text = "Full Settle ${AppFormatter.formatMoneyWhole(dueAbs)}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = accent,
@@ -1625,7 +1726,7 @@ private fun AddEditPayFlowTransactionDialog(
                         listOf(
                             "Today" to { dateMillis = todayCal.timeInMillis },
                             "Yesterday" to { dateMillis = yesterdayCal.timeInMillis },
-                            "Pick Date" to openDatePicker
+                            "Pick Date" to { showDatePicker = true }
                         ).forEach { (label, action) ->
                             Surface(
                                 shape = RoundedCornerShape(percent = 50),
@@ -1664,7 +1765,11 @@ private fun AddEditPayFlowTransactionDialog(
                 },
                 enabled = isValid,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (txType == PayFlowTxType.GOT) Color(0xFF059669) else Color(0xFFDC2626),
+                    containerColor = when (txType) {
+                        PayFlowTxType.GOT -> Color(0xFF059669)
+                        PayFlowTxType.PAID -> Color(0xFF2563EB)
+                        else -> Color(0xFFD97706)
+                    },
                     contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(percent = 50),
@@ -1674,4 +1779,35 @@ private fun AddEditPayFlowTransactionDialog(
             }
         }
     )
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { utcMillis ->
+                            val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                                timeInMillis = utcMillis
+                            }
+                            val localCal = Calendar.getInstance().apply {
+                                timeInMillis = dateMillis
+                                set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+                                set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+                                set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
+                            }
+                            dateMillis = localCal.timeInMillis
+                        }
+                        showDatePicker = false
+                    }
+                ) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }

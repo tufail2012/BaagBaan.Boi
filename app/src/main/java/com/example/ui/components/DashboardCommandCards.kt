@@ -36,10 +36,13 @@ import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -653,11 +656,14 @@ internal fun QuickCommandHubCard(
     backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
+    onExportPnlPdf: (() -> Unit)? = null,
+    isExportingPnlPdf: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberHaptics()
     val cardShape = appCardShape()
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
 
     val actions = listOf(
         QuickActionSpec("Payments", Icons.Default.Payments, Color(0xFFDC2626), badgeCount = pendingPaymentsCount, testTag = "quick_action_payments", onClick = onOpenPayments),
@@ -683,12 +689,65 @@ internal fun QuickCommandHubCard(
             .testTag("dashboard_quick_command_hub")
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "Quick Command Hub",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = onSurface
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Quick Command Hub",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onExportPnlPdf != null) {
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = emerald.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
+                        border = BorderStroke(
+                            0.75.dp,
+                            emerald.copy(alpha = if (isDark || isAmoled) 0.42f else 0.28f)
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(percent = 50))
+                            .clickable(enabled = !isExportingPnlPdf) {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                onExportPnlPdf()
+                            }
+                            .testTag("dashboard_export_pnl_pdf_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (isExportingPnlPdf) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    strokeWidth = 1.8.dp,
+                                    color = emerald
+                                )
+                            } else {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = "Export P&L Report PDF",
+                                    tint = emerald,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Text(
+                                text = if (isExportingPnlPdf) "Generating…" else "P&L Report PDF",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = emerald,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
 
             actions.chunked(4).forEach { rowItems ->
                 Row(

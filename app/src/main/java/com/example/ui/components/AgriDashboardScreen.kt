@@ -26,8 +26,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,12 +69,18 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.appCardShape
+import com.example.ui.theme.appSmallShape
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 /**
  * Orchard Command Center Dashboard.
@@ -121,18 +131,22 @@ fun AgriDashboardScreen(
     // Live data streams
     val allRecords by viewModel.allRecords.collectAsState()
     val gardenEntries by gardenPlanningViewModel.allEntries.collectAsState()
-    val inventoryItems by viewModel.inventoryItems.collectAsState()
+    val inventoryItems by db.inventoryDao().getAllItems().collectAsState(initial = emptyList())
     val payFlowParties by db.payFlowDao().getAllParties().collectAsState(initial = emptyList())
     val payFlowTransactions by db.payFlowDao().getAllTransactions().collectAsState(initial = emptyList())
     val payFlowSnapshot = remember(payFlowParties, payFlowTransactions) {
         computePayFlowUdhaarSnapshot(payFlowParties, payFlowTransactions)
     }
 
+    val outOfStockCount = remember(inventoryItems) { inventoryItems.count { it.isOutOfStock() } }
+    val lowStockCount = remember(inventoryItems) { inventoryItems.count { it.isLowStock() && !it.isOutOfStock() } }
+
     // Interactive filter & selection state
     var selectedTimeRange by remember { mutableStateOf(DashboardTimeRange.ALL) }
     var selectedChartMetric by remember { mutableStateOf(ServiceChartMetric.REVENUE) }
     var selectedServiceName by remember { mutableStateOf<String?>("Local Plants") }
     var isRefreshing by remember { mutableStateOf(false) }
+    var isExportingPnlPdf by remember { mutableStateOf(false) }
 
     // Pure memoized aggregation so scrolling stays locked at 120Hz
     val snapshot = remember(allRecords, gardenEntries, inventoryItems, selectedTimeRange) {
@@ -142,6 +156,70 @@ fun AgriDashboardScreen(
             inventoryItems = inventoryItems,
             timeRange = selectedTimeRange
         )
+    }
+
+    val triggerPnlPdfExport: () -> Unit = {
+        if (!isExportingPnlPdf) {
+            isExportingPnlPdf = true
+            val rangeSnapshot = selectedTimeRange
+            val currentSnapshot = snapshot
+            val currentPayFlowSnap = payFlowSnapshot
+            val currentPayFlowTxs = payFlowTransactions
+            coroutineScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        val cutoff = filterCutoffMillis(rangeSnapshot)
+                        val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH)
+                        fun parseIsoDate(dateStr: String): Long? = try {
+                            dateFmt.parse(dateStr.trim())?.time
+                        } catch (_: Exception) {
+                            null
+                        }
+
+                        val attDao = db.attendanceDao()
+                        val workers = attDao.getAllWorkersSync()
+                        val allAdvances = attDao.getAllAdvancePaymentsSync()
+                        val allAttendance = attDao.getAllAttendanceRecordsSync()
+
+                        val filteredPayFlowTxs = if (rangeSnapshot == DashboardTimeRange.ALL) {
+                            currentPayFlowTxs
+                        } else {
+                            currentPayFlowTxs.filter { it.dateMillis >= cutoff }
+                        }
+                        val filteredAdvances = if (rangeSnapshot == DashboardTimeRange.ALL) {
+                            allAdvances
+                        } else {
+                            allAdvances.filter { adv ->
+                                (parseIsoDate(adv.date) ?: adv.timestamp) >= cutoff
+                            }
+                        }
+                        val filteredAttendance = if (rangeSnapshot == DashboardTimeRange.ALL) {
+                            allAttendance
+                        } else {
+                            allAttendance.filter { rec ->
+                                (parseIsoDate(rec.date) ?: rec.markedAt) >= cutoff
+                            }
+                        }
+
+                        exportBusinessPnlPdf(
+                            context = context,
+                            timeRangeLabel = rangeSnapshot.label,
+                            snapshot = currentSnapshot,
+                            payFlowSnapshot = currentPayFlowSnap,
+                            payFlowTransactions = filteredPayFlowTxs,
+                            advancePayments = filteredAdvances,
+                            attendanceRecords = filteredAttendance,
+                            workers = workers
+                        )
+                    }
+                    haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                } catch (_: Exception) {
+                    haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
+                } finally {
+                    isExportingPnlPdf = false
+                }
+            }
+        }
     }
 
     // Greeting memoized once per composition
@@ -256,6 +334,23 @@ fun AgriDashboardScreen(
                         )
                     }
 
+                    // 0b. Smart Low-Stock Nursery Alert Strip (hidden completely when stock is healthy)
+                    if (lowStockCount > 0 || outOfStockCount > 0) {
+                        item(key = "low_stock_alert_strip") {
+                            SmartLowStockAlertStrip(
+                                outOfStockCount = outOfStockCount,
+                                lowStockCount = lowStockCount,
+                                backdrop = dashboardBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onTapRestock = {
+                                    haptics.play(Haptic.Tap, HapticArea.SUCCESS_AND_ALERTS)
+                                    onNavigateToInventory?.invoke()
+                                }
+                            )
+                        }
+                    }
+
                     // 1. Hero Financial & Collection Health Card
                     item(key = "hero_financial") {
                         HeroFinancialHealthCard(
@@ -297,11 +392,11 @@ fun AgriDashboardScreen(
                         )
                     }
 
-                    // 3. Quick Command Hub (2×4 Tactile Action Grid)
+                    // 3. Quick Command Hub (2×4 Tactile Action Grid + 1-tap P&L Report PDF)
                     item(key = "quick_command_hub") {
                         QuickCommandHubCard(
                             pendingPaymentsCount = snapshot.pendingBookingsCount,
-                            hasLowStock = snapshot.lowStockCount > 0,
+                            hasLowStock = lowStockCount > 0 || outOfStockCount > 0,
                             onOpenPayments = { onNavigateToPaymentReminders?.invoke() },
                             onOpenInventory = { onNavigateToInventory?.invoke() },
                             onOpenAttendance = { onNavigateToAttendance?.invoke() },
@@ -312,7 +407,21 @@ fun AgriDashboardScreen(
                             onOpenNewEntry = { onNavigateToCategory?.invoke("Local Plants") },
                             backdrop = dashboardBackdrop,
                             isDark = isDark,
-                            isAmoled = isAmoled
+                            isAmoled = isAmoled,
+                            onExportPnlPdf = triggerPnlPdfExport,
+                            isExportingPnlPdf = isExportingPnlPdf
+                        )
+                    }
+
+                    // 3b. Delivery Readiness & Fulfillment Tracker Card
+                    item(key = "delivery_readiness") {
+                        DeliveryReadinessCard(
+                            snapshot = snapshot,
+                            accent = dashboardAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            backdrop = dashboardBackdrop,
+                            onOpenRecords = { onNavigateToCategory?.invoke("Local Plants") }
                         )
                     }
 
@@ -348,6 +457,17 @@ fun AgriDashboardScreen(
                             accentColor = dashboardAccent,
                             isDark = isDark,
                             isAmoled = isAmoled
+                        )
+                    }
+
+                    // 6b. Top Villages Leaderboard Card
+                    item(key = "top_villages") {
+                        TopVillagesLeaderboardCard(
+                            villages = snapshot.topVillages,
+                            accent = dashboardAccent,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            backdrop = dashboardBackdrop
                         )
                     }
 
@@ -512,6 +632,92 @@ private fun DashboardAtmosphereCanvas(
                     Color(0xFFF59E0B), // Orchard Amber
                     Color(0xFF1E3A5F)  // Midnight Slate
                 )
+            )
+        }
+    }
+}
+
+/**
+ * Sleek amber/crimson glass alert strip shown near the top of the Dashboard
+ * ONLY when one or more nursery inventory items are low or out of stock.
+ */
+@Composable
+private fun SmartLowStockAlertStrip(
+    outOfStockCount: Int,
+    lowStockCount: Int,
+    backdrop: com.kyant.backdrop.Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    onTapRestock: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isCritical = outOfStockCount > 0
+    val alertColor = when {
+        isCritical && (isDark || isAmoled) -> Color(0xFFFB7185)
+        isCritical -> Color(0xFFDC2626)
+        isDark || isAmoled -> Color(0xFFFBBF24)
+        else -> Color(0xFFD97706)
+    }
+    val shape = appCardShape()
+    val summaryParts = buildList {
+        if (outOfStockCount > 0) add("$outOfStockCount out of stock")
+        if (lowStockCount > 0) add("$lowStockCount low stock")
+    }.joinToString(" • ")
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .dashboardCardSurface(
+                backdrop = backdrop,
+                shape = shape,
+                isDark = isDark,
+                isAmoled = isAmoled
+            )
+            .clip(shape)
+            .background(alertColor.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f))
+            .border(
+                width = 0.9.dp,
+                color = alertColor.copy(alpha = if (isDark || isAmoled) 0.42f else 0.34f),
+                shape = shape
+            )
+            .clickable(onClick = onTapRestock)
+            .padding(horizontal = 13.dp, vertical = 10.dp)
+            .testTag("dashboard_low_stock_alert_strip")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(appSmallShape())
+                    .background(alertColor.copy(alpha = if (isDark || isAmoled) 0.24f else 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                ThemedIcon(
+                    imageVector = if (isCritical) Icons.Default.Warning else Icons.Default.Inventory2,
+                    contentDescription = "Stock alert",
+                    tint = alertColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Stock Alert: $summaryParts — Tap to restock",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            ThemedIcon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = "Open Inventory",
+                tint = alertColor,
+                modifier = Modifier.size(16.dp)
             )
         }
     }

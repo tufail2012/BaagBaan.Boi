@@ -41,13 +41,14 @@ class PayFlowViewModel(
         val txByParty = transactions.groupBy { it.partyId }
         parties.map { party ->
             val partyTxs = txByParty[party.id].orEmpty()
+            var totalPaidOut = 0.0
             var totalGave = 0.0
             var totalGot = 0.0
             for (tx in partyTxs) {
-                if (tx.type == PayFlowTxType.GOT) {
-                    totalGot += tx.amount
-                } else {
-                    totalGave += tx.amount
+                when (tx.type.uppercase()) {
+                    PayFlowTxType.GOT -> totalGot += tx.amount
+                    PayFlowTxType.PAID -> totalPaidOut += tx.amount
+                    else -> totalGave += tx.amount
                 }
             }
             val latestTx = partyTxs.maxWithOrNull(
@@ -63,9 +64,11 @@ class PayFlowViewModel(
                 lastReason = latestTx?.reason?.takeIf { it.isNotBlank() }
                     ?: when {
                         latestTx == null -> ""
-                        latestTx.type == PayFlowTxType.GOT -> "Payment received"
-                        else -> "Amount given"
-                    }
+                        latestTx.type.equals(PayFlowTxType.GOT, ignoreCase = true) -> "Wapas Mila"
+                        latestTx.type.equals(PayFlowTxType.PAID, ignoreCase = true) -> "Paid Out"
+                        else -> "Udhaar Diya"
+                    },
+                totalPaidOut = totalPaidOut
             )
         }.sortedByDescending { it.lastTransactionAt }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -74,16 +77,26 @@ class PayFlowViewModel(
         .map { list -> list.filter { it.netBalance > 0.01 }.sumOf { it.netBalance } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
+    val totalRecoverableUdhaarFlow: StateFlow<Double> = totalToReceive
+
     val totalToPay: StateFlow<Double> = partySummaries
         .map { list -> list.filter { it.netBalance < -0.01 }.sumOf { -it.netBalance } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     val totalGaveAll: StateFlow<Double> = allTransactions
-        .map { list -> list.filter { it.type != PayFlowTxType.GOT }.sumOf { it.amount } }
+        .map { list -> list.filter { it.type.equals(PayFlowTxType.GAVE, ignoreCase = true) }.sumOf { it.amount } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
+    val totalUdhaarGaveFlow: StateFlow<Double> = totalGaveAll
+
     val totalGotAll: StateFlow<Double> = allTransactions
-        .map { list -> list.filter { it.type == PayFlowTxType.GOT }.sumOf { it.amount } }
+        .map { list -> list.filter { it.type.equals(PayFlowTxType.GOT, ignoreCase = true) }.sumOf { it.amount } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
+    val totalUdhaarGotFlow: StateFlow<Double> = totalGotAll
+
+    val totalPaidOutFlow: StateFlow<Double> = allTransactions
+        .map { list -> list.filter { it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }.sumOf { it.amount } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     init {
@@ -108,7 +121,11 @@ class PayFlowViewModel(
             )
             var running = 0.0
             val withBalance = ascending.map { tx ->
-                running += if (tx.type == PayFlowTxType.GOT) -tx.amount else tx.amount
+                running += when (tx.type.uppercase()) {
+                    PayFlowTxType.GOT -> -tx.amount
+                    PayFlowTxType.PAID -> 0.0
+                    else -> tx.amount
+                }
                 PayFlowTransactionWithRunningBalance(
                     transaction = tx,
                     runningBalance = running
@@ -166,10 +183,10 @@ class PayFlowViewModel(
         if (partyId.isBlank() || amount <= 0.0) return
         val now = System.currentTimeMillis()
         val existingTx = existingId?.let { id -> allTransactions.value.firstOrNull { it.id == id } }
-        val normalizedType = if (type.equals(PayFlowTxType.GOT, ignoreCase = true)) {
-            PayFlowTxType.GOT
-        } else {
-            PayFlowTxType.GAVE
+        val normalizedType = when (type.uppercase()) {
+            PayFlowTxType.GOT -> PayFlowTxType.GOT
+            PayFlowTxType.PAID -> PayFlowTxType.PAID
+            else -> PayFlowTxType.GAVE
         }
         val tx = PayFlowTransaction(
             id = existingTx?.id ?: UUID.randomUUID().toString(),

@@ -34,6 +34,7 @@ import com.example.ui.theme.appCardShape
 import com.example.util.WhatsAppHelper
 import com.kyant.backdrop.Backdrop
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class DashboardTimeRange(val label: String) {
@@ -74,6 +75,14 @@ data class VarietyStat(
     val bookingCount: Int
 )
 
+data class VillageStat(
+    val village: String,
+    val bookingsCount: Int,
+    val totalPlants: Int,
+    val totalRevenue: Double,
+    val pendingDue: Double
+)
+
 data class RecentFeedItem(
     val id: String,
     val farmerName: String,
@@ -103,7 +112,13 @@ data class DashboardSnapshot(
     val trellisDoneCount: Int,
     val topDues: List<TopDueItem>,
     val topVarieties: List<VarietyStat>,
-    val recentFeed: List<RecentFeedItem>
+    val recentFeed: List<RecentFeedItem>,
+    val totalActiveBookingsCount: Int = 0,
+    val deliveredBookingsCount: Int = 0,
+    val pendingDeliveryBookingsCount: Int = 0,
+    val deliveredPlantsCount: Int = 0,
+    val pendingDeliveryPlantsCount: Int = 0,
+    val topVillages: List<VillageStat> = emptyList()
 )
 
 internal val DASHBOARD_SERVICES = listOf(
@@ -145,7 +160,7 @@ internal fun timeOfDayGreeting(): String {
     }
 }
 
-private fun filterCutoffMillis(range: DashboardTimeRange): Long {
+internal fun filterCutoffMillis(range: DashboardTimeRange): Long {
     if (range == DashboardTimeRange.ALL) return Long.MIN_VALUE
     val cal = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, 0)
@@ -227,6 +242,10 @@ internal fun computeDashboardSnapshot(
     var totalPlants = 0
     var fullyPaidCount = 0
     var pendingBookingsCount = 0
+    var deliveredBookingsCount = 0
+    var pendingDeliveryBookingsCount = 0
+    var deliveredPlantsCount = 0
+    var pendingDeliveryPlantsCount = 0
 
     val bucketBookings = IntArray(DASHBOARD_SERVICES.size)
     val bucketPlants = IntArray(DASHBOARD_SERVICES.size)
@@ -237,6 +256,26 @@ internal fun computeDashboardSnapshot(
     val varietyPlants = HashMap<String, Int>()
     val varietyBookings = HashMap<String, Int>()
     val feedList = mutableListOf<RecentFeedItem>()
+
+    data class VillageAccumulator(
+        var displayName: String,
+        var bookingsCount: Int = 0,
+        var totalPlants: Int = 0,
+        var totalRevenue: Double = 0.0,
+        var pendingDue: Double = 0.0
+    )
+    val villageMap = HashMap<String, VillageAccumulator>()
+    val whitespaceRegex = Regex("\\s+")
+    fun recordVillage(rawAddress: String, plants: Int, rev: Double, rem: Double) {
+        val cleaned = rawAddress.trim().replace(whitespaceRegex, " ")
+        if (cleaned.isEmpty()) return
+        val key = cleaned.lowercase(Locale.ROOT)
+        val acc = villageMap.getOrPut(key) { VillageAccumulator(displayName = cleaned) }
+        acc.bookingsCount++
+        acc.totalPlants += plants
+        acc.totalRevenue += rev
+        acc.pendingDue += rem
+    }
 
     for (rec in records) {
         val rev = rec.calculateTotalAmount()
@@ -250,6 +289,14 @@ internal fun computeDashboardSnapshot(
         totalPending += rem
         totalPlants += plants
         if (cleared) fullyPaidCount++ else pendingBookingsCount++
+        if (rec.isReceived) {
+            deliveredBookingsCount++
+            deliveredPlantsCount += plants
+        } else {
+            pendingDeliveryBookingsCount++
+            pendingDeliveryPlantsCount += plants
+        }
+        recordVillage(rec.farmerAddress, plants, rev, rem)
 
         val bucket = normalizeServiceBucket(rec.serviceType)
         val idx = DASHBOARD_SERVICES.indexOf(bucket)
@@ -335,6 +382,7 @@ internal fun computeDashboardSnapshot(
         totalKanalArea += entry.totalKanalArea.coerceAtLeast(0.0)
         if (entry.trellisCompleted) trellisDoneCount++
         if (cleared) fullyPaidCount++ else pendingBookingsCount++
+        recordVillage(entry.farmerAddress, plants, rev, rem)
 
         if (gardenIdx >= 0) {
             bucketBookings[gardenIdx]++
@@ -434,6 +482,23 @@ internal fun computeDashboardSnapshot(
 
     val lowStockCount = inventoryItems.count { it.isLowStock() }
 
+    val topVillages = villageMap.values
+        .sortedWith(
+            compareByDescending<VillageAccumulator> { it.totalPlants }
+                .thenByDescending { it.totalRevenue }
+                .thenByDescending { it.bookingsCount }
+        )
+        .take(5)
+        .map { acc ->
+            VillageStat(
+                village = acc.displayName,
+                bookingsCount = acc.bookingsCount,
+                totalPlants = acc.totalPlants,
+                totalRevenue = acc.totalRevenue,
+                pendingDue = acc.pendingDue
+            )
+        }
+
     return DashboardSnapshot(
         totalRecordsCount = totalCount,
         totalRevenue = totalRevenue,
@@ -450,7 +515,13 @@ internal fun computeDashboardSnapshot(
         trellisDoneCount = trellisDoneCount,
         topDues = topDues,
         topVarieties = topVarieties,
-        recentFeed = recentFeed
+        recentFeed = recentFeed,
+        totalActiveBookingsCount = records.size,
+        deliveredBookingsCount = deliveredBookingsCount,
+        pendingDeliveryBookingsCount = pendingDeliveryBookingsCount,
+        deliveredPlantsCount = deliveredPlantsCount,
+        pendingDeliveryPlantsCount = pendingDeliveryPlantsCount,
+        topVillages = topVillages
     )
 }
 

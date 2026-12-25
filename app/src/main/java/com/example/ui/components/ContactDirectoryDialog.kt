@@ -80,6 +80,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Phone
@@ -87,14 +88,17 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Agriculture
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -102,6 +106,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -118,6 +126,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -165,10 +175,15 @@ import com.example.data.BusinessInfoRepository
 import com.example.data.CropRecord
 import com.example.data.FarmerContact
 import com.example.data.GardenPlanningEntry
+import com.example.data.PAYFLOW_REASON_CHIPS
 import com.example.data.PayFlowParty
+import com.example.data.PayFlowRepository
 import com.example.data.PayFlowTransaction
 import com.example.data.PayFlowTxType
 import com.example.data.calculateTotalAmount
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
@@ -177,8 +192,12 @@ import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
 import com.example.util.SerialNumberUtils
+import com.example.util.WhatsAppHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 
 private const val CONTACT_DIALOG_REAL_GLASS = true
@@ -293,8 +312,12 @@ fun ContactDirectoryDialog(
         BusinessInfoRepository.startListening(context)
     }
 
+    val haptics = rememberHaptics()
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(ContactCrmFilter.ALL) }
+    var selectedVillage by remember { mutableStateOf<String?>(null) }
+    var showVillageDropdown by remember { mutableStateOf(false) }
+    var selectedSortOrder by remember { mutableStateOf(ContactSortOrder.HIGHEST_DUE) }
     var isSearchExpanded by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -641,26 +664,60 @@ fun ContactDirectoryDialog(
         }
     }
 
-    val filterCounts = remember(searchMatchedContacts) {
+    val availableVillages = remember(baseContactsList) {
+        val whitespaceRegex = Regex("\\s+")
+        val counts = LinkedHashMap<String, Pair<String, Int>>()
+        baseContactsList.forEach { item ->
+            val cleaned = item.address.trim().replace(whitespaceRegex, " ")
+            if (cleaned.isNotEmpty()) {
+                val key = cleaned.lowercase(Locale.ROOT)
+                val existing = counts[key]
+                counts[key] = if (existing == null) cleaned to 1 else existing.first to (existing.second + 1)
+            }
+        }
+        counts.values
+            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.lowercase(Locale.ROOT) })
+    }
+
+    val villageFilteredContacts = remember(searchMatchedContacts, selectedVillage) {
+        val target = selectedVillage?.trim()?.lowercase(Locale.ROOT)
+        if (target.isNullOrEmpty()) {
+            searchMatchedContacts
+        } else {
+            val whitespaceRegex = Regex("\\s+")
+            searchMatchedContacts.filter {
+                it.address.trim().replace(whitespaceRegex, " ").lowercase(Locale.ROOT) == target
+            }
+        }
+    }
+
+    val filterCounts = remember(villageFilteredContacts) {
         mapOf(
-            ContactCrmFilter.ALL to searchMatchedContacts.size,
-            ContactCrmFilter.PENDING_DUE to searchMatchedContacts.count { it.netPendingAmount > 0.01 },
-            ContactCrmFilter.REPEAT_BUYERS to searchMatchedContacts.count { it.orderCount >= 2 },
-            ContactCrmFilter.RECENT to searchMatchedContacts.size
+            ContactCrmFilter.ALL to villageFilteredContacts.size,
+            ContactCrmFilter.PENDING_DUE to villageFilteredContacts.count { it.netPendingAmount > 0.01 },
+            ContactCrmFilter.REPEAT_BUYERS to villageFilteredContacts.count { it.orderCount >= 2 },
+            ContactCrmFilter.RECENT to villageFilteredContacts.size
         )
     }
 
-    val allContactsList = remember(searchMatchedContacts, selectedFilter) {
-        when (selectedFilter) {
-            ContactCrmFilter.ALL -> searchMatchedContacts.sortedBy { it.name.lowercase() }
-            ContactCrmFilter.PENDING_DUE -> searchMatchedContacts
-                .filter { it.netPendingAmount > 0.01 }
-                .sortedByDescending { it.netPendingAmount }
-            ContactCrmFilter.REPEAT_BUYERS -> searchMatchedContacts
-                .filter { it.orderCount >= 2 }
-                .sortedWith(compareByDescending<ContactDisplayItem> { it.orderCount }.thenByDescending { it.totalBookedAmount })
-            ContactCrmFilter.RECENT -> searchMatchedContacts
-                .sortedByDescending { it.lastActivityTimestamp }
+    val allContactsList = remember(villageFilteredContacts, selectedFilter, selectedSortOrder) {
+        val filtered = when (selectedFilter) {
+            ContactCrmFilter.ALL -> villageFilteredContacts
+            ContactCrmFilter.PENDING_DUE -> villageFilteredContacts.filter { it.netPendingAmount > 0.01 }
+            ContactCrmFilter.REPEAT_BUYERS -> villageFilteredContacts.filter { it.orderCount >= 2 }
+            ContactCrmFilter.RECENT -> villageFilteredContacts
+        }
+        when (selectedSortOrder) {
+            ContactSortOrder.HIGHEST_DUE -> filtered.sortedWith(
+                compareByDescending<ContactDisplayItem> { it.netPendingAmount }
+                    .thenBy { it.name.lowercase(Locale.ROOT) }
+            )
+            ContactSortOrder.MOST_ORDERS -> filtered.sortedWith(
+                compareByDescending<ContactDisplayItem> { it.orderCount }
+                    .thenByDescending { it.totalBookedAmount }
+                    .thenBy { it.name.lowercase(Locale.ROOT) }
+            )
+            ContactSortOrder.ALPHA -> filtered.sortedBy { it.name.lowercase(Locale.ROOT) }
         }
     }
 
@@ -845,11 +902,12 @@ fun ContactDirectoryDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         item(key = "large_title") {
-                            val totalDueCount = filterCounts[ContactCrmFilter.PENDING_DUE] ?: 0
+                            val totalDueCount = allContactsList.count { it.netPendingAmount > 0.01 }
+                            val villageSuffix = selectedVillage?.let { " • $it" }.orEmpty()
                             val subtitleText = if (totalDueCount > 0) {
-                                "${baseContactsList.size} Farmers • $totalDueCount Pending Due"
+                                "${allContactsList.size} Farmers$villageSuffix • $totalDueCount Pending Due"
                             } else {
-                                "${baseContactsList.size} Saved Contacts"
+                                "${allContactsList.size} Farmers$villageSuffix"
                             }
                             IosLargeTitleBlock(
                                 title = "Contacts",
@@ -858,13 +916,14 @@ fun ContactDirectoryDialog(
                             )
                         }
 
-                        // Smart CRM filter chips row right below the iOS Large Title
+                        // Smart CRM filter chips row + Village Filter Dropdown + Sort Toggle Chip
                         item(key = "crm_filter_chips") {
                             LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 items(ContactCrmFilter.entries, key = { it.name }) { filter ->
                                     val isSelected = selectedFilter == filter
@@ -881,7 +940,10 @@ fun ContactDirectoryDialog(
                                     }
                                     val chipBorder = if (isSelected) Color.Transparent else fallbackBorderColor
                                     Surface(
-                                        onClick = { selectedFilter = filter },
+                                        onClick = {
+                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                            selectedFilter = filter
+                                        },
                                         shape = RoundedCornerShape(percent = 50),
                                         color = chipBg,
                                         border = androidx.compose.foundation.BorderStroke(0.75.dp, chipBorder),
@@ -921,6 +983,176 @@ fun ContactDirectoryDialog(
                                                     color = if (isSelected) chipContentColor else contactAccent
                                                 )
                                             }
+                                        }
+                                    }
+                                }
+
+                                // Village Filter Pill ("Village: All ▾")
+                                item(key = "village_filter_pill") {
+                                    val isVillageActive = !selectedVillage.isNullOrBlank()
+                                    val vBg = when {
+                                        isVillageActive -> contactAccent.copy(alpha = if (isDark || contactsIsAmoled) 0.24f else 0.14f)
+                                        contactsIsAmoled -> Color(0xFF141416)
+                                        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                        else -> MaterialTheme.colorScheme.surfaceContainerLow
+                                    }
+                                    val vBorder = if (isVillageActive) contactAccent else fallbackBorderColor
+                                    val vTint = if (isVillageActive) contactAccent else MaterialTheme.colorScheme.onSurface
+                                    Box {
+                                        Surface(
+                                            onClick = {
+                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                                showVillageDropdown = true
+                                            },
+                                            shape = RoundedCornerShape(percent = 50),
+                                            color = vBg,
+                                            border = androidx.compose.foundation.BorderStroke(0.75.dp, vBorder),
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .padding(vertical = 6.dp)
+                                                .testTag("contact_village_filter_pill")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.LocationOn,
+                                                    contentDescription = null,
+                                                    tint = vTint,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "Village: ${selectedVillage ?: "All"}",
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = boostTextWeight(
+                                                        if (isVillageActive) FontWeight.Bold else FontWeight.Medium,
+                                                        fontVis
+                                                    ),
+                                                    color = vTint,
+                                                    maxLines = 1
+                                                )
+                                                ThemedIcon(
+                                                    imageVector = Icons.Rounded.ArrowDropDown,
+                                                    contentDescription = "Choose village",
+                                                    tint = vTint,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+
+                                        DropdownMenu(
+                                            expanded = showVillageDropdown,
+                                            onDismissRequest = { showVillageDropdown = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = "All Villages",
+                                                            fontWeight = if (selectedVillage == null) FontWeight.Bold else FontWeight.Normal
+                                                        )
+                                                        Spacer(modifier = Modifier.width(12.dp))
+                                                        Text(
+                                                            text = "${baseContactsList.size}",
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = contactAccent
+                                                        )
+                                                    }
+                                                },
+                                                onClick = {
+                                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                                    selectedVillage = null
+                                                    showVillageDropdown = false
+                                                }
+                                            )
+                                            availableVillages.forEach { (village, count) ->
+                                                val isChosen = selectedVillage?.equals(village, ignoreCase = true) == true
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Text(
+                                                                text = village,
+                                                                fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f, fill = false)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(12.dp))
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .clip(CircleShape)
+                                                                    .background(contactAccent.copy(alpha = 0.14f))
+                                                                    .padding(horizontal = 7.dp, vertical = 1.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = "$count",
+                                                                    fontSize = 11.sp,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = contactAccent
+                                                                )
+                                                            }
+                                                        }
+                                                    },
+                                                    onClick = {
+                                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                                        selectedVillage = village
+                                                        showVillageDropdown = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Smart Sort Cycle Chip ("Highest Due" -> "Most Orders" -> "A–Z")
+                                item(key = "sort_order_pill") {
+                                    val sBg = when {
+                                        contactsIsAmoled -> Color(0xFF141416)
+                                        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                        else -> MaterialTheme.colorScheme.surfaceContainerLow
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                            selectedSortOrder = selectedSortOrder.next()
+                                        },
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = sBg,
+                                        border = androidx.compose.foundation.BorderStroke(0.75.dp, fallbackBorderColor),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .padding(vertical = 6.dp)
+                                            .testTag("contact_sort_order_pill")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.SwapVert,
+                                                contentDescription = "Cycle sort order",
+                                                tint = contactAccent,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = selectedSortOrder.label,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
+                                            )
                                         }
                                     }
                                 }
@@ -1149,7 +1381,7 @@ fun ContactDirectoryDialog(
 
                                             IconButton(
                                                 onClick = {
-                                                    val greeting = "Hello ${item.name.ifBlank { "Farmer" }}," +
+                                                    val greeting = "Asalamualaikum ${item.name.ifBlank { "Farmer" }}," +
                                                         if (item.netPendingAmount > 0.01) " your current pending balance is ${formatRupeesCompact(item.netPendingAmount)}."
                                                         else " greetings from ${BusinessInfoRepository.currentBusinessInfo.businessName.ifBlank { "BaagBaan Boi" }}."
                                                     shareStatementOnWhatsApp(context, item.phone, greeting)
@@ -1198,7 +1430,30 @@ fun ContactDirectoryDialog(
             isDark = isDark,
             isAmoled = contactsIsAmoled,
             backButtonTestTag = "contact_directory_back_button",
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier.align(Alignment.TopCenter),
+            trailingContent = {
+                IconButton(
+                    onClick = {
+                        val activeLabel = buildString {
+                            append(selectedFilter.label)
+                            if (!selectedVillage.isNullOrBlank()) append("_$selectedVillage")
+                        }
+                        val ok = exportFarmerContactsCsv(context, allContactsList, activeLabel)
+                        haptics.play(
+                            if (ok) Haptic.Success else Haptic.Error,
+                            HapticArea.SUCCESS_AND_ALERTS
+                        )
+                    },
+                    modifier = Modifier.testTag("contact_export_csv_button")
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.FileDownload,
+                        contentDescription = "Export CSV",
+                        tint = contactAccent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         )
 
         // Bottom-right vertical stack: + Add Contact FAB on top, expanding Search circle directly below it.
@@ -1678,6 +1933,7 @@ fun ContactDetailsDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
     val haptic = LocalHapticFeedback.current
     val fontVis = LocalFontVisibilityLevel.current
     val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
@@ -1755,6 +2011,7 @@ fun ContactDetailsDialog(
     }
 
     var showStatementSheet by remember { mutableStateOf(false) }
+    var showQuickPayFlowDialog by remember { mutableStateOf(false) }
     var isGeneratingPdf by remember { mutableStateOf(false) }
 
     val isDark = isAppInDarkMode()
@@ -1891,7 +2148,7 @@ fun ContactDetailsDialog(
 
     val detailNavBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    BackHandler(enabled = !showStatementSheet) {
+    BackHandler(enabled = !showStatementSheet && !showQuickPayFlowDialog) {
         onDismiss()
     }
 
@@ -1905,7 +2162,7 @@ fun ContactDetailsDialog(
         modifier = Modifier
             .fillMaxSize()
             .background(if (contactDetailWallpaperActive) Color.Transparent else detailSurfaceBg)
-            .iosSwipeBack(enabled = !showStatementSheet, onBack = onDismiss)
+            .iosSwipeBack(enabled = !showStatementSheet && !showQuickPayFlowDialog, onBack = onDismiss)
             .imePadding()
     ) {
         Box(
@@ -2185,8 +2442,14 @@ fun ContactDetailsDialog(
 
                                     if (relatedPayFlowTx.isNotEmpty()) {
                                         Spacer(modifier = Modifier.height(8.dp))
+                                        val pfNote = buildString {
+                                            append("PayFlow: Udhaar ${formatRupeesCompact(totals.payFlowGave)} • Got ${formatRupeesCompact(totals.payFlowGot)}")
+                                            if (totals.payFlowPaidOut > 0.01) {
+                                                append(" • Paid Out ${formatRupeesCompact(totals.payFlowPaidOut)} (No Return)")
+                                            }
+                                        }
                                         Text(
-                                            text = "Includes PayFlow: Gave ${formatRupeesCompact(totals.payFlowGave)} • Got ${formatRupeesCompact(totals.payFlowGot)}",
+                                            text = pfNote,
                                             fontSize = 11.5.sp,
                                             color = detailSecondaryText
                                         )
@@ -2194,85 +2457,136 @@ fun ContactDetailsDialog(
 
                                     Spacer(modifier = Modifier.height(16.dp))
 
-                                    // Action Buttons: Call / WhatsApp / Statement
-                                    Row(
+                                    // Action Buttons: Call / WhatsApp / + PayFlow / Statement
+                                    Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        OutlinedButton(
-                                            onClick = onMakeCall,
-                                            enabled = contact.phone.isNotBlank(),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp)
-                                                .testTag("detail_call_button"),
-                                            contentPadding = PaddingValues(horizontal = 8.dp),
-                                            shape = appMediumShape()
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            ThemedIcon(
-                                                imageVector = Icons.Default.Call,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text(
-                                                text = "Call",
-                                                fontSize = 13.sp,
-                                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
-                                                maxLines = 1
-                                            )
+                                            OutlinedButton(
+                                                onClick = {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    onMakeCall()
+                                                },
+                                                enabled = contact.phone.isNotBlank(),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(48.dp)
+                                                    .testTag("detail_call_button"),
+                                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                                shape = appMediumShape()
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Default.Call,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = "Call",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                    maxLines = 1
+                                                )
+                                            }
+
+                                            OutlinedButton(
+                                                onClick = {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    openWhatsAppGreeting()
+                                                },
+                                                enabled = contact.phone.isNotBlank(),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(48.dp)
+                                                    .testTag("detail_whatsapp_button"),
+                                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                                shape = appMediumShape()
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Rounded.Chat,
+                                                    contentDescription = null,
+                                                    tint = positiveGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = "WhatsApp",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
 
-                                        OutlinedButton(
-                                            onClick = { openWhatsAppGreeting() },
-                                            enabled = contact.phone.isNotBlank(),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp)
-                                                .testTag("detail_whatsapp_button"),
-                                            contentPadding = PaddingValues(horizontal = 8.dp),
-                                            shape = appMediumShape()
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            ThemedIcon(
-                                                imageVector = Icons.Rounded.Chat,
-                                                contentDescription = null,
-                                                tint = positiveGreen,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text(
-                                                text = "WhatsApp",
-                                                fontSize = 13.sp,
-                                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    showQuickPayFlowDialog = true
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(48.dp)
+                                                    .testTag("detail_quick_payflow_button"),
+                                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                                shape = appMediumShape(),
+                                                border = androidx.compose.foundation.BorderStroke(
+                                                    1.dp,
+                                                    Color(0xFF6366F1).copy(alpha = if (isDarkOrAmoled) 0.55f else 0.45f)
+                                                )
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Rounded.Payments,
+                                                    contentDescription = null,
+                                                    tint = if (isDarkOrAmoled) Color(0xFFA5B4FC) else Color(0xFF4F46E5),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = "+ PayFlow",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                    color = if (isDarkOrAmoled) Color(0xFFA5B4FC) else Color(0xFF4F46E5),
+                                                    maxLines = 1
+                                                )
+                                            }
 
-                                        Button(
-                                            onClick = { showStatementSheet = true },
-                                            modifier = Modifier
-                                                .weight(1.1f)
-                                                .height(48.dp)
-                                                .testTag("detail_statement_button"),
-                                            contentPadding = PaddingValues(horizontal = 8.dp),
-                                            shape = appMediumShape(),
-                                            colors = ButtonDefaults.buttonColors(containerColor = detailAccent)
-                                        ) {
-                                            ThemedIcon(
-                                                imageVector = Icons.Rounded.Share,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text(
-                                                text = "Statement",
-                                                fontSize = 13.sp,
-                                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
-                                                color = Color.White,
-                                                maxLines = 1
-                                            )
+                                            Button(
+                                                onClick = {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    showStatementSheet = true
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(48.dp)
+                                                    .testTag("detail_statement_button"),
+                                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                                shape = appMediumShape(),
+                                                colors = ButtonDefaults.buttonColors(containerColor = detailAccent)
+                                            ) {
+                                                ThemedIcon(
+                                                    imageVector = Icons.Rounded.Share,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = "Statement",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                                    color = Color.White,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
 
@@ -2650,9 +2964,33 @@ fun ContactDetailsDialog(
                                     }
 
                                     is FarmerTimelineEntry.PayFlowEntry -> {
-                                        val isGave = entry.type == PayFlowTxType.GAVE
-                                        val pfTint = if (isGave) dueRed else positiveGreen
-                                        val pfBg = if (isGave) dueRedBg else positiveGreenBg
+                                        val txType = entry.type.trim().uppercase(Locale.ROOT)
+                                        val isPaid = txType == PayFlowTxType.PAID
+                                        val isGave = txType == PayFlowTxType.GAVE
+                                        val blueSlate = if (isDarkOrAmoled) Color(0xFF93C5FD) else Color(0xFF2563EB)
+                                        val blueSlateBg = blueSlate.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.11f)
+                                        val amber = if (isDarkOrAmoled) Color(0xFFFBBF24) else Color(0xFFD97706)
+                                        val amberBg = amber.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.11f)
+                                        val resolvedTint = when {
+                                            isPaid -> blueSlate
+                                            isGave -> amber
+                                            else -> positiveGreen
+                                        }
+                                        val resolvedBg = when {
+                                            isPaid -> blueSlateBg
+                                            isGave -> amberBg
+                                            else -> positiveGreenBg
+                                        }
+                                        val resolvedBadge = when {
+                                            isPaid -> "PAID • No Return"
+                                            isGave -> "GAVE • Udhaar Diya"
+                                            else -> "GOT • Wapas Mila"
+                                        }
+                                        val resolvedPrefix = when {
+                                            isPaid -> ""
+                                            isGave -> "-"
+                                            else -> "+"
+                                        }
                                         Card(
                                             modifier = cardModifier(appMediumShape()),
                                             shape = appMediumShape(),
@@ -2669,13 +3007,13 @@ fun ContactDetailsDialog(
                                                     modifier = Modifier
                                                         .size(40.dp)
                                                         .clip(CircleShape)
-                                                        .background(pfBg),
+                                                        .background(resolvedBg),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     ThemedIcon(
-                                                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                                                        imageVector = if (isPaid) Icons.Rounded.Payments else Icons.Rounded.AccountBalanceWallet,
                                                         contentDescription = null,
-                                                        tint = pfTint,
+                                                        tint = resolvedTint,
                                                         modifier = Modifier.size(19.dp)
                                                     )
                                                 }
@@ -2689,13 +3027,13 @@ fun ContactDetailsDialog(
                                                     ) {
                                                         Surface(
                                                             shape = appSmallShape(),
-                                                            color = pfBg
+                                                            color = resolvedBg
                                                         ) {
                                                             Text(
-                                                                text = if (isGave) "GAVE • Debit" else "GOT • Credit",
+                                                                text = resolvedBadge,
                                                                 fontSize = 10.5.sp,
                                                                 fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
-                                                                color = pfTint,
+                                                                color = resolvedTint,
                                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                             )
                                                         }
@@ -2717,7 +3055,7 @@ fun ContactDetailsDialog(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     Text(
-                                                        text = "PayFlow • ${entry.paymentMode}",
+                                                        text = "PayFlow • ${entry.paymentMode}" + if (isPaid) " • Non-returnable" else "",
                                                         fontSize = 12.sp,
                                                         color = detailSecondaryText
                                                     )
@@ -2726,10 +3064,10 @@ fun ContactDetailsDialog(
                                                 Spacer(modifier = Modifier.width(8.dp))
 
                                                 Text(
-                                                    text = "${if (isGave) "-" else "+"}${formatRupeesCompact(entry.amount)}",
+                                                    text = "$resolvedPrefix${formatRupeesCompact(entry.amount)}",
                                                     fontSize = 15.sp,
                                                     fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
-                                                    color = pfTint
+                                                    color = resolvedTint
                                                 )
                                             }
                                         }
@@ -2757,7 +3095,26 @@ fun ContactDetailsDialog(
                 modifier = Modifier.align(Alignment.TopCenter),
                 trailingContent = {
                     IconButton(
-                        onClick = onDeleteContact,
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            WhatsAppHelper.openAddContactIntent(context, contact.name, contact.phone)
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("detail_header_save_phone_button")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.PersonAdd,
+                            contentDescription = "Save to Phone Contacts",
+                            tint = detailAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            onDeleteContact()
+                        },
                         modifier = Modifier
                             .size(48.dp)
                             .testTag("detail_delete_button")
@@ -2822,6 +3179,7 @@ fun ContactDetailsDialog(
                                 timeline = fullTimeline,
                                 totals = totals
                             )
+                            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                             showStatementSheet = false
                             shareStatementOnWhatsApp(context, contact.phone, message)
                         }
@@ -2885,6 +3243,7 @@ fun ContactDetailsDialog(
                                     timeline = fullTimeline,
                                     totals = totals
                                 )
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                                 isGeneratingPdf = false
                                 showStatementSheet = false
                             }
@@ -2937,6 +3296,427 @@ fun ContactDetailsDialog(
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
+            }
+        }
+    }
+
+    // 1-Tap In-Place Quick PayFlow Entry Dialog linked to this farmer
+    if (showQuickPayFlowDialog) {
+        ContactQuickPayFlowDialog(
+            farmerName = contact.name.ifBlank { "Farmer" },
+            farmerPhone = contact.phone,
+            farmerAddress = contact.address,
+            existingParty = relatedPayFlowPair.first.firstOrNull(),
+            pendingUdhaarBalance = totals.payFlowNet.coerceAtLeast(0.0),
+            isDarkOrAmoled = isDarkOrAmoled,
+            isAmoled = isAmoled,
+            onDismiss = { showQuickPayFlowDialog = false },
+            onSave = { txType, amount, paymentMode, reason, dateMillis ->
+                scope.launch {
+                    val repo = PayFlowRepository(resolvedDb.payFlowDao())
+                    val ok = withContext(Dispatchers.IO) {
+                        try {
+                            val now = System.currentTimeMillis()
+                            val matchedParty = relatedPayFlowPair.first.firstOrNull()
+                            val party = if (matchedParty != null) {
+                                matchedParty.copy(updatedAt = now)
+                            } else {
+                                PayFlowParty(
+                                    name = contact.name.ifBlank { "Farmer" },
+                                    phone = contact.phone.trim(),
+                                    address = contact.address.trim(),
+                                    category = "Customer",
+                                    createdAt = now,
+                                    updatedAt = now
+                                )
+                            }
+                            repo.upsertParty(party)
+                            val fallbackReason = when (txType) {
+                                PayFlowTxType.PAID -> "Normal Paid Out"
+                                PayFlowTxType.GOT -> "Wapas Mila"
+                                else -> "Udhaar Diya"
+                            }
+                            val tx = PayFlowTransaction(
+                                partyId = party.id,
+                                type = txType,
+                                amount = amount,
+                                reason = reason.trim().ifBlank { fallbackReason },
+                                paymentMode = paymentMode,
+                                dateMillis = dateMillis,
+                                createdAt = now
+                            )
+                            repo.upsertTransaction(tx)
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                    }
+                    if (ok) {
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(context, "PayFlow entry saved for ${contact.name.ifBlank { "Farmer" }}", Toast.LENGTH_SHORT).show()
+                        showQuickPayFlowDialog = false
+                    } else {
+                        haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
+                        Toast.makeText(context, "Failed to save PayFlow entry", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ContactQuickPayFlowDialog(
+    farmerName: String,
+    farmerPhone: String,
+    farmerAddress: String,
+    existingParty: PayFlowParty?,
+    pendingUdhaarBalance: Double,
+    isDarkOrAmoled: Boolean,
+    isAmoled: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (txType: String, amount: Double, paymentMode: String, reason: String, dateMillis: Long) -> Unit
+) {
+    val haptics = rememberHaptics()
+    val blueSlate = if (isDarkOrAmoled) Color(0xFF93C5FD) else Color(0xFF2563EB)
+    val amber = if (isDarkOrAmoled) Color(0xFFFBBF24) else Color(0xFFD97706)
+    val emerald = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val surfaceBg = if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh
+
+    var selectedType by remember {
+        mutableStateOf(if (pendingUdhaarBalance > 0.01) PayFlowTxType.GOT else PayFlowTxType.GAVE)
+    }
+    var amountText by remember { mutableStateOf("") }
+    var selectedMode by remember { mutableStateOf("Cash") }
+    var reasonText by remember { mutableStateOf("") }
+    var selectedDateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    val modes = remember { listOf("Cash", "GPay", "mPay", "Bank", "Cheque") }
+    val activeColor = when (selectedType) {
+        PayFlowTxType.PAID -> blueSlate
+        PayFlowTxType.GAVE -> amber
+        else -> emerald
+    }
+
+    val amountVal = amountText.trim().toDoubleOrNull()
+    val canSave = amountVal != null && amountVal > 0.0 && !isSaving
+
+    val dateDisplay = remember(selectedDateMillis) { formatCrmDate(selectedDateMillis) }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedDateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { utcMillis ->
+                            val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                                timeInMillis = utcMillis
+                            }
+                            val localCal = Calendar.getInstance().apply {
+                                set(
+                                    utcCal.get(Calendar.YEAR),
+                                    utcCal.get(Calendar.MONTH),
+                                    utcCal.get(Calendar.DAY_OF_MONTH),
+                                    12, 0, 0
+                                )
+                            }
+                            selectedDateMillis = localCal.timeInMillis
+                        }
+                        showDatePicker = false
+                    }
+                ) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    Dialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = appDialogShape(),
+            color = surfaceBg,
+            border = androidx.compose.foundation.BorderStroke(
+                0.75.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkOrAmoled) 0.35f else 0.55f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp)
+                .padding(horizontal = 18.dp)
+                .testTag("contact_quick_payflow_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Quick PayFlow Entry",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = buildString {
+                                append(farmerName)
+                                if (existingParty == null) append(" • New PayFlow Party")
+                                if (farmerPhone.isNotBlank()) append(" • $farmerPhone")
+                            },
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = { if (!isSaving) onDismiss() }) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // 3-way Type Selector Pills
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        Triple(PayFlowTxType.PAID, "Paid Out", blueSlate),
+                        Triple(PayFlowTxType.GAVE, "Udhaar Diya", amber),
+                        Triple(PayFlowTxType.GOT, "Wapas Mila", emerald)
+                    ).forEach { (typeKey, label, color) ->
+                        val isSel = selectedType == typeKey
+                        Surface(
+                            onClick = {
+                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                selectedType = typeKey
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            color = if (isSel) color else color.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .padding(vertical = 4.dp)
+                                .testTag("quick_pf_type_${typeKey.lowercase(Locale.ROOT)}")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSel) Color.White else color,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Amount Input
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { raw ->
+                        amountText = raw.filter { it.isDigit() || it == '.' }
+                    },
+                    label = { Text("Amount (₹)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    shape = appInputShape(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quick_pf_amount_input"),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = activeColor,
+                        cursorColor = activeColor
+                    )
+                )
+
+                // Quick Half / Full Settle buttons when Udhaar is owed and GOT is selected
+                if (selectedType == PayFlowTxType.GOT && pendingUdhaarBalance > 0.01) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "Half (${formatRupeesCompact(pendingUdhaarBalance / 2.0)})" to (pendingUdhaarBalance / 2.0),
+                            "Full (${formatRupeesCompact(pendingUdhaarBalance)})" to pendingUdhaarBalance
+                        ).forEach { (lbl, amt) ->
+                            Surface(
+                                onClick = {
+                                    haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                    amountText = if (amt % 1.0 == 0.0) amt.toInt().toString() else String.format(Locale.US, "%.2f", amt)
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                color = emerald.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.11f),
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Text(
+                                    text = lbl,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = emerald,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Payment Mode Pills
+                Text(
+                    text = "Mode",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(modes, key = { it }) { mode ->
+                        val isSel = selectedMode == mode
+                        Surface(
+                            onClick = {
+                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                selectedMode = mode
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            color = if (isSel) activeColor else MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(
+                                text = mode,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Reason Chips + Input
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(PAYFLOW_REASON_CHIPS, key = { it }) { chip ->
+                        val isSel = reasonText.equals(chip, ignoreCase = true)
+                        Surface(
+                            onClick = {
+                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                reasonText = chip
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            color = if (isSel) activeColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainer,
+                            border = androidx.compose.foundation.BorderStroke(
+                                0.7.dp,
+                                if (isSel) activeColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text(
+                                text = chip,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSel) activeColor else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = reasonText,
+                    onValueChange = { reasonText = it },
+                    label = { Text("Reason / Note") },
+                    singleLine = true,
+                    shape = appInputShape(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Date Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Date: $dateDisplay",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    TextButton(
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            showDatePicker = true
+                        }
+                    ) {
+                        Text("Pick Date", color = activeColor, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { if (!isSaving) onDismiss() },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = appMediumShape()
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            val amt = amountVal ?: return@Button
+                            isSaving = true
+                            onSave(selectedType, amt, selectedMode, reasonText, selectedDateMillis)
+                        },
+                        enabled = canSave,
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .height(48.dp)
+                            .testTag("quick_pf_save_button"),
+                        shape = appMediumShape(),
+                        colors = ButtonDefaults.buttonColors(containerColor = activeColor)
+                    ) {
+                        if (isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                        } else {
+                            Text(
+                                text = when (selectedType) {
+                                    PayFlowTxType.PAID -> "Save Paid Out"
+                                    PayFlowTxType.GAVE -> "Save Udhaar"
+                                    else -> "Save Received"
+                                },
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -37,6 +37,14 @@ enum class ContactCrmFilter(val label: String) {
     RECENT("Recent")
 }
 
+enum class ContactSortOrder(val label: String) {
+    HIGHEST_DUE("Highest Due"),
+    MOST_ORDERS("Most Orders"),
+    ALPHA("A–Z");
+
+    fun next(): ContactSortOrder = entries[(ordinal + 1) % entries.size]
+}
+
 enum class ProfileTimelineFilter(val label: String) {
     ALL("All"),
     BOOKINGS("Bookings"),
@@ -85,7 +93,8 @@ data class FarmerStatementTotals(
     val payFlowGave: Double,
     val payFlowGot: Double,
     val payFlowNet: Double,
-    val netPending: Double
+    val netPending: Double,
+    val payFlowPaidOut: Double = 0.0
 )
 
 fun normalizeLast10Digits(phone: String): String {
@@ -246,13 +255,19 @@ fun buildFarmerTimeline(
 
     payFlowTransactions.forEach { tx ->
         val ts = if (tx.dateMillis > 0L) tx.dateMillis else tx.createdAt
+        val normalizedType = tx.type.trim().uppercase(Locale.ROOT)
+        val defaultReason = when (normalizedType) {
+            PayFlowTxType.PAID -> "Normal Paid Out"
+            PayFlowTxType.GOT -> "Wapas Mila"
+            else -> "Udhaar Diya"
+        }
         items.add(
             FarmerTimelineEntry.PayFlowEntry(
                 key = "pf_${tx.id}",
-                type = tx.type,
+                type = normalizedType,
                 dateLabel = formatCrmDate(ts),
                 timestamp = ts,
-                reason = tx.reason.ifBlank { if (tx.type == PayFlowTxType.GAVE) "Debit Entry" else "Payment Received" },
+                reason = tx.reason.ifBlank { defaultReason },
                 paymentMode = tx.paymentMode.ifBlank { "Cash" },
                 amount = tx.amount
             )
@@ -282,8 +297,17 @@ fun computeFarmerStatementTotals(
         bookingsPaid += entry.amountPaid
     }
     val bookingsDue = maxOf(0.0, bookingsTotal - bookingsPaid)
-    val payFlowGave = payFlowTransactions.filter { it.type == PayFlowTxType.GAVE }.sumOf { it.amount }
-    val payFlowGot = payFlowTransactions.filter { it.type == PayFlowTxType.GOT }.sumOf { it.amount }
+    var payFlowPaidOut = 0.0
+    var payFlowGave = 0.0
+    var payFlowGot = 0.0
+    payFlowTransactions.forEach { tx ->
+        when (tx.type.trim().uppercase(Locale.ROOT)) {
+            PayFlowTxType.PAID -> payFlowPaidOut += tx.amount
+            PayFlowTxType.GAVE -> payFlowGave += tx.amount
+            PayFlowTxType.GOT -> payFlowGot += tx.amount
+        }
+    }
+    // PAID transactions are non-returnable and NEVER inflate recoverable Udhaar or combined pending due.
     val payFlowNet = payFlowGave - payFlowGot
     val netPending = bookingsDue + payFlowNet
     return FarmerStatementTotals(
@@ -293,7 +317,8 @@ fun computeFarmerStatementTotals(
         payFlowGave = payFlowGave,
         payFlowGot = payFlowGot,
         payFlowNet = payFlowNet,
-        netPending = netPending
+        netPending = netPending,
+        payFlowPaidOut = payFlowPaidOut
     )
 }
 
@@ -308,11 +333,13 @@ fun buildFarmerStatementWhatsAppText(
 ): String {
     val sb = StringBuilder()
     val today = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
+    val displayFarmer = farmerName.ifBlank { "Farmer" }
+    sb.appendLine("Asalamualaikum $displayFarmer,")
     sb.appendLine("*${businessInfo.businessName.ifBlank { "BaagBaan Boi" }}*")
     if (businessInfo.tagline.isNotBlank()) sb.appendLine(businessInfo.tagline)
     sb.appendLine("Account Statement • $today")
     sb.appendLine("────────────────────")
-    sb.appendLine("*Farmer:* ${farmerName.ifBlank { "Farmer" }}")
+    sb.appendLine("*Farmer:* $displayFarmer")
     if (farmerPhone.isNotBlank()) sb.appendLine("*Phone:* $farmerPhone")
     if (farmerAddress.isNotBlank()) sb.appendLine("*Village/Address:* $farmerAddress")
     if (orchardInfo.isNotBlank()) sb.appendLine("*Orchard:* $orchardInfo")
@@ -334,14 +361,17 @@ fun buildFarmerStatementWhatsAppText(
     val pfEntries = timeline.filterIsInstance<FarmerTimelineEntry.PayFlowEntry>()
     if (pfEntries.isNotEmpty()) {
         sb.appendLine("*PAYFLOW LEDGER (${pfEntries.size} entries):*")
-        sb.appendLine("• Total Gave (Debit): ${formatRupeesCompact(totals.payFlowGave)}")
-        sb.appendLine("• Total Got (Credit): ${formatRupeesCompact(totals.payFlowGot)}")
+        sb.appendLine("• Udhaar Diya (GAVE): ${formatRupeesCompact(totals.payFlowGave)}")
+        sb.appendLine("• Wapas Mila (GOT): ${formatRupeesCompact(totals.payFlowGot)}")
         val pfLabel = when {
             totals.payFlowNet > 0.01 -> "Receivable ${formatRupeesCompact(totals.payFlowNet)}"
             totals.payFlowNet < -0.01 -> "Advance/Payable ${formatRupeesCompact(abs(totals.payFlowNet))}"
             else -> "Settled (₹0)"
         }
-        sb.appendLine("• PayFlow Balance: $pfLabel")
+        sb.appendLine("• PayFlow Udhaar (Wapas Lena): $pfLabel")
+        if (totals.payFlowPaidOut > 0.01) {
+            sb.appendLine("• Normal Paid Out (No Return): ${formatRupeesCompact(totals.payFlowPaidOut)}")
+        }
         sb.appendLine()
     }
 
@@ -353,6 +383,9 @@ fun buildFarmerStatementWhatsAppText(
     sb.appendLine("────────────────────")
     sb.appendLine("*Total Booked:* ${formatRupeesCompact(totals.bookingsTotal)}")
     sb.appendLine("*Grand Total Paid:* ${formatRupeesCompact(totals.bookingsPaid + totals.payFlowGot)}")
+    if (totals.payFlowPaidOut > 0.01) {
+        sb.appendLine("*Normal Paid Out (No Return):* ${formatRupeesCompact(totals.payFlowPaidOut)}")
+    }
     val pendingLine = when {
         totals.netPending > 0.01 -> "*Net Pending Balance:* ${formatRupeesCompact(totals.netPending)}"
         totals.netPending < -0.01 -> "*Net Advance / Credit:* ${formatRupeesCompact(abs(totals.netPending))}"
@@ -651,6 +684,32 @@ suspend fun generateAndShareFarmerStatementPdf(
             }
             canvas.drawText("PAYFLOW LEDGER (${pfEntries.size})", margin, y, sectionPaint)
             y += 10f
+            if (pfEntries.isNotEmpty()) {
+                val udhaarLabel = when {
+                    totals.payFlowNet > 0.01 -> "Receivable ${formatRupeesCompact(totals.payFlowNet)}"
+                    totals.payFlowNet < -0.01 -> "Payable ${formatRupeesCompact(abs(totals.payFlowNet))}"
+                    else -> "Settled (₹0)"
+                }
+                val pfSummaryLine = buildString {
+                    append("PayFlow Udhaar (Wapas Lena): $udhaarLabel")
+                    if (totals.payFlowPaidOut > 0.01) {
+                        append("   •   Normal Paid Out (No Return): ${formatRupeesCompact(totals.payFlowPaidOut)}")
+                    }
+                }
+                y += 6f
+                fillPaint.color = AndroidColor.rgb(238, 242, 255)
+                canvas.drawRoundRect(RectF(margin, y - 6f, pageWidth - margin, y + 14f), 4f, 4f, fillPaint)
+                canvas.drawText(
+                    truncateText(pfSummaryLine, contentWidth - 16f, labelPaint),
+                    margin + 8f,
+                    y + 7f,
+                    Paint(labelPaint).apply {
+                        color = AndroidColor.rgb(55, 65, 81)
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    }
+                )
+                y += 18f
+            }
             if (pfEntries.isEmpty()) {
                 y += 14f
                 canvas.drawText("No PayFlow ledger transactions matched this farmer.", margin + 4f, y, labelPaint)
@@ -660,7 +719,7 @@ suspend fun generateAndShareFarmerStatementPdf(
                 canvas.drawRect(margin, y, pageWidth - margin, y + 20f, fillPaint)
                 canvas.drawText("Date", margin + 6f, y + 13f, boldBodyPaint)
                 canvas.drawText("Type", margin + 96f, y + 13f, boldBodyPaint)
-                canvas.drawText("Reason / Mode", margin + 178f, y + 13f, boldBodyPaint)
+                canvas.drawText("Reason / Mode", margin + 196f, y + 13f, boldBodyPaint)
                 canvas.drawText("Amount", margin + 440f, y + 13f, boldBodyPaint)
                 y += 22f
 
@@ -672,15 +731,18 @@ suspend fun generateAndShareFarmerStatementPdf(
                         fillPaint.color = AndroidColor.rgb(249, 250, 251)
                         canvas.drawRect(margin, y - 2f, pageWidth - margin, y + 18f, fillPaint)
                     }
-                    val isGave = pf.type == PayFlowTxType.GAVE
+                    val txType = pf.type.trim().uppercase(Locale.ROOT)
                     canvas.drawText(truncateText(pf.dateLabel, 84f, bodyPaint), margin + 6f, y + 11f, bodyPaint)
-                    val typePaint = Paint(boldBodyPaint).apply {
-                        color = if (isGave) AndroidColor.rgb(198, 40, 40) else AndroidColor.rgb(27, 94, 32)
+                    val (typeLabel, typeColor) = when (txType) {
+                        PayFlowTxType.PAID -> "PAID (No Return)" to AndroidColor.rgb(51, 65, 85)
+                        PayFlowTxType.GAVE -> "GAVE (Udhaar)" to AndroidColor.rgb(180, 83, 9)
+                        else -> "GOT (Wapas Mila)" to AndroidColor.rgb(27, 94, 32)
                     }
-                    canvas.drawText(if (isGave) "GAVE (Debit)" else "GOT (Credit)", margin + 96f, y + 11f, typePaint)
+                    val typePaint = Paint(boldBodyPaint).apply { color = typeColor }
+                    canvas.drawText(typeLabel, margin + 96f, y + 11f, typePaint)
                     canvas.drawText(
-                        truncateText("${pf.reason} • ${pf.paymentMode}", 254f, labelPaint),
-                        margin + 178f, y + 11f, labelPaint
+                        truncateText("${pf.reason} • ${pf.paymentMode}", 236f, labelPaint),
+                        margin + 196f, y + 11f, labelPaint
                     )
                     canvas.drawText(formatRupeesCompact(pf.amount), margin + 440f, y + 11f, typePaint)
                     y += 20f
@@ -769,4 +831,70 @@ fun findMatchedPayFlowPartiesAndTx(
     val partyIds = matchedParties.mapTo(HashSet()) { it.id }
     val matchedTx = transactions.filter { it.partyId in partyIds }
     return matchedParties to matchedTx
+}
+
+private fun csvEscape(value: String): String {
+    val clean = value.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+    return if (clean.contains(',') || clean.contains('"')) {
+        "\"${clean.replace("\"", "\"\"")}\""
+    } else {
+        clean
+    }
+}
+
+/**
+ * Exports the currently displayed/filtered Contacts CRM farmer list to a CSV file
+ * and opens the Android share sheet via FileProvider.
+ */
+fun exportFarmerContactsCsv(
+    context: Context,
+    contacts: List<ContactDisplayItem>,
+    filterLabel: String
+): Boolean {
+    if (contacts.isEmpty()) {
+        Toast.makeText(context, "No contacts to export in this view", Toast.LENGTH_SHORT).show()
+        return false
+    }
+    return try {
+        val sb = StringBuilder()
+        sb.appendLine("Farmer Name,Phone,Village/Address,Total Orders,Booking Total,Booking Paid,Booking Due,PayFlow Udhaar Due,Combined Net Due,Notes")
+        contacts.forEach { item ->
+            val bookingDue = maxOf(0.0, item.totalBookedAmount - item.amountPaid)
+            val row = listOf(
+                csvEscape(item.name),
+                csvEscape(item.phone),
+                csvEscape(item.address),
+                item.orderCount.toString(),
+                String.format(Locale.US, "%.2f", item.totalBookedAmount),
+                String.format(Locale.US, "%.2f", item.amountPaid),
+                String.format(Locale.US, "%.2f", bookingDue),
+                String.format(Locale.US, "%.2f", item.payFlowNetBalance),
+                String.format(Locale.US, "%.2f", item.netPendingAmount),
+                csvEscape(item.notes)
+            )
+            sb.appendLine(row.joinToString(","))
+        }
+
+        val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
+        val safeFilter = filterLabel.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_').ifBlank { "All" }
+        val outFile = File(dir, "Farmer_Contacts_${safeFilter}_${System.currentTimeMillis()}.csv")
+        outFile.writeText(sb.toString(), Charsets.UTF_8)
+
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            outFile
+        )
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Farmer Contacts CRM ($filterLabel)")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(shareIntent, "Export Contacts CSV"))
+        true
+    } catch (e: Exception) {
+        Toast.makeText(context, "Unable to export CSV: ${e.message}", Toast.LENGTH_SHORT).show()
+        false
+    }
 }

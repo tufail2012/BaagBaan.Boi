@@ -30,11 +30,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Person
@@ -42,6 +45,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,9 +54,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -111,6 +119,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 
 enum class PayFlowPeriodFilter(val label: String) {
@@ -123,7 +132,8 @@ enum class PayFlowPeriodFilter(val label: String) {
 data class PayFlowDayBar(
     val dayLabel: String,
     val gotAmount: Double,
-    val gaveAmount: Double
+    val gaveAmount: Double,
+    val paidAmount: Double = 0.0
 )
 
 data class PayFlowModeTotal(
@@ -131,8 +141,29 @@ data class PayFlowModeTotal(
     val totalVolume: Double,
     val gotTotal: Double,
     val gaveTotal: Double,
-    val count: Int
+    val count: Int,
+    val paidTotal: Double = 0.0
 )
+
+@Composable
+internal fun payFlowAmber(isDarkOrAmoled: Boolean): Color =
+    if (isDarkOrAmoled) Color(0xFFFBBF24) else Color(0xFFD97706)
+
+@Composable
+internal fun payFlowBlueSlate(isDarkOrAmoled: Boolean): Color =
+    if (isDarkOrAmoled) Color(0xFF60A5FA) else Color(0xFF2563EB)
+
+internal fun payFlowTxTypeLabel(type: String): String = when (type.uppercase(Locale.ROOT)) {
+    PayFlowTxType.PAID -> "Paid Out"
+    PayFlowTxType.GOT -> "Wapas Mila"
+    else -> "Udhaar Diya"
+}
+
+internal fun payFlowTxTypeShortVerb(type: String): String = when (type.uppercase(Locale.ROOT)) {
+    PayFlowTxType.PAID -> "Paid Out"
+    PayFlowTxType.GOT -> "Wapas Mila"
+    else -> "Udhaar Diya"
+}
 
 data class PayFlowCategoryStyle(
     val primaryColor: Color,
@@ -213,7 +244,10 @@ fun computeLast7DaysCashflow(
     val labelFmt = SimpleDateFormat("EEE", Locale.getDefault())
     val dayKeyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
-    val dayBuckets = LinkedHashMap<String, Triple<String, Double, Double>>()
+    val bucketLabels = LinkedHashMap<String, String>()
+    val bucketGot = HashMap<String, Double>()
+    val bucketGave = HashMap<String, Double>()
+    val bucketPaid = HashMap<String, Double>()
     for (offset in 6 downTo 0) {
         val c = Calendar.getInstance().apply {
             timeInMillis = nowMillis
@@ -221,52 +255,61 @@ fun computeLast7DaysCashflow(
         }
         val key = dayKeyFmt.format(c.time)
         val label = if (offset == 0) "Today" else labelFmt.format(c.time).take(3)
-        dayBuckets[key] = Triple(label, 0.0, 0.0)
+        bucketLabels[key] = label
+        bucketGot[key] = 0.0
+        bucketGave[key] = 0.0
+        bucketPaid[key] = 0.0
     }
 
     transactions.forEach { tx ->
         val ts = if (tx.dateMillis > 0L) tx.dateMillis else tx.createdAt
         val key = dayKeyFmt.format(Date(ts))
-        val cur = dayBuckets[key] ?: return@forEach
-        val next = if (tx.type == PayFlowTxType.GOT) {
-            Triple(cur.first, cur.second + tx.amount, cur.third)
-        } else {
-            Triple(cur.first, cur.second, cur.third + tx.amount)
+        if (!bucketLabels.containsKey(key)) return@forEach
+        when (tx.type.uppercase(Locale.ROOT)) {
+            PayFlowTxType.GOT -> bucketGot[key] = (bucketGot[key] ?: 0.0) + tx.amount
+            PayFlowTxType.PAID -> bucketPaid[key] = (bucketPaid[key] ?: 0.0) + tx.amount
+            else -> bucketGave[key] = (bucketGave[key] ?: 0.0) + tx.amount
         }
-        dayBuckets[key] = next
     }
 
-    return dayBuckets.values.map { (label, got, gave) ->
-        PayFlowDayBar(dayLabel = label, gotAmount = got, gaveAmount = gave)
+    return bucketLabels.entries.map { (key, label) ->
+        PayFlowDayBar(
+            dayLabel = label,
+            gotAmount = bucketGot[key] ?: 0.0,
+            gaveAmount = bucketGave[key] ?: 0.0,
+            paidAmount = bucketPaid[key] ?: 0.0
+        )
     }
 }
 
 fun computePaymentModeBreakdown(transactions: List<PayFlowTransaction>): List<PayFlowModeTotal> {
-    val byMode = LinkedHashMap<String, Triple<Double, Double, Int>>()
+    data class ModeAcc(var got: Double = 0.0, var gave: Double = 0.0, var paid: Double = 0.0, var count: Int = 0)
+    val byMode = LinkedHashMap<String, ModeAcc>()
     PAYFLOW_KNOWN_MODES.forEach { mode ->
-        byMode[mode] = Triple(0.0, 0.0, 0)
+        byMode[mode] = ModeAcc()
     }
 
     transactions.forEach { tx ->
         val rawMode = tx.paymentMode.trim().ifBlank { "Cash" }
         val normalizedKey = byMode.keys.firstOrNull { it.equals(rawMode, ignoreCase = true) } ?: rawMode
-        val cur = byMode[normalizedKey] ?: Triple(0.0, 0.0, 0)
-        val next = if (tx.type == PayFlowTxType.GOT) {
-            Triple(cur.first + tx.amount, cur.second, cur.third + 1)
-        } else {
-            Triple(cur.first, cur.second + tx.amount, cur.third + 1)
+        val acc = byMode.getOrPut(normalizedKey) { ModeAcc() }
+        when (tx.type.uppercase(Locale.ROOT)) {
+            PayFlowTxType.GOT -> acc.got += tx.amount
+            PayFlowTxType.PAID -> acc.paid += tx.amount
+            else -> acc.gave += tx.amount
         }
-        byMode[normalizedKey] = next
+        acc.count++
     }
 
     return byMode.entries
-        .map { (mode, triple) ->
+        .map { (mode, acc) ->
             PayFlowModeTotal(
                 mode = mode,
-                totalVolume = triple.first + triple.second,
-                gotTotal = triple.first,
-                gaveTotal = triple.second,
-                count = triple.third
+                totalVolume = acc.got + acc.gave + acc.paid,
+                gotTotal = acc.got,
+                gaveTotal = acc.gave,
+                count = acc.count,
+                paidTotal = acc.paid
             )
         }
         .sortedWith(compareByDescending<PayFlowModeTotal> { it.totalVolume > 0.0 }.thenByDescending { it.totalVolume })
@@ -423,22 +466,39 @@ fun PayFlowQuickEntrySheet(
     isDark: Boolean,
     isAmoled: Boolean,
     onDismiss: () -> Unit,
-    onSaveTransaction: (party: PayFlowParty, type: String, amount: Double, reason: String, paymentMode: String) -> Unit
+    onSaveTransaction: (party: PayFlowParty, type: String, amount: Double, reason: String, paymentMode: String, dateMillis: Long) -> Unit,
+    initialPartySummary: PayFlowPartySummary? = null,
+    initialType: String? = null
 ) {
     val haptics = rememberHaptics()
     val fontVis = LocalFontVisibilityLevel.current
     val isDarkOrAmoled = isDark || isAmoled
     val emerald = payFlowEmerald(isDarkOrAmoled)
-    val rose = payFlowRose(isDarkOrAmoled)
+    val amber = payFlowAmber(isDarkOrAmoled)
+    val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
     val slate = payFlowSlate(isDarkOrAmoled)
     val accent = MaterialTheme.colorScheme.primary
 
     var searchQuery by remember { mutableStateOf("") }
-    var selectedSummary by remember { mutableStateOf<PayFlowPartySummary?>(null) }
-    var txType by remember { mutableStateOf(PayFlowTxType.GOT) }
+    var selectedSummary by remember(initialPartySummary) { mutableStateOf(initialPartySummary) }
+    var txType by remember(initialPartySummary, initialType) {
+        mutableStateOf(
+            when {
+                !initialType.isNullOrBlank() -> initialType.uppercase(Locale.ROOT)
+                initialPartySummary != null && initialPartySummary.netBalance > 0.01 -> PayFlowTxType.GOT
+                else -> PayFlowTxType.GAVE
+            }
+        )
+    }
     var amountInput by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
     var paymentMode by remember { mutableStateOf("Cash") }
+    var dateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val dateDisplay = remember(dateMillis) {
+        SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(dateMillis))
+    }
 
     val filteredParties = remember(summaries, searchQuery) {
         val q = searchQuery.trim().lowercase(Locale.ROOT)
@@ -450,7 +510,11 @@ fun PayFlowQuickEntrySheet(
         }
     }
 
-    val activeColor = if (txType == PayFlowTxType.GOT) emerald else rose
+    val activeColor = when (txType.uppercase(Locale.ROOT)) {
+        PayFlowTxType.GOT -> emerald
+        PayFlowTxType.PAID -> blueSlate
+        else -> amber
+    }
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -465,6 +529,7 @@ fun PayFlowQuickEntrySheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -474,7 +539,7 @@ fun PayFlowQuickEntrySheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (selectedSummary == null) "Quick Entry" else "Log Entry",
                         fontSize = 20.sp,
@@ -485,7 +550,9 @@ fun PayFlowQuickEntrySheet(
                         text = selectedSummary?.let { "${it.party.name} • ${it.party.category}" }
                             ?: "Select a person to record cashflow in seconds",
                         fontSize = 12.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (selectedSummary != null) {
@@ -546,9 +613,9 @@ fun PayFlowQuickEntrySheet(
                         items(filteredParties, key = { "qe_${it.party.id}" }) { item ->
                             val catStyle = payFlowCategoryStyle(item.party.category, isDarkOrAmoled)
                             val balColor = when {
-                                item.netBalance > 0.01 -> emerald
-                                item.netBalance < -0.01 -> rose
-                                else -> slate
+                                item.netBalance > 0.01 -> amber
+                                item.netBalance < -0.01 -> blueSlate
+                                else -> emerald
                             }
                             Surface(
                                 shape = appMediumShape(),
@@ -606,7 +673,7 @@ fun PayFlowQuickEntrySheet(
                                         )
                                     }
                                     Text(
-                                        text = if (abs(item.netBalance) <= 0.01) "Settled" else AppFormatter.formatMoneyWhole(abs(item.netBalance)),
+                                        text = if (abs(item.netBalance) <= 0.01) "Settled ✓" else AppFormatter.formatMoneyWhole(abs(item.netBalance)),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = balColor,
@@ -620,59 +687,70 @@ fun PayFlowQuickEntrySheet(
             } else {
                 val activePartySummary = selectedSummary
                 if (activePartySummary != null) {
-                    // GAVE vs GOT selector
+                    // 3-Way Pill Selector: Paid Out (PAID) | Udhaar Diya (GAVE) | Wapas Mila (GOT)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        val gaveSel = txType == PayFlowTxType.GAVE
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = if (gaveSel) rose else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, if (gaveSel) rose else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable {
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    txType = PayFlowTxType.GAVE
+                        val typeOptions = listOf(
+                            Triple(PayFlowTxType.PAID, "Paid Out", "No return") to blueSlate,
+                            Triple(PayFlowTxType.GAVE, "Udhaar Diya", "Wapas lena") to amber,
+                            Triple(PayFlowTxType.GOT, "Wapas Mila", "Recovery") to emerald
+                        )
+                        typeOptions.forEach { (meta, chipColor) ->
+                            val (key, title, subtitle) = meta
+                            val isSelected = txType.equals(key, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) chipColor else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                                border = BorderStroke(1.dp, if (isSelected) chipColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 52.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        txType = key
+                                    }
+                                    .testTag("quick_entry_type_${key.lowercase(Locale.ROOT)}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = title,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.5.sp,
+                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = subtitle,
+                                        fontSize = 9.5.sp,
+                                        color = if (isSelected) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "You Gave ₹",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = if (gaveSel) Color.White else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-
-                        val gotSel = txType == PayFlowTxType.GOT
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = if (gotSel) emerald else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, if (gotSel) emerald else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable {
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    txType = PayFlowTxType.GOT
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "You Got ₹",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = if (gotSel) Color.White else MaterialTheme.colorScheme.onSurface
-                                )
                             }
                         }
                     }
+
+                    // Helper banner clarifying selected accounting effect
+                    val hintText = when (txType.uppercase(Locale.ROOT)) {
+                        PayFlowTxType.PAID -> "Normal payment • does NOT affect recoverable Udhaar balance."
+                        PayFlowTxType.GOT -> "Udhaar recovery • reduces pending Wapas Lena balance."
+                        else -> "Credit given • increases pending Wapas Lena balance."
+                    }
+                    Text(
+                        text = hintText,
+                        fontSize = 11.sp,
+                        color = activeColor,
+                        fontWeight = FontWeight.Medium
+                    )
 
                     OutlinedTextField(
                         value = amountInput,
@@ -689,7 +767,7 @@ fun PayFlowQuickEntrySheet(
                             .testTag("quick_entry_amount")
                     )
 
-                    // Quick Amount Chips (+500, +1000, +5000, Full Due)
+                    // Quick Amount Chips (+₹500, +₹1,000, +₹5,000, Half, Full Settle)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -717,8 +795,30 @@ fun PayFlowQuickEntrySheet(
                                 )
                             }
                         }
-                        if (abs(activePartySummary.netBalance) > 0.01) {
+                        if (abs(activePartySummary.netBalance) > 0.01 && txType != PayFlowTxType.PAID) {
                             val dueAbs = abs(activePartySummary.netBalance)
+                            val halfDue = (dueAbs / 2.0)
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = emerald.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.10f),
+                                border = BorderStroke(0.75.dp, emerald.copy(alpha = 0.42f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        amountInput = if (halfDue % 1.0 == 0.0) halfDue.toLong().toString()
+                                        else String.format(Locale.US, "%.2f", halfDue)
+                                    }
+                                    .testTag("quick_entry_half_button")
+                            ) {
+                                Text(
+                                    text = "Half ${AppFormatter.formatMoneyWhole(halfDue)}",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = emerald,
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                )
+                            }
                             Surface(
                                 shape = RoundedCornerShape(percent = 50),
                                 color = accent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f),
@@ -731,14 +831,87 @@ fun PayFlowQuickEntrySheet(
                                         else String.format(Locale.US, "%.2f", dueAbs)
                                         if (reason.isBlank()) reason = "Settlement"
                                     }
+                                    .testTag("quick_entry_full_settle_button")
                             ) {
                                 Text(
-                                    text = "Full Due ${AppFormatter.formatMoneyWhole(dueAbs)}",
+                                    text = "Full Settle ${AppFormatter.formatMoneyWhole(dueAbs)}",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = accent,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                 )
+                            }
+                        }
+                    }
+
+                    // Selectable Date Row (Default Today + Material 3 DatePickerDialog)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Date: $dateDisplay",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                "Today" to { dateMillis = System.currentTimeMillis() },
+                                "Yesterday" to {
+                                    dateMillis = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.timeInMillis
+                                }
+                            ).forEach { (label, action) ->
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.55f else 0.78f),
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable {
+                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                            action()
+                                        }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = activeColor.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f),
+                                border = BorderStroke(0.75.dp, activeColor.copy(alpha = 0.42f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        showDatePicker = true
+                                    }
+                                    .testTag("quick_entry_pick_date_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.CalendarToday,
+                                        contentDescription = "Pick date",
+                                        tint = activeColor,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "Pick Date",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = activeColor
+                                    )
+                                }
                             }
                         }
                     }
@@ -796,7 +969,8 @@ fun PayFlowQuickEntrySheet(
                                 txType,
                                 parsedAmount,
                                 reason.trim(),
-                                paymentMode.trim().ifBlank { "Cash" }
+                                paymentMode.trim().ifBlank { "Cash" },
+                                dateMillis
                             )
                         },
                         enabled = parsedAmount > 0.0,
@@ -811,13 +985,48 @@ fun PayFlowQuickEntrySheet(
                             .testTag("quick_entry_save_button")
                     ) {
                         Text(
-                            text = if (txType == PayFlowTxType.GOT) "Save You Got ₹" else "Save You Gave ₹",
+                            text = when (txType.uppercase(Locale.ROOT)) {
+                                PayFlowTxType.PAID -> "Save Paid Out ₹"
+                                PayFlowTxType.GOT -> "Save Wapas Mila ₹"
+                                else -> "Save Udhaar Diya ₹"
+                            },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }
             }
+        }
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { utcMillis ->
+                            val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                                timeInMillis = utcMillis
+                            }
+                            val localCal = Calendar.getInstance().apply {
+                                timeInMillis = dateMillis
+                                set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+                                set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+                                set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
+                            }
+                            dateMillis = localCal.timeInMillis
+                        }
+                        showDatePicker = false
+                    }
+                ) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 }
@@ -1139,31 +1348,41 @@ suspend fun buildPayFlowPartyLedgerPdf(
             )
             y += 66f
 
-            // Summary KPIs
-            val boxW = (contentW - 16f) / 3f
+            // 4 Distinct Summary KPI Boxes: Paid Out (Non-Returnable), Udhaar Diya, Wapas Mila, Net Recoverable
+            val boxW = (contentW - 18f) / 4f
             val kpis = listOf(
-                Triple("TOTAL GAVE", AppFormatter.formatMoneyWhole(summary.totalGave), AndroidColor.rgb(220, 38, 38)),
-                Triple("TOTAL GOT", AppFormatter.formatMoneyWhole(summary.totalGot), AndroidColor.rgb(5, 150, 105)),
+                Triple("PAID OUT", AppFormatter.formatMoneyWhole(summary.totalPaidOut), AndroidColor.rgb(37, 99, 235)),
+                Triple("UDHAAR DIYA", AppFormatter.formatMoneyWhole(summary.totalGave), AndroidColor.rgb(217, 119, 6)),
+                Triple("WAPAS MILA", AppFormatter.formatMoneyWhole(summary.totalGot), AndroidColor.rgb(5, 150, 105)),
                 Triple(
                     when {
-                        summary.netBalance > 0.01 -> "YOU'LL GET"
-                        summary.netBalance < -0.01 -> "YOU'LL GIVE"
+                        summary.netBalance > 0.01 -> "WAPAS LENA"
+                        summary.netBalance < -0.01 -> "PAYABLE"
                         else -> "SETTLED"
                     },
                     AppFormatter.formatMoneyWhole(abs(summary.netBalance)),
-                    if (summary.netBalance >= -0.01) AndroidColor.rgb(5, 150, 105) else AndroidColor.rgb(220, 38, 38)
+                    when {
+                        summary.netBalance > 0.01 -> AndroidColor.rgb(217, 119, 6)
+                        summary.netBalance < -0.01 -> AndroidColor.rgb(220, 38, 38)
+                        else -> AndroidColor.rgb(5, 150, 105)
+                    }
                 )
             )
             kpis.forEachIndexed { idx, (label, value, colorInt) ->
-                val x = margin + idx * (boxW + 8f)
+                val x = margin + idx * (boxW + 6f)
                 fillPaint.color = AndroidColor.rgb(245, 247, 250)
-                canvas.drawRoundRect(RectF(x, y, x + boxW, y + 48f), 8f, 8f, fillPaint)
-                canvas.drawRoundRect(RectF(x, y, x + boxW, y + 48f), 8f, 8f, strokePaint)
-                canvas.drawText(label, x + 12f, y + 16f, lblPaint)
-                val vp = Paint(boldPaint).apply { color = colorInt; textSize = 13f }
-                canvas.drawText(value, x + 12f, y + 36f, vp)
+                canvas.drawRoundRect(RectF(x, y, x + boxW, y + 52f), 8f, 8f, fillPaint)
+                canvas.drawRoundRect(RectF(x, y, x + boxW, y + 52f), 8f, 8f, strokePaint)
+                val lp = Paint(lblPaint).apply { textSize = 7.5f }
+                canvas.drawText(label, x + 8f, y + 15f, lp)
+                val vp = Paint(boldPaint).apply { color = colorInt; textSize = 11.5f }
+                canvas.drawText(truncate(value, boxW - 14f, vp), x + 8f, y + 34f, vp)
+                if (idx == 0) {
+                    val np = Paint(lblPaint).apply { textSize = 7f; color = AndroidColor.rgb(100, 116, 139) }
+                    canvas.drawText("Non-returnable", x + 8f, y + 46f, np)
+                }
             }
-            y += 64f
+            y += 66f
 
             canvas.drawText("PASSBOOK ENTRIES (${entries.size})", margin, y, secPaint)
             y += 10f
@@ -1172,11 +1391,11 @@ suspend fun buildPayFlowPartyLedgerPdf(
                 fillPaint.color = AndroidColor.rgb(232, 240, 238)
                 canvas.drawRect(margin, y, pageW - margin, y + 20f, fillPaint)
                 canvas.drawText("Date", margin + 5f, y + 13f, boldPaint)
-                canvas.drawText("Reason", margin + 66f, y + 13f, boldPaint)
-                canvas.drawText("Mode", margin + 216f, y + 13f, boldPaint)
-                canvas.drawText("Gave", margin + 286f, y + 13f, boldPaint)
-                canvas.drawText("Got", margin + 356f, y + 13f, boldPaint)
-                canvas.drawText("Running Bal", margin + 424f, y + 13f, boldPaint)
+                canvas.drawText("Type", margin + 62f, y + 13f, boldPaint)
+                canvas.drawText("Reason", margin + 134f, y + 13f, boldPaint)
+                canvas.drawText("Mode", margin + 278f, y + 13f, boldPaint)
+                canvas.drawText("Amount", margin + 344f, y + 13f, boldPaint)
+                canvas.drawText("Udhaar Bal", margin + 422f, y + 13f, boldPaint)
                 y += 22f
             }
 
@@ -1194,31 +1413,36 @@ suspend fun buildPayFlowPartyLedgerPdf(
                         canvas.drawRect(margin, y - 2f, pageW - margin, y + 18f, fillPaint)
                     }
                     val tx = item.transaction
-                    val isGot = tx.type == PayFlowTxType.GOT
+                    val upperType = tx.type.uppercase(Locale.ROOT)
+                    val isGot = upperType == PayFlowTxType.GOT
+                    val isPaid = upperType == PayFlowTxType.PAID
+                    val typeColor = when {
+                        isGot -> AndroidColor.rgb(5, 150, 105)
+                        isPaid -> AndroidColor.rgb(37, 99, 235)
+                        else -> AndroidColor.rgb(217, 119, 6)
+                    }
+                    val typeLabel = payFlowTxTypeLabel(upperType)
+                    val tp = Paint(boldPaint).apply { color = typeColor; textSize = 8.5f }
                     canvas.drawText(dateFmt.format(Date(tx.dateMillis)), margin + 5f, y + 11f, bodyPaint)
+                    canvas.drawText(typeLabel, margin + 62f, y + 11f, tp)
                     canvas.drawText(
-                        truncate(tx.reason.ifBlank { if (isGot) "Received" else "Given" }, 142f, bodyPaint),
-                        margin + 66f, y + 11f, bodyPaint
+                        truncate(tx.reason.ifBlank { typeLabel }, 138f, bodyPaint),
+                        margin + 134f, y + 11f, bodyPaint
                     )
-                    canvas.drawText(truncate(tx.paymentMode.ifBlank { "Cash" }, 62f, lblPaint), margin + 216f, y + 11f, lblPaint)
-                    if (!isGot) {
-                        val rp = Paint(boldPaint).apply { color = AndroidColor.rgb(220, 38, 38) }
-                        canvas.drawText(AppFormatter.formatMoneyWhole(tx.amount), margin + 286f, y + 11f, rp)
+                    canvas.drawText(truncate(tx.paymentMode.ifBlank { "Cash" }, 58f, lblPaint), margin + 278f, y + 11f, lblPaint)
+                    val amtText = AppFormatter.formatMoneyWhole(tx.amount)
+                    canvas.drawText(amtText, margin + 344f, y + 11f, tp)
+                    val balTxt = if (isPaid) {
+                        "No Return"
                     } else {
-                        canvas.drawText("—", margin + 286f, y + 11f, lblPaint)
+                        when {
+                            item.runningBalance > 0.01 -> "${AppFormatter.formatMoneyWhole(item.runningBalance)} Lena"
+                            item.runningBalance < -0.01 -> "${AppFormatter.formatMoneyWhole(abs(item.runningBalance))} Give"
+                            else -> "Settled"
+                        }
                     }
-                    if (isGot) {
-                        val ep = Paint(boldPaint).apply { color = AndroidColor.rgb(5, 150, 105) }
-                        canvas.drawText(AppFormatter.formatMoneyWhole(tx.amount), margin + 356f, y + 11f, ep)
-                    } else {
-                        canvas.drawText("—", margin + 356f, y + 11f, lblPaint)
-                    }
-                    val balTxt = when {
-                        item.runningBalance > 0.01 -> "${AppFormatter.formatMoneyWhole(item.runningBalance)} Get"
-                        item.runningBalance < -0.01 -> "${AppFormatter.formatMoneyWhole(abs(item.runningBalance))} Give"
-                        else -> "Settled"
-                    }
-                    canvas.drawText(balTxt, margin + 424f, y + 11f, boldPaint)
+                    val bp = if (isPaid) Paint(lblPaint).apply { color = AndroidColor.rgb(100, 116, 139); textSize = 8.2f } else boldPaint
+                    canvas.drawText(truncate(balTxt, 96f, bp), margin + 422f, y + 11f, bp)
                     y += 20f
                 }
             }
@@ -1240,6 +1464,267 @@ suspend fun buildPayFlowPartyLedgerPdf(
 
     withContext(Dispatchers.Main) {
         shareGeneratedPdf(context, result, "PayFlow Statement - ${summary.party.name}")
+    }
+}
+
+suspend fun exportPayFlowPeriodSummaryPdf(
+    context: Context,
+    businessInfo: BusinessInfo,
+    summaries: List<PayFlowPartySummary>,
+    transactions: List<PayFlowTransaction>,
+    periodLabel: String
+) {
+    val result = withContext(Dispatchers.IO) {
+        var doc: PdfDocument? = null
+        try {
+            val pageW = 595
+            val pageH = 842
+            val margin = 36f
+            val contentW = pageW - margin * 2f
+
+            val totalPaidOut = transactions.filter { it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }.sumOf { it.amount }
+            val totalUdhaarGave = transactions.filter { it.type.equals(PayFlowTxType.GAVE, ignoreCase = true) }.sumOf { it.amount }
+            val totalUdhaarGot = transactions.filter { it.type.equals(PayFlowTxType.GOT, ignoreCase = true) }.sumOf { it.amount }
+            val netRecoverableUdhaar = summaries.filter { it.netBalance > 0.01 }.sumOf { it.netBalance }
+
+            val modeBuckets = linkedMapOf(
+                "Cash" to Pair(0, 0.0),
+                "UPI (GPay / mPay)" to Pair(0, 0.0),
+                "Bank Transfer / Cheque" to Pair(0, 0.0)
+            )
+            transactions.forEach { tx ->
+                val raw = tx.paymentMode.trim().lowercase(Locale.ROOT)
+                val key = when {
+                    raw.contains("upi") || raw.contains("gpay") || raw.contains("mpay") || raw.contains("phonepe") || raw.contains("paytm") -> "UPI (GPay / mPay)"
+                    raw.contains("bank") || raw.contains("cheque") || raw.contains("neft") || raw.contains("rtgs") || raw.contains("imps") || raw.contains("card") -> "Bank Transfer / Cheque"
+                    else -> "Cash"
+                }
+                val cur = modeBuckets[key] ?: Pair(0, 0.0)
+                modeBuckets[key] = Pair(cur.first + 1, cur.second + tx.amount)
+            }
+
+            // Compute per-party period totals
+            val txByParty = transactions.groupBy { it.partyId }
+            val partyMap = summaries.associateBy { it.party.id }
+            data class PeriodRow(
+                val name: String,
+                val phone: String,
+                val paidOut: Double,
+                val gave: Double,
+                val got: Double,
+                val netWapasLena: Double
+            )
+            val rows = summaries.map { s ->
+                val ptxs = txByParty[s.party.id].orEmpty()
+                val paid = ptxs.filter { it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }.sumOf { it.amount }
+                val gave = ptxs.filter { it.type.equals(PayFlowTxType.GAVE, ignoreCase = true) }.sumOf { it.amount }
+                val got = ptxs.filter { it.type.equals(PayFlowTxType.GOT, ignoreCase = true) }.sumOf { it.amount }
+                PeriodRow(
+                    name = s.party.name,
+                    phone = s.party.phone,
+                    paidOut = paid,
+                    gave = gave,
+                    got = got,
+                    netWapasLena = partyMap[s.party.id]?.netBalance ?: (gave - got)
+                )
+            }.sortedWith(compareByDescending<PeriodRow> { it.netWapasLena }.thenByDescending { it.paidOut + it.gave + it.got })
+
+            doc = PdfDocument()
+            var pageNum = 1
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create())
+            var canvas = page.canvas
+
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.WHITE
+                textSize = 17f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val subWhite = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.argb(225, 255, 255, 255)
+                textSize = 9.5f
+            }
+            val secPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.rgb(15, 118, 110)
+                textSize = 10.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val lblPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.rgb(95, 102, 112)
+                textSize = 8.5f
+            }
+            val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.rgb(24, 28, 34)
+                textSize = 8.5f
+            }
+            val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.rgb(24, 28, 34)
+                textSize = 8.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+                color = AndroidColor.rgb(214, 220, 226)
+            }
+
+            fun truncate(s: String, maxW: Float, p: Paint): String {
+                if (p.measureText(s) <= maxW) return s
+                var t = s
+                while (t.length > 2 && p.measureText("$t…") > maxW) t = t.dropLast(1)
+                return if (t.length < s.length) "$t…" else t
+            }
+
+            fun drawFooter() {
+                canvas.drawLine(margin, pageH - 40f, pageW - margin, pageH - 40f, strokePaint)
+                canvas.drawText(
+                    "${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} • Cashflow & Udhaar Summary ($periodLabel)",
+                    margin, pageH - 24f, lblPaint
+                )
+                val pTxt = "Page $pageNum"
+                canvas.drawText(pTxt, pageW - margin - lblPaint.measureText(pTxt), pageH - 24f, lblPaint)
+            }
+
+            fun newPage(header: String): Float {
+                drawFooter()
+                doc.finishPage(page)
+                pageNum++
+                page = doc.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create())
+                canvas = page.canvas
+                canvas.drawText(header, margin, margin + 8f, secPaint)
+                return margin + 26f
+            }
+
+            // Header Banner
+            fillPaint.color = AndroidColor.rgb(15, 23, 42)
+            canvas.drawRoundRect(RectF(margin, margin, pageW - margin, margin + 78f), 10f, 10f, fillPaint)
+            canvas.drawText(
+                truncate("${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} — Cashflow Summary", contentW - 32f, titlePaint),
+                margin + 16f, margin + 28f, titlePaint
+            )
+            canvas.drawText(
+                "Period: $periodLabel  •  Generated ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())}",
+                margin + 16f, margin + 47f, subWhite
+            )
+            canvas.drawText(
+                "Entries: ${transactions.size}  •  Parties: ${summaries.size}  •  Paid Out excluded from recoverable Udhaar",
+                margin + 16f, margin + 63f, subWhite
+            )
+
+            var y = margin + 94f
+            // Executive Totals (4 cards)
+            val boxW = (contentW - 18f) / 4f
+            val execCards = listOf(
+                Triple("TOTAL PAID OUT", AppFormatter.formatMoneyWhole(totalPaidOut), AndroidColor.rgb(37, 99, 235)),
+                Triple("UDHAAR DIYA", AppFormatter.formatMoneyWhole(totalUdhaarGave), AndroidColor.rgb(217, 119, 6)),
+                Triple("WAPAS MILA", AppFormatter.formatMoneyWhole(totalUdhaarGot), AndroidColor.rgb(5, 150, 105)),
+                Triple("NET WAPAS LENA", AppFormatter.formatMoneyWhole(netRecoverableUdhaar), AndroidColor.rgb(217, 119, 6))
+            )
+            execCards.forEachIndexed { idx, (label, value, colorInt) ->
+                val x = margin + idx * (boxW + 6f)
+                fillPaint.color = AndroidColor.rgb(245, 247, 250)
+                canvas.drawRoundRect(RectF(x, y, x + boxW, y + 54f), 8f, 8f, fillPaint)
+                canvas.drawRoundRect(RectF(x, y, x + boxW, y + 54f), 8f, 8f, strokePaint)
+                val lp = Paint(lblPaint).apply { textSize = 7.3f }
+                canvas.drawText(label, x + 8f, y + 16f, lp)
+                val vp = Paint(boldPaint).apply { color = colorInt; textSize = 11.5f }
+                canvas.drawText(truncate(value, boxW - 14f, vp), x + 8f, y + 36f, vp)
+                val sub = when (idx) {
+                    0 -> "Non-returnable"
+                    3 -> "Lifetime active"
+                    else -> periodLabel
+                }
+                val sp = Paint(lblPaint).apply { textSize = 7f }
+                canvas.drawText(sub, x + 8f, y + 48f, sp)
+            }
+            y += 70f
+
+            // Payment Mode Breakdown
+            canvas.drawText("PAYMENT MODE BREAKDOWN ($periodLabel)", margin, y, secPaint)
+            y += 8f
+            val modeBoxW = (contentW - 16f) / 3f
+            modeBuckets.entries.forEachIndexed { idx, (modeName, pair) ->
+                val x = margin + idx * (modeBoxW + 8f)
+                fillPaint.color = AndroidColor.rgb(248, 250, 252)
+                canvas.drawRoundRect(RectF(x, y, x + modeBoxW, y + 44f), 7f, 7f, fillPaint)
+                canvas.drawRoundRect(RectF(x, y, x + modeBoxW, y + 44f), 7f, 7f, strokePaint)
+                canvas.drawText(modeName, x + 10f, y + 16f, lblPaint)
+                val vp = Paint(boldPaint).apply { textSize = 11f }
+                canvas.drawText("${AppFormatter.formatMoneyWhole(pair.second)}  (${pair.first})", x + 10f, y + 34f, vp)
+            }
+            y += 62f
+
+            // Party-wise Ledger Table
+            canvas.drawText("PARTY-WISE LEDGER (${rows.size})", margin, y, secPaint)
+            y += 10f
+
+            fun drawTableHead() {
+                fillPaint.color = AndroidColor.rgb(232, 240, 238)
+                canvas.drawRect(margin, y, pageW - margin, y + 20f, fillPaint)
+                canvas.drawText("Party Name", margin + 5f, y + 13f, boldPaint)
+                canvas.drawText("Phone", margin + 144f, y + 13f, boldPaint)
+                canvas.drawText("Paid Out", margin + 226f, y + 13f, boldPaint)
+                canvas.drawText("Udhaar Diya", margin + 292f, y + 13f, boldPaint)
+                canvas.drawText("Wapas Mila", margin + 368f, y + 13f, boldPaint)
+                canvas.drawText("Net Wapas Lena", margin + 436f, y + 13f, boldPaint)
+                y += 22f
+            }
+
+            if (rows.isEmpty()) {
+                canvas.drawText("No parties recorded yet.", margin + 6f, y + 16f, lblPaint)
+            } else {
+                drawTableHead()
+                rows.forEachIndexed { idx, row ->
+                    if (y > pageH - 64f) {
+                        y = newPage("PARTY-WISE LEDGER (cont.)")
+                        drawTableHead()
+                    }
+                    if (idx % 2 == 1) {
+                        fillPaint.color = AndroidColor.rgb(249, 250, 251)
+                        canvas.drawRect(margin, y - 2f, pageW - margin, y + 18f, fillPaint)
+                    }
+                    canvas.drawText(truncate(row.name, 132f, boldPaint), margin + 5f, y + 11f, boldPaint)
+                    canvas.drawText(truncate(row.phone.ifBlank { "—" }, 76f, lblPaint), margin + 144f, y + 11f, lblPaint)
+                    val blueP = Paint(bodyPaint).apply { color = AndroidColor.rgb(37, 99, 235) }
+                    val ambP = Paint(bodyPaint).apply { color = AndroidColor.rgb(217, 119, 6) }
+                    val emP = Paint(bodyPaint).apply { color = AndroidColor.rgb(5, 150, 105) }
+                    canvas.drawText(AppFormatter.formatMoneyWhole(row.paidOut), margin + 226f, y + 11f, blueP)
+                    canvas.drawText(AppFormatter.formatMoneyWhole(row.gave), margin + 292f, y + 11f, ambP)
+                    canvas.drawText(AppFormatter.formatMoneyWhole(row.got), margin + 368f, y + 11f, emP)
+                    val netStr = when {
+                        row.netWapasLena > 0.01 -> AppFormatter.formatMoneyWhole(row.netWapasLena)
+                        row.netWapasLena < -0.01 -> "-${AppFormatter.formatMoneyWhole(abs(row.netWapasLena))}"
+                        else -> "Settled"
+                    }
+                    val netP = Paint(boldPaint).apply {
+                        color = when {
+                            row.netWapasLena > 0.01 -> AndroidColor.rgb(217, 119, 6)
+                            row.netWapasLena < -0.01 -> AndroidColor.rgb(220, 38, 38)
+                            else -> AndroidColor.rgb(5, 150, 105)
+                        }
+                    }
+                    canvas.drawText(netStr, margin + 436f, y + 11f, netP)
+                    y += 20f
+                }
+            }
+
+            drawFooter()
+            doc.finishPage(page)
+
+            val safePeriod = periodLabel.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_').ifBlank { "All" }
+            val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
+            val outFile = File(dir, "PayFlow_Cashflow_${safePeriod}_${System.currentTimeMillis()}.pdf")
+            FileOutputStream(outFile).use { fos -> doc.writeTo(fos) }
+            Result.success(outFile)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            try { doc?.close() } catch (_: Exception) {}
+        }
+    }
+
+    withContext(Dispatchers.Main) {
+        shareGeneratedPdf(context, result, "PayFlow Cashflow Summary ($periodLabel)")
     }
 }
 
