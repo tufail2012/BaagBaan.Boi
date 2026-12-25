@@ -560,6 +560,73 @@ internal fun Modifier.payFlowWalletCardSurface(
         )
 }
 
+@Composable
+internal fun Modifier.payFlowGlassFilterChip(
+    selected: Boolean,
+    selectedColor: Color,
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean
+): Modifier {
+    val shape = CircleShape
+    val isMaterial = MaterialLookPreference.enabled
+    val useGlass = !isMaterial &&
+        LiquidGlassPreference.enabled &&
+        isGlassSupported() &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS) &&
+        backdrop != null
+
+    if (selected) {
+        val specularBorder = Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isDark || isAmoled) 0.42f else 0.58f),
+                selectedColor.copy(alpha = 0.85f)
+            )
+        )
+        return this
+            .clip(shape)
+            .background(selectedColor, shape)
+            .border(0.9.dp, specularBorder, shape)
+    }
+
+    return this
+        .clip(shape)
+        .then(
+            when {
+                useGlass -> Modifier
+                    .liquidGlassNav(
+                        shape = shape,
+                        backdrop = backdrop,
+                        area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                    )
+                    .glassEdge(shape, LiquidGlassArea.DASHBOARD_AND_TOOLS)
+                isMaterial -> Modifier
+                    .material3SoftBlurSurface(
+                        backdrop = backdrop,
+                        shape = shape,
+                        blurRadius = 18.dp,
+                        darkAlpha = if (isAmoled) 0.78f else 0.68f,
+                        lightAlpha = 0.82f
+                    )
+                    .border(
+                        width = 0.75.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+                        shape = shape
+                    )
+                else -> Modifier
+                    .background(
+                        color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = shape
+                    )
+                    .border(
+                        width = 0.75.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f),
+                        shape = shape
+                    )
+            }
+        )
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PayFlowQuickEntrySheet(

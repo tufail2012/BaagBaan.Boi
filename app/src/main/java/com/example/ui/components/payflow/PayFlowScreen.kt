@@ -16,9 +16,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -96,6 +98,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -325,6 +328,7 @@ fun PayFlowScreen(
     var paymentToDelete by remember { mutableStateOf<PayFlowTransaction?>(null) }
 
     // Tab 1 (Receivables) isolated state
+    var receivablesPeriod by rememberSaveable { mutableStateOf(PaymentsPeriodFilter.ALL) }
     var udhaarStatusFilter by rememberSaveable { mutableStateOf(UdhaarStatusFilter.ALL) }
     var showGiveUdhaarSheet by remember { mutableStateOf(false) }
     var markReceivedTarget by remember { mutableStateOf<PayFlowPartySummary?>(null) }
@@ -447,9 +451,30 @@ fun PayFlowScreen(
             }
 
             // TAB 1 — Strictly GAVE & GOT Receivables parties only
-            val udhaarTxSearchTextByParty = remember(allTransactions) {
-                allTransactions
-                    .filter { !it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
+            val udhaarTransactionsAll = remember(allTransactions) {
+                allTransactions.filter { !it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
+            }
+            val periodUdhaarTransactions = remember(udhaarTransactionsAll, receivablesPeriod) {
+                filterPaymentsByPeriod(udhaarTransactionsAll, receivablesPeriod)
+            }
+            val receivablesDisplayLent = remember(receivablesPeriod, totalGaveAll, periodUdhaarTransactions) {
+                if (receivablesPeriod == PaymentsPeriodFilter.ALL) totalGaveAll
+                else periodUdhaarTransactions
+                    .filter { it.type.equals(PayFlowTxType.GAVE, ignoreCase = true) }
+                    .sumOf { it.amount }
+            }
+            val receivablesDisplayRecovered = remember(receivablesPeriod, totalGotAll, periodUdhaarTransactions) {
+                if (receivablesPeriod == PaymentsPeriodFilter.ALL) totalGotAll
+                else periodUdhaarTransactions
+                    .filter { it.type.equals(PayFlowTxType.GOT, ignoreCase = true) }
+                    .sumOf { it.amount }
+            }
+            val receivablesDisplayToReceive = remember(receivablesPeriod, totalRecoverableUdhaar, receivablesDisplayLent, receivablesDisplayRecovered) {
+                if (receivablesPeriod == PaymentsPeriodFilter.ALL) totalRecoverableUdhaar
+                else (receivablesDisplayLent - receivablesDisplayRecovered).coerceAtLeast(0.0)
+            }
+            val udhaarTxSearchTextByParty = remember(udhaarTransactionsAll) {
+                udhaarTransactionsAll
                     .groupBy { it.partyId }
                     .mapValues { (_, list) ->
                         list.joinToString(" ") { "${it.reason} ${it.paymentMode}" }.lowercase(Locale.ROOT)
@@ -667,7 +692,8 @@ fun PayFlowScreen(
                                             backdrop = ambientBackdrop,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
-                                            blueSlate = accentColor
+                                            blueSlate = accentColor,
+                                            hazeState = headerHazeState
                                         )
                                     }
 
@@ -692,31 +718,22 @@ fun PayFlowScreen(
                                         ) {
                                             items(PAYMENTS_FILTER_CATEGORIES, key = { "pay_cat_$it" }) { cat ->
                                                 val isSelected = paymentsCategory == cat
-                                                val bg by animateColorAsState(
-                                                    targetValue = when {
-                                                        isSelected -> accentColor
-                                                        isAmoled -> Color.White.copy(alpha = 0.08f)
-                                                        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                                        else -> Color.White
-                                                    },
-                                                    animationSpec = tween(150),
-                                                    label = "pay_cat_bg"
-                                                )
-                                                Surface(
-                                                    shape = RoundedCornerShape(percent = 50),
-                                                    color = bg,
-                                                    border = BorderStroke(
-                                                        0.75.dp,
-                                                        if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                                    ),
+                                                Box(
                                                     modifier = Modifier
                                                         .minimumInteractiveComponentSize()
-                                                        .clip(RoundedCornerShape(percent = 50))
+                                                        .payFlowGlassFilterChip(
+                                                            selected = isSelected,
+                                                            selectedColor = accentColor,
+                                                            backdrop = ambientBackdrop,
+                                                            isDark = isDark,
+                                                            isAmoled = isAmoled
+                                                        )
                                                         .iosPressable {
                                                             haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                             paymentsCategory = cat
                                                         }
-                                                        .testTag("payments_cat_${cat.lowercase(Locale.ROOT).replace(" ", "_")}")
+                                                        .testTag("payments_cat_${cat.lowercase(Locale.ROOT).replace(" ", "_")}"),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
                                                         text = cat,
@@ -727,7 +744,7 @@ fun PayFlowScreen(
                                                         ),
                                                         color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                                                         maxLines = 1,
-                                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                                     )
                                                 }
                                             }
@@ -808,24 +825,31 @@ fun PayFlowScreen(
                                     // ==================== TAB 1: RECEIVABLES (GAVE & GOT ONLY) ====================
                                     item(key = "udhaar_hero_card") {
                                         UdhaarTabHeroCard(
-                                            totalWapasLena = totalRecoverableUdhaar,
-                                            totalUdhaarDiya = totalGaveAll,
-                                            totalWapasMila = totalGotAll,
+                                            totalWapasLena = receivablesDisplayToReceive,
+                                            totalUdhaarDiya = receivablesDisplayLent,
+                                            totalWapasMila = receivablesDisplayRecovered,
                                             pendingCount = udhaarCounts.first,
                                             settledCount = udhaarCounts.second,
                                             backdrop = ambientBackdrop,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             emerald = emerald,
-                                            amber = amber
+                                            amber = amber,
+                                            selectedPeriod = receivablesPeriod,
+                                            onPeriodSelect = { next ->
+                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                                receivablesPeriod = next
+                                            },
+                                            accentColor = accentColor,
+                                            hazeState = headerHazeState
                                         )
                                     }
 
                                     if (udhaarSummaries.isNotEmpty()) {
                                         item(key = "receivables_recovery_progress") {
                                             ReceivablesRecoveryProgressCard(
-                                                totalLent = totalGaveAll,
-                                                totalRecovered = totalGotAll,
+                                                totalLent = receivablesDisplayLent,
+                                                totalRecovered = receivablesDisplayRecovered,
                                                 pendingCount = udhaarCounts.first,
                                                 settledCount = udhaarCounts.second,
                                                 oldestPending = oldestPendingReceivable,
@@ -856,31 +880,22 @@ fun PayFlowScreen(
                                             )
                                             items(filterItems, key = { "udhaar_flt_${it.first.name}" }) { (filter, label, color) ->
                                                 val isSelected = udhaarStatusFilter == filter
-                                                val bg by animateColorAsState(
-                                                    targetValue = when {
-                                                        isSelected -> color
-                                                        isAmoled -> Color.White.copy(alpha = 0.08f)
-                                                        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                                        else -> Color.White
-                                                    },
-                                                    animationSpec = tween(150),
-                                                    label = "udhaar_flt_bg"
-                                                )
-                                                Surface(
-                                                    shape = RoundedCornerShape(percent = 50),
-                                                    color = bg,
-                                                    border = BorderStroke(
-                                                        0.75.dp,
-                                                        if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                                    ),
+                                                Box(
                                                     modifier = Modifier
                                                         .minimumInteractiveComponentSize()
-                                                        .clip(RoundedCornerShape(percent = 50))
+                                                        .payFlowGlassFilterChip(
+                                                            selected = isSelected,
+                                                            selectedColor = color,
+                                                            backdrop = ambientBackdrop,
+                                                            isDark = isDark,
+                                                            isAmoled = isAmoled
+                                                        )
                                                         .iosPressable {
                                                             haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                             udhaarStatusFilter = filter
                                                         }
-                                                        .testTag("udhaar_filter_${filter.name.lowercase(Locale.ROOT)}")
+                                                        .testTag("udhaar_filter_${filter.name.lowercase(Locale.ROOT)}"),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
                                                         text = label,
@@ -891,7 +906,7 @@ fun PayFlowScreen(
                                                         ),
                                                         color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                                                         maxLines = 1,
-                                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                                     )
                                                 }
                                             }
@@ -1004,6 +1019,7 @@ fun PayFlowScreen(
                     isAmoled = isAmoled,
                     backButtonTestTag = "payflow_back_button",
                     titleTestTag = "payflow_title",
+                    backIconTint = accentColor,
                     modifier = Modifier.align(Alignment.TopCenter),
                     trailingContent = {
                         IconButton(
@@ -1023,8 +1039,13 @@ fun PayFlowScreen(
                     }
                 )
 
-                // Bottom-Right Floating + FAB & 52.dp Circular Liquid Glass Search Button Below It
-                val fabHeight = 52.dp
+                // Bottom-Right Scroll-Collapsing Liquid Glass FAB (54.dp) & 52.dp Circular Liquid Glass Search Button
+                val isFabCollapsed by remember(listState) {
+                    derivedStateOf {
+                        listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 36
+                    }
+                }
+                val fabHeight = 54.dp
                 val searchButtonSize = 52.dp
                 val fabInteraction = remember { MutableInteractionSource() }
                 val searchInteraction = remember { MutableInteractionSource() }
@@ -1067,14 +1088,35 @@ fun PayFlowScreen(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Contextual Extended FAB: "+ New Payment" (Tab 0) / "+ Add Lending" (Tab 1) — synced to themeAccent
+                    // Contextual Scroll-Collapsing Liquid Glass FAB: "+ New Payment" / "+ Add Lending" -> 54.dp circular "+"
                     val fabAccent = accentColor
                     val fabLabel = if (activeTab == 0) "New Payment" else "Add Lending"
                     val fabPillShape = RoundedCornerShape(percent = 50)
+                    val fabHorizPadding by animateDpAsState(
+                        targetValue = if (isFabCollapsed) 0.dp else 18.dp,
+                        animationSpec = if (reduceMotion) snap() else spring(
+                            dampingRatio = 0.82f,
+                            stiffness = 420f
+                        ),
+                        label = "PayFlowFabPadding"
+                    )
+                    val fabGap by animateDpAsState(
+                        targetValue = if (isFabCollapsed) 0.dp else 6.dp,
+                        animationSpec = if (reduceMotion) snap() else spring(
+                            dampingRatio = 0.82f,
+                            stiffness = 420f
+                        ),
+                        label = "PayFlowFabGap"
+                    )
+                    val fabWidthMod = if (isFabCollapsed) {
+                        Modifier.size(fabHeight)
+                    } else {
+                        Modifier.height(fabHeight)
+                    }
                     Row(
                         modifier = Modifier
                             .pressScale(fabInteraction)
-                            .height(fabHeight)
+                            .then(fabWidthMod)
                             .clip(fabPillShape)
                             .then(unifiedControlSurface(fabPillShape))
                             .border(0.9.dp, fabAccent.copy(alpha = 0.45f), fabPillShape)
@@ -1092,29 +1134,52 @@ fun PayFlowScreen(
                                     }
                                 }
                             )
-                            .padding(horizontal = 18.dp)
+                            .padding(horizontal = fabHorizPadding)
                             .testTag(if (activeTab == 0) "payflow_record_payment_fab" else "payflow_give_udhaar_fab"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.Center
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Add,
                             contentDescription = fabLabel,
                             tint = fabAccent,
-                            modifier = Modifier.size(22.dp)
+                            keepTint = true,
+                            modifier = Modifier.size(23.dp)
                         )
-                        Text(
-                            text = fabLabel,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = fabAccent,
-                            maxLines = 1
-                        )
+                        AnimatedVisibility(
+                            visible = !isFabCollapsed,
+                            enter = fadeIn(tween(180)) + expandHorizontally(
+                                animationSpec = if (reduceMotion) snap() else spring(
+                                    dampingRatio = 0.85f,
+                                    stiffness = 420f
+                                )
+                            ),
+                            exit = fadeOut(tween(140)) + shrinkHorizontally(
+                                animationSpec = if (reduceMotion) snap() else spring(
+                                    dampingRatio = 0.9f,
+                                    stiffness = 460f
+                                )
+                            )
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(modifier = Modifier.width(fabGap))
+                                Text(
+                                    text = fabLabel,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = fabAccent,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
                     }
 
-                    // Bottom-expanding 52.dp Circular Liquid Glass Search Button (matches Records, Contacts & Settings)
+                    // Bottom-expanding 52.dp Circular Liquid Glass Search Button (aligned neatly beneath FAB)
                     BoxWithConstraints(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = if (searchExpanded) 0.dp else 1.dp),
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         val expandedWidth = maxWidth
@@ -1158,6 +1223,7 @@ fun PayFlowScreen(
                                         imageVector = Icons.Default.Search,
                                         contentDescription = "Search ledger",
                                         tint = accentColor,
+                                        keepTint = true,
                                         modifier = Modifier.size(24.dp)
                                     )
                                     if (searchQuery.isNotEmpty()) {
@@ -1181,6 +1247,7 @@ fun PayFlowScreen(
                                         imageVector = Icons.Default.Search,
                                         contentDescription = null,
                                         tint = accentColor,
+                                        keepTint = true,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))

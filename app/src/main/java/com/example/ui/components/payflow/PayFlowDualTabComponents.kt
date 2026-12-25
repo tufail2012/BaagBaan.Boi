@@ -91,6 +91,8 @@ import com.example.data.PayFlowTransaction
 import com.example.ui.animation.RollingCurrencyText
 import com.example.ui.animation.iosPressable
 import com.example.ui.components.AppFormatter
+import com.example.ui.components.LiquidGlassSegmentedSwitcher
+import com.example.ui.components.SegmentedTabEntry
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.adaptiveGlassPillAccent
 import com.example.ui.haptics.Haptic
@@ -101,6 +103,7 @@ import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
 import com.kyant.backdrop.Backdrop
+import dev.chrisbanes.haze.HazeState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -290,7 +293,8 @@ internal fun PaymentsTabHeroCard(
     backdrop: Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
-    blueSlate: Color
+    blueSlate: Color,
+    hazeState: HazeState? = null
 ) {
     val isDarkOrAmoled = isDark || isAmoled
     val fontVis = LocalFontVisibilityLevel.current
@@ -313,67 +317,33 @@ internal fun PaymentsTabHeroCard(
                 .padding(horizontal = 18.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Period pills: All Time | This Month | Last 30d | Today
-            val activePillText = adaptiveGlassPillAccent(blueSlate, isDarkOrAmoled)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(
-                        if (isDarkOrAmoled) Color.White.copy(alpha = 0.07f)
-                        else Color.Black.copy(alpha = 0.045f)
+            // Draggable scroll-safe Liquid Glass period switcher: All Time | This Month | Last 30d | Today
+            val periodEntries = remember {
+                PaymentsPeriodFilter.entries.map {
+                    SegmentedTabEntry(
+                        title = it.label,
+                        testTag = "payments_period_${it.name.lowercase(Locale.ROOT)}"
                     )
-                    .border(
-                        width = 0.75.dp,
-                        color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.55f),
-                        shape = RoundedCornerShape(percent = 50)
-                    )
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                PaymentsPeriodFilter.entries.forEach { period ->
-                    val isSelected = selectedPeriod == period
-                    val pillBg by animateColorAsState(
-                        targetValue = when {
-                            isSelected && isDarkOrAmoled -> activePillText.copy(alpha = 0.22f)
-                            isSelected -> Color.White.copy(alpha = 0.68f)
-                            else -> Color.Transparent
-                        },
-                        animationSpec = tween(160),
-                        label = "payments_period_bg_${period.name}"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(pillBg)
-                            .then(
-                                if (isSelected) Modifier.border(
-                                    width = 0.75.dp,
-                                    color = activePillText.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.28f),
-                                    shape = RoundedCornerShape(percent = 50)
-                                ) else Modifier
-                            )
-                            .clickable { onPeriodSelect(period) }
-                            .testTag("payments_period_${period.name.lowercase(Locale.ROOT)}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = period.label,
-                            fontSize = 10.5.sp,
-                            fontWeight = boostTextWeight(
-                                if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                fontVis
-                            ),
-                            color = if (isSelected) activePillText else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
+            val effectiveHaze = hazeState ?: remember { HazeState() }
+            LiquidGlassSegmentedSwitcher(
+                items = periodEntries,
+                selectedIndex = selectedPeriod.ordinal,
+                onItemSelected = { idx ->
+                    val next = PaymentsPeriodFilter.entries.getOrNull(idx) ?: PaymentsPeriodFilter.ALL
+                    if (next != selectedPeriod) onPeriodSelect(next)
+                },
+                hazeState = effectiveHaze,
+                accentColor = blueSlate,
+                backdrop = backdrop,
+                barHeight = 38.dp,
+                fontSize = 11.5.sp,
+                softWrap = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("payments_period_segmented_control")
+            )
 
             // Center Total Paid Out metric (strictly non-returnable payments)
             Column(
@@ -809,6 +779,7 @@ internal fun PaymentPersonThreadCard(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = "Pay ${thread.party.name}",
                             tint = blueSlate,
+                            keepTint = true,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
@@ -836,7 +807,11 @@ internal fun UdhaarTabHeroCard(
     isDark: Boolean,
     isAmoled: Boolean,
     emerald: Color,
-    amber: Color
+    amber: Color,
+    selectedPeriod: PaymentsPeriodFilter = PaymentsPeriodFilter.ALL,
+    onPeriodSelect: ((PaymentsPeriodFilter) -> Unit)? = null,
+    accentColor: Color = payFlowBlueSlate(isDark || isAmoled),
+    hazeState: HazeState? = null
 ) {
     val isDarkOrAmoled = isDark || isAmoled
     val fontVis = LocalFontVisibilityLevel.current
@@ -869,6 +844,34 @@ internal fun UdhaarTabHeroCard(
                 .padding(horizontal = 18.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (onPeriodSelect != null) {
+                val periodEntries = remember {
+                    PaymentsPeriodFilter.entries.map {
+                        SegmentedTabEntry(
+                            title = it.label,
+                            testTag = "receivables_period_${it.name.lowercase(Locale.ROOT)}"
+                        )
+                    }
+                }
+                val effectiveHaze = hazeState ?: remember { HazeState() }
+                LiquidGlassSegmentedSwitcher(
+                    items = periodEntries,
+                    selectedIndex = selectedPeriod.ordinal,
+                    onItemSelected = { idx ->
+                        val next = PaymentsPeriodFilter.entries.getOrNull(idx) ?: PaymentsPeriodFilter.ALL
+                        if (next != selectedPeriod) onPeriodSelect(next)
+                    },
+                    hazeState = effectiveHaze,
+                    accentColor = accentColor,
+                    backdrop = backdrop,
+                    barHeight = 38.dp,
+                    fontSize = 11.5.sp,
+                    softWrap = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("receivables_period_segmented_control")
+                )
+            }
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,

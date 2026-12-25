@@ -69,6 +69,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -689,25 +690,22 @@ fun PayFlowPartyDetailScreen(
                             ) {
                                 items(PAYMENTS_FILTER_CATEGORIES, key = { "pay_thread_cat_$it" }) { cat ->
                                     val isSelected = paymentCategoryFilter == cat
-                                    val bg by animateColorAsState(
-                                        targetValue = if (isSelected) accentColor else if (isAmoled) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        animationSpec = tween(150),
-                                        label = "pay_thread_cat_bg"
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(percent = 50),
-                                        color = bg,
-                                        border = BorderStroke(
-                                            0.75.dp,
-                                            if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                        ),
+                                    Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(percent = 50))
+                                            .minimumInteractiveComponentSize()
+                                            .payFlowGlassFilterChip(
+                                                selected = isSelected,
+                                                selectedColor = accentColor,
+                                                backdrop = ambientBackdrop,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled
+                                            )
                                             .iosPressable {
                                                 haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                 paymentCategoryFilter = cat
                                             }
-                                            .testTag("payments_thread_filter_${cat.lowercase(Locale.ROOT).replace(' ', '_')}")
+                                            .testTag("payments_thread_filter_${cat.lowercase(Locale.ROOT).replace(' ', '_')}"),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = cat,
@@ -717,7 +715,8 @@ fun PayFlowPartyDetailScreen(
                                                 fontVis
                                             ),
                                             color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                         )
                                     }
                                 }
@@ -1147,25 +1146,22 @@ fun PayFlowPartyDetailScreen(
                                         DetailTxTypeFilter.GAVE -> amber
                                         DetailTxTypeFilter.GOT -> emerald
                                     }
-                                    val bg by animateColorAsState(
-                                        targetValue = if (isSelected) color else if (isAmoled) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        animationSpec = tween(150),
-                                        label = "detail_type_bg"
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(percent = 50),
-                                        color = bg,
-                                        border = BorderStroke(
-                                            0.75.dp,
-                                            if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                        ),
+                                    Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(percent = 50))
+                                            .minimumInteractiveComponentSize()
+                                            .payFlowGlassFilterChip(
+                                                selected = isSelected,
+                                                selectedColor = color,
+                                                backdrop = ambientBackdrop,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled
+                                            )
                                             .iosPressable {
                                                 haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                 typeFilter = filter
                                             }
-                                            .testTag("detail_filter_${filter.name.lowercase(Locale.ROOT)}")
+                                            .testTag("detail_filter_${filter.name.lowercase(Locale.ROOT)}"),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = if (filter == DetailTxTypeFilter.PAID && livePaidCount > 0) {
@@ -1179,7 +1175,8 @@ fun PayFlowPartyDetailScreen(
                                                 fontVis
                                             ),
                                             color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
                                         )
                                     }
                                 }
@@ -1187,39 +1184,42 @@ fun PayFlowPartyDetailScreen(
                                 // Payment Mode cycle filter chip
                                 item(key = "mode_filter_chip") {
                                     val isModeActive = modeFilter != "All Modes"
-                                    Surface(
-                                        shape = RoundedCornerShape(percent = 50),
-                                        color = if (isModeActive) accentColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)
-                                        else if (isAmoled) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        border = BorderStroke(
-                                            0.75.dp,
-                                            if (isModeActive) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                                        ),
+                                    Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(percent = 50))
+                                            .minimumInteractiveComponentSize()
+                                            .payFlowGlassFilterChip(
+                                                selected = isModeActive,
+                                                selectedColor = accentColor,
+                                                backdrop = ambientBackdrop,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled
+                                            )
                                             .iosPressable {
                                                 haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                 val idx = availableModes.indexOf(modeFilter).coerceAtLeast(0)
                                                 modeFilter = availableModes[(idx + 1) % availableModes.size]
                                             }
-                                            .testTag("detail_mode_filter_chip")
+                                            .testTag("detail_mode_filter_chip"),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             ThemedIcon(
                                                 imageVector = Icons.Rounded.FilterList,
                                                 contentDescription = null,
-                                                tint = if (isModeActive) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                tint = if (isModeActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                keepTint = true,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
                                                 text = modeFilter,
                                                 fontSize = 11.5.sp,
                                                 fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
-                                                color = if (isModeActive) accentColor else MaterialTheme.colorScheme.onSurface
+                                                color = if (isModeActive) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
                                             )
                                         }
                                     }
@@ -1355,6 +1355,7 @@ fun PayFlowPartyDetailScreen(
             isDark = isDark,
             isAmoled = isAmoled,
             backButtonTestTag = "payflow_detail_back_button",
+            backIconTint = accentColor,
             modifier = Modifier.align(Alignment.TopCenter),
             trailingContent = {
                 IconButton(
@@ -1501,6 +1502,7 @@ fun PayFlowPartyDetailScreen(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = null,
                             tint = Color.White,
+                            keepTint = true,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))

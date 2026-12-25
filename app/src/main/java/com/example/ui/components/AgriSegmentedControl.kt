@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
@@ -121,7 +122,10 @@ fun LiquidGlassSegmentedSwitcher(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
-    backdrop: Backdrop? = null
+    backdrop: Backdrop? = null,
+    barHeight: Dp = 48.dp,
+    fontSize: TextUnit = 13.5.sp,
+    softWrap: Boolean = true
 ) {
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
@@ -147,7 +151,7 @@ fun LiquidGlassSegmentedSwitcher(
         hazeState = hazeState,
         accentColor = accentColor,
         modifier = modifier.padding(vertical = 4.dp),
-        barHeight = 48.dp,
+        barHeight = barHeight,
         tabContent = { index, isSelected, _ ->
             val targetColor = if (isSelected) activeTextColor else inactiveTextColor
             val textColor by animateColorAsState(
@@ -157,13 +161,14 @@ fun LiquidGlassSegmentedSwitcher(
             )
             Text(
                 text = items[index].title,
-                fontSize = 13.5.sp,
+                fontSize = fontSize,
                 fontWeight = com.example.ui.theme.boostTextWeight(
                     if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     visLevel
                 ),
                 color = textColor,
                 maxLines = 1,
+                softWrap = softWrap,
                 overflow = TextOverflow.Ellipsis
             )
         }

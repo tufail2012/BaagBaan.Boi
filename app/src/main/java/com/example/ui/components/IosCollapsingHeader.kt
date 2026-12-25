@@ -192,6 +192,7 @@ fun IosCompactFloatingTopBar(
     isAmoled: Boolean = isAppInAmoledMode(),
     backButtonTestTag: String? = null,
     titleTestTag: String? = null,
+    backIconTint: Color? = null,
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -264,7 +265,8 @@ fun IosCompactFloatingTopBar(
                     ThemedIcon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onBackground,
+                        tint = backIconTint ?: if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onBackground,
+                        keepTint = backIconTint != null,
                         modifier = Modifier.size(20.dp)
                     )
                 }
