@@ -3129,6 +3129,7 @@ fun GardenPlanningRecordsTab(
     var showBulkMarkPaidDialog by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
     var isExporting by remember { mutableStateOf(false) }
+    var isRecordsSearchExpanded by remember { mutableStateOf(false) }
 
     val activeStatusChip = extraStatusChip ?: when (selectedPaymentFilter) {
         "Pending", "Advance Paid", "Fully Paid" -> selectedPaymentFilter
@@ -3619,6 +3620,7 @@ fun GardenPlanningRecordsTab(
                                 testTagPrefix = "garden_search",
                                 hazeState = effectiveHazeState,
                                 backdrop = backdrop,
+                                showInlineSearchBox = false,
                                 leadingFilterContent = {
                                     RootstockFilterDropdown(
                                         selectedFilter = selectedRootstockFilter,
@@ -3873,188 +3875,62 @@ fun GardenPlanningRecordsTab(
                 )
             }
 
-            // Floating Action Button (New Entry) — hidden while multi-selecting
+            // Floating Action Button ("+") + Expandable Circular Search Button — hidden while multi-selecting
             AnimatedVisibility(
                 visible = !inSelectionMode,
                 enter = fadeIn() + scaleIn(),
                 exit = fadeOut() + scaleOut(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = 96.dp, end = 16.dp)
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
                     .zIndex(8f)
             ) {
-                val isMaterialLookFab = MaterialLookPreference.enabled
-                val isNavGlassOnFab = !isMaterialLookFab &&
-                    LiquidGlassPreference.enabled &&
-                    com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER) &&
-                    fabEffectiveBackdrop != null &&
-                    isGlassSupported()
-                val fabInteractionSource = remember { MutableInteractionSource() }
-                val isFabPressed by fabInteractionSource.collectIsPressedAsState()
-                val pressScale by animateFloatAsState(
-                    targetValue = if (isFabPressed) 0.94f else 1f,
-                    animationSpec = BaagBaanMotion.spatialFast(),
-                    label = "garden_fab_press_scale"
+                FloatingRecordsAddAndSearchControls(
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { viewModel.setSearchQuery(it) },
+                    isSearchExpanded = isRecordsSearchExpanded,
+                    onExpandSearch = { isRecordsSearchExpanded = true },
+                    onCollapseSearch = { isRecordsSearchExpanded = false },
+                    onAddClick = onAddNewEntry,
+                    accentColor = paletteAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = fabEffectiveBackdrop,
+                    hazeState = effectiveHazeState,
+                    fabTestTag = "fab_add_garden_record",
+                    testTagPrefix = "garden_search",
+                    placeholderText = "Search name, phone, village, serial..."
                 )
-
-                if (isNavGlassOnFab) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .graphicsLayer {
-                                scaleX = pressScale
-                                scaleY = pressScale
-                            }
-                            .liquidGlassNav(
-                                shape = CircleShape,
-                                backdrop = fabEffectiveBackdrop,
-                                area = com.example.ui.theme.LiquidGlassArea.NAV_AND_HEADER
-                            )
-                            .clip(CircleShape)
-                            .clickable(
-                                interactionSource = fabInteractionSource,
-                                indication = null
-                            ) {
-                                haptics.play(Haptic.ToggleOn)
-                                onAddNewEntry()
-                            }
-                            .testTag("fab_add_garden_record"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "New Entry",
-                            tint = if (isDark || isAmoled) Color.White else paletteAccent,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                } else if (isMaterialLookFab) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .graphicsLayer {
-                                scaleX = pressScale
-                                scaleY = pressScale
-                            }
-                            .material3SoftBlurCard(
-                                backdrop = fabEffectiveBackdrop,
-                                shape = CircleShape
-                            )
-                            .clip(CircleShape)
-                            .clickable(
-                                interactionSource = fabInteractionSource,
-                                indication = null
-                            ) {
-                                haptics.play(Haptic.ToggleOn)
-                                onAddNewEntry()
-                            }
-                            .testTag("fab_add_garden_record"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "New Entry",
-                            tint = paletteAccent,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                } else {
-                    val fabIconTint = if (paletteAccent.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .graphicsLayer {
-                                scaleX = pressScale
-                                scaleY = pressScale
-                            }
-                            .clip(CircleShape)
-                            .background(paletteAccent, CircleShape)
-                            .clickable(
-                                interactionSource = fabInteractionSource,
-                                indication = null
-                            ) {
-                                haptics.play(Haptic.ToggleOn)
-                                onAddNewEntry()
-                            }
-                            .testTag("fab_add_garden_record"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "New Entry",
-                            tint = fabIconTint,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                }
             }
 
-            // Scroll to Top quick action button
+            // Scroll to Top quick action button (centered above bottom nav bar)
             val showScrollToTop by remember {
                 derivedStateOf { lazyListState.firstVisibleItemIndex > 2 }
             }
             AnimatedVisibility(
-                visible = !inSelectionMode && showScrollToTop,
+                visible = !inSelectionMode && !isRecordsSearchExpanded && showScrollToTop,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 168.dp, end = 24.dp)
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp)
                     .zIndex(8f)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .then(
-                            if (MaterialLookPreference.enabled) {
-                                Modifier.material3SoftBlurCard(
-                                    backdrop = fabEffectiveBackdrop,
-                                    shape = CircleShape
-                                )
-                            } else if (fabEffectiveBackdrop != null && isGlassSupported()) {
-                                Modifier.recordsLiquidGlass(
-                                    backdrop = fabEffectiveBackdrop,
-                                    shape = CircleShape
-                                )
-                            } else {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .hazeEffect(state = effectiveHazeState, style = HazeMaterials.thin())
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = if (isDark) 0.22f else 0.50f),
-                                                Color.White.copy(alpha = if (isDark) 0.08f else 0.20f)
-                                            )
-                                        ),
-                                        CircleShape
-                                    )
-                                    .border(
-                                        BorderStroke(
-                                            1.dp,
-                                            Brush.verticalGradient(
-                                                listOf(Color.White.copy(alpha = 0.70f), Color.White.copy(alpha = 0.20f))
-                                            )
-                                        ),
-                                        CircleShape
-                                    )
-                            }
-                        )
-                        .clip(CircleShape)
-                        .clickable {
-                            scope.launch {
-                                lazyListState.animateScrollToItem(0)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.KeyboardArrowUp,
-                        contentDescription = "Scroll to top",
-                        tint = paletteAccent,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                FloatingRecordsScrollToTopButton(
+                    onClick = {
+                        scope.launch {
+                            lazyListState.animateScrollToItem(0)
+                        }
+                    },
+                    accentColor = paletteAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = fabEffectiveBackdrop,
+                    hazeState = effectiveHazeState,
+                    testTag = "garden_scroll_to_top_btn"
+                )
             }
 
             if (showVarietyQuantity) {

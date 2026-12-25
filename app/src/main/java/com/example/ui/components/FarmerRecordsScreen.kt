@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -228,6 +229,7 @@ fun FarmerRecordsScreen(
     var showExportSheet by remember { mutableStateOf(false) }
     var showVillageDispatchSheet by remember { mutableStateOf(false) }
     var isExporting by remember { mutableStateOf(false) }
+    var isRecordsSearchExpanded by remember { mutableStateOf(false) }
     var selectedVillage by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Orchard Ledger UI Controls (persisted across tab recompositions / rotations)
@@ -679,6 +681,7 @@ fun FarmerRecordsScreen(
                                     testTagPrefix = "crop_search",
                                     hazeState = effectiveHazeState,
                                     backdrop = recordsBackdrop,
+                                    showInlineSearchBox = false,
                                     leadingFilterContent = if (showRootstockFilter) {
                                         {
                                             RootstockFilterDropdown(
@@ -993,157 +996,56 @@ fun FarmerRecordsScreen(
                 )
             }
 
-            // Floating Action Button (hidden while multi-selecting to avoid overlap)
+            // Floating Action Button ("+") + Expandable Circular Search Button (hidden while multi-selecting)
             if (!inSelectionMode) {
-                Box(
+                FloatingRecordsAddAndSearchControls(
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { viewModel.setRecordsSearchQuery(it) },
+                    isSearchExpanded = isRecordsSearchExpanded,
+                    onExpandSearch = { isRecordsSearchExpanded = true },
+                    onCollapseSearch = { isRecordsSearchExpanded = false },
+                    onAddClick = { viewModel.setViewMode(0) },
+                    accentColor = paletteColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = fabEffectiveBackdrop,
+                    hazeState = effectiveHazeState,
+                    fabTestTag = "fab_add_crop_record",
+                    testTagPrefix = "crop_search",
+                    placeholderText = "Search name, phone, village, serial...",
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(bottom = 96.dp, end = 16.dp)
+                        .fillMaxWidth()
+                        .imePadding()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
                         .zIndex(8f)
-                ) {
-                    val isMaterialLookFab = MaterialLookPreference.enabled
-                    val isNavGlassOnFab = !isMaterialLookFab &&
-                        LiquidGlassPreference.enabled &&
-                        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
-                        fabEffectiveBackdrop != null &&
-                        isGlassSupported()
-                    val fabInteractionSource = remember { MutableInteractionSource() }
-                    val isFabPressed by fabInteractionSource.collectIsPressedAsState()
-                    val pressScale by animateFloatAsState(
-                        targetValue = if (isFabPressed) 0.94f else 1f,
-                        animationSpec = BaagBaanMotion.spatialFast(),
-                        label = "crop_fab_press_scale"
-                    )
-
-                    if (isNavGlassOnFab) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .graphicsLayer {
-                                    scaleX = pressScale
-                                    scaleY = pressScale
-                                }
-                                .liquidGlassNav(
-                                    shape = CircleShape,
-                                    backdrop = fabEffectiveBackdrop,
-                                    area = LiquidGlassArea.NAV_AND_HEADER
-                                )
-                                .clip(CircleShape)
-                                .clickable(
-                                    interactionSource = fabInteractionSource,
-                                    indication = null
-                                ) {
-                                    haptics.play(Haptic.ToggleOn)
-                                    viewModel.setViewMode(0)
-                                }
-                                .testTag("fab_add_crop_record"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "New Entry",
-                                tint = if (isDark || isAmoled) Color.White else paletteColor,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    } else if (isMaterialLookFab) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .graphicsLayer {
-                                    scaleX = pressScale
-                                    scaleY = pressScale
-                                }
-                                .material3SoftBlurCard(
-                                    backdrop = fabEffectiveBackdrop,
-                                    shape = CircleShape
-                                )
-                                .clip(CircleShape)
-                                .clickable(
-                                    interactionSource = fabInteractionSource,
-                                    indication = null
-                                ) {
-                                    haptics.play(Haptic.ToggleOn)
-                                    viewModel.setViewMode(0)
-                                }
-                                .testTag("fab_add_crop_record"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "New Entry",
-                                tint = paletteColor,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    } else {
-                        val fabIconTint = if (paletteColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .graphicsLayer {
-                                    scaleX = pressScale
-                                    scaleY = pressScale
-                                }
-                                .clip(CircleShape)
-                                .background(paletteColor, CircleShape)
-                                .clickable(
-                                    interactionSource = fabInteractionSource,
-                                    indication = null
-                                ) {
-                                    haptics.play(Haptic.ToggleOn)
-                                    viewModel.setViewMode(0)
-                                }
-                                .testTag("fab_add_crop_record"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThemedIcon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "New Entry",
-                                tint = fabIconTint,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    }
-                }
+                )
             }
 
-            // Scroll to Top quick action button
+            // Scroll to Top quick action button (centered above bottom nav bar)
             val showScrollToTop by remember {
                 derivedStateOf { listState.firstVisibleItemIndex > 2 }
             }
             AnimatedVisibility(
-                visible = !inSelectionMode && showScrollToTop,
+                visible = !inSelectionMode && !isRecordsSearchExpanded && showScrollToTop,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 168.dp, end = 24.dp)
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp)
                     .zIndex(8f)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .recordsCardSurface(
-                            backdrop = fabEffectiveBackdrop,
-                            shape = CircleShape,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            area = LiquidGlassArea.NAV_AND_HEADER
-                        )
-                        .clip(CircleShape)
-                        .clickable {
-                            coroutineScope.launch { listState.animateScrollToItem(0) }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.KeyboardArrowUp,
-                        contentDescription = "Scroll to top",
-                        tint = paletteColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                FloatingRecordsScrollToTopButton(
+                    onClick = {
+                        coroutineScope.launch { listState.animateScrollToItem(0) }
+                    },
+                    accentColor = paletteColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = fabEffectiveBackdrop,
+                    hazeState = effectiveHazeState,
+                    testTag = "crop_scroll_to_top_btn"
+                )
             }
 
             if (showVarietyQuantity) {

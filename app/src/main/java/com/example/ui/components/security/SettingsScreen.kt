@@ -125,6 +125,8 @@ import com.example.ui.AppThemeMode
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.GlassRefractToggle
 import com.example.ui.components.IosLargeTitleBlock
+import com.example.ui.components.LocalAppGlassHazeState
+import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.TopHeaderScrollScrim
@@ -234,49 +236,6 @@ fun SettingsScreen(
             isSearchExpanded || searchQuery.isNotEmpty() || isSearchFocused -> collapseSearch()
             else -> onBack()
         }
-    }
-
-    // Logout Confirmation Dialog
-    if (showLogoutDialog) {
-        MorphAlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            title = {
-                Text(
-                    text = "Logout",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Text(
-                    text = "Are you sure you want to log out from ${currentUserEmail ?: "your account"}?",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showLogoutDialog = false
-                        onLogout()
-                    }
-                ) {
-                    Text(
-                        text = "Logout",
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("Cancel")
-                }
-            },
-            shape = appDialogShape(),
-            containerColor = MaterialTheme.colorScheme.surface
-        )
     }
 
     // Lock After Bottom Sheet (safe in-sheet closed sibling backdrop — zero cross-window sampling)
@@ -777,7 +736,9 @@ fun SettingsScreen(
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
-                LocalSettingsGlassBackdrop provides pageGlassBackdrop
+                LocalSettingsGlassBackdrop provides pageGlassBackdrop,
+                LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
+                LocalAppGlassHazeState provides settingsHazeState
             ) {
             DisablePlatformOverscroll {
             LazyColumn(
@@ -1383,6 +1344,53 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+        // Logout Confirmation Dialog (scoped with real background-only optical glass backdrop)
+        if (showLogoutDialog) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
+                LocalAppGlassHazeState provides settingsHazeState
+            ) {
+                MorphAlertDialog(
+                    onDismissRequest = { showLogoutDialog = false },
+                    title = {
+                        Text(
+                            text = "Logout",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "Are you sure you want to log out from ${currentUserEmail ?: "your account"}?",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showLogoutDialog = false
+                                onLogout()
+                            }
+                        ) {
+                            Text(
+                                text = "Logout",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showLogoutDialog = false }) {
+                            Text("Cancel")
+                        }
+                    },
+                    shape = appDialogShape(),
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
             }
         }
     }

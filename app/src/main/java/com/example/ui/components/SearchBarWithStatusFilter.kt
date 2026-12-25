@@ -1,9 +1,22 @@
 package com.example.ui.components
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +24,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,13 +32,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -36,7 +54,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,22 +65,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.animation.BaagBaanMotion
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import kotlinx.coroutines.delay
 import com.example.util.RootstockFilter
 import com.example.util.RootstockFilterOption
 import com.kyant.backdrop.Backdrop
@@ -91,6 +124,7 @@ fun SearchBarWithStatusFilter(
     testTagPrefix: String = "record_search",
     hazeState: HazeState? = LocalAppGlassHazeState.current,
     backdrop: Backdrop? = null,
+    showInlineSearchBox: Boolean = true,
     leadingFilterContent: (@Composable RowScope.() -> Unit)? = null
 ) {
     val haptics = rememberHaptics()
@@ -137,6 +171,7 @@ fun SearchBarWithStatusFilter(
          * border: 1px solid rgba(255, 255, 255, 0.3);
          * box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.05);
          */
+        if (showInlineSearchBox) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -262,6 +297,7 @@ fun SearchBarWithStatusFilter(
                     testTag = "${testTagPrefix}_voice_search_btn"
                 )
             }
+        }
         }
 
         // Row 2: Equal 50/50 full-width filter pills row (or full-width Status pill when no leading filter)
@@ -838,3 +874,438 @@ fun RootstockFilterDropdown(
         }
     }
 }
+
+/**
+ * Floating bottom-right Add ("+") FAB stacked directly above a 52.dp circular Liquid Glass Search
+ * button. Tapping the Search button smoothly expands it into a full-width floating Liquid Glass
+ * search pill docked above the bottom navigation bar (and above the keyboard via imePadding).
+ */
+@Composable
+fun FloatingRecordsAddAndSearchControls(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    isSearchExpanded: Boolean,
+    onExpandSearch: () -> Unit,
+    onCollapseSearch: () -> Unit,
+    onAddClick: () -> Unit,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    backdrop: Backdrop?,
+    hazeState: HazeState?,
+    fabTestTag: String,
+    testTagPrefix: String,
+    placeholderText: String = "Search name, phone, village, serial...",
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberHaptics()
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val softwareKeyboard = LocalSoftwareKeyboardController.current
+    var isSearchFocused by remember { mutableStateOf(false) }
+
+    val isMaterialLook = MaterialLookPreference.enabled
+    val navGlassEnabled = !isMaterialLook &&
+        LiquidGlassPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
+        backdrop != null &&
+        isGlassSupported()
+
+    val collapseAction: () -> Unit = {
+        focusManager.clearFocus()
+        softwareKeyboard?.hide()
+        onCollapseSearch()
+    }
+
+    LaunchedEffect(isSearchExpanded) {
+        if (isSearchExpanded) {
+            delay(80)
+            try {
+                focusRequester.requestFocus()
+                softwareKeyboard?.show()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    if (isSearchExpanded) {
+        BackHandler {
+            collapseAction()
+        }
+    }
+
+    val surfaceModifier: @Composable (CornerBasedShape) -> Modifier = { shape ->
+        when {
+            navGlassEnabled -> Modifier
+                .liquidGlassNav(
+                    shape = shape,
+                    backdrop = backdrop,
+                    area = LiquidGlassArea.NAV_AND_HEADER
+                )
+                .glassEdge(shape, LiquidGlassArea.NAV_AND_HEADER)
+            isMaterialLook -> Modifier.material3SoftBlurCard(
+                backdrop = backdrop,
+                shape = shape
+            )
+            else -> Modifier
+                .clip(shape)
+                .background(
+                    if (isAmoled) Color(0xFF1A1A1E)
+                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape
+                )
+                .border(
+                    0.75.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    shape
+                )
+        }
+    }
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.BottomEnd
+    ) {
+        AnimatedContent(
+            targetState = isSearchExpanded,
+            transitionSpec = {
+                if (targetState) {
+                    (fadeIn(spring(dampingRatio = 0.85f, stiffness = 360f)) +
+                        expandHorizontally(
+                            expandFrom = Alignment.End,
+                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f)
+                        )) togetherWith
+                        (fadeOut(spring(dampingRatio = 0.9f, stiffness = 420f)) +
+                            scaleOut(targetScale = 0.8f))
+                } else {
+                    (fadeIn(spring(dampingRatio = 0.85f, stiffness = 360f)) +
+                        scaleIn(
+                            initialScale = 0.82f,
+                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f)
+                        )) togetherWith
+                        (fadeOut(spring(dampingRatio = 0.9f, stiffness = 420f)) +
+                            shrinkHorizontally(
+                                shrinkTowards = Alignment.End,
+                                animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f)
+                            ))
+                }
+            },
+            label = "${testTagPrefix}_floating_search_morph"
+        ) { expanded ->
+            if (!expanded) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // "+" Add Entry FAB on top
+                    val fabInteractionSource = remember { MutableInteractionSource() }
+                    val isFabPressed by fabInteractionSource.collectIsPressedAsState()
+                    val fabPressScale by animateFloatAsState(
+                        targetValue = if (isFabPressed) 0.94f else 1f,
+                        animationSpec = BaagBaanMotion.spatialFast(),
+                        label = "${testTagPrefix}_fab_press_scale"
+                    )
+                    val fabIconTint = when {
+                        navGlassEnabled -> if (isDark || isAmoled) Color.White else accentColor
+                        isMaterialLook -> accentColor
+                        else -> if (accentColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
+                    }
+                    val fabSurfaceModifier = when {
+                        navGlassEnabled -> Modifier.liquidGlassNav(
+                            shape = CircleShape,
+                            backdrop = backdrop,
+                            area = LiquidGlassArea.NAV_AND_HEADER
+                        )
+                        isMaterialLook -> Modifier.material3SoftBlurCard(
+                            backdrop = backdrop,
+                            shape = CircleShape
+                        )
+                        else -> Modifier
+                            .clip(CircleShape)
+                            .background(accentColor, CircleShape)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .graphicsLayer {
+                                scaleX = fabPressScale
+                                scaleY = fabPressScale
+                            }
+                            .then(fabSurfaceModifier)
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = fabInteractionSource,
+                                indication = null
+                            ) {
+                                haptics.play(Haptic.ToggleOn)
+                                onAddClick()
+                            }
+                            .testTag(fabTestTag),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "New Entry",
+                            tint = fabIconTint,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+
+                    // 52.dp Circular Liquid Glass Search button directly below "+"
+                    val searchBtnInteractionSource = remember { MutableInteractionSource() }
+                    val isSearchPressed by searchBtnInteractionSource.collectIsPressedAsState()
+                    val searchPressScale by animateFloatAsState(
+                        targetValue = if (isSearchPressed) 0.93f else 1f,
+                        animationSpec = BaagBaanMotion.spatialFast(),
+                        label = "${testTagPrefix}_search_btn_press_scale"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .graphicsLayer {
+                                scaleX = searchPressScale
+                                scaleY = searchPressScale
+                            }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(surfaceModifier(CircleShape))
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = searchBtnInteractionSource,
+                                    indication = null
+                                ) {
+                                    haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                    onExpandSearch()
+                                }
+                                .testTag("${testTagPrefix}_floating_search_btn"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search records",
+                                tint = if (navGlassEnabled && (isDark || isAmoled)) Color.White else accentColor,
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                        if (searchQuery.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 5.dp, end = 5.dp)
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                                    .border(
+                                        width = 1.5.dp,
+                                        color = if (isDark || isAmoled) Color(0xFF0F172A) else Color.White,
+                                        shape = CircleShape
+                                    )
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Expanded Full-Width Floating Liquid Glass Search Pill + Close Circle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val pillShape = RoundedCornerShape(percent = 50)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .then(surfaceModifier(pillShape))
+                            .then(
+                                if (isSearchFocused) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = accentColor.copy(alpha = 0.70f),
+                                        shape = pillShape
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 16.dp, end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search",
+                                tint = if (isSearchFocused) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = placeholderText,
+                                        color = if (isMaterialLook) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else if (isDark || isAmoled) {
+                                            Color(0xFFCBD5E1).copy(alpha = 0.78f)
+                                        } else {
+                                            Color(0xFF64748B)
+                                        },
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = onSearchQueryChange,
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        color = if (isDark || isAmoled) Color.White else Color(0xFF0F172A),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    cursorBrush = SolidColor(accentColor),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(focusRequester)
+                                        .onFocusChanged { isSearchFocused = it.isFocused }
+                                        .testTag("${testTagPrefix}_input")
+                                )
+                            }
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        haptics.play(Haptic.Tick)
+                                        onSearchQueryChange("")
+                                    },
+                                    modifier = Modifier.testTag("${testTagPrefix}_clear_btn")
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = "Clear search",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            VoiceSearchIconButton(
+                                onQueryChange = onSearchQueryChange,
+                                accentColor = accentColor,
+                                isDark = isDark || isAmoled,
+                                buttonSize = 30.dp,
+                                iconSize = 16.dp,
+                                testTag = "${testTagPrefix}_voice_search_btn"
+                            )
+                        }
+                    }
+
+                    // Circular Collapse/Close button (52.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .then(surfaceModifier(CircleShape))
+                            .clip(CircleShape)
+                            .clickable {
+                                haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                collapseAction()
+                            }
+                            .testTag("${testTagPrefix}_close_btn"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close search",
+                            tint = if (navGlassEnabled && (isDark || isAmoled)) Color.White else accentColor,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Centered floating Scroll-to-Top pill button styled consistently across Liquid Glass,
+ * Material 3 Soft Blur, and Pure Flat modes with a 48.dp accessible touch target.
+ */
+@Composable
+fun FloatingRecordsScrollToTopButton(
+    onClick: () -> Unit,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    backdrop: Backdrop?,
+    hazeState: HazeState?,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberHaptics()
+    val isMaterialLook = MaterialLookPreference.enabled
+    val navGlassEnabled = !isMaterialLook &&
+        LiquidGlassPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) &&
+        backdrop != null &&
+        isGlassSupported()
+
+    val surfaceModifier = when {
+        navGlassEnabled -> Modifier
+            .liquidGlassNav(
+                shape = CircleShape,
+                backdrop = backdrop,
+                area = LiquidGlassArea.NAV_AND_HEADER
+            )
+            .glassEdge(CircleShape, LiquidGlassArea.NAV_AND_HEADER)
+        isMaterialLook -> Modifier.material3SoftBlurCard(
+            backdrop = backdrop,
+            shape = CircleShape
+        )
+        else -> Modifier
+            .clip(CircleShape)
+            .then(
+                if (hazeState != null && LiquidGlassPreference.enabled) {
+                    Modifier.hazeEffect(state = hazeState, style = HazeMaterials.thin())
+                } else Modifier
+            )
+            .background(
+                if (isAmoled) Color(0xFF1A1A1E)
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                CircleShape
+            )
+            .border(
+                0.75.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                CircleShape
+            )
+    }
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .size(44.dp)
+            .then(surfaceModifier)
+            .clip(CircleShape)
+            .clickable {
+                haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                onClick()
+            }
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        ThemedIcon(
+            imageVector = Icons.Default.KeyboardArrowUp,
+            contentDescription = "Scroll to top",
+            tint = if (navGlassEnabled && (isDark || isAmoled)) Color.White else accentColor,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+

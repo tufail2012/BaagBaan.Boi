@@ -181,18 +181,19 @@ fun MorphDialog(
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         val blurBehindEnabled = isGlassSupported() &&
             LiquidGlassPreference.enabled &&
+            !com.example.ui.theme.MaterialLookPreference.enabled &&
             com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
                 com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
             )
         SideEffect {
             if (dialogWindow != null) {
-                dialogWindow.setDimAmount(if (blurBehindEnabled) 0.42f else scrimAlpha)
+                dialogWindow.setDimAmount(if (blurBehindEnabled) 0.38f else scrimAlpha)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     try {
                         if (blurBehindEnabled) {
                             dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                             dialogWindow.attributes = dialogWindow.attributes.apply {
-                                blurBehindRadius = 24
+                                blurBehindRadius = 36
                             }
                         } else {
                             dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -263,36 +264,39 @@ fun MorphAlertDialog(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: appDialogShape()
+
+    val dropdownBackdrop = LocalDropdownGlassBackdrop.current
+    val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
+    val backdrop = LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
+    val effectiveHazeState: HazeState? = LocalAppGlassHazeState.current
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
         com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
     )
-    // MorphAlertDialog runs in its own separate Android Dialog window: NEVER sample
-    // parent-window LayerBackdrop / HazeState across window boundaries (causes blank/transparent dialogs).
     val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && !isMaterialLook && menusGlassEnabled
 
     val frostedFillColor = when {
-        isAmoled -> Color(0xF0141416)
-        isDark -> Color(0xEB1C1C1E)
-        else -> Color(0xF2FFFFFF)
+        isAmoled -> Color(0xC7141416)
+        isDark -> Color(0xBD1C1C1E)
+        else -> Color(0xD4FFFFFF)
     }
     val specularSheenBrush = Brush.verticalGradient(
         colors = listOf(
-            Color.White.copy(alpha = if (isDark || isAmoled) 0.12f else 0.55f),
+            Color.White.copy(alpha = if (isDark || isAmoled) 0.14f else 0.55f),
             Color.Transparent
         )
     )
     val glassRimBrush = if (isDark || isAmoled) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.28f),
-                Color.White.copy(alpha = 0.08f)
+                Color.White.copy(alpha = 0.30f),
+                Color.White.copy(alpha = 0.10f)
             )
         )
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0x260F172A),
+                Color(0x2E0F172A),
                 Color(0x180F172A)
             )
         )
@@ -307,20 +311,29 @@ fun MorphAlertDialog(
         alpha = if (isDark || isAmoled) 0.45f else 0.65f
     )
 
-    val dialogGlassModifier = if (glassEnabled) {
-        Modifier
+    val dialogGlassModifier = when {
+        // Tier 1: Real optical Liquid Glass sampling sibling backdrop
+        glassEnabled && backdrop != null -> Modifier
+            .navLiquidGlass(shape = cornerShape, backdrop = backdrop, isMenu = true)
+            .border(0.75.dp, glassRimBrush, cornerShape)
+        // Tier 2: Frosted Haze Liquid Glass fallback
+        glassEnabled && effectiveHazeState != null -> Modifier
+            .profileMenuLiquidGlass(hazeState = effectiveHazeState, shape = cornerShape)
+            .border(0.75.dp, glassRimBrush, cornerShape)
+        // Tier 3: Genuine translucent glass fill (never empty/transparent) so Android 12+ window blur shines through
+        glassEnabled -> Modifier
             .clip(cornerShape)
             .background(frostedFillColor, cornerShape)
             .background(specularSheenBrush, cornerShape)
             .border(1.dp, glassRimBrush, cornerShape)
-    } else {
-        Modifier
+        // Tier 4: Material 3 Soft Blur / Pure Flat / scope OFF
+        else -> Modifier
             .clip(cornerShape)
             .background(solidContainerColor, cornerShape)
             .border(0.75.dp, solidBorderColor, cornerShape)
     }
 
-    val effectiveContainerColor = if (glassEnabled) frostedFillColor else solidContainerColor
+    val effectiveContainerColor = if (glassEnabled) Color.Transparent else solidContainerColor
     val effectiveTonalElevation = if (glassEnabled || isAmoled) 0.dp else tonalElevation
 
     val iconColor = if (glassEnabled || isDark || isAmoled) {

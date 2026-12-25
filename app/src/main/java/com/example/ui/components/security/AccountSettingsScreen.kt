@@ -97,6 +97,8 @@ import com.example.ui.components.glassEdge
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
+import com.example.ui.components.LocalAppGlassHazeState
+import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.isWallpaperActiveFor
@@ -252,6 +254,7 @@ fun AccountSettingsScreen(
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
+    val pageCardsKyantBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
     Box(
@@ -265,6 +268,7 @@ fun AccountSettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .vendoredLayerBackdrop(pageGlassBackdrop)
+                .layerBackdrop(pageCardsKyantBackdrop)
         ) {
             if (wpActive) {
                 PremiumGlassAmbientBackdrop(
@@ -556,6 +560,10 @@ fun AccountSettingsScreen(
     // DIALOGS
     // ==========================================
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
+        LocalAppGlassHazeState provides hazeState
+    ) {
     deviceToRevoke?.let { target ->
         MorphAlertDialog(
             onDismissRequest = { if (revokingDeviceId == null) deviceToRevoke = null },
@@ -1037,6 +1045,7 @@ fun AccountSettingsScreen(
                 }
             }
         )
+    }
     }
 }
 

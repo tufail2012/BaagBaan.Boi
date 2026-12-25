@@ -67,7 +67,10 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosPressable
@@ -999,6 +1002,8 @@ fun ContactDirectoryDialog(
                                     val vBorder = if (isVillageActive) contactAccent else fallbackBorderColor
                                     val vTint = if (isVillageActive) contactAccent else MaterialTheme.colorScheme.onSurface
                                     Box {
+                                        var villageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                                        val villageRecoil = rememberMorphTriggerRecoilController()
                                         Surface(
                                             onClick = {
                                                 haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
@@ -1008,6 +1013,8 @@ fun ContactDirectoryDialog(
                                             color = vBg,
                                             border = androidx.compose.foundation.BorderStroke(0.75.dp, vBorder),
                                             modifier = Modifier
+                                                .onGloballyPositioned { villageAnchorBounds = it.boundsInWindow() }
+                                                .morphMenuTriggerRecoil(controller = villageRecoil)
                                                 .height(48.dp)
                                                 .padding(vertical = 6.dp)
                                                 .testTag("contact_village_filter_pill")
@@ -1042,9 +1049,12 @@ fun ContactDirectoryDialog(
                                             }
                                         }
 
-                                        DropdownMenu(
+                                        MorphPopupMenu(
                                             expanded = showVillageDropdown,
-                                            onDismissRequest = { showVillageDropdown = false }
+                                            anchorBounds = villageAnchorBounds,
+                                            onDismissRequest = { showVillageDropdown = false },
+                                            width = 230.dp,
+                                            triggerRecoil = villageRecoil
                                         ) {
                                             DropdownMenuItem(
                                                 text = {

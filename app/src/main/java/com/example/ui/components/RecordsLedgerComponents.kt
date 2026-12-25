@@ -66,9 +66,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -517,12 +520,16 @@ internal fun RecordsLedgerControlsStrip(
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.35f else 0.55f)
                 }
                 val villageLabel = if (isVillageActive) "Village: $selectedVillage" else "Village: All"
+                var villageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                val villageRecoil = rememberMorphTriggerRecoilController()
                 Box {
                     Surface(
                         shape = RoundedCornerShape(percent = 50),
                         color = pillBg,
                         border = BorderStroke(0.75.dp, pillBorder),
                         modifier = Modifier
+                            .onGloballyPositioned { villageAnchorBounds = it.boundsInWindow() }
+                            .morphMenuTriggerRecoil(controller = villageRecoil)
                             .clip(RoundedCornerShape(percent = 50))
                             .clickable {
                                 haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
@@ -557,9 +564,12 @@ internal fun RecordsLedgerControlsStrip(
                             )
                         }
                     }
-                    DropdownMenu(
+                    MorphPopupMenu(
                         expanded = villageMenuExpanded,
-                        onDismissRequest = { villageMenuExpanded = false }
+                        anchorBounds = villageAnchorBounds,
+                        onDismissRequest = { villageMenuExpanded = false },
+                        width = 210.dp,
+                        triggerRecoil = villageRecoil
                     ) {
                         DropdownMenuItem(
                             text = {

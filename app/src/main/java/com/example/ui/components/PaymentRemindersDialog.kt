@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseOutCubic
@@ -2217,6 +2220,8 @@ fun PendingPaymentRow(
                         .testTag("pending_call_button_${item.serialNumber}")
                 )
                 Box(modifier = Modifier.weight(1f)) {
+                    var snoozeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                    val snoozeRecoil = rememberMorphTriggerRecoilController()
                     TactileActionPill(
                         label = if (isSnoozed) "Snoozed" else "Snooze",
                         icon = Icons.Rounded.Snooze,
@@ -2225,11 +2230,16 @@ fun PendingPaymentRow(
                         onClick = { showSnoozeMenu = true },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .onGloballyPositioned { snoozeAnchorBounds = it.boundsInWindow() }
+                            .morphMenuTriggerRecoil(controller = snoozeRecoil)
                             .testTag("pending_snooze_button_${item.serialNumber}")
                     )
-                    DropdownMenu(
+                    MorphPopupMenu(
                         expanded = showSnoozeMenu,
-                        onDismissRequest = { showSnoozeMenu = false }
+                        anchorBounds = snoozeAnchorBounds,
+                        onDismissRequest = { showSnoozeMenu = false },
+                        width = 190.dp,
+                        triggerRecoil = snoozeRecoil
                     ) {
                         DropdownMenuItem(
                             text = { Text("Snooze +3 Days", fontWeight = FontWeight.SemiBold) },

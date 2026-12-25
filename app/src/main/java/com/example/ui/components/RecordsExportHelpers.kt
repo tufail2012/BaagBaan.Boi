@@ -79,8 +79,11 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -1031,16 +1034,20 @@ internal fun RecordsSmartFilterStrip(
                 val label = if (isVillageActive) "Village: $selectedVillage" else "Village: All"
 
                 Box {
+                    var villageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                    val villageRecoil = rememberMorphTriggerRecoilController()
                     Surface(
+                        onClick = {
+                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                            showVillageDropdown = true
+                        },
                         shape = RoundedCornerShape(percent = 50),
                         color = pillBg,
                         border = BorderStroke(0.85.dp, pillBorder),
                         modifier = Modifier
+                            .onGloballyPositioned { villageAnchorBounds = it.boundsInWindow() }
+                            .morphMenuTriggerRecoil(controller = villageRecoil)
                             .clip(RoundedCornerShape(percent = 50))
-                            .clickable {
-                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                showVillageDropdown = true
-                            }
                             .testTag("${testTagPrefix}_village_filter_pill")
                     ) {
                         Row(
@@ -1071,9 +1078,12 @@ internal fun RecordsSmartFilterStrip(
                         }
                     }
 
-                    DropdownMenu(
+                    MorphPopupMenu(
                         expanded = showVillageDropdown,
-                        onDismissRequest = { showVillageDropdown = false }
+                        anchorBounds = villageAnchorBounds,
+                        onDismissRequest = { showVillageDropdown = false },
+                        width = 210.dp,
+                        triggerRecoil = villageRecoil
                     ) {
                         DropdownMenuItem(
                             text = {
