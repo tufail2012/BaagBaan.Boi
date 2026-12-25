@@ -47,6 +47,9 @@ import com.example.data.Worker
 import com.example.ui.components.AppBrandLogo
 import com.example.ui.components.MorphDialog
 import com.example.ui.components.ThemedIcon
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,12 +64,19 @@ fun DigitalReceiptDialog(
     halfDayDays: Int = 0
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val palette = rememberAttendancePalette()
     val dailyRate = worker.dailyRate
     val effectiveDays = effectiveWorkedDays(presentDays, halfDayDays)
     val grossEarnings = effectiveDays * dailyRate
     val totalAdvance = worker.advancePaid
-    val remainingBalance = (grossEarnings - totalAdvance).coerceAtLeast(0.0)
+    val remainingBalance = grossEarnings - totalAdvance
+    val isOverAdvanced = remainingBalance < -0.01
+    val netBalanceLabel = if (isOverAdvanced) {
+        "Over-Advanced ${formatRupees(-remainingBalance)}"
+    } else {
+        formatRupees(remainingBalance)
+    }
     val currentDateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())
 
     val advanceText = if (advancePayments.isNotEmpty()) {
@@ -80,7 +90,7 @@ fun DigitalReceiptDialog(
         }
     } else ""
 
-    val formattedReceiptText = MessageTemplateRepository.renderTemplate(
+    val rawReceiptText = MessageTemplateRepository.renderTemplate(
         templateId = "worker_payroll_receipt",
         data = mapOf(
             "date" to currentDateStr,
@@ -93,10 +103,11 @@ fun DigitalReceiptDialog(
             "dailyRate" to "${formatRupees(dailyRate)}/day",
             "grossEarnings" to formatRupees(grossEarnings),
             "totalAdvance" to formatRupees(totalAdvance),
-            "netBalance" to formatRupees(remainingBalance),
+            "netBalance" to netBalanceLabel,
             "advancePaymentsHistory" to advanceText
         )
     )
+    val formattedReceiptText = rememberSafeAsalamualaikumReceipt(rawReceiptText, worker.name)
 
     MorphDialog(
         onDismissRequest = onDismiss,
@@ -130,7 +141,10 @@ fun DigitalReceiptDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         IconButton(
-                            onClick = onDismiss,
+                            onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                onDismiss()
+                            },
                             modifier = Modifier.testTag("close_receipt_button")
                         ) {
                             Box(
@@ -275,8 +289,8 @@ fun DigitalReceiptDialog(
                         ) {
                             ReceiptRow("Daily Wage Rate", "${formatRupees(dailyRate)}/day", MaterialTheme.colorScheme.onSurface)
                             ReceiptRow("Effective Days Worked", "${formatEffectiveDays(effectiveDays)} days", palette.presentColor)
-                            ReceiptRow("Total Gross Earnings", formatRupees(grossEarnings), MaterialTheme.colorScheme.onSurface)
-                            ReceiptRow("Total Advances Paid", formatRupees(totalAdvance), palette.halfDayColor)
+                            ReceiptRow("1. Gross Earned (${formatEffectiveDays(effectiveDays)}d)", formatRupees(grossEarnings), MaterialTheme.colorScheme.onSurface)
+                            ReceiptRow("2. Less: Advances Taken", "-${formatRupees(totalAdvance)}", palette.halfDayColor)
                             ReceiptRow("Account No", "0018010100007537", MaterialTheme.colorScheme.onSurfaceVariant)
                             ReceiptRow("IFSC Code", "JAKA0SHOPAN", MaterialTheme.colorScheme.onSurfaceVariant)
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -286,16 +300,16 @@ fun DigitalReceiptDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "Remaining Net Balance",
+                                    if (isOverAdvanced) "3. Over-Advanced" else "3. Net Payable",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = if (isOverAdvanced) palette.halfDayColor else MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = formatRupees(remainingBalance),
+                                    text = formatRupees(if (isOverAdvanced) -remainingBalance else remainingBalance),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (remainingBalance > 0.0) MaterialTheme.colorScheme.primary else palette.presentColor
+                                    color = if (isOverAdvanced) palette.halfDayColor else palette.presentColor
                                 )
                             }
                         }
@@ -359,7 +373,10 @@ fun DigitalReceiptDialog(
                     )
 
                     Button(
-                        onClick = { openWorkerWhatsApp(context, worker.phoneNumber, formattedReceiptText) },
+                        onClick = {
+                            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                            openWorkerWhatsApp(context, worker.phoneNumber, formattedReceiptText)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -423,5 +440,18 @@ private fun ReceiptRow(label: String, value: String, valueColor: Color) {
     ) {
         Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = valueColor)
+    }
+}
+
+private fun rememberSafeAsalamualaikumReceipt(raw: String, workerName: String): String {
+    val sanitized = raw
+        .replace(Regex("(?i)\\b(namaste|namaskar)\\b[,!\\s]*"), "")
+        .trimStart()
+    return if (sanitized.startsWith("Asalamualaikum", ignoreCase = true) ||
+        sanitized.startsWith("Assalam", ignoreCase = true)
+    ) {
+        sanitized
+    } else {
+        "Asalamualaikum $workerName,\n\n$sanitized"
     }
 }

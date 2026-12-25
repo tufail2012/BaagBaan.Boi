@@ -83,6 +83,10 @@ class AttendanceRepository(
         return dao.getAdvancePaymentsForWorker(workerId)
     }
 
+    fun getAllAdvancePayments(): Flow<List<AdvancePayment>> {
+        return dao.getAllAdvancePayments()
+    }
+
     fun getTotalAdvanceForWorker(workerId: Long): Flow<Double?> {
         return dao.getTotalAdvanceForWorker(workerId)
     }

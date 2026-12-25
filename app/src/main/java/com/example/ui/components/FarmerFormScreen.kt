@@ -212,6 +212,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.window.Dialog
 import com.example.ui.components.security.settingsPageBackgroundColor
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import java.text.SimpleDateFormat
@@ -260,11 +263,16 @@ fun FarmerFormScreen(
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
 
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
 
     var multiplePhoneNumbers by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var selectedContactNameForDialog by remember { mutableStateOf<String?>(null) }
     var expandedFieldKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val toggleField: (String) -> Unit = { key ->
+        haptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
+        expandedFieldKey = if (expandedFieldKey == key) "" else key
+    }
 
     val formatPhoneNumber = { rawInput: String ->
         val pfx = "+91 "
@@ -1351,7 +1359,7 @@ fun FarmerFormScreen(
                         isFilled = serialNumber.isNotBlank(),
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "serial") "" else "serial" },
+                        onToggle = { toggleField("serial") },
                         testTag = "field_accordion_serial"
                     ) {
                     Column(
@@ -1366,6 +1374,7 @@ fun FarmerFormScreen(
                             onSerialNumberChange = { viewModel.updateSerialNumber(it) },
                             isSerialLocked = isSerialLocked,
                             onSaveSerial = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                 val currentSerial = serialNumber
                                 if (currentSerial.isNotBlank()) {
                                     coroutineScope.launch {
@@ -1377,7 +1386,10 @@ fun FarmerFormScreen(
                                 }
                                 viewModel.lockSerialNumber()
                             },
-                            onNewSerial = { viewModel.generateNewSerialNumber() },
+                            onNewSerial = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                viewModel.generateNewSerialNumber()
+                            },
                             accentColor = NewEntryFieldAccordionColors.Serial,
                             isDark = isDark,
                             isAmoled = isAmoled,
@@ -1409,7 +1421,7 @@ fun FarmerFormScreen(
                         isFilled = farmerName.isNotBlank(),
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "farmer_name") "" else "farmer_name" },
+                        onToggle = { toggleField("farmer_name") },
                         testTag = "field_accordion_farmer_name"
                     ) {
                     Column(
@@ -1451,7 +1463,7 @@ fun FarmerFormScreen(
                     isFilled = phoneDigits.length >= 10,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "phone") "" else "phone" },
+                    onToggle = { toggleField("phone") },
                     testTag = "field_accordion_phone"
                 ) {
                     Column(
@@ -1511,7 +1523,10 @@ fun FarmerFormScreen(
                             trailingContent = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(
-                                        onClick = { showSavedFarmersSheet = true },
+                                        onClick = {
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                            showSavedFarmersSheet = true
+                                        },
                                         modifier = Modifier.testTag("saved_farmers_picker_button")
                                     ) {
                                         ThemedIcon(
@@ -1523,6 +1538,7 @@ fun FarmerFormScreen(
                                     }
                                     IconButton(
                                         onClick = {
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
                                                 launchContactPicker()
                                             } else {
@@ -1548,6 +1564,7 @@ fun FarmerFormScreen(
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onAutoFill = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     if (farmerName.isBlank() && match.name.isNotBlank()) {
                                         viewModel.farmerName.value = match.name
                                     }
@@ -1570,7 +1587,7 @@ fun FarmerFormScreen(
                     isFilled = farmerAddress.isNotBlank(),
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "address") "" else "address" },
+                    onToggle = { toggleField("address") },
                     testTag = "field_accordion_address"
                 ) {
                     Column(
@@ -1627,7 +1644,7 @@ fun FarmerFormScreen(
                             isFilled = varietyLines.any { it.variety.isNotBlank() && (it.quantity > 0 || it.totalPlants > 0) },
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                            onToggle = { toggleField("variety") },
                             testTag = "field_accordion_varieties"
                         ) {
                         val orderAccent = NewEntryFieldAccordionColors.Variety
@@ -1645,7 +1662,10 @@ fun FarmerFormScreen(
                                 color = orderAccent
                             )
                             TextButton(
-                                onClick = { viewModel.clearVarietyLines() },
+                                onClick = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    viewModel.clearVarietyLines()
+                                },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                             ) {
                                 Text(
@@ -1692,7 +1712,12 @@ fun FarmerFormScreen(
                                             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
                                         )
                                         if (varietyLines.size > 1) {
-                                            IconButton(onClick = { viewModel.removeVarietyLine(index) }) {
+                                            IconButton(
+                                                onClick = {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    viewModel.removeVarietyLine(index)
+                                                }
+                                            ) {
                                                 ThemedIcon(
                                                     imageVector = Icons.Default.DeleteOutline,
                                                     contentDescription = "Remove Item",
@@ -1813,7 +1838,10 @@ fun FarmerFormScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .clickable { viewModel.addVarietyLine() }
+                                    .clickable {
+                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                        viewModel.addVarietyLine()
+                                    }
                                     .padding(horizontal = 14.dp, vertical = 10.dp)
                                     .testTag("add_another_variety_button"),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1849,7 +1877,7 @@ fun FarmerFormScreen(
                         isFilled = perUnitGraftingCharge.isNotBlank(),
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_charge") "" else "graft_charge" },
+                        onToggle = { toggleField("graft_charge") },
                         testTag = "field_accordion_graft_charge"
                     ) {
                             Column(
@@ -1893,7 +1921,7 @@ fun FarmerFormScreen(
                         isFilled = visitDate.isNotBlank(),
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "visit_date") "" else "visit_date" },
+                        onToggle = { toggleField("visit_date") },
                         testTag = "field_accordion_visit_date"
                     ) {
                             Column(
@@ -1929,6 +1957,7 @@ fun FarmerFormScreen(
                                     trailingContent = {
                                         IconButton(
                                             onClick = {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                                 showDatePicker(visitDate) {
                                                     viewModel.visitDate.value = it
                                                     visitDateTFV = TextFieldValue(text = it, selection = TextRange(it.length))
@@ -1959,7 +1988,7 @@ fun FarmerFormScreen(
                         isFilled = location.isNotBlank(),
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "site_location") "" else "site_location" },
+                        onToggle = { toggleField("site_location") },
                         testTag = "field_accordion_site_location"
                     ) {
                             Column(
@@ -1997,7 +2026,12 @@ fun FarmerFormScreen(
                                     inputTestTag = "orchard_site_location_input",
                                     trailingContent = if (MapHelper.isGoogleMapsUrl(location)) {
                                         {
-                                            IconButton(onClick = { MapHelper.openGoogleMaps(context, location) }) {
+                                            IconButton(
+                                                onClick = {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    MapHelper.openGoogleMaps(context, location)
+                                                }
+                                            ) {
                                                 ThemedIcon(
                                                     imageVector = Icons.Default.OpenInNew,
                                                     contentDescription = "Open in Google Maps",
@@ -2021,7 +2055,7 @@ fun FarmerFormScreen(
                         isFilled = location.isNotBlank(),
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "site_location") "" else "site_location" },
+                        onToggle = { toggleField("site_location") },
                         testTag = "field_accordion_orchard_location"
                     ) {
                             Column(
@@ -2059,7 +2093,12 @@ fun FarmerFormScreen(
                                     inputTestTag = "orchard_location_input",
                                     trailingContent = if (MapHelper.isGoogleMapsUrl(location)) {
                                         {
-                                            IconButton(onClick = { MapHelper.openGoogleMaps(context, location) }) {
+                                            IconButton(
+                                                onClick = {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    MapHelper.openGoogleMaps(context, location)
+                                                }
+                                            ) {
                                                 ThemedIcon(
                                                     imageVector = Icons.Default.OpenInNew,
                                                     contentDescription = "Open in Google Maps",
@@ -2084,7 +2123,7 @@ fun FarmerFormScreen(
                             isFilled = plantVariety.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
+                            onToggle = { toggleField("variety") },
                             testTag = "field_accordion_variety"
                         ) {
                                 Column(
@@ -2162,7 +2201,10 @@ fun FarmerFormScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .heightIn(min = 48.dp)
-                                                .clickable { viewModel.enableMultiVarietyForCurrentTab() }
+                                                .clickable {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    viewModel.enableMultiVarietyForCurrentTab()
+                                                }
                                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                                                 .testTag("add_multiple_varieties_button"),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -2199,7 +2241,7 @@ fun FarmerFormScreen(
                         isFilled = rootstock.isNotBlank(),
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "rootstock") "" else "rootstock" },
+                        onToggle = { toggleField("rootstock") },
                         testTag = "field_accordion_rootstock"
                     ) {
                             Column(
@@ -2229,7 +2271,10 @@ fun FarmerFormScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
-                                            .clickable { viewModel.enableMultiVarietyForCurrentTab() }
+                                            .clickable {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                viewModel.enableMultiVarietyForCurrentTab()
+                                            }
                                             .padding(horizontal = 14.dp, vertical = 10.dp)
                                             .testTag("add_multiple_varieties_button"),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -2266,7 +2311,7 @@ fun FarmerFormScreen(
                             isFilled = feathers.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "feathers") "" else "feathers" },
+                            onToggle = { toggleField("feathers") },
                             testTag = "field_accordion_feathers"
                         ) {
                                 Column(
@@ -2308,7 +2353,7 @@ fun FarmerFormScreen(
                             isFilled = importCountry.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "country") "" else "country" },
+                            onToggle = { toggleField("country") },
                             testTag = "field_accordion_country"
                         ) {
                                 Column(
@@ -2347,7 +2392,7 @@ fun FarmerFormScreen(
                             isFilled = rootDiameter.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "root_diameter") "" else "root_diameter" },
+                            onToggle = { toggleField("root_diameter") },
                             testTag = "field_accordion_root_diameter"
                         ) {
                                 Column(
@@ -2382,7 +2427,7 @@ fun FarmerFormScreen(
                             isFilled = scionVariety.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "scion") "" else "scion" },
+                            onToggle = { toggleField("scion") },
                             testTag = "field_accordion_scion"
                         ) {
                                 Column(
@@ -2418,7 +2463,7 @@ fun FarmerFormScreen(
                             isFilled = graftType.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_type") "" else "graft_type" },
+                            onToggle = { toggleField("graft_type") },
                             testTag = "field_accordion_graft_type"
                         ) {
                                 var graftTypeMenuExpanded by remember { mutableStateOf(false) }
@@ -2450,7 +2495,10 @@ fun FarmerFormScreen(
                                             inputTestTag = "graft_type_input",
                                             trailingContent = {
                                                 IconButton(
-                                                    onClick = { graftTypeMenuExpanded = true },
+                                                    onClick = {
+                                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                        graftTypeMenuExpanded = true
+                                                    },
                                                     modifier = Modifier.morphMenuTriggerRecoil(controller = graftTypeRecoil)
                                                 ) {
                                                     ThemedIcon(
@@ -2471,6 +2519,7 @@ fun FarmerFormScreen(
                                                 DropdownMenuItem(
                                                     text = { Text(typeOption) },
                                                     onClick = {
+                                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                         viewModel.graftType.value = typeOption
                                                         graftTypeMenuExpanded = false
                                                     }
@@ -2523,7 +2572,7 @@ fun FarmerFormScreen(
                         isFilled = (quantity.toIntOrNull() ?: 0) > 0,
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "quantity") "" else "quantity" },
+                        onToggle = { toggleField("quantity") },
                         testTag = "field_accordion_quantity"
                     ) {
                         Column(
@@ -2552,7 +2601,8 @@ fun FarmerFormScreen(
                                 } else null,
                                 inputTestTag = "quantity_input",
                                 quickChips = qtyChips,
-                                selectedChipLabel = if (isSiteVisit) quantity.trim() else null
+                                selectedChipLabel = if (isSiteVisit) quantity.trim() else null,
+                                chipHaptic = Haptic.Select
                             )
                         }
                     }
@@ -2574,7 +2624,7 @@ fun FarmerFormScreen(
                         isFilled = (landAreaAcres.toDoubleOrNull() ?: 0.0) > 0.0,
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "rate") "" else "rate" },
+                        onToggle = { toggleField("rate") },
                         testTag = "field_accordion_rate"
                     ) {
                         val rateVarietyKey = if (isImportedRootstocks) scionVariety.ifBlank { plantVariety } else plantVariety
@@ -2642,7 +2692,7 @@ fun FarmerFormScreen(
                         isFilled = perUnitGraftingCharge.isNotBlank(),
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "graft_charge") "" else "graft_charge" },
+                        onToggle = { toggleField("graft_charge") },
                         testTag = "field_accordion_graft_charge"
                     ) {
                             Column(
@@ -2732,7 +2782,7 @@ fun FarmerFormScreen(
                     isFilled = paidAmountNum > 0.0,
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "paid") "" else "paid" },
+                    onToggle = { toggleField("paid") },
                     testTag = "field_accordion_paid"
                 ) {
                     Column(
@@ -2772,7 +2822,6 @@ fun FarmerFormScreen(
                 }
                 GroupedSectionRowDivider(isDark = isDark, isAmoled = isAmoled)
                 val modeOptions = remember { listOf("Cash", "mPay", "GPay", "Bank", "Cheque") }
-                val modeHaptics = com.example.ui.haptics.rememberHaptics()
                 GroupedFieldAccordionRow(
                     title = "Payment Mode",
                     summary = selectedPaymentMode.trim(),
@@ -2783,7 +2832,7 @@ fun FarmerFormScreen(
                     isFilled = selectedPaymentMode.isNotBlank(),
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "payment_mode") "" else "payment_mode" },
+                    onToggle = { toggleField("payment_mode") },
                     testTag = "field_accordion_payment_mode"
                 ) {
                     Column(
@@ -2810,7 +2859,7 @@ fun FarmerFormScreen(
                                         .clip(CircleShape)
                                         .background(chipBg, CircleShape)
                                         .clickable {
-                                            modeHaptics.play(com.example.ui.haptics.Haptic.Tick)
+                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                             viewModel.notes.value = applyPaymentModeToNotes(notes, mode)
                                         }
                                         .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -2851,7 +2900,7 @@ fun FarmerFormScreen(
                         isFilled = bookingDate.isNotBlank(),
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        onToggle = { expandedFieldKey = if (expandedFieldKey == "booking_date") "" else "booking_date" },
+                        onToggle = { toggleField("booking_date") },
                         testTag = "field_accordion_booking_date"
                     ) {
                     Column(
@@ -2887,6 +2936,7 @@ fun FarmerFormScreen(
                             trailingContent = {
                                 IconButton(
                                     onClick = {
+                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                         showDatePicker(bookingDate) {
                                             viewModel.bookingDate.value = it
                                             bookingDateTFV = TextFieldValue(text = it, selection = TextRange(it.length))
@@ -2916,7 +2966,7 @@ fun FarmerFormScreen(
                     isFilled = expectedDelivery.isNotBlank(),
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "delivery_date") "" else "delivery_date" },
+                    onToggle = { toggleField("delivery_date") },
                     testTag = "field_accordion_delivery_date"
                 ) {
                     Column(
@@ -2952,6 +3002,7 @@ fun FarmerFormScreen(
                             trailingContent = {
                                 IconButton(
                                     onClick = {
+                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                         showDatePicker(if (expectedDelivery.isBlank()) bookingDate else expectedDelivery) {
                                             viewModel.expectedDelivery.value = it
                                             expectedDeliveryTFV = TextFieldValue(text = it, selection = TextRange(it.length))
@@ -3008,7 +3059,7 @@ fun FarmerFormScreen(
                             isFilled = healthStage.isNotBlank(),
                             isDark = isDark,
                             isAmoled = isAmoled,
-                            onToggle = { expandedFieldKey = if (expandedFieldKey == "sapling_age") "" else "sapling_age" },
+                            onToggle = { toggleField("sapling_age") },
                             testTag = "field_accordion_sapling_age"
                         ) {
                         var saplingAgeAnchorBounds by remember { mutableStateOf(Rect.Zero) }
@@ -3034,7 +3085,10 @@ fun FarmerFormScreen(
                                     accentColor = NewEntryFieldAccordionColors.SaplingAge,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
-                                    onClick = { saplingAgeMenuExpanded = true },
+                                    onClick = {
+                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                        saplingAgeMenuExpanded = true
+                                    },
                                     testTag = "sapling_age_dropdown"
                                 )
                                 MorphPopupMenu(
@@ -3047,6 +3101,7 @@ fun FarmerFormScreen(
                                         DropdownMenuItem(
                                             text = { Text(age) },
                                             onClick = {
+                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                 viewModel.healthStage.value = age
                                                 saplingAgeMenuExpanded = false
                                             }
@@ -3070,7 +3125,7 @@ fun FarmerFormScreen(
                     isFilled = soilHealthObservations.isNotBlank(),
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "soil_obs") "" else "soil_obs" },
+                    onToggle = { toggleField("soil_obs") },
                     testTag = "field_accordion_soil_obs"
                 ) {
                         Column(
@@ -3107,7 +3162,7 @@ fun FarmerFormScreen(
                     isFilled = plantHealthObservations.isNotBlank(),
                     isDark = isDark,
                     isAmoled = isAmoled,
-                    onToggle = { expandedFieldKey = if (expandedFieldKey == "plant_obs") "" else "plant_obs" },
+                    onToggle = { toggleField("plant_obs") },
                     testTag = "field_accordion_plant_obs"
                 ) {
                         Column(
@@ -3145,7 +3200,7 @@ fun FarmerFormScreen(
                 isFilled = cleanNotesText.isNotBlank(),
                 isDark = isDark,
                 isAmoled = isAmoled,
-                onToggle = { expandedFieldKey = if (expandedFieldKey == "notes") "" else "notes" },
+                onToggle = { toggleField("notes") },
                 testTag = "field_accordion_notes"
             ) {
                     Column(
@@ -3172,6 +3227,7 @@ fun FarmerFormScreen(
                             trailingContent = {
                                 IconButton(
                                     onClick = {
+                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                                             launchSpeechToText()
                                         } else {
@@ -3202,7 +3258,7 @@ fun FarmerFormScreen(
                 isFilled = paymentProofUri.isNotBlank(),
                 isDark = isDark,
                 isAmoled = isAmoled,
-                onToggle = { expandedFieldKey = if (expandedFieldKey == "proof") "" else "proof" },
+                onToggle = { toggleField("proof") },
                 testTag = "field_accordion_proof"
             ) {
                     Row(
@@ -3230,7 +3286,10 @@ fun FarmerFormScreen(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
-                            onClick = { requestStoragePermissionAndUpload() },
+                            onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                requestStoragePermissionAndUpload()
+                            },
                             shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -3266,7 +3325,7 @@ fun FarmerFormScreen(
                 isFilled = false,
                 isDark = isDark,
                 isAmoled = isAmoled,
-                onToggle = { expandedFieldKey = if (expandedFieldKey == "message_preview") "" else "message_preview" },
+                onToggle = { toggleField("message_preview") },
                 testTag = "new_entry_message_preview_card"
             ) {
                     Column(
@@ -3294,7 +3353,10 @@ fun FarmerFormScreen(
                                 accentColor = NewEntryFieldAccordionColors.MessagePreview,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
-                                onClick = { templateMenuExpanded = true },
+                                onClick = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    templateMenuExpanded = true
+                                },
                                 testTag = "select_template_dropdown"
                             )
                             MorphPopupMenu(
@@ -3313,6 +3375,7 @@ fun FarmerFormScreen(
                                             )
                                         },
                                         onClick = {
+                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                             selectedTemplate = option
                                             templateMenuExpanded = false
                                         }
@@ -3342,6 +3405,7 @@ fun FarmerFormScreen(
                                     )
                                     IconButton(
                                         onClick = {
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                             clipboardManager.setText(AnnotatedString(generatedMessage))
                                             Toast.makeText(context, "Preview text copied!", Toast.LENGTH_SHORT).show()
                                         }
@@ -3372,7 +3436,6 @@ fun FarmerFormScreen(
 
             // INLINE SUMMARY & PRIMARY 54.dp PILL SAVE ACTION (not a sticky dock!)
             item(key = "action_buttons_section") {
-                val saveHaptics = com.example.ui.haptics.rememberHaptics()
                 val saveButtonInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 val saveLabel = when {
                     editingId != null && totalPayment > 0.0 -> "Update Booking • ${AppFormatter.formatMoneyWhole(totalPayment)}"
@@ -3405,6 +3468,7 @@ fun FarmerFormScreen(
                             }
                             viewModel.saveRecord(
                                 onSuccess = { saved ->
+                                    haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                                     if (saved.landAreaAcres > 0.0 && saved.plantVariety.isNotBlank()) {
                                         com.example.data.VarietyRateMemory.saveRate(
                                             context = context,
@@ -3463,7 +3527,16 @@ fun FarmerFormScreen(
                     Button(
                         onClick = {
                             if (isSavingBooking) return@Button
-                            saveHaptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                            val hasValidationError = serialNumber.isBlank() ||
+                                farmerName.isBlank() ||
+                                farmerAddress.isBlank() ||
+                                contactNumber.isBlank() ||
+                                contactNumber.length < 7
+                            if (hasValidationError) {
+                                haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
+                                commitFormSave()
+                                return@Button
+                            }
                             if (editingId == null) {
                                 val checkDate = if (isSiteVisit && visitDate.isNotBlank()) visitDate else bookingDate
                                 val dup = SavedFarmerLookupHelper.findDuplicateCropBooking(
@@ -3474,11 +3547,14 @@ fun FarmerFormScreen(
                                     bookingDate = checkDate
                                 )
                                 if (dup != null) {
+                                    haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
                                     pendingDuplicateMatch = dup
                                 } else {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     commitFormSave()
                                 }
                             } else {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                 commitFormSave()
                             }
                         },
@@ -3520,8 +3596,10 @@ fun FarmerFormScreen(
                         Button(
                             onClick = {
                                 if (contactNumber.isBlank()) {
+                                    haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
                                     Toast.makeText(context, "Please enter farmer's contact phone number first", Toast.LENGTH_SHORT).show()
                                 } else {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     showWaFormConfirmDialog = true
                                 }
                             },
@@ -3552,8 +3630,10 @@ fun FarmerFormScreen(
                         Button(
                             onClick = {
                                 if (contactNumber.isBlank()) {
+                                    haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
                                     Toast.makeText(context, "Please enter farmer's contact phone number first", Toast.LENGTH_SHORT).show()
                                 } else {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     showSmsFormConfirmDialog = true
                                 }
                             },
@@ -3581,7 +3661,10 @@ fun FarmerFormScreen(
                         }
 
                         Button(
-                            onClick = { generateReceipt() },
+                            onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                generateReceipt()
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
@@ -3606,6 +3689,7 @@ fun FarmerFormScreen(
 
                     TextButton(
                         onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                             viewModel.resetForm()
                             expandedFieldKey = null
                         },
@@ -3644,7 +3728,10 @@ fun FarmerFormScreen(
         if (hazeState != null) {
             AgriSegmentedControl(
                 selectedMode = viewMode,
-                onModeSelected = { viewModel.setViewMode(it) },
+                onModeSelected = {
+                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                    viewModel.setViewMode(it)
+                },
                 hazeState = hazeState,
                 newEntryLabel = if (isEditing) "Edit Entry" else "New Entry",
                 recordsLabel = "Records ($cropRecordsCount)",
@@ -3656,7 +3743,10 @@ fun FarmerFormScreen(
         if (effectiveCategory.equals("Pruning", ignoreCase = true)) {
             PruningSubTabs(
                 selectedSubTab = selectedPruningSubTab,
-                onSelectSubTab = { viewModel.selectPruningSubTab(it) },
+                onSelectSubTab = {
+                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                    viewModel.selectPruningSubTab(it)
+                },
                 accentColor = formAccent,
                 hazeState = hazeState,
                 backdrop = floatingControlsBackdrop,
@@ -3667,6 +3757,7 @@ fun FarmerFormScreen(
                 selectedSubTab = selectedRootstockSubTab,
                 selectedGenevaOption = selectedGenevaOption,
                 onSelectSubTab = { subTab, genevaOpt ->
+                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                     viewModel.selectRootstockSubTab(subTab, genevaOpt)
                 },
                 accentColor = formAccent,
@@ -3859,8 +3950,10 @@ fun FarmerFormScreen(
                             onClick = {
                                 val bmp = generatedReceiptBitmap
                                 if (bmp != null) {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     ReceiptGenerator.printReceiptBitmap(context, bmp, serialNumber)
                                 } else {
+                                    haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
                                     Toast.makeText(context, "Receipt image not ready", Toast.LENGTH_SHORT).show()
                                 }
                             },
@@ -3885,8 +3978,10 @@ fun FarmerFormScreen(
                                 val safeUri = generatedReceiptUri
                                 if (safeUri != null) {
                                     if (contactNumber.isBlank()) {
+                                        haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
                                         Toast.makeText(context, "Please enter farmer's contact phone number first", Toast.LENGTH_SHORT).show()
                                     } else {
+                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                         val greetingName = if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""
                                         val caption = "Asalamualaikum$greetingName, here is your official digital receipt from BaagBaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}."
                                         val isSaved = com.example.util.WhatsAppHelper.isPhoneSavedInContacts(context, contactNumber)
@@ -3941,7 +4036,12 @@ fun FarmerFormScreen(
                         Text("Share Receipt Image", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
 
-                    TextButton(onClick = { showReceiptDialog = false }) {
+                    TextButton(
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            showReceiptDialog = false
+                        }
+                    ) {
                         Text("Done / Close", color = Color.Gray)
                     }
 
@@ -3963,6 +4063,7 @@ fun FarmerFormScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                         showWaFormConfirmDialog = false
                         com.example.util.WhatsAppHelper.openWhatsAppChat(
                             context = context,
@@ -4085,6 +4186,7 @@ fun FarmerFormScreen(
                 confirmButton = {
                     TextButton(
                         onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                             showWaFormReceiptConfirmDialog = false
                             val greetingName = if (farmerName.isNotBlank()) " ${farmerName.trim()}" else ""
                             val caption = "Asalamualaikum$greetingName, here is your official digital receipt from BaagBaan Boi${if (serialNumber.isNotBlank()) " (Serial #$serialNumber)" else ""}."
@@ -4182,6 +4284,7 @@ fun FarmerFormScreen(
                 match = dup,
                 onCancel = { pendingDuplicateMatch = null },
                 onSaveAnyway = {
+                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                     pendingDuplicateMatch = null
                     if (!isSavingBooking) {
                         isSavingBooking = true
@@ -4190,6 +4293,7 @@ fun FarmerFormScreen(
                         }
                         viewModel.saveRecord(
                             onSuccess = { saved ->
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                                 if (saved.landAreaAcres > 0.0 && saved.plantVariety.isNotBlank()) {
                                     com.example.data.VarietyRateMemory.saveRate(
                                         context = context,

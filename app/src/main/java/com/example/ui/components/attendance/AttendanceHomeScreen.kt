@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.PersonAddAlt1
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
@@ -86,10 +87,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -123,6 +122,9 @@ import com.example.ui.components.capitalizeWordsNaturally
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.boostTextWeight
@@ -155,6 +157,7 @@ private data class WorkerMonthMetrics(
     val absentCount: Int,
     val effectiveDays: Double,
     val totalEarnings: Double,
+    val advanceTaken: Double,
     val remainingDue: Double,
     val todayStatus: AttendanceStatus?
 )
@@ -197,6 +200,7 @@ fun AttendanceHomeScreen(
     val selectedMonthYear by viewModel.selectedMonthYear.collectAsState()
     val monthRecords by viewModel.attendanceForSelectedMonth.collectAsState()
     val todayRecords by viewModel.todayAttendanceRecords.collectAsState()
+    val allAdvancePayments by viewModel.allAdvancePayments.collectAsState()
     val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
     val palette = rememberAttendancePalette()
@@ -210,6 +214,7 @@ fun AttendanceHomeScreen(
     var workerToEdit by remember { mutableStateOf<Worker?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
     var isGeneratingPdf by remember { mutableStateOf(false) }
+    var isGeneratingMatrixPdf by remember { mutableStateOf(false) }
     var workerSearchQuery by remember { mutableStateOf("") }
     var isSearchExpanded by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf(WorkerFilter.ALL) }
@@ -217,7 +222,7 @@ fun AttendanceHomeScreen(
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
 
@@ -245,25 +250,28 @@ fun AttendanceHomeScreen(
     val isCurrentMonth = selectedMonthYear == currentMonthStr
     val monthDisplayName = remember(selectedMonthYear) { formatMonthDisplay(selectedMonthYear) }
 
-    val workerMetricsList = remember(activeWorkers, monthRecords, todayRecords) {
+    val workerMetricsList = remember(activeWorkers, monthRecords, todayRecords, allAdvancePayments, selectedMonthYear) {
         val monthByWorker = monthRecords.groupBy { it.workerId }
         val todayByWorker = todayRecords.associateBy { it.workerId }
+        val advancesByWorker = allAdvancePayments.groupBy { it.workerId }
         activeWorkers.map { worker ->
             val recs = monthByWorker[worker.workerId].orEmpty()
-            val pCount = recs.count { it.status == AttendanceStatus.PRESENT }
-            val hCount = recs.count { it.status == AttendanceStatus.HALF_DAY }
-            val aCount = recs.count { it.status == AttendanceStatus.ABSENT }
-            val effDays = effectiveWorkedDays(pCount, hCount)
-            val earned = effDays * worker.dailyRate
-            val due = (earned - worker.advancePaid).coerceAtLeast(0.0)
+            val workerAdvances = advancesByWorker[worker.workerId].orEmpty()
+            val breakdown = computeWorkerPayrollBreakdown(
+                worker = worker,
+                workerMonthRecords = recs,
+                allWorkerAdvances = workerAdvances,
+                yearMonth = selectedMonthYear
+            )
             WorkerMonthMetrics(
                 worker = worker,
-                presentCount = pCount,
-                halfDayCount = hCount,
-                absentCount = aCount,
-                effectiveDays = effDays,
-                totalEarnings = earned,
-                remainingDue = due,
+                presentCount = breakdown.presentCount,
+                halfDayCount = breakdown.halfDayCount,
+                absentCount = breakdown.absentCount,
+                effectiveDays = breakdown.effectiveDays,
+                totalEarnings = breakdown.grossEarnings,
+                advanceTaken = breakdown.advancesTaken,
+                remainingDue = breakdown.netPayable,
                 todayStatus = todayByWorker[worker.workerId]?.status
             )
         }
@@ -285,7 +293,7 @@ fun AttendanceHomeScreen(
     }
 
     val totalEarnedMonth = remember(workerMetricsList) { workerMetricsList.sumOf { it.totalEarnings } }
-    val totalAdvances = remember(workerMetricsList) { workerMetricsList.sumOf { it.worker.advancePaid } }
+    val totalAdvances = remember(workerMetricsList) { workerMetricsList.sumOf { it.advanceTaken } }
     val totalNetPayable = remember(workerMetricsList) { workerMetricsList.sumOf { it.remainingDue } }
 
     val displayedWorkers = remember(workerMetricsList, workerSearchQuery, selectedFilter, selectedSort) {
@@ -327,7 +335,7 @@ fun AttendanceHomeScreen(
 
     val exportPayrollPdf: () -> Unit = {
         if (!isGeneratingPdf) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
             isGeneratingPdf = true
             scope.launch {
                 try {
@@ -341,18 +349,50 @@ fun AttendanceHomeScreen(
                                 absentCount = it.absentCount,
                                 effectiveDays = it.effectiveDays,
                                 totalEarnings = it.totalEarnings,
-                                remainingDue = it.remainingDue
+                                remainingDue = it.remainingDue,
+                                advanceTaken = it.advanceTaken
                             )
                         }
-                    generateAndShareMonthlyPayrollPdf(
+                    val ok = generateAndShareMonthlyPayrollPdf(
                         context = context,
                         businessInfo = businessInfo,
                         monthDisplayName = monthDisplayName,
                         yearMonth = selectedMonthYear,
                         rows = rows
                     )
+                    haptics.play(
+                        if (ok) Haptic.Success else Haptic.Error,
+                        HapticArea.SUCCESS_AND_ALERTS
+                    )
                 } finally {
                     isGeneratingPdf = false
+                }
+            }
+        }
+    }
+
+    val exportMatrixPdf: () -> Unit = {
+        if (!isGeneratingMatrixPdf) {
+            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+            isGeneratingMatrixPdf = true
+            scope.launch {
+                try {
+                    val ok = exportMonthlyAttendanceMatrixPdf(
+                        context = context,
+                        monthLabel = monthDisplayName,
+                        daysInMonth = daysInYearMonth(selectedMonthYear),
+                        workers = activeWorkers,
+                        attendanceRecords = monthRecords,
+                        advancePayments = allAdvancePayments,
+                        businessInfo = businessInfo,
+                        yearMonth = selectedMonthYear
+                    )
+                    haptics.play(
+                        if (ok) Haptic.Success else Haptic.Error,
+                        HapticArea.SUCCESS_AND_ALERTS
+                    )
+                } finally {
+                    isGeneratingMatrixPdf = false
                 }
             }
         }
@@ -441,21 +481,29 @@ fun AttendanceHomeScreen(
                                 backdrop = attendanceBackdrop,
                                 accentColor = accentColor,
                                 isGeneratingPdf = isGeneratingPdf,
+                                isGeneratingMatrixPdf = isGeneratingMatrixPdf,
                                 onPrevMonth = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                     viewModel.setSelectedMonthYear(attendancePreviousMonth(selectedMonthYear))
                                 },
                                 onNextMonth = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                     viewModel.setSelectedMonthYear(attendanceNextMonth(selectedMonthYear))
                                 },
                                 onJumpToday = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                     viewModel.jumpToToday()
                                 },
-                                onMarkToday = onOpenDailyMarking,
-                                onAddWorker = { showAddWorkerDialog = true },
-                                onExportPdf = exportPayrollPdf
+                                onMarkToday = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    onOpenDailyMarking()
+                                },
+                                onAddWorker = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    showAddWorkerDialog = true
+                                },
+                                onExportPdf = exportPayrollPdf,
+                                onExportMatrixPdf = exportMatrixPdf
                             )
                         }
 
@@ -481,7 +529,7 @@ fun AttendanceHomeScreen(
                                             )
                                             .clip(RoundedCornerShape(percent = 50))
                                             .clickable {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                 val entries = WorkerSort.entries
                                                 selectedSort = entries[(entries.indexOf(selectedSort) + 1) % entries.size]
                                             }
@@ -539,7 +587,7 @@ fun AttendanceHomeScreen(
                                                 )
                                                 .clip(RoundedCornerShape(percent = 50))
                                                 .clickable {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                     selectedFilter = filter
                                                 }
                                                 .padding(horizontal = 13.dp)
@@ -638,7 +686,10 @@ fun AttendanceHomeScreen(
                                                     accentColor = accentColor
                                                 )
                                                 .clip(RoundedCornerShape(percent = 50))
-                                                .clickable { showAddWorkerDialog = true }
+                                                .clickable {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    showAddWorkerDialog = true
+                                                }
                                                 .padding(horizontal = 20.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -718,6 +769,7 @@ fun AttendanceHomeScreen(
                                             )
                                             TextButton(
                                                 onClick = {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                                     workerSearchQuery = ""
                                                     isSearchExpanded = false
                                                     selectedFilter = WorkerFilter.ALL
@@ -741,9 +793,16 @@ fun AttendanceHomeScreen(
                                             palette = palette,
                                             backdrop = attendanceBackdrop,
                                             accentColor = accentColor,
-                                            onClick = { onSelectWorker(metrics.worker) },
-                                            onCallClick = { openWorkerDialer(context, metrics.worker.phoneNumber) },
+                                            onClick = {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                onSelectWorker(metrics.worker)
+                                            },
+                                            onCallClick = {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                openWorkerDialer(context, metrics.worker.phoneNumber)
+                                            },
                                             onWhatsAppClick = {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                                 val msg = buildWorkerWhatsAppSlipText(
                                                     businessInfo = businessInfo,
                                                     worker = metrics.worker,
@@ -753,12 +812,15 @@ fun AttendanceHomeScreen(
                                                     absentDays = metrics.absentCount,
                                                     effectiveDays = metrics.effectiveDays,
                                                     totalEarnings = metrics.totalEarnings,
-                                                    advancePaid = metrics.worker.advancePaid,
+                                                    advancePaid = metrics.advanceTaken,
                                                     remainingBalance = metrics.remainingDue
                                                 )
                                                 openWorkerWhatsApp(context, metrics.worker.phoneNumber, msg)
                                             },
-                                            onEditClick = { workerToEdit = metrics.worker }
+                                            onEditClick = {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                workerToEdit = metrics.worker
+                                            }
                                         )
                                     }
                                 }
@@ -839,7 +901,7 @@ fun AttendanceHomeScreen(
                                 interactionSource = fabInteraction,
                                 indication = LocalIndication.current
                             ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                 showAddWorkerDialog = true
                             }
                             .testTag("attendance_add_worker_fab"),
@@ -880,7 +942,7 @@ fun AttendanceHomeScreen(
                         )
                         .clip(pillShape)
                         .clickable(enabled = !isSearchExpanded) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                             isSearchExpanded = true
                         }
                         .testTag("attendance_bottom_search_pill"),
@@ -945,7 +1007,10 @@ fun AttendanceHomeScreen(
                         }
                         if (workerSearchQuery.isNotEmpty()) {
                             IconButton(
-                                onClick = { workerSearchQuery = "" },
+                                onClick = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    workerSearchQuery = ""
+                                },
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 ThemedIcon(
@@ -965,7 +1030,10 @@ fun AttendanceHomeScreen(
                             )
                         }
                         IconButton(
-                            onClick = { isSearchExpanded = false },
+                            onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                isSearchExpanded = false
+                            },
                             modifier = Modifier.size(48.dp)
                         ) {
                             ThemedIcon(
@@ -1023,12 +1091,14 @@ private fun WorkforcePayrollHeroCard(
     backdrop: LayerBackdrop?,
     accentColor: Color,
     isGeneratingPdf: Boolean,
+    isGeneratingMatrixPdf: Boolean,
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onJumpToday: () -> Unit,
     onMarkToday: () -> Unit,
     onAddWorker: () -> Unit,
-    onExportPdf: () -> Unit
+    onExportPdf: () -> Unit,
+    onExportMatrixPdf: () -> Unit
 ) {
     val fontVis = LocalFontVisibilityLevel.current
     val isDark = palette.isDark
@@ -1272,59 +1342,83 @@ private fun WorkforcePayrollHeroCard(
                 )
             }
 
+            val isOverAdvancedTotal = totalNetPayable < -0.01
+            val netTileColor = when {
+                isOverAdvancedTotal -> palette.halfDayColor
+                totalNetPayable > 0.0 -> accentColor
+                else -> palette.presentColor
+            }
+            val netTileBg = when {
+                isOverAdvancedTotal -> palette.halfDayContainer.copy(alpha = if (palette.isDarkOrAmoled) 0.52f else 0.72f)
+                totalNetPayable > 0.0 -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (palette.isDarkOrAmoled) 0.46f else 0.68f)
+                else -> palette.presentContainer
+            }
             HeroKpiMiniTile(
-                label = "Net Payable",
-                valueColor = if (totalNetPayable > 0.0) accentColor else palette.presentColor,
-                containerColor = if (totalNetPayable > 0.0) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (palette.isDarkOrAmoled) 0.46f else 0.68f)
-                } else {
-                    palette.presentContainer
-                },
+                label = if (isOverAdvancedTotal) "Over-Adv" else "Net Payable",
+                valueColor = netTileColor,
+                containerColor = netTileBg,
                 modifier = Modifier.weight(1f)
             ) {
                 CountUpText(
-                    targetValue = totalNetPayable,
+                    targetValue = if (isOverAdvancedTotal) -totalNetPayable else totalNetPayable,
                     formatter = { formatRupees(it) },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (totalNetPayable > 0.0) accentColor else palette.presentColor
+                    color = netTileColor
                 )
             }
         }
 
-        // 3 1-Tap Quick-Action Pills inside bottom of Hero Card
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            HeroQuickActionPill(
-                icon = Icons.Rounded.HowToReg,
-                label = "Mark Today",
-                isPrimary = true,
-                accentColor = accentColor,
-                onClick = onMarkToday,
-                testTag = "daily_marking_button",
-                modifier = Modifier.weight(1.1f)
-            )
-            HeroQuickActionPill(
-                icon = Icons.Rounded.PersonAddAlt1,
-                label = "Add Worker",
-                isPrimary = false,
-                accentColor = accentColor,
-                onClick = onAddWorker,
-                testTag = "add_worker_hero_button",
-                modifier = Modifier.weight(1f)
-            )
-            HeroQuickActionPill(
-                icon = Icons.Rounded.PictureAsPdf,
-                label = if (isGeneratingPdf) "Saving..." else "Payroll PDF",
-                isPrimary = false,
-                accentColor = palette.presentColor,
-                isLoading = isGeneratingPdf,
-                onClick = onExportPdf,
-                testTag = "attendance_payroll_pdf_button",
-                modifier = Modifier.weight(1f)
-            )
+        // Clean 2×2 Quick-Action Grid inside bottom of Hero Card (no truncation, >= 48.dp targets)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HeroQuickActionPill(
+                    icon = Icons.Rounded.HowToReg,
+                    label = "Mark Today",
+                    isPrimary = true,
+                    accentColor = accentColor,
+                    onClick = onMarkToday,
+                    testTag = "daily_marking_button",
+                    modifier = Modifier.weight(1f)
+                )
+                HeroQuickActionPill(
+                    icon = Icons.Rounded.PersonAddAlt1,
+                    label = "Add Worker",
+                    isPrimary = false,
+                    accentColor = accentColor,
+                    onClick = onAddWorker,
+                    testTag = "add_worker_hero_button",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HeroQuickActionPill(
+                    icon = Icons.Rounded.PictureAsPdf,
+                    label = if (isGeneratingPdf) "Saving..." else "Payroll PDF",
+                    isPrimary = false,
+                    accentColor = palette.presentColor,
+                    isLoading = isGeneratingPdf,
+                    onClick = onExportPdf,
+                    testTag = "attendance_payroll_pdf_button",
+                    modifier = Modifier.weight(1f)
+                )
+                HeroQuickActionPill(
+                    icon = Icons.Rounded.TableChart,
+                    label = if (isGeneratingMatrixPdf) "Saving..." else "Matrix PDF",
+                    isPrimary = false,
+                    accentColor = palette.halfDayColor,
+                    isLoading = isGeneratingMatrixPdf,
+                    onClick = onExportMatrixPdf,
+                    testTag = "attendance_matrix_pdf_button",
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -1577,6 +1671,18 @@ private fun WorkerSummaryCard(
                 )
             }
 
+            if (metrics.totalEarnings > 0.0 || metrics.advanceTaken > 0.0) {
+                Text(
+                    text = "Gross ${formatRupees(metrics.totalEarnings)} • Adv -${formatRupees(metrics.advanceTaken)}",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             if (worker.phoneNumber.isNotBlank()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1649,32 +1755,50 @@ private fun WorkerSummaryCard(
             verticalArrangement = Arrangement.spacedBy(3.dp),
             modifier = Modifier.padding(end = 6.dp)
         ) {
-            if (metrics.remainingDue > 0.0) {
-                Text(
-                    text = formatRupees(metrics.remainingDue),
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = accentColor,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
-                Text(
-                    text = "net payable",
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Surface(
-                    shape = RoundedCornerShape(percent = 50),
-                    color = palette.presentContainer
-                ) {
+            when {
+                metrics.remainingDue > 0.0 -> {
                     Text(
-                        text = "Settled",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.presentColor,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        text = formatRupees(metrics.remainingDue),
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accentColor,
+                        style = TextStyle(fontFeatureSettings = "tnum")
                     )
+                    Text(
+                        text = "net payable",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                metrics.remainingDue < -0.01 -> {
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = palette.halfDayContainer
+                    ) {
+                        Text(
+                            text = "Over-Adv ${formatRupees(-metrics.remainingDue)}",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.halfDayColor,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                else -> {
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = palette.presentContainer
+                    ) {
+                        Text(
+                            text = "Settled",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.presentColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
             if (worker.phoneNumber.isBlank()) {
@@ -1710,6 +1834,7 @@ fun AddWorkerDialog(
     var advanceText by remember { mutableStateOf("") }
     var isSavingWorker by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
 
     MorphAlertDialog(
         onDismissRequest = onDismiss,
@@ -1782,14 +1907,20 @@ fun AddWorkerDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (name.isNotBlank() && !isSavingWorker) {
+                    if (name.isBlank()) {
+                        haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
+                        return@Button
+                    }
+                    if (!isSavingWorker) {
                         isSavingWorker = true
                         coroutineScope.launch {
                             try {
                                 val rate = dailyRateText.toDoubleOrNull() ?: 0.0
                                 val advance = advanceText.toDoubleOrNull() ?: 0.0
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                                 onConfirm(name, phone, rate, advance)
                             } catch (t: Throwable) {
+                                haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
                                 android.util.Log.e("AddWorker", "Error adding worker", t)
                             } finally {
                                 isSavingWorker = false
@@ -1827,6 +1958,7 @@ fun EditWorkerDialog(
 ) {
     val context = LocalContext.current
     val palette = rememberAttendancePalette()
+    val haptics = rememberHaptics()
     val prefix = "+91 "
     val initialPhone = remember(worker.phoneNumber) {
         val raw = worker.phoneNumber
@@ -1862,6 +1994,7 @@ fun EditWorkerDialog(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                         showConfirmDeactivate = false
                         onDeactivate()
                     }
@@ -1913,7 +2046,10 @@ fun EditWorkerDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         trailingIcon = {
                             IconButton(
-                                onClick = { openWorkerWhatsApp(context, phone) },
+                                onClick = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    openWorkerWhatsApp(context, phone)
+                                },
                                 modifier = Modifier.testTag("whatsapp_worker_chat_button")
                             ) {
                                 ThemedIcon(
@@ -1947,7 +2083,10 @@ fun EditWorkerDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     TextButton(
-                        onClick = { showConfirmDeactivate = true },
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            showConfirmDeactivate = true
+                        },
                         modifier = Modifier.align(Alignment.End)
                     ) {
                         Text("Deactivate Worker", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
@@ -1957,12 +2096,17 @@ fun EditWorkerDialog(
             confirmButton = {
                 Button(
                     onClick = {
-                        if (name.isNotBlank() && !isSavingWorker) {
+                        if (name.isBlank()) {
+                            haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
+                            return@Button
+                        }
+                        if (!isSavingWorker) {
                             isSavingWorker = true
                             coroutineScope.launch {
                                 try {
                                     val rate = dailyRateText.toDoubleOrNull() ?: 0.0
                                     val advance = advanceText.toDoubleOrNull() ?: 0.0
+                                    haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                                     onConfirm(
                                         worker.copy(
                                             name = name.trim(),
@@ -1972,6 +2116,7 @@ fun EditWorkerDialog(
                                         )
                                     )
                                 } catch (t: Throwable) {
+                                    haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
                                     android.util.Log.e("EditWorker", "Error updating worker", t)
                                 } finally {
                                     isSavingWorker = false

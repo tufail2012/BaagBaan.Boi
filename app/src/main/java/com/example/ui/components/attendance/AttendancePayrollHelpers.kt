@@ -77,8 +77,105 @@ internal data class AttendancePayrollRowData(
     val absentCount: Int,
     val effectiveDays: Double,
     val totalEarnings: Double,
-    val remainingDue: Double
+    val remainingDue: Double,
+    val advanceTaken: Double = worker.advancePaid
 )
+
+internal data class WorkerPayrollBreakdown(
+    val worker: Worker,
+    val presentCount: Int,
+    val halfDayCount: Int,
+    val absentCount: Int,
+    val effectiveDays: Double,
+    val grossEarnings: Double,
+    val advancesTaken: Double,
+    val netPayable: Double
+) {
+    val isOverAdvanced: Boolean get() = netPayable < -0.01
+    val overAdvancedAmount: Double get() = if (netPayable < 0.0) -netPayable else 0.0
+}
+
+internal fun daysInYearMonth(yearMonth: String): Int {
+    return try {
+        val parts = yearMonth.split("-")
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        cal.set(Calendar.YEAR, parts[0].toInt())
+        cal.set(Calendar.MONTH, parts[1].toInt() - 1)
+        cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    } catch (_: Exception) {
+        31
+    }
+}
+
+internal fun advanceMatchesYearMonth(dateStr: String, yearMonth: String): Boolean {
+    val trimmed = dateStr.trim()
+    if (trimmed.isEmpty() || yearMonth.length < 7) return false
+    if (trimmed.startsWith(yearMonth)) return true
+    val parts = yearMonth.split("-")
+    if (parts.size < 2) return false
+    val targetYear = parts[0].toIntOrNull() ?: return false
+    val targetMonth = parts[1].toIntOrNull() ?: return false
+    val slashParts = trimmed.split("/")
+    if (slashParts.size == 3) {
+        val m = slashParts[1].toIntOrNull()
+        val y = slashParts[2].take(4).toIntOrNull()
+        if (m == targetMonth && y == targetYear) return true
+    }
+    val formats = listOf("dd MMM yyyy", "d MMM yyyy", "dd-MM-yyyy", "d-M-yyyy", "yyyy/MM/dd")
+    val cal = Calendar.getInstance()
+    for (pattern in formats) {
+        try {
+            val parsed = SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(trimmed)
+            if (parsed != null) {
+                cal.time = parsed
+                if (cal.get(Calendar.YEAR) == targetYear && cal.get(Calendar.MONTH) + 1 == targetMonth) {
+                    return true
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+    return false
+}
+
+internal fun computeWorkerMonthAdvance(
+    worker: Worker,
+    allWorkerAdvances: List<AdvancePayment>,
+    yearMonth: String
+): Double {
+    return if (allWorkerAdvances.isNotEmpty()) {
+        allWorkerAdvances
+            .filter { advanceMatchesYearMonth(it.date, yearMonth) }
+            .sumOf { it.amount }
+    } else {
+        worker.advancePaid.coerceAtLeast(0.0)
+    }
+}
+
+internal fun computeWorkerPayrollBreakdown(
+    worker: Worker,
+    workerMonthRecords: List<AttendanceRecord>,
+    allWorkerAdvances: List<AdvancePayment>,
+    yearMonth: String
+): WorkerPayrollBreakdown {
+    val pCount = workerMonthRecords.count { it.status == AttendanceStatus.PRESENT }
+    val hCount = workerMonthRecords.count { it.status == AttendanceStatus.HALF_DAY }
+    val aCount = workerMonthRecords.count { it.status == AttendanceStatus.ABSENT }
+    val effDays = effectiveWorkedDays(pCount, hCount)
+    val gross = effDays * worker.dailyRate
+    val adv = computeWorkerMonthAdvance(worker, allWorkerAdvances, yearMonth)
+    return WorkerPayrollBreakdown(
+        worker = worker,
+        presentCount = pCount,
+        halfDayCount = hCount,
+        absentCount = aCount,
+        effectiveDays = effDays,
+        grossEarnings = gross,
+        advancesTaken = adv,
+        netPayable = gross - adv
+    )
+}
 
 internal data class AttendanceQuickDayItem(
     val dateStr: String,
@@ -336,18 +433,25 @@ internal fun buildWorkerWhatsAppSlipText(
     val shopName = businessInfo.businessName.ifBlank { "BaagBaan Boi Nursery" }
     val primaryPhone = businessInfo.contactNumbers.firstOrNull().orEmpty()
     val contactLine = primaryPhone.takeIf { it.isNotBlank() }?.let { "\nContact: $it" } ?: ""
+    val netLine = if (remainingBalance < -0.01) {
+        "*Over-Advanced: ${formatRupees(-remainingBalance)}* (excess carried forward)"
+    } else {
+        "*Net Payable: ${formatRupees(remainingBalance)}*"
+    }
     return buildString {
+        appendLine("Asalamualaikum ${worker.name},")
+        appendLine()
         appendLine("*$shopName*")
         appendLine("Monthly Attendance & Salary Slip — $monthDisplayName")
         appendLine("──────────────────")
         appendLine("Worker: *${worker.name}*")
-        appendLine("Daily Wage: ${formatRupees(worker.dailyRate)}/day")
-        appendLine("Present: $presentDays  |  Half-Day: $halfDays  |  Absent: $absentDays")
+        appendLine("Daily Rate: ${formatRupees(worker.dailyRate)}/day")
+        appendLine("Present Days: $presentDays  |  Half Days: $halfDays  |  Absent: $absentDays")
         appendLine("Effective Days: *${formatEffectiveDays(effectiveDays)} days*")
         appendLine("──────────────────")
-        appendLine("Gross Earned: ${formatRupees(totalEarnings)}")
-        appendLine("Advances Paid: ${formatRupees(advancePaid)}")
-        appendLine("*Net Payable Due: ${formatRupees(remainingBalance)}*")
+        appendLine("1. Gross Earned: ${formatRupees(totalEarnings)}")
+        appendLine("2. Advances Deducted: -${formatRupees(advancePaid)}")
+        appendLine("3. $netLine")
         if (contactLine.isNotBlank()) append(contactLine)
     }.trim()
 }
@@ -402,7 +506,7 @@ internal suspend fun generateAndShareMonthlyPayrollPdf(
         }
 
         val totalEarned = rows.sumOf { it.totalEarnings }
-        val totalAdvances = rows.sumOf { it.worker.advancePaid }
+        val totalAdvances = rows.sumOf { it.advanceTaken }
         val totalDue = rows.sumOf { it.remainingDue }
         val totalEffDays = rows.sumOf { it.effectiveDays }
 
@@ -503,11 +607,20 @@ internal suspend fun generateAndShareMonthlyPayrollPdf(
                 canvas.drawText(formatEffectiveDays(row.effectiveDays), colEffRight, ty, rightPaint)
                 canvas.drawText(formatRupees(row.worker.dailyRate), colRateRight, ty, rightPaint)
                 canvas.drawText(formatRupees(row.totalEarnings), colEarnRight, ty, rightPaint)
-                canvas.drawText(formatRupees(row.worker.advancePaid), colAdvRight, ty, rightPaint)
-                val duePaint = Paint(rightBoldPaint).apply {
-                    color = if (row.remainingDue > 0.0) AndroidColor.rgb(20, 83, 45) else AndroidColor.rgb(100, 112, 126)
+                canvas.drawText(formatRupees(row.advanceTaken), colAdvRight, ty, rightPaint)
+                val dueLabel = if (row.remainingDue < -0.01) {
+                    "Over ${formatRupees(-row.remainingDue)}"
+                } else {
+                    formatRupees(row.remainingDue)
                 }
-                canvas.drawText(formatRupees(row.remainingDue), colDueRight, ty, duePaint)
+                val duePaint = Paint(rightBoldPaint).apply {
+                    color = when {
+                        row.remainingDue < -0.01 -> AndroidColor.rgb(180, 83, 9)
+                        row.remainingDue > 0.0 -> AndroidColor.rgb(20, 83, 45)
+                        else -> AndroidColor.rgb(100, 112, 126)
+                    }
+                }
+                canvas.drawText(dueLabel, colDueRight, ty, duePaint)
                 canvas.drawLine(margin, y + 24f, pageWidth - margin, y + 24f, strokePaint)
                 y += 24f
             }
@@ -515,15 +628,18 @@ internal suspend fun generateAndShareMonthlyPayrollPdf(
 
         // Totals footer row
         y += 6f
-        fillPaint.color = AndroidColor.rgb(232, 245, 236)
+        fillPaint.color = if (totalDue < -0.01) AndroidColor.rgb(254, 243, 199) else AndroidColor.rgb(232, 245, 236)
         canvas.drawRoundRect(RectF(margin, y, pageWidth - margin, y + 28f), 6f, 6f, fillPaint)
         val fy = y + 17.5f
         canvas.drawText("TOTAL (${rows.size} Workers)", colNameX, fy, boldPaint)
         canvas.drawText(formatEffectiveDays(totalEffDays), colEffRight, fy, rightBoldPaint)
         canvas.drawText(formatRupees(totalEarned), colEarnRight, fy, rightBoldPaint)
         canvas.drawText(formatRupees(totalAdvances), colAdvRight, fy, rightBoldPaint)
-        val totalDuePaint = Paint(rightBoldPaint).apply { color = AndroidColor.rgb(20, 83, 45) }
-        canvas.drawText(formatRupees(totalDue), colDueRight, fy, totalDuePaint)
+        val totalDueLabel = if (totalDue < -0.01) "Over ${formatRupees(-totalDue)}" else formatRupees(totalDue)
+        val totalDuePaint = Paint(rightBoldPaint).apply {
+            color = if (totalDue < -0.01) AndroidColor.rgb(180, 83, 9) else AndroidColor.rgb(20, 83, 45)
+        }
+        canvas.drawText(totalDueLabel, colDueRight, fy, totalDuePaint)
 
         // Footer watermark
         canvas.drawText("Page $pageNum  •  Generated by BaagBaan Boi", margin, pageHeight - 20f, mutedPaint)
@@ -616,8 +732,8 @@ internal suspend fun generateAndShareWorkerPayslipPdf(
         val absentDays = sortedRecords.count { it.status == AttendanceStatus.ABSENT }
         val effDays = effectiveWorkedDays(presentDays, halfDays)
         val totalEarned = effDays * worker.dailyRate
-        val advancePaid = worker.advancePaid
-        val netDue = (totalEarned - advancePaid).coerceAtLeast(0.0)
+        val advancePaid = computeWorkerMonthAdvance(worker, advancePayments, yearMonth)
+        val netDue = totalEarned - advancePaid
 
         var pageNum = 1
         var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
@@ -659,8 +775,8 @@ internal suspend fun generateAndShareWorkerPayslipPdf(
         val kpis = listOf(
             "EFFECTIVE DAYS" to "${formatEffectiveDays(effDays)}d (${presentDays}P/${halfDays}H/${absentDays}A)",
             "GROSS EARNED" to formatRupees(totalEarned),
-            "ADVANCES PAID" to formatRupees(advancePaid),
-            "NET PAYABLE" to formatRupees(netDue)
+            "ADVANCES TAKEN" to formatRupees(advancePaid),
+            if (netDue < -0.01) "OVER-ADVANCED" to formatRupees(-netDue) else "NET PAYABLE" to formatRupees(netDue)
         )
         kpis.forEachIndexed { idx, (label, value) ->
             val left = margin + idx * (cardW + 6f)
@@ -754,16 +870,23 @@ internal suspend fun generateAndShareWorkerPayslipPdf(
         // Net Payable Box
         y += 16f
         checkPageBreak(44f)
-        fillPaint.color = AndroidColor.rgb(232, 245, 236)
+        val isOverAdv = netDue < -0.01
+        fillPaint.color = if (isOverAdv) AndroidColor.rgb(254, 243, 199) else AndroidColor.rgb(232, 245, 236)
         canvas.drawRoundRect(RectF(margin, y, pageWidth - margin, y + 36f), 8f, 8f, fillPaint)
-        canvas.drawText("NET PAYABLE BALANCE", margin + 14f, y + 22f, sectionPaint)
+        val netHeaderColor = if (isOverAdv) AndroidColor.rgb(180, 83, 9) else AndroidColor.rgb(20, 83, 45)
         canvas.drawText(
-            formatRupees(netDue),
+            if (isOverAdv) "OVER-ADVANCED BALANCE" else "NET PAYABLE BALANCE",
+            margin + 14f,
+            y + 22f,
+            Paint(sectionPaint).apply { color = netHeaderColor }
+        )
+        canvas.drawText(
+            formatRupees(if (isOverAdv) -netDue else netDue),
             pageWidth - margin - 14f,
             y + 23f,
             Paint(rightBoldPaint).apply {
                 textSize = 14f
-                color = AndroidColor.rgb(20, 83, 45)
+                color = netHeaderColor
             }
         )
 
@@ -789,6 +912,303 @@ internal suspend fun generateAndShareWorkerPayslipPdf(
     } catch (t: Throwable) {
         withContext(Dispatchers.Main) {
             Toast.makeText(context, "Could not generate Payslip PDF", Toast.LENGTH_SHORT).show()
+        }
+        false
+    } finally {
+        doc.close()
+    }
+}
+
+/**
+ * Generates and shares a crisp Landscape A4 Monthly Attendance Matrix PDF showing
+ * ALL active workers and every day 1..[daysInMonth] on a single register sheet.
+ * Runs strictly on [Dispatchers.IO].
+ */
+internal suspend fun exportMonthlyAttendanceMatrixPdf(
+    context: Context,
+    monthLabel: String,
+    daysInMonth: Int,
+    workers: List<Worker>,
+    attendanceRecords: List<AttendanceRecord>,
+    advancePayments: List<AdvancePayment>,
+    businessInfo: BusinessInfo = BusinessInfo(),
+    yearMonth: String = ""
+): Boolean = withContext(Dispatchers.IO) {
+    val doc = PdfDocument()
+    try {
+        val pageWidth = 842
+        val pageHeight = 595
+        val margin = 24f
+        val contentWidth = pageWidth - (margin * 2f)
+        val safeDays = daysInMonth.coerceIn(28, 31)
+
+        val resolvedYearMonth = yearMonth.ifBlank {
+            attendanceRecords.firstOrNull()?.date?.take(7)
+                ?: SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
+        }
+
+        // Fixed column widths summing precisely to 794pt (contentWidth = 842 - 48)
+        val nameColW = 104f
+        val pColW = 24f
+        val hColW = 24f
+        val grossColW = 54f
+        val advColW = 52f
+        val netColW = 60f
+        val daysTotalW = contentWidth - nameColW - pColW - hColW - grossColW - advColW - netColW
+        val dayColW = daysTotalW / safeDays.toFloat()
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.WHITE
+            textSize = 16.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(220, 232, 224)
+            textSize = 9.5f
+        }
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(22, 28, 36)
+            textSize = 7.4f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val headerCenterPaint = Paint(headerPaint).apply { textAlign = Paint.Align.CENTER }
+        val headerRightPaint = Paint(headerPaint).apply { textAlign = Paint.Align.RIGHT }
+        val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(28, 34, 42)
+            textSize = 8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 6.8f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val numRightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(32, 38, 46)
+            textSize = 7.5f
+            textAlign = Paint.Align.RIGHT
+        }
+        val numCenterPaint = Paint(numRightPaint).apply { textAlign = Paint.Align.CENTER }
+        val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(100, 112, 126)
+            textSize = 7.8f
+        }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 0.55f
+            color = AndroidColor.rgb(218, 225, 232)
+        }
+
+        val recordsByWorker = attendanceRecords.groupBy { it.workerId }
+        val advancesByWorker = advancePayments.groupBy { it.workerId }
+        val sortedWorkers = workers.sortedBy { it.name.lowercase() }
+
+        val breakdowns = sortedWorkers.map { worker ->
+            computeWorkerPayrollBreakdown(
+                worker = worker,
+                workerMonthRecords = recordsByWorker[worker.workerId].orEmpty(),
+                allWorkerAdvances = advancesByWorker[worker.workerId].orEmpty(),
+                yearMonth = resolvedYearMonth
+            )
+        }
+
+        val grandManDays = breakdowns.sumOf { it.effectiveDays }
+        val grandGross = breakdowns.sumOf { it.grossEarnings }
+        val grandAdvances = breakdowns.sumOf { it.advancesTaken }
+        val grandNet = breakdowns.sumOf { it.netPayable }
+
+        var pageNum = 1
+        var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+        var canvas = page.canvas
+        var y = 0f
+
+        val colDaysStartX = margin + nameColW
+        val colPStartX = colDaysStartX + daysTotalW
+        val colHStartX = colPStartX + pColW
+        val colGrossStartX = colHStartX + hColW
+        val colAdvStartX = colGrossStartX + grossColW
+        val colNetStartX = colAdvStartX + advColW
+
+        fun drawBanner(isFirstPage: Boolean) {
+            val h = if (isFirstPage) 68f else 44f
+            fillPaint.color = AndroidColor.rgb(20, 83, 45)
+            canvas.drawRect(0f, 0f, pageWidth.toFloat(), h, fillPaint)
+            val shopName = businessInfo.businessName.ifBlank { "BaagBaan Boi Nursery" }
+            canvas.drawText(shopName, margin, 26f, titlePaint)
+            canvas.drawText("Monthly Attendance Register Matrix — $monthLabel", margin, 42f, subtitlePaint)
+            if (isFirstPage) {
+                val primaryPhone = businessInfo.contactNumbers.firstOrNull().orEmpty()
+                val metaParts = listOfNotNull(
+                    primaryPhone.takeIf { it.isNotBlank() }?.let { "Ph: $it" },
+                    "${sortedWorkers.size} Active Workers",
+                    "Generated: ${SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date())}"
+                )
+                canvas.drawText(metaParts.joinToString("  •  "), margin, 57f, subtitlePaint)
+            }
+            y = h + 14f
+        }
+
+        fun drawMatrixHeader() {
+            val rowH = 22f
+            fillPaint.color = AndroidColor.rgb(232, 240, 235)
+            canvas.drawRect(margin, y, pageWidth - margin, y + rowH, fillPaint)
+            canvas.drawRect(margin, y, pageWidth - margin, y + rowH, strokePaint)
+            val ty = y + 14f
+            canvas.drawText("Worker Name", margin + 5f, ty, headerPaint)
+            for (d in 1..safeDays) {
+                val x = colDaysStartX + (d - 1) * dayColW
+                canvas.drawLine(x, y, x, y + rowH, strokePaint)
+                canvas.drawText(d.toString(), x + dayColW / 2f, ty, headerCenterPaint)
+            }
+            canvas.drawLine(colPStartX, y, colPStartX, y + rowH, strokePaint)
+            canvas.drawText("P", colPStartX + pColW / 2f, ty, headerCenterPaint)
+            canvas.drawLine(colHStartX, y, colHStartX, y + rowH, strokePaint)
+            canvas.drawText("H", colHStartX + hColW / 2f, ty, headerCenterPaint)
+            canvas.drawLine(colGrossStartX, y, colGrossStartX, y + rowH, strokePaint)
+            canvas.drawText("Gross ₹", colAdvStartX - 4f, ty, headerRightPaint)
+            canvas.drawLine(colAdvStartX, y, colAdvStartX, y + rowH, strokePaint)
+            canvas.drawText("Adv ₹", colNetStartX - 4f, ty, headerRightPaint)
+            canvas.drawLine(colNetStartX, y, colNetStartX, y + rowH, strokePaint)
+            canvas.drawText("Net ₹", pageWidth - margin - 4f, ty, headerRightPaint)
+            y += rowH
+        }
+
+        drawBanner(isFirstPage = true)
+        drawMatrixHeader()
+
+        if (breakdowns.isEmpty()) {
+            canvas.drawText("No active workers recorded for $monthLabel.", margin + 8f, y + 20f, mutedPaint)
+            y += 32f
+        } else {
+            val rowH = 19.5f
+            breakdowns.forEachIndexed { idx, bd ->
+                if (y + rowH > pageHeight - 66f) {
+                    canvas.drawText("Page $pageNum  •  BaagBaan Boi Attendance Matrix — $monthLabel", margin, pageHeight - 16f, mutedPaint)
+                    doc.finishPage(page)
+                    pageNum++
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create())
+                    canvas = page.canvas
+                    drawBanner(isFirstPage = false)
+                    drawMatrixHeader()
+                }
+                if (idx % 2 == 1) {
+                    fillPaint.color = AndroidColor.rgb(248, 250, 252)
+                    canvas.drawRect(margin, y, pageWidth - margin, y + rowH, fillPaint)
+                }
+                val dayMap = recordsByWorker[bd.worker.workerId]
+                    .orEmpty()
+                    .mapNotNull { rec ->
+                        val day = rec.date.takeLast(2).toIntOrNull()
+                        if (day != null && day in 1..safeDays) day to rec.status else null
+                    }
+                    .toMap()
+
+                val ty = y + 12.8f
+                canvas.drawText(bd.worker.name.take(19), margin + 5f, ty, namePaint)
+
+                for (d in 1..safeDays) {
+                    val x = colDaysStartX + (d - 1) * dayColW
+                    val status = dayMap[d]
+                    val (bgCol, fgCol, sym) = when (status) {
+                        AttendanceStatus.PRESENT -> Triple(AndroidColor.rgb(220, 252, 231), AndroidColor.rgb(21, 128, 61), "P")
+                        AttendanceStatus.HALF_DAY -> Triple(AndroidColor.rgb(254, 243, 199), AndroidColor.rgb(180, 83, 9), "H")
+                        AttendanceStatus.ABSENT -> Triple(AndroidColor.rgb(254, 226, 226), AndroidColor.rgb(185, 28, 28), "A")
+                        null -> Triple(null, AndroidColor.rgb(176, 184, 194), "-")
+                    }
+                    if (bgCol != null) {
+                        fillPaint.color = bgCol
+                        canvas.drawRect(x + 0.5f, y + 0.5f, x + dayColW - 0.5f, y + rowH - 0.5f, fillPaint)
+                    }
+                    cellPaint.color = fgCol
+                    canvas.drawText(sym, x + dayColW / 2f, ty, cellPaint)
+                    canvas.drawLine(x, y, x, y + rowH, strokePaint)
+                }
+
+                canvas.drawLine(colPStartX, y, colPStartX, y + rowH, strokePaint)
+                canvas.drawText("${bd.presentCount}", colPStartX + pColW / 2f, ty, numCenterPaint)
+                canvas.drawLine(colHStartX, y, colHStartX, y + rowH, strokePaint)
+                canvas.drawText("${bd.halfDayCount}", colHStartX + hColW / 2f, ty, numCenterPaint)
+                canvas.drawLine(colGrossStartX, y, colGrossStartX, y + rowH, strokePaint)
+                canvas.drawText(formatRupees(bd.grossEarnings), colAdvStartX - 4f, ty, numRightPaint)
+                canvas.drawLine(colAdvStartX, y, colAdvStartX, y + rowH, strokePaint)
+                canvas.drawText(formatRupees(bd.advancesTaken), colNetStartX - 4f, ty, numRightPaint)
+                canvas.drawLine(colNetStartX, y, colNetStartX, y + rowH, strokePaint)
+                val netPaint = Paint(numRightPaint).apply {
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    color = when {
+                        bd.isOverAdvanced -> AndroidColor.rgb(180, 83, 9)
+                        bd.netPayable > 0.0 -> AndroidColor.rgb(20, 83, 45)
+                        else -> AndroidColor.rgb(100, 112, 126)
+                    }
+                }
+                val netLabel = if (bd.isOverAdvanced) "-${formatRupees(bd.overAdvancedAmount)}" else formatRupees(bd.netPayable)
+                canvas.drawText(netLabel, pageWidth - margin - 4f, ty, netPaint)
+
+                canvas.drawRect(margin, y, pageWidth - margin, y + rowH, strokePaint)
+                y += rowH
+            }
+        }
+
+        // Grand Totals Footer Row
+        y += 6f
+        val footerH = 26f
+        val totalOver = grandNet < -0.01
+        fillPaint.color = if (totalOver) AndroidColor.rgb(254, 243, 199) else AndroidColor.rgb(232, 245, 236)
+        canvas.drawRoundRect(RectF(margin, y, pageWidth - margin, y + footerH), 5f, 5f, fillPaint)
+        canvas.drawRoundRect(RectF(margin, y, pageWidth - margin, y + footerH), 5f, 5f, strokePaint)
+        val fy = y + 16f
+        val totalBoldPaint = Paint(headerPaint).apply {
+            textSize = 8.4f
+            color = AndroidColor.rgb(20, 28, 36)
+        }
+        val totalRightPaint = Paint(totalBoldPaint).apply { textAlign = Paint.Align.RIGHT }
+        canvas.drawText("GRAND TOTALS (${breakdowns.size} Workers)", margin + 6f, fy, totalBoldPaint)
+        canvas.drawText(
+            "Total Man-Days: ${formatEffectiveDays(grandManDays)}",
+            colPStartX - 8f,
+            fy,
+            totalRightPaint
+        )
+        canvas.drawText(formatRupees(grandGross), colAdvStartX - 4f, fy, totalRightPaint)
+        canvas.drawText(formatRupees(grandAdvances), colNetStartX - 4f, fy, totalRightPaint)
+        val netTotalColor = if (totalOver) AndroidColor.rgb(180, 83, 9) else AndroidColor.rgb(20, 83, 45)
+        canvas.drawText(
+            if (totalOver) "Over ${formatRupees(-grandNet)}" else formatRupees(grandNet),
+            pageWidth - margin - 4f,
+            fy,
+            Paint(totalRightPaint).apply { color = netTotalColor }
+        )
+
+        // Legend & Watermark
+        val legendY = pageHeight - 16f
+        canvas.drawText(
+            "Legend:  P = Present (Green)  •  H = Half-Day (Amber)  •  A = Absent (Red)  •  - = Unmarked   |   Page $pageNum  •  BaagBaan Boi",
+            margin,
+            legendY,
+            mutedPaint
+        )
+        doc.finishPage(page)
+
+        val safeMonth = monthLabel.replace("[^A-Za-z0-9]+".toRegex(), "_").ifBlank { resolvedYearMonth.replace("-", "_") }
+        val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
+        val file = File(dir, "attendance_matrix_${safeMonth}.pdf")
+        FileOutputStream(file).use { out -> doc.writeTo(out) }
+
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Monthly Attendance Matrix - $monthLabel")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        withContext(Dispatchers.Main) {
+            context.startActivity(Intent.createChooser(shareIntent, "Share Attendance Matrix PDF"))
+        }
+        true
+    } catch (t: Throwable) {
+        withContext(Dispatchers.Main) {
+            Toast.makeText(context, "Could not generate Matrix PDF", Toast.LENGTH_SHORT).show()
         }
         false
     } finally {

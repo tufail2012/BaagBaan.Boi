@@ -66,9 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +90,9 @@ import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.boostTextWeight
 import com.example.util.rememberScrollHapticFeedback
@@ -125,7 +126,7 @@ fun WorkerDetailCalendarScreen(
     val canvasBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
 
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     listState.rememberScrollHapticFeedback()
@@ -151,15 +152,27 @@ fun WorkerDetailCalendarScreen(
     val calendarDays = remember(selectedMonthYear) { getCalendarDaysForMonth(selectedMonthYear) }
     val calendarWeeks = remember(calendarDays) { calendarDays.chunked(7) }
 
-    val presentDays = remember(workerMonthRecords) { workerMonthRecords.count { it.status == AttendanceStatus.PRESENT } }
-    val halfDays = remember(workerMonthRecords) { workerMonthRecords.count { it.status == AttendanceStatus.HALF_DAY } }
-    val absentDays = remember(workerMonthRecords) { workerMonthRecords.count { it.status == AttendanceStatus.ABSENT } }
-    val effectiveDays = effectiveWorkedDays(presentDays, halfDays)
-    val totalEarnings = effectiveDays * worker.dailyRate
-    val advancePaid = worker.advancePaid
-    val remainingBalance = (totalEarnings - advancePaid).coerceAtLeast(0.0)
+    val breakdown = remember(worker, workerMonthRecords, advancePayments, selectedMonthYear) {
+        computeWorkerPayrollBreakdown(
+            worker = worker,
+            workerMonthRecords = workerMonthRecords,
+            allWorkerAdvances = advancePayments,
+            yearMonth = selectedMonthYear
+        )
+    }
+    val presentDays = breakdown.presentCount
+    val halfDays = breakdown.halfDayCount
+    val absentDays = breakdown.absentCount
+    val effectiveDays = breakdown.effectiveDays
+    val totalEarnings = breakdown.grossEarnings
+    val advancePaid = breakdown.advancesTaken
+    val remainingBalance = breakdown.netPayable
+    val isOverAdvanced = breakdown.isOverAdvanced
+    val overAdvancedAmount = breakdown.overAdvancedAmount
     val advanceRatio = if (totalEarnings > 0.0) {
         (advancePaid / totalEarnings).toFloat().coerceIn(0f, 1f)
+    } else if (advancePaid > 0.0) {
+        1f
     } else 0f
     val animatedAdvanceRatio by animateFloatAsState(
         targetValue = advanceRatio,
@@ -180,7 +193,7 @@ fun WorkerDetailCalendarScreen(
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val sendWhatsAppSlip = {
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
         val msg = buildWorkerWhatsAppSlipText(
             businessInfo = businessInfo,
             worker = worker,
@@ -198,11 +211,11 @@ fun WorkerDetailCalendarScreen(
 
     val exportPayslipPdf = {
         if (!isGeneratingPdf) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
             isGeneratingPdf = true
             scope.launch {
                 try {
-                    generateAndShareWorkerPayslipPdf(
+                    val ok = generateAndShareWorkerPayslipPdf(
                         context = context,
                         businessInfo = businessInfo,
                         worker = worker,
@@ -210,6 +223,10 @@ fun WorkerDetailCalendarScreen(
                         yearMonth = selectedMonthYear,
                         monthRecords = workerMonthRecords,
                         advancePayments = advancePayments
+                    )
+                    haptics.play(
+                        if (ok) Haptic.Success else Haptic.Error,
+                        HapticArea.SUCCESS_AND_ALERTS
                     )
                 } finally {
                     isGeneratingPdf = false
@@ -287,80 +304,157 @@ fun WorkerDetailCalendarScreen(
                                 .testTag("worker_payroll_summary_card"),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
+                            val headlineColor = when {
+                                isOverAdvanced -> palette.halfDayColor
+                                remainingBalance > 0.0 -> accentColor
+                                else -> palette.presentColor
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.Top,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
                                     Text(
-                                        text = "NET PAYABLE BALANCE",
+                                        text = if (isOverAdvanced) "OVER-ADVANCED BALANCE" else "NET PAYABLE BALANCE",
                                         fontSize = 10.5.sp,
                                         letterSpacing = 0.6.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (isOverAdvanced) palette.halfDayColor else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     CountUpText(
-                                        targetValue = remainingBalance,
+                                        targetValue = if (isOverAdvanced) overAdvancedAmount else remainingBalance,
                                         formatter = { formatRupees(it) },
                                         fontSize = 32.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (remainingBalance > 0.0) accentColor else palette.presentColor
+                                        color = headlineColor
                                     )
                                     Text(
-                                        text = if (remainingBalance > 0.0) "$monthDisplayName • Earnings minus advances" else "All dues settled for $monthDisplayName",
+                                        text = when {
+                                            isOverAdvanced -> "Over-Advanced ${formatRupees(overAdvancedAmount)} for $monthDisplayName"
+                                            remainingBalance > 0.0 -> "$monthDisplayName • Earnings minus advances"
+                                            else -> "All dues settled for $monthDisplayName"
+                                        },
                                         fontSize = 11.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (isOverAdvanced) palette.halfDayColor.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
 
-                                Surface(
-                                    shape = RoundedCornerShape(percent = 50),
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(percent = 50))
-                                        .clickable { showEditRateDialog = true }
-                                        .testTag("edit_rate_button")
+                                Column(
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .clickable {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                showEditRateDialog = true
+                                            }
+                                            .testTag("edit_rate_button")
                                     ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Rounded.Edit,
-                                            contentDescription = "Edit daily rate",
-                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Text(
-                                            text = if (worker.dailyRate > 0) "${formatRupees(worker.dailyRate)}/d" else "Set Rate",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            style = TextStyle(fontFeatureSettings = "tnum")
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Rounded.Edit,
+                                                contentDescription = "Edit daily rate",
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = if (worker.dailyRate > 0) "${formatRupees(worker.dailyRate)}/d" else "Set Rate",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = palette.halfDayContainer,
+                                        border = BorderStroke(0.75.dp, palette.halfDayBorder),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .clickable {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                showRecordAdvanceDialog = true
+                                            }
+                                            .testTag("quick_add_advance_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Text(
+                                                text = "+₹ Advance",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = palette.halfDayColor
+                                            )
+                                        }
                                     }
                                 }
                             }
 
-                            // Earned vs Advances Progress Ratio Bar
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            // Crisp 3-Line Payroll Breakdown Box (Gross - Advances = Net Payable / Over-Advanced)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                                            alpha = if (palette.isDarkOrAmoled) 0.42f else 0.64f
+                                        )
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Earned ${formatRupees(totalEarnings)}",
+                                        text = "1. Gross Earned (${presentDays}P + ${halfDays}H)",
                                         fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = formatRupees(totalEarnings),
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         style = TextStyle(fontFeatureSettings = "tnum")
                                     )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
-                                        text = "Advances ${formatRupees(advancePaid)}",
+                                        text = "2. Less: Advances Taken",
                                         fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "-${formatRupees(advancePaid)}",
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = palette.halfDayColor,
                                         style = TextStyle(fontFeatureSettings = "tnum")
@@ -369,18 +463,45 @@ fun WorkerDetailCalendarScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.presentContainer)
+                                        .height(0.75.dp)
+                                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(fraction = animatedAdvanceRatio)
-                                            .fillMaxHeight()
-                                            .clip(CircleShape)
-                                            .background(palette.halfDayColor)
+                                    Text(
+                                        text = if (isOverAdvanced) "3. Over-Advanced" else "3. Net Payable",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isOverAdvanced) palette.halfDayColor else palette.presentColor
+                                    )
+                                    Text(
+                                        text = formatRupees(if (isOverAdvanced) overAdvancedAmount else remainingBalance),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isOverAdvanced) palette.halfDayColor else palette.presentColor,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
                                     )
                                 }
+                            }
+
+                            // Earned vs Advances Progress Ratio Bar
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.presentContainer)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(fraction = animatedAdvanceRatio)
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(palette.halfDayColor)
+                                )
                             }
 
                             // Month Attendance Summary Pill Row
@@ -390,10 +511,10 @@ fun WorkerDetailCalendarScreen(
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(
                                         MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-                                            alpha = if (palette.isDarkOrAmoled) 0.40f else 0.62f
+                                            alpha = if (palette.isDarkOrAmoled) 0.34f else 0.52f
                                         )
                                     )
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -431,7 +552,10 @@ fun WorkerDetailCalendarScreen(
                                 isAmoled = isAmoled,
                                 enabled = worker.phoneNumber.isNotBlank(),
                                 testTag = "worker_action_call",
-                                onClick = { openWorkerDialer(context, worker.phoneNumber) },
+                                onClick = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    openWorkerDialer(context, worker.phoneNumber)
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                             AttendanceCircularActionButton(
@@ -462,7 +586,10 @@ fun WorkerDetailCalendarScreen(
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 testTag = "open_record_advance_button",
-                                onClick = { showRecordAdvanceDialog = true },
+                                onClick = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    showRecordAdvanceDialog = true
+                                },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -491,7 +618,10 @@ fun WorkerDetailCalendarScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(
-                                    onClick = { viewModel.setSelectedMonthYear(attendancePreviousMonth(selectedMonthYear)) },
+                                    onClick = {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        viewModel.setSelectedMonthYear(attendancePreviousMonth(selectedMonthYear))
+                                    },
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     ThemedIcon(
@@ -519,7 +649,10 @@ fun WorkerDetailCalendarScreen(
                                                 .minimumInteractiveComponentSize()
                                                 .clip(RoundedCornerShape(percent = 50))
                                                 .background(accentColor.copy(alpha = 0.14f))
-                                                .clickable { viewModel.jumpToToday() }
+                                                .clickable {
+                                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                    viewModel.jumpToToday()
+                                                }
                                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -545,7 +678,10 @@ fun WorkerDetailCalendarScreen(
                                 }
 
                                 IconButton(
-                                    onClick = { viewModel.setSelectedMonthYear(attendanceNextMonth(selectedMonthYear)) },
+                                    onClick = {
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        viewModel.setSelectedMonthYear(attendanceNextMonth(selectedMonthYear))
+                                    },
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     ThemedIcon(
@@ -636,7 +772,7 @@ fun WorkerDetailCalendarScreen(
                                                         .aspectRatio(1f)
                                                         .clip(RoundedCornerShape(13.dp))
                                                         .clickable(enabled = !isFuture) {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                             when (status) {
                                                                 null -> viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.PRESENT)
                                                                 AttendanceStatus.PRESENT -> viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.HALF_DAY)
@@ -701,7 +837,10 @@ fun WorkerDetailCalendarScreen(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(percent = 50))
-                                        .clickable { showDigitalReceipt = true }
+                                        .clickable {
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                            showDigitalReceipt = true
+                                        }
                                         .testTag("digital_receipt_button")
                                 ) {
                                     Row(
@@ -757,7 +896,7 @@ fun WorkerDetailCalendarScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "${advancePayments.size} installments • Total ${formatRupees(advancePaid)}",
+                                        text = "${advancePayments.size} installments • $monthDisplayName ${formatRupees(advancePaid)}",
                                         fontSize = 11.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = TextStyle(fontFeatureSettings = "tnum")
@@ -769,7 +908,10 @@ fun WorkerDetailCalendarScreen(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(percent = 50))
-                                        .clickable { showRecordAdvanceDialog = true }
+                                        .clickable {
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                            showRecordAdvanceDialog = true
+                                        }
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -870,7 +1012,10 @@ fun WorkerDetailCalendarScreen(
                                                     style = TextStyle(fontFeatureSettings = "tnum")
                                                 )
                                                 IconButton(
-                                                    onClick = { advanceToDelete = payment },
+                                                    onClick = {
+                                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                        advanceToDelete = payment
+                                                    },
                                                     modifier = Modifier
                                                         .size(48.dp)
                                                         .testTag("delete_advance_${payment.paymentId}")
@@ -915,7 +1060,10 @@ fun WorkerDetailCalendarScreen(
             modifier = Modifier.align(Alignment.TopCenter),
             trailingContent = {
                 IconButton(
-                    onClick = { showDigitalReceipt = true },
+                    onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                        showDigitalReceipt = true
+                    },
                     modifier = Modifier.size(48.dp)
                 ) {
                     ThemedIcon(
@@ -978,6 +1126,7 @@ fun WorkerDetailCalendarScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                         viewModel.updateWorkerRate(worker, rateInputText.toDoubleOrNull() ?: 0.0)
                         showEditRateDialog = false
                     },
@@ -1003,6 +1152,7 @@ fun WorkerDetailCalendarScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                         viewModel.deleteAdvancePayment(worker, payment)
                         advanceToDelete = null
                     }
@@ -1046,6 +1196,7 @@ private fun RecordAdvanceDialog(
     onConfirm: (amount: Double, date: String, note: String) -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = rememberHaptics()
     var dateText by remember { mutableStateOf(defaultDateStr) }
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
@@ -1053,6 +1204,7 @@ private fun RecordAdvanceDialog(
     val coroutineScope = rememberCoroutineScope()
 
     fun openDatePicker() {
+        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
         val cal = Calendar.getInstance()
         try {
             if (dateText.contains("/")) {
@@ -1117,6 +1269,43 @@ private fun RecordAdvanceDialog(
                         .fillMaxWidth()
                         .testTag("record_advance_input")
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(500, 1000, 2000, 5000).forEach { preset ->
+                        val isSelected = amountText.trim() == preset.toString()
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                            border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                    amountText = preset.toString()
+                                }
+                                .testTag("advance_preset_$preset")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "₹$preset",
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
@@ -1134,10 +1323,15 @@ private fun RecordAdvanceDialog(
             Button(
                 onClick = {
                     val amount = amountText.toDoubleOrNull() ?: 0.0
-                    if (amount > 0 && dateText.isNotBlank() && !isSaving) {
+                    if (amount <= 0.0 || dateText.isBlank()) {
+                        haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
+                        return@Button
+                    }
+                    if (!isSaving) {
                         isSaving = true
                         coroutineScope.launch {
                             try {
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                                 onConfirm(amount, dateText.trim(), noteText.trim())
                             } finally {
                                 isSaving = false

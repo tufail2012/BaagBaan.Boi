@@ -59,9 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +81,9 @@ import com.example.ui.components.StaggeredEntranceWrapper
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.boostTextWeight
 import com.example.util.rememberScrollHapticFeedback
@@ -116,7 +117,7 @@ fun DailyMarkingScreen(
     val canvasBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
 
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -156,6 +157,7 @@ fun DailyMarkingScreen(
     val isToday = selectedDate == todayDate
 
     val openDatePicker = {
+        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
         val cal = Calendar.getInstance()
         try {
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -165,6 +167,7 @@ fun DailyMarkingScreen(
         val dpd = DatePickerDialog(
             context,
             { _, year, month, dayOfMonth ->
+                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                 val picked = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
                 viewModel.setSelectedDailyDate(picked)
             },
@@ -178,7 +181,7 @@ fun DailyMarkingScreen(
 
     val onMarkAllPresentWithUndo: () -> Unit = {
         if (activeWorkers.isNotEmpty()) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
             val snapshot = dateRecords.toList()
             val targetDate = selectedDate
             viewModel.markAllPresent(targetDate, activeWorkers)
@@ -190,6 +193,7 @@ fun DailyMarkingScreen(
                     duration = SnackbarDuration.Short
                 )
                 if (result == SnackbarResult.ActionPerformed) {
+                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                     viewModel.restoreAttendanceForDate(targetDate, snapshot, activeWorkers)
                 }
             }
@@ -320,7 +324,7 @@ fun DailyMarkingScreen(
                                             interactionSource = dayInteraction,
                                             indication = LocalIndication.current
                                         ) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                             viewModel.setSelectedDailyDate(dayItem.dateStr)
                                         }
                                         .padding(vertical = 8.dp)
@@ -533,7 +537,7 @@ fun DailyMarkingScreen(
                                     backdrop = screenBackdrop,
                                     accentColor = accentColor,
                                     onSelectStatus = { status ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                         if (currentStatus == status) {
                                             viewModel.deleteAttendanceRecord(worker.workerId, selectedDate)
                                         } else {
@@ -584,7 +588,10 @@ fun DailyMarkingScreen(
                 }
                 Box {
                     IconButton(
-                        onClick = { showOverflowMenu = true },
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            showOverflowMenu = true
+                        },
                         modifier = Modifier
                             .size(48.dp)
                             .testTag("daily_marking_overflow")
@@ -624,6 +631,7 @@ fun DailyMarkingScreen(
                                 )
                             },
                             onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                 showOverflowMenu = false
                                 showConfirmClearDialog = true
                             }
@@ -650,6 +658,7 @@ fun DailyMarkingScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                         viewModel.clearAllForDate(selectedDate, activeWorkers)
                         showConfirmClearDialog = false
                     }

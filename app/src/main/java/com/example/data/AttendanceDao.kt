@@ -73,6 +73,9 @@ interface AttendanceDao {
     @Query("SELECT * FROM advance_payments WHERE workerId = :workerId ORDER BY date DESC, timestamp DESC")
     fun getAdvancePaymentsForWorker(workerId: Long): Flow<List<AdvancePayment>>
 
+    @Query("SELECT * FROM advance_payments ORDER BY date DESC, timestamp DESC")
+    fun getAllAdvancePayments(): Flow<List<AdvancePayment>>
+
     @Query("SELECT SUM(amount) FROM advance_payments WHERE workerId = :workerId")
     fun getTotalAdvanceForWorker(workerId: Long): Flow<Double?>
 

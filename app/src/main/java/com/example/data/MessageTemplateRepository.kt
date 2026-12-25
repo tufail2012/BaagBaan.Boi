@@ -435,6 +435,8 @@ object MessageTemplateRepository {
             category = "Attendance",
             description = "Official wage & attendance receipt shared with workers",
             defaultText = """
+                Asalamualaikum {{workerName}},
+
                 🧾 *{{businessName}} - OFFICIAL DIGITAL RECEIPT*
                 Registration Number: {{registrationNumber}}
                 ------------------------------------------

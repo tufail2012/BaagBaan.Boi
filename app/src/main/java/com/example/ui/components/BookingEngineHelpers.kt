@@ -593,7 +593,7 @@ fun LastRateQuickFillPill(
             .background(accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f))
             .border(0.6.dp, accentColor.copy(alpha = 0.35f), CircleShape)
             .clickable {
-                haptics.play(Haptic.Select, HapticArea.SWITCHES_AND_SLIDERS)
+                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                 onApply()
             }
             .padding(horizontal = 12.dp, vertical = 8.dp)

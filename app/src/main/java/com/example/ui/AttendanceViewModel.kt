@@ -104,6 +104,10 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // All advance payment records (used for monthly payroll auto-deduction and matrix PDF)
+    val allAdvancePayments: StateFlow<List<AdvancePayment>> = repository.getAllAdvancePayments()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     fun clearUserMessage() {
         _userMessage.value = null
     }
