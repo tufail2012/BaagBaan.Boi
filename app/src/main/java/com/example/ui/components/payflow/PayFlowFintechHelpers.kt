@@ -92,7 +92,6 @@ import com.example.data.PayFlowTransaction
 import com.example.data.PayFlowTransactionWithRunningBalance
 import com.example.data.PayFlowTxType
 import com.example.ui.components.AppFormatter
-import com.example.ui.components.PaymentModeInputSection
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.glassEdge
 import com.example.ui.components.isGlassSupported
@@ -492,7 +491,8 @@ fun PayFlowQuickEntrySheet(
     }
     var amountInput by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
-    var paymentMode by remember { mutableStateOf("Cash") }
+    var selectedPresetMode by remember { mutableStateOf("Cash") }
+    var customModeText by remember { mutableStateOf("") }
     var dateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -954,12 +954,17 @@ fun PayFlowQuickEntrySheet(
                         }
                     }
 
-                    PaymentModeInputSection(
-                        paymentModeInput = paymentMode,
-                        onPaymentModeChange = { paymentMode = it },
+                    PayFlowPaymentModeSelector(
+                        selectedPresetMode = selectedPresetMode,
+                        customModeText = customModeText,
+                        onSelectPreset = { preset ->
+                            selectedPresetMode = preset
+                            customModeText = ""
+                        },
+                        onCustomModeChange = { customModeText = it },
                         accentColor = activeColor,
-                        isDark = isDarkOrAmoled,
-                        fieldTestTag = "quick_entry_mode"
+                        isDarkOrAmoled = isDarkOrAmoled,
+                        testTagPrefix = "quick_entry_mode"
                     )
 
                     Button(
@@ -969,7 +974,7 @@ fun PayFlowQuickEntrySheet(
                                 txType,
                                 parsedAmount,
                                 reason.trim(),
-                                paymentMode.trim().ifBlank { "Cash" },
+                                resolvePayFlowPaymentMode(selectedPresetMode, customModeText),
                                 dateMillis
                             )
                         },
@@ -1429,7 +1434,7 @@ suspend fun buildPayFlowPartyLedgerPdf(
                         truncate(tx.reason.ifBlank { typeLabel }, 138f, bodyPaint),
                         margin + 134f, y + 11f, bodyPaint
                     )
-                    canvas.drawText(truncate(tx.paymentMode.ifBlank { "Cash" }, 58f, lblPaint), margin + 278f, y + 11f, lblPaint)
+                    canvas.drawText(truncate(tx.paymentMode.trim().ifBlank { "Cash" }, 58f, lblPaint), margin + 278f, y + 11f, lblPaint)
                     val amtText = AppFormatter.formatMoneyWhole(tx.amount)
                     canvas.drawText(amtText, margin + 344f, y + 11f, tp)
                     val balTxt = if (isPaid) {
@@ -1487,21 +1492,17 @@ suspend fun exportPayFlowPeriodSummaryPdf(
             val totalUdhaarGot = transactions.filter { it.type.equals(PayFlowTxType.GOT, ignoreCase = true) }.sumOf { it.amount }
             val netRecoverableUdhaar = summaries.filter { it.netBalance > 0.01 }.sumOf { it.netBalance }
 
-            val modeBuckets = linkedMapOf(
-                "Cash" to Pair(0, 0.0),
-                "UPI (GPay / mPay)" to Pair(0, 0.0),
-                "Bank Transfer / Cheque" to Pair(0, 0.0)
-            )
+            val modeBuckets = linkedMapOf<String, Pair<Int, Double>>()
+            PAYFLOW_DUAL_MODES.forEach { modeBuckets[it] = Pair(0, 0.0) }
             transactions.forEach { tx ->
-                val raw = tx.paymentMode.trim().lowercase(Locale.ROOT)
-                val key = when {
-                    raw.contains("upi") || raw.contains("gpay") || raw.contains("mpay") || raw.contains("phonepe") || raw.contains("paytm") -> "UPI (GPay / mPay)"
-                    raw.contains("bank") || raw.contains("cheque") || raw.contains("neft") || raw.contains("rtgs") || raw.contains("imps") || raw.contains("card") -> "Bank Transfer / Cheque"
-                    else -> "Cash"
-                }
+                val displayMode = normalizePayFlowDualMode(tx.paymentMode)
+                val key = modeBuckets.keys.firstOrNull { it.equals(displayMode, ignoreCase = true) } ?: displayMode
                 val cur = modeBuckets[key] ?: Pair(0, 0.0)
                 modeBuckets[key] = Pair(cur.first + 1, cur.second + tx.amount)
             }
+            val visibleModeBuckets = modeBuckets.entries
+                .filter { it.value.first > 0 || PAYFLOW_DUAL_MODES.any { p -> p.equals(it.key, ignoreCase = true) } }
+                .sortedWith(compareByDescending<Map.Entry<String, Pair<Int, Double>>> { it.value.second > 0.0 }.thenByDescending { it.value.second })
 
             // Compute per-party period totals
             val txByParty = transactions.groupBy { it.partyId }
@@ -1639,20 +1640,29 @@ suspend fun exportPayFlowPeriodSummaryPdf(
             }
             y += 70f
 
-            // Payment Mode Breakdown
+            // Payment Mode Breakdown (preserves all custom modes cleanly, 3 per row)
             canvas.drawText("PAYMENT MODE BREAKDOWN ($periodLabel)", margin, y, secPaint)
             y += 8f
             val modeBoxW = (contentW - 16f) / 3f
-            modeBuckets.entries.forEachIndexed { idx, (modeName, pair) ->
-                val x = margin + idx * (modeBoxW + 8f)
-                fillPaint.color = AndroidColor.rgb(248, 250, 252)
-                canvas.drawRoundRect(RectF(x, y, x + modeBoxW, y + 44f), 7f, 7f, fillPaint)
-                canvas.drawRoundRect(RectF(x, y, x + modeBoxW, y + 44f), 7f, 7f, strokePaint)
-                canvas.drawText(modeName, x + 10f, y + 16f, lblPaint)
-                val vp = Paint(boldPaint).apply { textSize = 11f }
-                canvas.drawText("${AppFormatter.formatMoneyWhole(pair.second)}  (${pair.first})", x + 10f, y + 34f, vp)
+            visibleModeBuckets.chunked(3).forEach { rowItems ->
+                if (y > pageH - 80f) {
+                    y = newPage("PAYMENT MODE BREAKDOWN (cont.)")
+                }
+                rowItems.forEachIndexed { colIdx, entry ->
+                    val x = margin + colIdx * (modeBoxW + 8f)
+                    fillPaint.color = AndroidColor.rgb(248, 250, 252)
+                    canvas.drawRoundRect(RectF(x, y, x + modeBoxW, y + 44f), 7f, 7f, fillPaint)
+                    canvas.drawRoundRect(RectF(x, y, x + modeBoxW, y + 44f), 7f, 7f, strokePaint)
+                    canvas.drawText(truncate(entry.key, modeBoxW - 16f, lblPaint), x + 10f, y + 16f, lblPaint)
+                    val vp = Paint(boldPaint).apply { textSize = 11f }
+                    canvas.drawText(
+                        truncate("${AppFormatter.formatMoneyWhole(entry.value.second)}  (${entry.value.first})", modeBoxW - 16f, vp),
+                        x + 10f, y + 34f, vp
+                    )
+                }
+                y += 52f
             }
-            y += 62f
+            y += 10f
 
             // Party-wise Ledger Table
             canvas.drawText("PARTY-WISE LEDGER (${rows.size})", margin, y, secPaint)
@@ -1742,19 +1752,19 @@ suspend fun exportPayFlowPaymentsThreadPdf(
                 .filter { it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
                 .sortedByDescending { if (it.dateMillis > 0L) it.dateMillis else it.createdAt }
             val totalPaid = paidRows.sumOf { it.amount }
-            val modeTotals = linkedMapOf(
-                "GPay / UPI" to 0.0,
-                "Cash" to 0.0,
-                "Bank / Cheque" to 0.0
-            )
+            val modeTotals = linkedMapOf<String, Double>()
             paidRows.forEach { tx ->
-                val raw = tx.paymentMode.trim().lowercase(Locale.ROOT)
-                val key = when {
-                    raw.contains("upi") || raw.contains("gpay") || raw.contains("mpay") || raw.contains("phonepe") || raw.contains("paytm") -> "GPay / UPI"
-                    raw.contains("bank") || raw.contains("cheque") || raw.contains("neft") || raw.contains("rtgs") || raw.contains("imps") || raw.contains("card") -> "Bank / Cheque"
-                    else -> "Cash"
-                }
+                val displayMode = normalizePayFlowDualMode(tx.paymentMode)
+                val key = modeTotals.keys.firstOrNull { it.equals(displayMode, ignoreCase = true) } ?: displayMode
                 modeTotals[key] = (modeTotals[key] ?: 0.0) + tx.amount
+            }
+            val gpayUpiTotal = modeTotals.entries.firstOrNull { it.key.equals("GPay / UPI", ignoreCase = true) }?.value ?: 0.0
+            val cashTotal = modeTotals.entries.firstOrNull { it.key.equals("Cash", ignoreCase = true) }?.value ?: 0.0
+            val bankChequeTotal = modeTotals.entries
+                .filter { it.key.equals("Bank", ignoreCase = true) || it.key.equals("Cheque", ignoreCase = true) }
+                .sumOf { it.value }
+            val customModeEntries = modeTotals.entries.filter { (mode, amt) ->
+                amt > 0.01 && PAYFLOW_DUAL_MODES.none { it.equals(mode, ignoreCase = true) }
             }
 
             val pageW = 595
@@ -1859,13 +1869,18 @@ suspend fun exportPayFlowPaymentsThreadPdf(
             )
             y += 64f
 
-            // KPI Boxes (Total Paid Out, Count, GPay/UPI, Cash, Bank/Cheque)
+            // KPI Boxes (Total Paid Out, Count, GPay/UPI, Cash/Bank + custom mode line when present)
             val boxW = (contentW - 18f) / 4f
+            val customTotal = customModeEntries.sumOf { it.value }
             val kpis = listOf(
                 Triple("TOTAL PAID OUT", AppFormatter.formatMoneyWhole(totalPaid), AndroidColor.rgb(37, 99, 235)),
                 Triple("PAYMENTS COUNT", "${paidRows.size}", AndroidColor.rgb(15, 23, 42)),
-                Triple("GPAY / UPI", AppFormatter.formatMoneyWhole(modeTotals["GPay / UPI"] ?: 0.0), AndroidColor.rgb(37, 99, 235)),
-                Triple("CASH / BANK", AppFormatter.formatMoneyWhole((modeTotals["Cash"] ?: 0.0) + (modeTotals["Bank / Cheque"] ?: 0.0)), AndroidColor.rgb(51, 65, 85))
+                Triple("GPAY / UPI", AppFormatter.formatMoneyWhole(gpayUpiTotal), AndroidColor.rgb(37, 99, 235)),
+                Triple(
+                    if (customTotal > 0.01) "CASH/BANK/OTHER" else "CASH / BANK",
+                    AppFormatter.formatMoneyWhole(cashTotal + bankChequeTotal + customTotal),
+                    AndroidColor.rgb(51, 65, 85)
+                )
             )
             kpis.forEachIndexed { idx, (label, value, colorInt) ->
                 val x = margin + idx * (boxW + 6f)
@@ -1877,7 +1892,16 @@ suspend fun exportPayFlowPaymentsThreadPdf(
                 val vp = Paint(boldPaint).apply { color = colorInt; textSize = 11.5f }
                 canvas.drawText(truncate(value, boxW - 14f, vp), x + 8f, y + 35f, vp)
             }
-            y += 64f
+            y += 58f
+            if (customModeEntries.isNotEmpty()) {
+                val customSummary = "Custom Modes: " + customModeEntries.joinToString("  •  ") {
+                    "${it.key}: ${AppFormatter.formatMoneyWhole(it.value)}"
+                }
+                canvas.drawText(truncate(customSummary, contentW - 8f, lblPaint), margin + 4f, y + 4f, lblPaint)
+                y += 16f
+            } else {
+                y += 6f
+            }
 
             canvas.drawText("PAYMENT HISTORY (${paidRows.size})", margin, y, secPaint)
             y += 10f

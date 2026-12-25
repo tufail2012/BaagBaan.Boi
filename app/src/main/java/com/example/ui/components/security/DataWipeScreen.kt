@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
@@ -42,7 +43,9 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Payments
@@ -116,6 +119,7 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.util.SafeFirebase
 import com.google.firebase.auth.EmailAuthProvider
+import com.google.firebase.auth.GoogleAuthProvider
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -130,8 +134,11 @@ private val CrimsonDanger = Color(0xFFFF3B30)
 
 private enum class WipeAuthMode {
     EMAIL_PASSWORD,
+    BIOMETRIC_ONLY,
+    BIOMETRIC_OR_APP_LOCK,
     APP_LOCK,
-    CONFIRM_TEXT
+    WIPE_PIN_SETUP,
+    WIPE_PIN_VERIFY
 }
 
 @Composable
@@ -169,26 +176,45 @@ fun DataWipeScreen(
     var selectedCategories by remember { mutableStateOf<Set<WipeDataCategory>>(emptySet()) }
     var alsoEraseCloud by remember { mutableStateOf(true) }
 
+    val wipePinStore = remember(context) { WipePinStore(context.applicationContext) }
+    var hasWipePin by remember { mutableStateOf(wipePinStore.hasPin()) }
+    var canUseDeviceBiometric by remember { mutableStateOf(canAuthenticateDeviceLockForWipe(context)) }
+
     var showAuthDialog by remember { mutableStateOf(false) }
     var isVerifying by remember { mutableStateOf(false) }
     var isWiping by remember { mutableStateOf(false) }
     var authInput by remember { mutableStateOf("") }
+    var authConfirmPin by remember { mutableStateOf("") }
     var showPasswordText by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
+    var authNotice by remember { mutableStateOf<String?>(null) }
 
     val firebaseUser = remember(showAuthDialog) { SafeFirebase.auth?.currentUser }
     val resolvedEmail = remember(firebaseUser, currentUserEmail) {
         firebaseUser?.email?.takeIf { it.isNotBlank() }
             ?: currentUserEmail?.takeIf { it.isNotBlank() }
     }
-    val authMode = remember(firebaseUser, isAppLockEnabled, currentUnlockMethod) {
-        val hasEmailProvider = firebaseUser?.providerData?.any {
+    val isEmailPasswordUser = remember(firebaseUser) {
+        firebaseUser?.providerData?.any {
             it.providerId == EmailAuthProvider.PROVIDER_ID
-        } == true
+        } == true && !firebaseUser.email.isNullOrBlank()
+    }
+    val isGoogleSignInUser = remember(firebaseUser, isEmailPasswordUser) {
+        firebaseUser?.providerData?.any {
+            it.providerId == GoogleAuthProvider.PROVIDER_ID
+        } == true && !isEmailPasswordUser
+    }
+    val hasAppLockCredential = remember(isAppLockEnabled, currentUnlockMethod) {
+        isAppLockEnabled && currentUnlockMethod != UnlockMethod.BIOMETRIC
+    }
+    val authMode = remember(isEmailPasswordUser, canUseDeviceBiometric, hasAppLockCredential, hasWipePin) {
         when {
-            hasEmailProvider && !firebaseUser?.email.isNullOrBlank() -> WipeAuthMode.EMAIL_PASSWORD
-            isAppLockEnabled && currentUnlockMethod != UnlockMethod.BIOMETRIC -> WipeAuthMode.APP_LOCK
-            else -> WipeAuthMode.CONFIRM_TEXT
+            isEmailPasswordUser -> WipeAuthMode.EMAIL_PASSWORD
+            canUseDeviceBiometric && hasAppLockCredential -> WipeAuthMode.BIOMETRIC_OR_APP_LOCK
+            canUseDeviceBiometric -> WipeAuthMode.BIOMETRIC_ONLY
+            hasAppLockCredential -> WipeAuthMode.APP_LOCK
+            hasWipePin -> WipeAuthMode.WIPE_PIN_VERIFY
+            else -> WipeAuthMode.WIPE_PIN_SETUP
         }
     }
 
@@ -202,7 +228,9 @@ fun DataWipeScreen(
             if (!isVerifying) {
                 showAuthDialog = false
                 authInput = ""
+                authConfirmPin = ""
                 authError = null
+                authNotice = null
             }
         } else {
             onBack()
@@ -231,7 +259,9 @@ fun DataWipeScreen(
         val wipeCloud = alsoEraseCloud
         showAuthDialog = false
         authInput = ""
+        authConfirmPin = ""
         authError = null
+        authNotice = null
         isWiping = true
 
         scope.launch {
@@ -271,25 +301,49 @@ fun DataWipeScreen(
         }
     }
 
+    fun triggerBiometricVerification() {
+        if (isVerifying || isWiping) return
+        val activity = context.findFragmentActivity()
+        if (activity == null) {
+            canUseDeviceBiometric = false
+            haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
+            authError = "Device lock prompt unavailable — please use an alternative method"
+            return
+        }
+        authError = null
+        authNotice = null
+        val launched = launchDataWipeBiometricPrompt(
+            activity = activity,
+            onAuthenticated = {
+                executeVerifiedWipe()
+            },
+            onFailed = {
+                haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
+                authError = "Identity not recognized — try again"
+            },
+            onError = { errMsg ->
+                haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
+                authError = errMsg
+            }
+        )
+        if (!launched) {
+            canUseDeviceBiometric = false
+        }
+    }
+
     fun submitAuthAndWipe() {
         if (isVerifying || isWiping) return
         val input = authInput
         val trimmed = input.trim()
-        if (trimmed.isEmpty()) {
-            haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
-            authError = when (authMode) {
-                WipeAuthMode.EMAIL_PASSWORD -> "Enter your account password to confirm"
-                WipeAuthMode.APP_LOCK -> "Enter your App Lock credential to confirm"
-                WipeAuthMode.CONFIRM_TEXT ->
-                    if (!resolvedEmail.isNullOrBlank()) "Enter your email or type DELETE ALL"
-                    else "Type DELETE ALL to confirm"
-            }
-            return
-        }
+        authNotice = null
 
-        authError = null
         when (authMode) {
             WipeAuthMode.EMAIL_PASSWORD -> {
+                if (trimmed.isEmpty()) {
+                    haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
+                    authError = "Enter your account password to confirm"
+                    return
+                }
                 val user = SafeFirebase.auth?.currentUser
                 val email = user?.email
                 if (user == null || email.isNullOrBlank()) {
@@ -297,6 +351,7 @@ fun DataWipeScreen(
                     authError = "Unable to verify account — please sign in again"
                     return
                 }
+                authError = null
                 isVerifying = true
                 scope.launch {
                     try {
@@ -317,25 +372,65 @@ fun DataWipeScreen(
                 }
             }
 
+            WipeAuthMode.BIOMETRIC_ONLY -> {
+                triggerBiometricVerification()
+            }
+
+            WipeAuthMode.BIOMETRIC_OR_APP_LOCK,
             WipeAuthMode.APP_LOCK -> {
+                if (trimmed.isEmpty()) {
+                    haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
+                    authError = "Enter your App Lock credential to confirm"
+                    return
+                }
                 val ok = appLockManager.verifyCredential(input) || appLockManager.verifyCredential(trimmed)
                 if (ok) {
+                    authError = null
                     executeVerifiedWipe()
                 } else {
                     haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
-                    authError = "Incorrect password — deletion cancelled"
+                    authError = "Incorrect App Lock credential — deletion cancelled"
                 }
             }
 
-            WipeAuthMode.CONFIRM_TEXT -> {
-                val matchesDeleteAll = trimmed.equals("DELETE ALL", ignoreCase = true)
-                val matchesEmail = !resolvedEmail.isNullOrBlank() &&
-                    trimmed.equals(resolvedEmail, ignoreCase = true)
-                if (matchesDeleteAll || matchesEmail) {
+            WipeAuthMode.WIPE_PIN_SETUP -> {
+                val confirmTrimmed = authConfirmPin.trim()
+                when {
+                    !wipePinStore.isValidPinFormat(trimmed) -> {
+                        haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
+                        authError = "Wipe PIN must be 4 to 6 digits"
+                    }
+                    trimmed != confirmTrimmed -> {
+                        haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
+                        authError = "PIN entries do not match"
+                    }
+                    wipePinStore.savePin(trimmed) -> {
+                        hasWipePin = true
+                        authInput = ""
+                        authConfirmPin = ""
+                        authError = null
+                        haptics.play(Haptic.Success, HapticArea.BUTTONS_AND_ACTIONS)
+                        authNotice = "Wipe PIN saved. Enter it now to confirm erasing data."
+                    }
+                    else -> {
+                        haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
+                        authError = "Unable to save Wipe PIN — please try again"
+                    }
+                }
+            }
+
+            WipeAuthMode.WIPE_PIN_VERIFY -> {
+                if (!wipePinStore.isValidPinFormat(trimmed)) {
+                    haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
+                    authError = "Enter your 4–6 digit Wipe Security PIN"
+                    return
+                }
+                if (wipePinStore.verifyPin(trimmed)) {
+                    authError = null
                     executeVerifiedWipe()
                 } else {
                     haptics.play(Haptic.Error, HapticArea.BUTTONS_AND_ACTIONS)
-                    authError = "Incorrect password — deletion cancelled"
+                    authError = "Incorrect Wipe PIN — deletion cancelled"
                 }
             }
         }
@@ -602,15 +697,16 @@ fun DataWipeScreen(
                             Text(
                                 text = when (authMode) {
                                     WipeAuthMode.EMAIL_PASSWORD ->
-                                        "Your account password will be verified with Firebase before any data is erased."
+                                        "Your account password (or device lock) will be verified before any data is erased."
+                                    WipeAuthMode.BIOMETRIC_ONLY,
+                                    WipeAuthMode.BIOMETRIC_OR_APP_LOCK ->
+                                        "Your fingerprint, face, or device screen lock will be verified before any data is erased."
                                     WipeAuthMode.APP_LOCK ->
                                         "Your App Lock credential will be verified before any data is erased."
-                                    WipeAuthMode.CONFIRM_TEXT ->
-                                        if (!resolvedEmail.isNullOrBlank()) {
-                                            "For your safety, you will be asked to confirm your email or type DELETE ALL."
-                                        } else {
-                                            "For your safety, you will be asked to type DELETE ALL to confirm."
-                                        }
+                                    WipeAuthMode.WIPE_PIN_SETUP ->
+                                        "You will be prompted to set and confirm a 4–6 digit Wipe Security PIN before erasing data."
+                                    WipeAuthMode.WIPE_PIN_VERIFY ->
+                                        "Your 4–6 digit Wipe Security PIN will be verified before any data is erased."
                                 },
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
@@ -663,8 +759,12 @@ fun DataWipeScreen(
             Button(
                 onClick = {
                     haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                    canUseDeviceBiometric = canAuthenticateDeviceLockForWipe(context)
+                    hasWipePin = wipePinStore.hasPin()
                     authInput = ""
+                    authConfirmPin = ""
                     authError = null
+                    authNotice = null
                     showPasswordText = false
                     showAuthDialog = true
                 },
@@ -697,20 +797,32 @@ fun DataWipeScreen(
             }
         }
 
-        // Password / Identity Verification Dialog (renders with real optical Liquid Glass)
+        // Tiered Identity Verification Dialog (renders with real optical Liquid Glass)
         if (showAuthDialog) {
             CompositionLocalProvider(
                 LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
                 LocalAppGlassHazeState provides hazeState
             ) {
+                val closeAuthDialog = {
+                    if (!isVerifying) {
+                        showAuthDialog = false
+                        authInput = ""
+                        authConfirmPin = ""
+                        authError = null
+                        authNotice = null
+                    }
+                }
+                val isPinSetupMode = authMode == WipeAuthMode.WIPE_PIN_SETUP
+                val isBiometricOnlyMode = authMode == WipeAuthMode.BIOMETRIC_ONLY
+                val showBiometricButton = canUseDeviceBiometric && (
+                    authMode == WipeAuthMode.EMAIL_PASSWORD ||
+                        authMode == WipeAuthMode.BIOMETRIC_ONLY ||
+                        authMode == WipeAuthMode.BIOMETRIC_OR_APP_LOCK
+                    )
+                val showCredentialInput = authMode != WipeAuthMode.BIOMETRIC_ONLY
+
                 MorphAlertDialog(
-                    onDismissRequest = {
-                        if (!isVerifying) {
-                            showAuthDialog = false
-                            authInput = ""
-                            authError = null
-                        }
-                    },
+                    onDismissRequest = closeAuthDialog,
                     icon = {
                         Box(
                             modifier = Modifier
@@ -720,7 +832,7 @@ fun DataWipeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.DeleteSweep,
+                                imageVector = if (isEmailPasswordUser) Icons.Default.DeleteSweep else Icons.Default.Fingerprint,
                                 contentDescription = null,
                                 tint = CrimsonDanger,
                                 modifier = Modifier.size(26.dp)
@@ -729,7 +841,7 @@ fun DataWipeScreen(
                     },
                     title = {
                         Text(
-                            text = "Confirm Permanent Wipe",
+                            text = if (isEmailPasswordUser) "Confirm Permanent Wipe" else "Verify Identity to Erase Data",
                             fontWeight = FontWeight.Bold
                         )
                     },
@@ -740,81 +852,247 @@ fun DataWipeScreen(
                                 .imePadding(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            if (isGoogleSignInUser && !resolvedEmail.isNullOrBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f),
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountCircle,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "Signed in with Google • $resolvedEmail",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
                             Text(
                                 text = when (authMode) {
                                     WipeAuthMode.EMAIL_PASSWORD ->
                                         "Enter your account password to permanently erase $selectedCount selected ${if (selectedCount == 1) "category" else "categories"}."
+                                    WipeAuthMode.BIOMETRIC_ONLY ->
+                                        "Verify your fingerprint, face, or phone screen lock to permanently erase $selectedCount selected ${if (selectedCount == 1) "category" else "categories"}."
+                                    WipeAuthMode.BIOMETRIC_OR_APP_LOCK ->
+                                        "Verify with your device lock or enter your App Lock ${currentUnlockMethod.name.lowercase().replaceFirstChar { it.uppercase() }} to erase $selectedCount selected ${if (selectedCount == 1) "category" else "categories"}."
                                     WipeAuthMode.APP_LOCK ->
                                         "Enter your App Lock ${currentUnlockMethod.name.lowercase().replaceFirstChar { it.uppercase() }} to permanently erase $selectedCount selected ${if (selectedCount == 1) "category" else "categories"}."
-                                    WipeAuthMode.CONFIRM_TEXT ->
-                                        if (!resolvedEmail.isNullOrBlank()) {
-                                            "Enter your email ($resolvedEmail) or type DELETE ALL to permanently erase $selectedCount selected ${if (selectedCount == 1) "category" else "categories"}."
+                                    WipeAuthMode.WIPE_PIN_SETUP ->
+                                        if (isGoogleSignInUser) {
+                                            "Since you signed in with Google and have no device lock, set a Wipe PIN to protect your data."
                                         } else {
-                                            "Type DELETE ALL to permanently erase $selectedCount selected ${if (selectedCount == 1) "category" else "categories"}."
+                                            "No device lock or App Lock is active. Set a 4–6 digit Wipe Security PIN to protect your data."
                                         }
+                                    WipeAuthMode.WIPE_PIN_VERIFY ->
+                                        "Enter your 4–6 digit Wipe Security PIN to permanently erase $selectedCount selected ${if (selectedCount == 1) "category" else "categories"}."
                                 },
                                 fontSize = 13.sp,
+                                lineHeight = 18.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            val isSecretField = authMode == WipeAuthMode.EMAIL_PASSWORD ||
-                                (authMode == WipeAuthMode.APP_LOCK && currentUnlockMethod != UnlockMethod.PATTERN)
-                            val placeholderText = when (authMode) {
-                                WipeAuthMode.EMAIL_PASSWORD -> "Enter your account password to confirm"
-                                WipeAuthMode.APP_LOCK ->
-                                    if (currentUnlockMethod == UnlockMethod.PIN) "Enter your App Lock PIN"
-                                    else "Enter your App Lock password"
-                                WipeAuthMode.CONFIRM_TEXT ->
-                                    if (!resolvedEmail.isNullOrBlank()) "Email or DELETE ALL"
-                                    else "DELETE ALL"
+                            if (showBiometricButton) {
+                                val isPrimaryBiometric = !isEmailPasswordUser
+                                if (isPrimaryBiometric) {
+                                    Button(
+                                        onClick = { triggerBiometricVerification() },
+                                        enabled = !isVerifying,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = CrimsonDanger,
+                                            contentColor = Color.White
+                                        ),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("data_wipe_biometric_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Fingerprint,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Verify with Fingerprint / Device Lock",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.5.sp
+                                        )
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = { triggerBiometricVerification() },
+                                        enabled = !isVerifying,
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("data_wipe_biometric_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Fingerprint,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Verify with Fingerprint / Device Lock",
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                }
                             }
 
-                            OutlinedTextField(
-                                value = authInput,
-                                onValueChange = {
-                                    authInput = it
-                                    if (authError != null) authError = null
-                                },
-                                singleLine = true,
-                                enabled = !isVerifying,
-                                isError = authError != null,
-                                label = { Text(placeholderText, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                visualTransformation = if (isSecretField && !showPasswordText) {
-                                    PasswordVisualTransformation()
-                                } else {
-                                    VisualTransformation.None
-                                },
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = when {
-                                        authMode == WipeAuthMode.APP_LOCK && currentUnlockMethod == UnlockMethod.PIN ->
-                                            KeyboardType.NumberPassword
-                                        isSecretField -> KeyboardType.Password
-                                        else -> KeyboardType.Email
-                                    }
-                                ),
-                                trailingIcon = if (isSecretField) {
-                                    {
-                                        IconButton(
-                                            onClick = { showPasswordText = !showPasswordText },
-                                            modifier = Modifier.testTag("data_wipe_password_visibility_toggle")
-                                        ) {
-                                            Icon(
-                                                imageVector = if (showPasswordText) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                contentDescription = if (showPasswordText) "Hide password" else "Show password"
-                                            )
+                            if (authMode == WipeAuthMode.BIOMETRIC_OR_APP_LOCK) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(top = 2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Or use your App Lock ${currentUnlockMethod.name.lowercase().replaceFirstChar { it.uppercase() }}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            if (showCredentialInput) {
+                                val isNumericPinField = authMode == WipeAuthMode.WIPE_PIN_SETUP ||
+                                    authMode == WipeAuthMode.WIPE_PIN_VERIFY ||
+                                    ((authMode == WipeAuthMode.APP_LOCK || authMode == WipeAuthMode.BIOMETRIC_OR_APP_LOCK) &&
+                                        currentUnlockMethod == UnlockMethod.PIN)
+                                val isSecretField = isNumericPinField ||
+                                    authMode == WipeAuthMode.EMAIL_PASSWORD ||
+                                    ((authMode == WipeAuthMode.APP_LOCK || authMode == WipeAuthMode.BIOMETRIC_OR_APP_LOCK) &&
+                                        currentUnlockMethod != UnlockMethod.PATTERN)
+                                val labelText = when (authMode) {
+                                    WipeAuthMode.EMAIL_PASSWORD -> "Enter your account password to confirm"
+                                    WipeAuthMode.BIOMETRIC_OR_APP_LOCK,
+                                    WipeAuthMode.APP_LOCK ->
+                                        if (currentUnlockMethod == UnlockMethod.PIN) "Enter your App Lock PIN"
+                                        else "Enter your App Lock ${currentUnlockMethod.name.lowercase().replaceFirstChar { it.uppercase() }}"
+                                    WipeAuthMode.WIPE_PIN_SETUP -> "Create Wipe PIN (4–6 digits)"
+                                    WipeAuthMode.WIPE_PIN_VERIFY -> "Enter Wipe Security PIN"
+                                    WipeAuthMode.BIOMETRIC_ONLY -> ""
+                                }
+
+                                OutlinedTextField(
+                                    value = authInput,
+                                    onValueChange = { raw ->
+                                        authInput = if (authMode == WipeAuthMode.WIPE_PIN_SETUP || authMode == WipeAuthMode.WIPE_PIN_VERIFY) {
+                                            raw.filter { it.isDigit() }.take(6)
+                                        } else {
+                                            raw
                                         }
-                                    }
-                                } else null,
-                                shape = appInputShape(),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = CrimsonDanger,
-                                    errorBorderColor = CrimsonDanger,
-                                    cursorColor = CrimsonDanger
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("data_wipe_password_input")
-                            )
+                                        if (authError != null) authError = null
+                                    },
+                                    singleLine = true,
+                                    enabled = !isVerifying,
+                                    isError = authError != null,
+                                    label = { Text(labelText, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    visualTransformation = if (isSecretField && !showPasswordText) {
+                                        PasswordVisualTransformation()
+                                    } else {
+                                        VisualTransformation.None
+                                    },
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = if (isNumericPinField) KeyboardType.NumberPassword else KeyboardType.Password
+                                    ),
+                                    trailingIcon = if (isSecretField) {
+                                        {
+                                            IconButton(
+                                                onClick = { showPasswordText = !showPasswordText },
+                                                modifier = Modifier.testTag("data_wipe_password_visibility_toggle")
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (showPasswordText) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                    contentDescription = if (showPasswordText) "Hide credential" else "Show credential"
+                                                )
+                                            }
+                                        }
+                                    } else null,
+                                    shape = appInputShape(),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = CrimsonDanger,
+                                        errorBorderColor = CrimsonDanger,
+                                        cursorColor = CrimsonDanger
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag(
+                                            when (authMode) {
+                                                WipeAuthMode.WIPE_PIN_SETUP,
+                                                WipeAuthMode.WIPE_PIN_VERIFY -> "data_wipe_pin_input"
+                                                WipeAuthMode.APP_LOCK,
+                                                WipeAuthMode.BIOMETRIC_OR_APP_LOCK -> "data_wipe_app_lock_input"
+                                                else -> "data_wipe_password_input"
+                                            }
+                                        )
+                                )
+
+                                if (isPinSetupMode) {
+                                    OutlinedTextField(
+                                        value = authConfirmPin,
+                                        onValueChange = { raw ->
+                                            authConfirmPin = raw.filter { it.isDigit() }.take(6)
+                                            if (authError != null) authError = null
+                                        },
+                                        singleLine = true,
+                                        enabled = !isVerifying,
+                                        isError = authError != null,
+                                        label = { Text("Confirm Wipe PIN", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        visualTransformation = if (!showPasswordText) {
+                                            PasswordVisualTransformation()
+                                        } else {
+                                            VisualTransformation.None
+                                        },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                        shape = appInputShape(),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = CrimsonDanger,
+                                            errorBorderColor = CrimsonDanger,
+                                            cursorColor = CrimsonDanger
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("data_wipe_pin_confirm_input")
+                                    )
+                                }
+                            }
+
+                            if (!authNotice.isNullOrBlank()) {
+                                Text(
+                                    text = authNotice ?: "",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.testTag("data_wipe_auth_notice")
+                                )
+                            }
 
                             if (!authError.isNullOrBlank()) {
                                 Text(
@@ -828,40 +1106,43 @@ fun DataWipeScreen(
                         }
                     },
                     confirmButton = {
-                        Button(
-                            onClick = { submitAuthAndWipe() },
-                            enabled = !isVerifying,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = CrimsonDanger,
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .testTag("data_wipe_auth_confirm_button")
-                        ) {
-                            if (isVerifying) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Verifying...")
-                            } else {
-                                Text("Erase Forever", fontWeight = FontWeight.Bold)
+                        if (!isBiometricOnlyMode) {
+                            Button(
+                                onClick = { submitAuthAndWipe() },
+                                enabled = !isVerifying,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CrimsonDanger,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("data_wipe_auth_confirm_button")
+                            ) {
+                                if (isVerifying) {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Verifying...")
+                                } else {
+                                    Text(
+                                        text = when (authMode) {
+                                            WipeAuthMode.WIPE_PIN_SETUP -> "Save Wipe PIN"
+                                            WipeAuthMode.BIOMETRIC_OR_APP_LOCK -> "Verify & Erase"
+                                            else -> "Erase Forever"
+                                        },
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     },
                     dismissButton = {
                         TextButton(
-                            onClick = {
-                                if (!isVerifying) {
-                                    showAuthDialog = false
-                                    authInput = ""
-                                    authError = null
-                                }
-                            },
+                            onClick = closeAuthDialog,
                             enabled = !isVerifying,
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 48.dp)

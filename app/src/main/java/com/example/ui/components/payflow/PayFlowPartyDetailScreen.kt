@@ -1957,7 +1957,11 @@ private fun AddEditPayFlowTransactionDialog(
         )
     }
     var reason by remember(state) { mutableStateOf(state.existing?.reason ?: state.initialReason) }
-    var paymentMode by remember(state) { mutableStateOf(state.existing?.paymentMode ?: "Cash") }
+    val initialModePair = remember(state) {
+        splitPayFlowPaymentMode(state.existing?.paymentMode, defaultPreset = "Cash")
+    }
+    var selectedPresetMode by remember(state) { mutableStateOf(initialModePair.first) }
+    var customModeText by remember(state) { mutableStateOf(initialModePair.second) }
     var dateMillis by remember(state) { mutableLongStateOf(state.existing?.dateMillis ?: System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -2210,13 +2214,18 @@ private fun AddEditPayFlowTransactionDialog(
                     }
                 }
 
-                // Shared Payment Mode input + 1-tap shortcut chips
-                PaymentModeInputSection(
-                    paymentModeInput = paymentMode,
-                    onPaymentModeChange = { paymentMode = it },
+                // Shared PayFlow Payment Mode preset chips + Custom manual input
+                PayFlowPaymentModeSelector(
+                    selectedPresetMode = selectedPresetMode,
+                    customModeText = customModeText,
+                    onSelectPreset = { preset ->
+                        selectedPresetMode = preset
+                        customModeText = ""
+                    },
+                    onCustomModeChange = { customModeText = it },
                     accentColor = activeColor,
-                    isDark = isDarkOrAmoled,
-                    fieldTestTag = "payflow_tx_mode_input"
+                    isDarkOrAmoled = isDarkOrAmoled,
+                    testTagPrefix = "payflow_tx_mode"
                 )
 
                 // Date Selector
@@ -2270,7 +2279,7 @@ private fun AddEditPayFlowTransactionDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val finalMode = paymentMode.trim().ifBlank { "Cash" }
+                    val finalMode = resolvePayFlowPaymentMode(selectedPresetMode, customModeText)
                     onSave(txType, parsedAmount, reason, finalMode, dateMillis)
                 },
                 enabled = isValid,

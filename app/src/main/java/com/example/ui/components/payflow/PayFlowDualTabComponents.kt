@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
@@ -55,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +72,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -206,17 +210,27 @@ internal fun filterPaymentsByPeriod(
 
 internal fun normalizePayFlowDualMode(rawMode: String): String {
     val trimmed = rawMode.trim()
-    return when {
-        trimmed.equals("GPay", ignoreCase = true) ||
-            trimmed.equals("UPI", ignoreCase = true) ||
-            trimmed.equals("mPay", ignoreCase = true) ||
-            trimmed.equals("GPay / UPI", ignoreCase = true) -> "GPay / UPI"
-        trimmed.equals("Bank", ignoreCase = true) ||
-            trimmed.equals("Bank Transfer", ignoreCase = true) -> "Bank"
-        trimmed.equals("Cheque", ignoreCase = true) -> "Cheque"
-        trimmed.isBlank() -> "Cash"
-        else -> trimmed
-    }
+    if (trimmed.isBlank()) return "Cash"
+    return PAYFLOW_DUAL_MODES.firstOrNull { it.equals(trimmed, ignoreCase = true) } ?: trimmed
+}
+
+internal fun splitPayFlowPaymentMode(
+    existingMode: String?,
+    defaultPreset: String = "GPay / UPI"
+): Pair<String, String> {
+    val trimmed = existingMode?.trim().orEmpty()
+    if (trimmed.isEmpty()) return defaultPreset to ""
+    val preset = PAYFLOW_DUAL_MODES.firstOrNull { it.equals(trimmed, ignoreCase = true) }
+    return if (preset != null) preset to "" else defaultPreset to trimmed
+}
+
+internal fun resolvePayFlowPaymentMode(
+    selectedPreset: String,
+    customText: String
+): String {
+    val custom = customText.trim()
+    if (custom.isNotEmpty()) return custom
+    return selectedPreset.trim().ifBlank { "Cash" }
 }
 
 private const val NOTE_SEPARATOR = " — "
@@ -429,16 +443,37 @@ internal fun PaymentsTabHeroCard(
                 }
             }
 
-            val chequeAmount = modeTotals["Cheque"] ?: 0.0
-            if (chequeAmount > 0.01) {
-                Text(
-                    text = "Includes Cheque: ${AppFormatter.formatMoneyWhole(chequeAmount)}",
-                    fontSize = 10.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.fillMaxWidth()
-                )
+            val extraModes = remember(modeTotals) {
+                val primarySet = setOf("GPay / UPI", "Cash", "Bank")
+                modeTotals.entries.filter { (mode, amt) ->
+                    amt > 0.01 && primarySet.none { it.equals(mode, ignoreCase = true) }
+                }
+            }
+            if (extraModes.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    extraModes.forEach { (modeName, amount) ->
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = blueSlate.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
+                            border = BorderStroke(0.75.dp, blueSlate.copy(alpha = 0.24f))
+                        ) {
+                            Text(
+                                text = "$modeName: ${AppFormatter.formatMoneyWhole(amount)}",
+                                fontSize = 10.5.sp,
+                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -1236,11 +1271,11 @@ internal fun RecordPaymentBottomSheet(
     var dateMillis by remember(existingTransaction?.id) {
         mutableLongStateOf(existingTransaction?.dateMillis ?: System.currentTimeMillis())
     }
-    var paymentMode by remember(existingTransaction?.id) {
-        mutableStateOf(
-            if (existingTransaction != null) normalizePayFlowDualMode(existingTransaction.paymentMode) else "GPay / UPI"
-        )
+    val initialModePair = remember(existingTransaction?.id) {
+        splitPayFlowPaymentMode(existingTransaction?.paymentMode, defaultPreset = "GPay / UPI")
     }
+    var selectedPresetMode by remember(existingTransaction?.id) { mutableStateOf(initialModePair.first) }
+    var customModeText by remember(existingTransaction?.id) { mutableStateOf(initialModePair.second) }
     var category by remember(existingTransaction?.id) { mutableStateOf(initialCatNote.first) }
     var note by remember(existingTransaction?.id) { mutableStateOf(initialCatNote.second) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -1489,46 +1524,18 @@ internal fun RecordPaymentBottomSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Payment Mode",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    PAYFLOW_DUAL_MODES.forEach { mode ->
-                        val isSelected = paymentMode.equals(mode, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = if (isSelected) blueSlate.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.16f)
-                            else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                            border = BorderStroke(
-                                if (isSelected) 1.2.dp else 0.75.dp,
-                                if (isSelected) blueSlate else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            ),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable {
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    paymentMode = mode
-                                }
-                        ) {
-                            Text(
-                                text = mode,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) blueSlate else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            PayFlowPaymentModeSelector(
+                selectedPresetMode = selectedPresetMode,
+                customModeText = customModeText,
+                onSelectPreset = { preset ->
+                    selectedPresetMode = preset
+                    customModeText = ""
+                },
+                onCustomModeChange = { customModeText = it },
+                accentColor = blueSlate,
+                isDarkOrAmoled = isDarkOrAmoled,
+                testTagPrefix = "payment_sheet_mode"
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -1592,7 +1599,7 @@ internal fun RecordPaymentBottomSheet(
                         payeePhone.trim(),
                         parsedAmount,
                         encoded,
-                        paymentMode,
+                        resolvePayFlowPaymentMode(selectedPresetMode, customModeText),
                         dateMillis
                     )
                 },
@@ -1660,7 +1667,8 @@ internal fun MarkReceivedBottomSheet(
     val safeRemaining = remainingBalance.coerceAtLeast(0.0)
     var amountInput by remember(safeRemaining) { mutableStateOf(formatAmountInput(safeRemaining)) }
     var dateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var paymentMode by remember { mutableStateOf("GPay / UPI") }
+    var selectedPresetMode by remember { mutableStateOf("GPay / UPI") }
+    var customModeText by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -1822,46 +1830,18 @@ internal fun MarkReceivedBottomSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Payment Mode",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    PAYFLOW_DUAL_MODES.forEach { mode ->
-                        val isSelected = paymentMode.equals(mode, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = if (isSelected) emerald.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.16f)
-                            else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                            border = BorderStroke(
-                                if (isSelected) 1.2.dp else 0.75.dp,
-                                if (isSelected) emerald else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            ),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable {
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    paymentMode = mode
-                                }
-                        ) {
-                            Text(
-                                text = mode,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) emerald else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            PayFlowPaymentModeSelector(
+                selectedPresetMode = selectedPresetMode,
+                customModeText = customModeText,
+                onSelectPreset = { preset ->
+                    selectedPresetMode = preset
+                    customModeText = ""
+                },
+                onCustomModeChange = { customModeText = it },
+                accentColor = emerald,
+                isDarkOrAmoled = isDarkOrAmoled,
+                testTagPrefix = "mark_received_mode"
+            )
 
             OutlinedTextField(
                 value = note,
@@ -1879,7 +1859,7 @@ internal fun MarkReceivedBottomSheet(
                     onConfirm(
                         parsedAmount,
                         dateMillis,
-                        paymentMode,
+                        resolvePayFlowPaymentMode(selectedPresetMode, customModeText),
                         note.trim().ifBlank { "Payment Received" }
                     )
                 },
@@ -1963,7 +1943,8 @@ internal fun GiveUdhaarBottomSheet(
     var phone by remember(lockedParty?.id) { mutableStateOf(lockedParty?.phone.orEmpty()) }
     var amountInput by remember { mutableStateOf("") }
     var dateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var paymentMode by remember { mutableStateOf("Cash") }
+    var selectedPresetMode by remember { mutableStateOf("Cash") }
+    var customModeText by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -2132,46 +2113,18 @@ internal fun GiveUdhaarBottomSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Payment Mode",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    PAYFLOW_DUAL_MODES.forEach { mode ->
-                        val isSelected = paymentMode.equals(mode, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = if (isSelected) amber.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.16f)
-                            else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-                            border = BorderStroke(
-                                if (isSelected) 1.2.dp else 0.75.dp,
-                                if (isSelected) amber else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            ),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable {
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    paymentMode = mode
-                                }
-                        ) {
-                            Text(
-                                text = mode,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) amber else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            PayFlowPaymentModeSelector(
+                selectedPresetMode = selectedPresetMode,
+                customModeText = customModeText,
+                onSelectPreset = { preset ->
+                    selectedPresetMode = preset
+                    customModeText = ""
+                },
+                onCustomModeChange = { customModeText = it },
+                accentColor = amber,
+                isDarkOrAmoled = isDarkOrAmoled,
+                testTagPrefix = "give_udhaar_mode"
+            )
 
             OutlinedTextField(
                 value = reason,
@@ -2192,7 +2145,7 @@ internal fun GiveUdhaarBottomSheet(
                         phone.trim(),
                         parsedAmount,
                         reason.trim().ifBlank { "Loan" },
-                        paymentMode,
+                        resolvePayFlowPaymentMode(selectedPresetMode, customModeText),
                         dateMillis
                     )
                 },
@@ -2245,5 +2198,171 @@ internal fun GiveUdhaarBottomSheet(
         ) {
             DatePicker(state = pickerState)
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PayFlowPaymentModeSelector(
+    selectedPresetMode: String,
+    customModeText: String,
+    onSelectPreset: (String) -> Unit,
+    onCustomModeChange: (String) -> Unit,
+    accentColor: Color,
+    isDarkOrAmoled: Boolean,
+    testTagPrefix: String,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberHaptics()
+    val focusRequester = remember { FocusRequester() }
+    val isCustomActive = customModeText.isNotBlank()
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "Payment Mode",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            PAYFLOW_DUAL_MODES.forEach { mode ->
+                val isSelected = !isCustomActive && selectedPresetMode.equals(mode, ignoreCase = true)
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = if (isSelected) {
+                        accentColor.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.48f else 0.68f)
+                    },
+                    border = BorderStroke(
+                        if (isSelected) 1.2.dp else 0.75.dp,
+                        if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    ),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable {
+                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                            onSelectPreset(mode)
+                        }
+                        .testTag("${testTagPrefix}_chip_${mode.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_")}")
+                ) {
+                    Text(
+                        text = mode,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = if (isCustomActive) {
+                    accentColor.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.16f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.48f else 0.68f)
+                },
+                border = BorderStroke(
+                    if (isCustomActive) 1.2.dp else 0.75.dp,
+                    if (isCustomActive) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                ),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(percent = 50))
+                    .clickable {
+                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                        try {
+                            focusRequester.requestFocus()
+                        } catch (_: Exception) {
+                        }
+                    }
+                    .testTag("${testTagPrefix}_chip_custom")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        tint = if (isCustomActive) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = "Custom",
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isCustomActive) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isCustomActive) accentColor else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = customModeText,
+            onValueChange = onCustomModeChange,
+            placeholder = {
+                Text(
+                    text = "Or type payment mode manually (e.g. mPay, PhonePe, J&K Bank)",
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            singleLine = true,
+            shape = appInputShape(),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = accentColor,
+                unfocusedBorderColor = if (isCustomActive) {
+                    accentColor.copy(alpha = 0.65f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                },
+                focusedContainerColor = if (isDarkOrAmoled) {
+                    Color.White.copy(alpha = 0.05f)
+                } else {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                },
+                unfocusedContainerColor = if (isDarkOrAmoled) {
+                    Color.White.copy(alpha = 0.03f)
+                } else {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.56f)
+                },
+                cursorColor = accentColor
+            ),
+            trailingIcon = {
+                if (customModeText.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                            onCustomModeChange("")
+                        },
+                        modifier = Modifier.testTag("${testTagPrefix}_custom_clear")
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Clear custom payment mode",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .testTag("${testTagPrefix}_custom_input")
+        )
     }
 }

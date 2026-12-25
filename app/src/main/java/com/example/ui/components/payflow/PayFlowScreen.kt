@@ -402,7 +402,8 @@ fun PayFlowScreen(
                 PAYFLOW_DUAL_MODES.forEach { totals[it] = 0.0 }
                 periodPaidTransactions.forEach { tx ->
                     val mode = normalizePayFlowDualMode(tx.paymentMode)
-                    totals[mode] = (totals[mode] ?: 0.0) + tx.amount
+                    val key = totals.keys.firstOrNull { it.equals(mode, ignoreCase = true) } ?: mode
+                    totals[key] = (totals[key] ?: 0.0) + tx.amount
                 }
                 totals
             }
