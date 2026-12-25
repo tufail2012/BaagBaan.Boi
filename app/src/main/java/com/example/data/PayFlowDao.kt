@@ -32,4 +32,10 @@ interface PayFlowDao {
 
     @Query("DELETE FROM payflow_transactions WHERE partyId = :partyId")
     suspend fun deleteTransactionsForParty(partyId: String)
+
+    @Query("DELETE FROM payflow_parties")
+    suspend fun deleteAllParties()
+
+    @Query("DELETE FROM payflow_transactions")
+    suspend fun deleteAllTransactions()
 }

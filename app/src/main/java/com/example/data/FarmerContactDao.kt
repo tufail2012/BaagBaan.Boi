@@ -43,4 +43,7 @@ interface FarmerContactDao {
 
     @Query("DELETE FROM farmer_contacts WHERE (:phone != '' AND phone = :phone) OR (:phone = '' AND :name != '' AND name = :name AND (phone = '' OR phone IS NULL))")
     suspend fun deleteContactByPhoneOrName(phone: String, name: String)
+
+    @Query("DELETE FROM farmer_contacts")
+    suspend fun deleteAll()
 }

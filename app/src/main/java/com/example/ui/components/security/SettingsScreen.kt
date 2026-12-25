@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
@@ -199,6 +200,7 @@ fun SettingsScreen(
     var showDisableAuthDialog by remember { mutableStateOf(false) }
     var showChangeMethodAuthDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showDataWipeScreen by remember { mutableStateOf(false) }
 
     var searchQuery by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -206,6 +208,22 @@ fun SettingsScreen(
     val searchFocusRequester = remember { FocusRequester() }
     val haptics = com.example.ui.haptics.rememberHaptics()
     val softwareKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    if (showDataWipeScreen) {
+        DataWipeScreen(
+            appLockManager = appLockManager,
+            themeMode = themeMode,
+            currentUserEmail = currentUserEmail,
+            customPaletteColor = customPaletteColor,
+            onBackupFirst = {
+                showDataWipeScreen = false
+                onNavigateToBackupRestore()
+            },
+            onBack = { showDataWipeScreen = false },
+            modifier = modifier
+        )
+        return
+    }
 
     LaunchedEffect(isSearchExpanded) {
         if (isSearchExpanded) {
@@ -653,6 +671,18 @@ fun SettingsScreen(
                     onClick = onOpenRecycleBin
                 )
             )
+            add(
+                SettingsSearchEntry(
+                    id = "erase_data",
+                    title = "Erase Data",
+                    subtitle = "Permanently wipe selected or all records",
+                    icon = Icons.Default.DeleteForever,
+                    tileColor = Color(0xFFFF3B30),
+                    keywords = "erase wipe delete clear reset database permanent factory",
+                    isDestructive = true,
+                    onClick = { showDataWipeScreen = true }
+                )
+            )
             if (!currentUserEmail.isNullOrBlank()) {
                 add(
                     SettingsSearchEntry(
@@ -1028,6 +1058,16 @@ fun SettingsScreen(
                                 subtitle = "Recover deleted records",
                                 onClick = onOpenRecycleBin,
                                 testTag = "settings_recycle_bin_row"
+                            )
+                            SettingsInsetDivider()
+                            SettingsInsetRow(
+                                icon = Icons.Default.DeleteForever,
+                                tileColor = Color(0xFFFF3B30),
+                                title = "Erase Data",
+                                subtitle = "Permanently wipe selected or all records",
+                                isDestructive = true,
+                                onClick = { showDataWipeScreen = true },
+                                testTag = "settings_erase_data_row"
                             )
                         }
                     }

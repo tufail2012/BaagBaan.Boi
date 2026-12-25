@@ -51,6 +51,9 @@ interface CropRecordDao {
     @Query("DELETE FROM crop_records")
     suspend fun deleteAll()
 
+    @Query("DELETE FROM crop_records WHERE serviceType = :serviceType")
+    suspend fun deleteByServiceType(serviceType: String)
+
     @Query("SELECT COUNT(*) FROM crop_records")
     fun getRecordCount(): Flow<Int>
 }

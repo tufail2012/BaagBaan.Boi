@@ -78,4 +78,13 @@ interface AttendanceDao {
 
     @Query("DELETE FROM advance_payments WHERE paymentId = :paymentId")
     suspend fun deleteAdvancePayment(paymentId: Long)
+
+    @Query("DELETE FROM workers")
+    suspend fun deleteAllWorkers()
+
+    @Query("DELETE FROM attendance_records")
+    suspend fun deleteAllAttendance()
+
+    @Query("DELETE FROM advance_payments")
+    suspend fun deleteAllAdvancePayments()
 }
