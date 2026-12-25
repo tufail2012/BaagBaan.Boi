@@ -490,8 +490,8 @@ fun PayFlowPartyDetailScreen(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = rememberIosLargeTitleContentTopPadding(),
-                        bottom = navBarBottom + if (isPaymentsThreadMode && latestPaidTx != null) 158.dp else 112.dp
+                        top = rememberIosLargeTitleContentTopPadding().coerceAtLeast(0.dp),
+                        bottom = (navBarBottom + if (isPaymentsThreadMode && latestPaidTx != null) 158.dp else 112.dp).coerceAtLeast(0.dp)
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {

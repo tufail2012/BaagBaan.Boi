@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -628,8 +629,8 @@ fun PayFlowScreen(
                                 contentPadding = PaddingValues(
                                     start = 16.dp,
                                     end = 16.dp,
-                                    top = rememberIosLargeTitleContentTopPadding(),
-                                    bottom = navBarBottom + 150.dp
+                                    top = rememberIosLargeTitleContentTopPadding().coerceAtLeast(0.dp),
+                                    bottom = (navBarBottom + 150.dp).coerceAtLeast(0.dp)
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -1095,16 +1096,16 @@ fun PayFlowScreen(
                     val fabHorizPadding by animateDpAsState(
                         targetValue = if (isFabCollapsed) 0.dp else 18.dp,
                         animationSpec = if (reduceMotion) snap() else spring(
-                            dampingRatio = 0.82f,
-                            stiffness = 420f
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 440f
                         ),
                         label = "PayFlowFabPadding"
                     )
                     val fabGap by animateDpAsState(
                         targetValue = if (isFabCollapsed) 0.dp else 6.dp,
                         animationSpec = if (reduceMotion) snap() else spring(
-                            dampingRatio = 0.82f,
-                            stiffness = 420f
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 440f
                         ),
                         label = "PayFlowFabGap"
                     )
@@ -1134,7 +1135,7 @@ fun PayFlowScreen(
                                     }
                                 }
                             )
-                            .padding(horizontal = fabHorizPadding)
+                            .padding(horizontal = fabHorizPadding.coerceAtLeast(0.dp))
                             .testTag(if (activeTab == 0) "payflow_record_payment_fab" else "payflow_give_udhaar_fab"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
@@ -1150,19 +1151,19 @@ fun PayFlowScreen(
                             visible = !isFabCollapsed,
                             enter = fadeIn(tween(180)) + expandHorizontally(
                                 animationSpec = if (reduceMotion) snap() else spring(
-                                    dampingRatio = 0.85f,
-                                    stiffness = 420f
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = 440f
                                 )
                             ),
                             exit = fadeOut(tween(140)) + shrinkHorizontally(
                                 animationSpec = if (reduceMotion) snap() else spring(
-                                    dampingRatio = 0.9f,
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
                                     stiffness = 460f
                                 )
                             )
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(modifier = Modifier.width(fabGap))
+                                Spacer(modifier = Modifier.width(fabGap.coerceAtLeast(0.dp)))
                                 Text(
                                     text = fabLabel,
                                     fontSize = 13.5.sp,
@@ -1187,8 +1188,8 @@ fun PayFlowScreen(
                         val animatedWidth by animateDpAsState(
                             targetValue = targetWidth,
                             animationSpec = if (reduceMotion) snap() else spring(
-                                dampingRatio = 0.82f,
-                                stiffness = 380f
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = 440f
                             ),
                             label = "PayFlowBottomSearchWidth"
                         )
@@ -1196,7 +1197,7 @@ fun PayFlowScreen(
 
                         Box(
                             modifier = Modifier
-                                .width(animatedWidth)
+                                .width(animatedWidth.coerceAtLeast(0.dp))
                                 .height(searchButtonSize)
                                 .clip(pillShape)
                                 .then(unifiedControlSurface(pillShape))
