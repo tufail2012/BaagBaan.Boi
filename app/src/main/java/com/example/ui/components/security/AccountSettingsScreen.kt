@@ -131,6 +131,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val ACCOUNT_MONTH_YEAR_FMT = ThreadLocal.withInitial {
+    SimpleDateFormat("MMM yyyy", Locale.getDefault())
+}
+private val ACCOUNT_TIME_FMT = ThreadLocal.withInitial {
+    SimpleDateFormat("h:mm a", Locale.getDefault())
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccountSettingsScreen(
@@ -186,7 +193,7 @@ fun AccountSettingsScreen(
     val memberSinceLabel = remember(user.metadata?.creationTimestamp) {
         val ts = user.metadata?.creationTimestamp ?: 0L
         if (ts > 0L) {
-            SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date(ts))
+            ACCOUNT_MONTH_YEAR_FMT.get()!!.format(Date(ts))
         } else null
     }
 
@@ -451,7 +458,7 @@ fun AccountSettingsScreen(
                                         val result = onSyncNow()
                                         isSyncing = false
                                         if (result.isSuccess) {
-                                            val timeLabel = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+                                            val timeLabel = ACCOUNT_TIME_FMT.get()!!.format(Date())
                                             lastSyncNote = "Last synced at $timeLabel"
                                             Toast.makeText(context, "Data synced successfully!", Toast.LENGTH_SHORT).show()
                                         } else {
@@ -1083,15 +1090,16 @@ private fun AccountHeroProfileCard(
                 .padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val avatarBrush = remember(accentColor) {
+                Brush.linearGradient(
+                    colors = listOf(accentColor, accentColor.copy(alpha = 0.72f))
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(accentColor, accentColor.copy(alpha = 0.72f))
-                        )
-                    ),
+                    .background(avatarBrush),
                 contentAlignment = Alignment.Center
             ) {
                 if (!photoUrl.isNullOrBlank()) {

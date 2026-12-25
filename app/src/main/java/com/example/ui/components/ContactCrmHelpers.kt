@@ -30,6 +30,13 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
+private val CRM_DATE_FMT = ThreadLocal.withInitial {
+    SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+}
+private val CRM_DATE_TIME_FMT = ThreadLocal.withInitial {
+    SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+}
+
 enum class ContactCrmFilter(val label: String) {
     ALL("All"),
     PENDING_DUE("Pending Due"),
@@ -156,7 +163,7 @@ fun formatRupeesCompact(amount: Double): String {
 
 fun formatCrmDate(timestamp: Long): String {
     if (timestamp <= 0L) return ""
-    return SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(timestamp))
+    return CRM_DATE_FMT.get()!!.format(Date(timestamp))
 }
 
 fun cropRecordSummary(record: CropRecord): String {
@@ -332,7 +339,7 @@ fun buildFarmerStatementWhatsAppText(
     totals: FarmerStatementTotals
 ): String {
     val sb = StringBuilder()
-    val today = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
+    val today = CRM_DATE_FMT.get()!!.format(Date())
     val displayFarmer = farmerName.ifBlank { "Farmer" }
     sb.appendLine("Asalamualaikum $displayFarmer,")
     sb.appendLine("*${businessInfo.businessName.ifBlank { "BaagBaan Boi" }}*")
@@ -504,7 +511,7 @@ suspend fun generateAndShareFarmerStatementPdf(
                 color = AndroidColor.rgb(214, 220, 226)
             }
 
-            val todayStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())
+            val todayStr = CRM_DATE_TIME_FMT.get()!!.format(Date())
 
             fun drawFooter() {
                 canvas.drawLine(margin, pageHeight - 40f, pageWidth - margin, pageHeight - 40f, strokePaint)

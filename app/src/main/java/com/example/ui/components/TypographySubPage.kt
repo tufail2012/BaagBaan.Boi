@@ -484,7 +484,8 @@ fun TypographySubPage(
                             ) {
                                 itemsIndexed(
                                     items = fontOptions,
-                                    key = { _, opt -> opt.id }
+                                    key = { _, opt -> opt.id },
+                                    contentType = { _, _ -> "font_wheel_option" }
                                 ) { index, option ->
                                     val isCentered by remember(index) {
                                         derivedStateOf { centeredFontIndex == index }
@@ -577,23 +578,25 @@ fun TypographySubPage(
                         }
 
                         // Soft top & bottom fade scrims into card surface
+                        val fontTopFadeScrim = remember(cardFill) {
+                            Brush.verticalGradient(colors = listOf(cardFill, Color.Transparent))
+                        }
+                        val fontBottomFadeScrim = remember(cardFill) {
+                            Brush.verticalGradient(colors = listOf(Color.Transparent, cardFill))
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .align(Alignment.TopCenter)
-                                .background(
-                                    Brush.verticalGradient(colors = listOf(cardFill, Color.Transparent))
-                                )
+                                .background(fontTopFadeScrim)
                         )
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .align(Alignment.BottomCenter)
-                                .background(
-                                    Brush.verticalGradient(colors = listOf(Color.Transparent, cardFill))
-                                )
+                                .background(fontBottomFadeScrim)
                         )
 
                         // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).
@@ -947,7 +950,8 @@ fun TypographySubPage(
 
                             items(
                                 items = TEXT_COLOR_PRESETS,
-                                key = { it.id }
+                                key = { it.id },
+                                contentType = { "text_color_preset" }
                             ) { preset ->
                                 val isSelected = activeTextColorArgb == preset.argb
                                 val swatchColor = Color(preset.argb)

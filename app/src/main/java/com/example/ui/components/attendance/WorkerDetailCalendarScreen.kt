@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -152,13 +153,25 @@ fun WorkerDetailCalendarScreen(
     val calendarDays = remember(selectedMonthYear) { getCalendarDaysForMonth(selectedMonthYear) }
     val calendarWeeks = remember(calendarDays) { calendarDays.chunked(7) }
 
-    val breakdown = remember(worker, workerMonthRecords, advancePayments, selectedMonthYear) {
-        computeWorkerPayrollBreakdown(
-            worker = worker,
-            workerMonthRecords = workerMonthRecords,
-            allWorkerAdvances = advancePayments,
-            yearMonth = selectedMonthYear
-        )
+    val breakdown by produceState(
+        initialValue = remember(worker.workerId, selectedMonthYear) {
+            computeWorkerPayrollBreakdown(
+                worker = worker,
+                workerMonthRecords = emptyList(),
+                allWorkerAdvances = emptyList(),
+                yearMonth = selectedMonthYear
+            )
+        },
+        keys = arrayOf(worker, workerMonthRecords, advancePayments, selectedMonthYear)
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            computeWorkerPayrollBreakdown(
+                worker = worker,
+                workerMonthRecords = workerMonthRecords,
+                allWorkerAdvances = advancePayments,
+                yearMonth = selectedMonthYear
+            )
+        }
     }
     val presentDays = breakdown.presentCount
     val halfDays = breakdown.halfDayCount
@@ -1368,7 +1381,7 @@ private data class CalendarDay(
 private fun getCalendarDaysForMonth(yearMonthStr: String): List<CalendarDay> {
     val list = mutableListOf<CalendarDay>()
     try {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val sdf = ATTENDANCE_ISO_DATE_FMT.get()!!
         val cal = Calendar.getInstance()
         val parts = yearMonthStr.split("-")
         val year = parts[0].toInt()

@@ -74,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -134,8 +135,10 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class WorkerFilter(val label: String) {
     ALL("All"),
@@ -160,6 +163,17 @@ private data class WorkerMonthMetrics(
     val advanceTaken: Double,
     val remainingDue: Double,
     val todayStatus: AttendanceStatus?
+)
+
+private data class AttendancePayrollSnapshot(
+    val workerMetricsList: List<WorkerMonthMetrics> = emptyList(),
+    val todayPresentCount: Int = 0,
+    val todayHalfDayCount: Int = 0,
+    val todayAbsentCount: Int = 0,
+    val balanceDueCount: Int = 0,
+    val totalEarnedMonth: Double = 0.0,
+    val totalAdvances: Double = 0.0,
+    val totalNetPayable: Double = 0.0
 )
 
 @Composable
@@ -250,51 +264,79 @@ fun AttendanceHomeScreen(
     val isCurrentMonth = selectedMonthYear == currentMonthStr
     val monthDisplayName = remember(selectedMonthYear) { formatMonthDisplay(selectedMonthYear) }
 
-    val workerMetricsList = remember(activeWorkers, monthRecords, todayRecords, allAdvancePayments, selectedMonthYear) {
-        val monthByWorker = monthRecords.groupBy { it.workerId }
-        val todayByWorker = todayRecords.associateBy { it.workerId }
-        val advancesByWorker = allAdvancePayments.groupBy { it.workerId }
-        activeWorkers.map { worker ->
-            val recs = monthByWorker[worker.workerId].orEmpty()
-            val workerAdvances = advancesByWorker[worker.workerId].orEmpty()
-            val breakdown = computeWorkerPayrollBreakdown(
-                worker = worker,
-                workerMonthRecords = recs,
-                allWorkerAdvances = workerAdvances,
-                yearMonth = selectedMonthYear
-            )
-            WorkerMonthMetrics(
-                worker = worker,
-                presentCount = breakdown.presentCount,
-                halfDayCount = breakdown.halfDayCount,
-                absentCount = breakdown.absentCount,
-                effectiveDays = breakdown.effectiveDays,
-                totalEarnings = breakdown.grossEarnings,
-                advanceTaken = breakdown.advancesTaken,
-                remainingDue = breakdown.netPayable,
-                todayStatus = todayByWorker[worker.workerId]?.status
+    // Off-main-thread monthly payroll & attendance aggregation (keeps prior snapshot visible while switching months)
+    val payrollSnapshot by produceState(
+        initialValue = AttendancePayrollSnapshot(),
+        keys = arrayOf(activeWorkers, monthRecords, todayRecords, allAdvancePayments, selectedMonthYear)
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val monthByWorker = monthRecords.groupBy { it.workerId }
+            val todayByWorker = todayRecords.associateBy { it.workerId }
+            val advancesByWorker = allAdvancePayments.groupBy { it.workerId }
+            val metrics = activeWorkers.map { worker ->
+                val recs = monthByWorker[worker.workerId].orEmpty()
+                val workerAdvances = advancesByWorker[worker.workerId].orEmpty()
+                val breakdown = computeWorkerPayrollBreakdown(
+                    worker = worker,
+                    workerMonthRecords = recs,
+                    allWorkerAdvances = workerAdvances,
+                    yearMonth = selectedMonthYear
+                )
+                WorkerMonthMetrics(
+                    worker = worker,
+                    presentCount = breakdown.presentCount,
+                    halfDayCount = breakdown.halfDayCount,
+                    absentCount = breakdown.absentCount,
+                    effectiveDays = breakdown.effectiveDays,
+                    totalEarnings = breakdown.grossEarnings,
+                    advanceTaken = breakdown.advancesTaken,
+                    remainingDue = breakdown.netPayable,
+                    todayStatus = todayByWorker[worker.workerId]?.status
+                )
+            }
+            var present = 0
+            var half = 0
+            var absent = 0
+            var balanceDue = 0
+            var earned = 0.0
+            var advances = 0.0
+            var net = 0.0
+            metrics.forEach { m ->
+                when (m.todayStatus) {
+                    AttendanceStatus.PRESENT -> present++
+                    AttendanceStatus.HALF_DAY -> half++
+                    AttendanceStatus.ABSENT -> absent++
+                    null -> Unit
+                }
+                if (m.remainingDue > 0.0) balanceDue++
+                earned += m.totalEarnings
+                advances += m.advanceTaken
+                net += m.remainingDue
+            }
+            AttendancePayrollSnapshot(
+                workerMetricsList = metrics,
+                todayPresentCount = present,
+                todayHalfDayCount = half,
+                todayAbsentCount = absent,
+                balanceDueCount = balanceDue,
+                totalEarnedMonth = earned,
+                totalAdvances = advances,
+                totalNetPayable = net
             )
         }
     }
 
+    val workerMetricsList = payrollSnapshot.workerMetricsList
     val totalWorkers = activeWorkers.size
-    val todayPresentCount = remember(workerMetricsList) {
-        workerMetricsList.count { it.todayStatus == AttendanceStatus.PRESENT }
-    }
-    val todayHalfDayCount = remember(workerMetricsList) {
-        workerMetricsList.count { it.todayStatus == AttendanceStatus.HALF_DAY }
-    }
-    val todayAbsentCount = remember(workerMetricsList) {
-        workerMetricsList.count { it.todayStatus == AttendanceStatus.ABSENT }
-    }
+    val todayPresentCount = payrollSnapshot.todayPresentCount
+    val todayHalfDayCount = payrollSnapshot.todayHalfDayCount
+    val todayAbsentCount = payrollSnapshot.todayAbsentCount
     val todayUnmarkedCount = (totalWorkers - todayPresentCount - todayHalfDayCount - todayAbsentCount).coerceAtLeast(0)
-    val balanceDueCount = remember(workerMetricsList) {
-        workerMetricsList.count { it.remainingDue > 0.0 }
-    }
+    val balanceDueCount = payrollSnapshot.balanceDueCount
 
-    val totalEarnedMonth = remember(workerMetricsList) { workerMetricsList.sumOf { it.totalEarnings } }
-    val totalAdvances = remember(workerMetricsList) { workerMetricsList.sumOf { it.advanceTaken } }
-    val totalNetPayable = remember(workerMetricsList) { workerMetricsList.sumOf { it.remainingDue } }
+    val totalEarnedMonth = payrollSnapshot.totalEarnedMonth
+    val totalAdvances = payrollSnapshot.totalAdvances
+    val totalNetPayable = payrollSnapshot.totalNetPayable
 
     val displayedWorkers = remember(workerMetricsList, workerSearchQuery, selectedFilter, selectedSort) {
         val q = workerSearchQuery.trim().lowercase()
@@ -781,12 +823,19 @@ fun AttendanceHomeScreen(
                                     }
                                 }
                             } else {
-                                itemsIndexed(displayedWorkers, key = { _, item -> item.worker.workerId }) { idx, metrics ->
+                                itemsIndexed(
+                                    displayedWorkers,
+                                    key = { _, item -> item.worker.workerId },
+                                    contentType = { _, _ -> "worker_summary_card" }
+                                ) { idx, metrics ->
                                     StaggeredEntranceWrapper(
                                         itemId = metrics.worker.workerId,
                                         index = idx,
                                         animatedItemIds = animatedWorkerIds,
-                                        modifier = Modifier.animateItem()
+                                        modifier = Modifier.animateItem(
+                                            fadeInSpec = tween(150),
+                                            placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                        )
                                     ) {
                                         WorkerSummaryCard(
                                             metrics = metrics,
@@ -1580,20 +1629,21 @@ private fun WorkerSummaryCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Circular gradient initials avatar with live today status dot
+        val secondaryContainerColor = MaterialTheme.colorScheme.secondaryContainer
+        val avatarBrush = remember(accentColor, palette.isDarkOrAmoled, secondaryContainerColor) {
+            Brush.linearGradient(
+                listOf(
+                    accentColor.copy(alpha = if (palette.isDarkOrAmoled) 0.34f else 0.20f),
+                    secondaryContainerColor
+                )
+            )
+        }
         Box(modifier = Modifier.size(48.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                accentColor.copy(alpha = if (palette.isDarkOrAmoled) 0.34f else 0.20f),
-                                MaterialTheme.colorScheme.secondaryContainer
-                            )
-                        )
-                    ),
+                    .background(avatarBrush),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

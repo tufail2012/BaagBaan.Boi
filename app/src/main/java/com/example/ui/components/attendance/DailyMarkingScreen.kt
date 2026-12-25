@@ -2,6 +2,7 @@ package com.example.ui.components.attendance
 
 import android.app.DatePickerDialog
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -160,7 +161,7 @@ fun DailyMarkingScreen(
         haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
         val cal = Calendar.getInstance()
         try {
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val sdf = ATTENDANCE_ISO_DATE_FMT.get()!!
             cal.time = sdf.parse(selectedDate) ?: Date()
         } catch (_: Exception) {
         }
@@ -522,13 +523,20 @@ fun DailyMarkingScreen(
                             }
                         }
                     } else {
-                        itemsIndexed(activeWorkers, key = { _, w -> w.workerId }) { idx, worker ->
+                        itemsIndexed(
+                            activeWorkers,
+                            key = { _, w -> w.workerId },
+                            contentType = { _, _ -> "daily_marking_row" }
+                        ) { idx, worker ->
                             val currentStatus = recordsByWorker[worker.workerId]?.status
                             StaggeredEntranceWrapper(
                                 itemId = worker.workerId,
                                 index = idx,
                                 animatedItemIds = animatedRowIds,
-                                modifier = Modifier.animateItem()
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(150),
+                                    placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                )
                             ) {
                                 DailyMarkingWorkerRow(
                                     worker = worker,
@@ -707,18 +715,20 @@ private fun DailyMarkingWorkerRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Initials Avatar with subtle status ring
+        val secondaryContainerColor = MaterialTheme.colorScheme.secondaryContainer
+        val avatarBrush = remember(statusBorderTint, currentStatus, secondaryContainerColor) {
+            Brush.linearGradient(
+                listOf(
+                    statusBorderTint.copy(alpha = if (currentStatus != null) 0.28f else 0.14f),
+                    secondaryContainerColor
+                )
+            )
+        }
         Box(
             modifier = Modifier
                 .size(42.dp)
                 .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            statusBorderTint.copy(alpha = if (currentStatus != null) 0.28f else 0.14f),
-                            MaterialTheme.colorScheme.secondaryContainer
-                        )
-                    )
-                ),
+                .background(avatarBrush),
             contentAlignment = Alignment.Center
         ) {
             Text(

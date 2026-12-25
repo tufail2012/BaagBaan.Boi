@@ -309,17 +309,18 @@ fun SettingsScreen(
                             screen = WallpaperScreen.SETTINGS
                         )
                     } else {
+                        val lockAfterFallbackBrush = remember(sheetAccent, sheetDark, sheetAmoled, sheetBaseBg) {
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    sheetAccent.copy(alpha = if (sheetDark || sheetAmoled) 0.16f else 0.10f),
+                                    sheetBaseBg
+                                )
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .matchParentSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            sheetAccent.copy(alpha = if (sheetDark || sheetAmoled) 0.16f else 0.10f),
-                                            sheetBaseBg
-                                        )
-                                    )
-                                )
+                                .background(lockAfterFallbackBrush)
                         )
                     }
                 }
@@ -1118,31 +1119,33 @@ fun SettingsScreen(
 
         // Expandable Bottom-End Liquid Glass Search Control (collapsed 52.dp circle -> full-width pill)
         val searchActive = isSearchExpanded || searchQuery.isNotEmpty()
+        val searchSolidScrimBrush = remember(pageBgColor) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    pageBgColor.copy(alpha = 0.28f),
+                    pageBgColor.copy(alpha = 0.56f)
+                )
+            )
+        }
+        val searchGlassScrimBrush = remember(pageBgColor) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    pageBgColor.copy(alpha = 0.14f),
+                    pageBgColor.copy(alpha = 0.28f)
+                )
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomEnd)
                 .then(
                     if (searchActive && !(LiquidGlassPreference.enabled && !isMaterialLook && com.example.ui.components.isGlassSupported())) {
-                        Modifier.background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    pageBgColor.copy(alpha = 0.28f),
-                                    pageBgColor.copy(alpha = 0.56f)
-                                )
-                            )
-                        )
+                        Modifier.background(searchSolidScrimBrush)
                     } else if (searchActive) {
-                        Modifier.background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    pageBgColor.copy(alpha = 0.14f),
-                                    pageBgColor.copy(alpha = 0.28f)
-                                )
-                            )
-                        )
+                        Modifier.background(searchGlassScrimBrush)
                     } else {
                         Modifier
                     }
@@ -1491,15 +1494,16 @@ private fun SettingsProfileCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val avatarBrush = remember(accentColor) {
+                Brush.linearGradient(
+                    colors = listOf(accentColor, accentColor.copy(alpha = 0.72f))
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(accentColor, accentColor.copy(alpha = 0.72f))
-                        )
-                    ),
+                    .background(avatarBrush),
                 contentAlignment = Alignment.Center
             ) {
                 if (!photoUrl.isNullOrBlank()) {

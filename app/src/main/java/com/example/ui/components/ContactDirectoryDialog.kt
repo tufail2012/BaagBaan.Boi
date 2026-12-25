@@ -140,6 +140,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -300,6 +301,18 @@ data class ContactDisplayItem(
     val isDbBacked: Boolean = false
 )
 
+private val CRM_WHITESPACE_REGEX = Regex("\\s+")
+
+private data class ContactsCrmBaseData(
+    val baseContacts: List<ContactDisplayItem> = emptyList(),
+    val availableVillages: List<Pair<String, Int>> = emptyList()
+)
+
+private data class ContactsCrmFilteredData(
+    val filterCounts: Map<ContactCrmFilter, Int> = emptyMap(),
+    val displayedContacts: List<ContactDisplayItem> = emptyList()
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactDirectoryDialog(
@@ -452,277 +465,292 @@ fun ContactDirectoryDialog(
         }
     }
 
-    // Enriched 360-degree CRM contact list (before filter chip selection)
-    val baseContactsList = remember(
-        dbContacts,
-        cropRecords,
-        gardenPlanningEntries,
-        payFlowParties,
-        payFlowTransactions,
-        deletedContactKeys
-    ) {
-        val list = mutableListOf<ContactDisplayItem>()
-        val phoneSet = mutableSetOf<String>()
-        val nameWithoutPhoneSet = mutableSetOf<String>()
-
-        fun enrichItem(
-            id: Long,
-            name: String,
-            phone: String,
-            address: String,
-            category: String,
-            serialNumber: String,
-            isFromCropRecords: Boolean,
-            associatedService: String,
-            notes: String,
-            fallbackTimestamp: Long,
-            isDbBacked: Boolean
-        ): ContactDisplayItem {
-            val matchedCrops = cropRecords.filter {
-                matchesFarmerIdentity(phone, name, it.contactNumber, it.farmerName)
-            }
-            val matchedGardens = gardenPlanningEntries.filter {
-                matchesFarmerIdentity(phone, name, it.contactNumber, it.farmerName)
-            }
-            val (_, matchedPfTx) = findMatchedPayFlowPartiesAndTx(
-                contactPhone = phone,
-                contactName = name,
-                parties = payFlowParties,
-                transactions = payFlowTransactions
-            )
-            val totals = computeFarmerStatementTotals(matchedCrops, matchedGardens, matchedPfTx)
-            val orderCount = matchedCrops.count { !it.isCancelled } + matchedGardens.size
-            val lastCropTs = matchedCrops.maxOfOrNull { it.timestamp } ?: 0L
-            val lastGardenTs = matchedGardens.maxOfOrNull { it.timestamp } ?: 0L
-            val lastPfTs = matchedPfTx.maxOfOrNull { maxOf(it.dateMillis, it.createdAt) } ?: 0L
-            val lastActivity = maxOf(fallbackTimestamp, lastCropTs, lastGardenTs, lastPfTs)
-
-            val resolvedSerial = when {
-                serialNumber.isNotBlank() -> serialNumber
-                category.contains("Garden", ignoreCase = true) ->
-                    matchedGardens.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber
-                        ?: matchedCrops.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber.orEmpty()
-                else ->
-                    matchedCrops.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber
-                        ?: matchedGardens.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber.orEmpty()
-            }
-
-            val resolvedStatus = when {
-                totals.netPending > 0.01 -> "Pending"
-                orderCount > 0 || matchedPfTx.isNotEmpty() -> "Cleared"
-                else -> "Settled"
-            }
-
-            return ContactDisplayItem(
-                id = id,
-                name = name,
-                phone = phone,
-                address = address,
-                category = category,
-                serialNumber = resolvedSerial,
-                isFromCropRecords = isFromCropRecords,
-                associatedService = associatedService,
-                totalAmount = totals.bookingsTotal,
-                amountPaid = totals.bookingsPaid,
-                paymentStatus = resolvedStatus,
-                orderCount = orderCount,
-                totalBookedAmount = totals.bookingsTotal,
-                totalPaidAmount = totals.bookingsPaid + totals.payFlowGot,
-                netPendingAmount = totals.netPending,
-                payFlowNetBalance = totals.payFlowNet,
-                lastActivityTimestamp = lastActivity,
-                notes = notes,
-                isDbBacked = isDbBacked
-            )
-        }
-
-        // 1. Saved DB contacts
-        dbContacts.forEach { fc ->
-            val cleanPhone = normalizeLast10Digits(fc.phone)
-            val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${fc.name.trim().lowercase()}"
-            if (!deletedContactKeys.contains(key)) {
-                list.add(
-                    enrichItem(
-                        id = fc.id,
-                        name = fc.name,
-                        phone = fc.phone,
-                        address = fc.address,
-                        category = fc.category,
-                        serialNumber = "",
-                        isFromCropRecords = false,
-                        associatedService = "",
-                        notes = fc.notes,
-                        fallbackTimestamp = fc.timestamp,
-                        isDbBacked = true
-                    )
-                )
-                if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
-                else if (fc.name.isNotBlank()) nameWithoutPhoneSet.add(fc.name.trim().lowercase())
-            }
-        }
-
-        // 2. Auto-discovered Crop / Booking Records not yet in list
-        cropRecords.forEach { record ->
-            val cleanPhone = normalizeLast10Digits(record.contactNumber)
-            val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${record.farmerName.trim().lowercase()}"
-            val isAlreadyPresent = if (cleanPhone.isNotEmpty()) {
-                phoneSet.contains(cleanPhone)
-            } else {
-                nameWithoutPhoneSet.contains(record.farmerName.trim().lowercase())
-            }
-            if (!deletedContactKeys.contains(key) && !isAlreadyPresent && (cleanPhone.isNotEmpty() || record.farmerName.isNotBlank())) {
-                if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
-                else nameWithoutPhoneSet.add(record.farmerName.trim().lowercase())
-                list.add(
-                    enrichItem(
-                        id = record.id,
-                        name = record.farmerName,
-                        phone = record.contactNumber,
-                        address = record.farmerAddress,
-                        category = "Farmer (${record.serviceType})",
-                        serialNumber = record.serialNumber,
-                        isFromCropRecords = true,
-                        associatedService = record.serviceType,
-                        notes = "",
-                        fallbackTimestamp = record.timestamp,
-                        isDbBacked = false
-                    )
-                )
-            }
-        }
-
-        // 3. Auto-discovered Garden Planning entries not yet in list
-        gardenPlanningEntries.forEach { entry ->
-            val cleanPhone = normalizeLast10Digits(entry.contactNumber)
-            val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${entry.farmerName.trim().lowercase()}"
-            val isAlreadyPresent = if (cleanPhone.isNotEmpty()) {
-                phoneSet.contains(cleanPhone)
-            } else {
-                nameWithoutPhoneSet.contains(entry.farmerName.trim().lowercase())
-            }
-            if (!deletedContactKeys.contains(key) && !isAlreadyPresent && (cleanPhone.isNotEmpty() || entry.farmerName.isNotBlank())) {
-                if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
-                else nameWithoutPhoneSet.add(entry.farmerName.trim().lowercase())
-                list.add(
-                    enrichItem(
-                        id = entry.id,
-                        name = entry.farmerName,
-                        phone = entry.contactNumber,
-                        address = entry.farmerAddress,
-                        category = "Farmer (Garden Planning)",
-                        serialNumber = entry.serialNumber,
-                        isFromCropRecords = false,
-                        associatedService = "Garden Planning",
-                        notes = "",
-                        fallbackTimestamp = entry.timestamp,
-                        isDbBacked = false
-                    )
-                )
-            }
-        }
-
-        // 4. Auto-discovered PayFlow parties not yet in list
-        payFlowParties.forEach { party ->
-            val cleanPhone = normalizeLast10Digits(party.phone)
-            val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${party.name.trim().lowercase()}"
-            val isAlreadyPresent = if (cleanPhone.isNotEmpty()) {
-                phoneSet.contains(cleanPhone)
-            } else {
-                nameWithoutPhoneSet.contains(party.name.trim().lowercase())
-            }
-            if (!deletedContactKeys.contains(key) && !isAlreadyPresent && (cleanPhone.isNotEmpty() || party.name.isNotBlank())) {
-                if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
-                else nameWithoutPhoneSet.add(party.name.trim().lowercase())
-                list.add(
-                    enrichItem(
-                        id = 0L,
-                        name = party.name,
-                        phone = party.phone,
-                        address = party.address,
-                        category = party.category.ifBlank { "PayFlow Party" },
-                        serialNumber = "",
-                        isFromCropRecords = false,
-                        associatedService = "PayFlow",
-                        notes = party.notes,
-                        fallbackTimestamp = party.updatedAt,
-                        isDbBacked = false
-                    )
-                )
-            }
-        }
-
-        list
-    }
-
-    val searchMatchedContacts = remember(baseContactsList, searchQuery) {
-        val q = searchQuery.trim().lowercase()
-        if (q.isEmpty()) baseContactsList
-        else baseContactsList.filter {
-            it.name.lowercase().contains(q) ||
-                it.phone.contains(q) ||
-                it.address.lowercase().contains(q) ||
-                it.category.lowercase().contains(q) ||
-                it.serialNumber.lowercase().contains(q) ||
-                it.notes.lowercase().contains(q)
-        }
-    }
-
-    val availableVillages = remember(baseContactsList) {
-        val whitespaceRegex = Regex("\\s+")
-        val counts = LinkedHashMap<String, Pair<String, Int>>()
-        baseContactsList.forEach { item ->
-            val cleaned = item.address.trim().replace(whitespaceRegex, " ")
-            if (cleaned.isNotEmpty()) {
-                val key = cleaned.lowercase(Locale.ROOT)
-                val existing = counts[key]
-                counts[key] = if (existing == null) cleaned to 1 else existing.first to (existing.second + 1)
-            }
-        }
-        counts.values
-            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.lowercase(Locale.ROOT) })
-    }
-
-    val villageFilteredContacts = remember(searchMatchedContacts, selectedVillage) {
-        val target = selectedVillage?.trim()?.lowercase(Locale.ROOT)
-        if (target.isNullOrEmpty()) {
-            searchMatchedContacts
-        } else {
-            val whitespaceRegex = Regex("\\s+")
-            searchMatchedContacts.filter {
-                it.address.trim().replace(whitespaceRegex, " ").lowercase(Locale.ROOT) == target
-            }
-        }
-    }
-
-    val filterCounts = remember(villageFilteredContacts) {
-        mapOf(
-            ContactCrmFilter.ALL to villageFilteredContacts.size,
-            ContactCrmFilter.PENDING_DUE to villageFilteredContacts.count { it.netPendingAmount > 0.01 },
-            ContactCrmFilter.REPEAT_BUYERS to villageFilteredContacts.count { it.orderCount >= 2 },
-            ContactCrmFilter.RECENT to villageFilteredContacts.size
+    // Enriched 360-degree CRM contact join computed off the main thread (keeps prior list cached while updating)
+    val crmBaseData by produceState(
+        initialValue = ContactsCrmBaseData(),
+        keys = arrayOf(
+            dbContacts,
+            cropRecords,
+            gardenPlanningEntries,
+            payFlowParties,
+            payFlowTransactions,
+            deletedContactKeys
         )
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val list = mutableListOf<ContactDisplayItem>()
+            val phoneSet = mutableSetOf<String>()
+            val nameWithoutPhoneSet = mutableSetOf<String>()
+
+            fun enrichItem(
+                id: Long,
+                name: String,
+                phone: String,
+                address: String,
+                category: String,
+                serialNumber: String,
+                isFromCropRecords: Boolean,
+                associatedService: String,
+                notes: String,
+                fallbackTimestamp: Long,
+                isDbBacked: Boolean
+            ): ContactDisplayItem {
+                val matchedCrops = cropRecords.filter {
+                    matchesFarmerIdentity(phone, name, it.contactNumber, it.farmerName)
+                }
+                val matchedGardens = gardenPlanningEntries.filter {
+                    matchesFarmerIdentity(phone, name, it.contactNumber, it.farmerName)
+                }
+                val (_, matchedPfTx) = findMatchedPayFlowPartiesAndTx(
+                    contactPhone = phone,
+                    contactName = name,
+                    parties = payFlowParties,
+                    transactions = payFlowTransactions
+                )
+                val totals = computeFarmerStatementTotals(matchedCrops, matchedGardens, matchedPfTx)
+                val orderCount = matchedCrops.count { !it.isCancelled } + matchedGardens.size
+                val lastCropTs = matchedCrops.maxOfOrNull { it.timestamp } ?: 0L
+                val lastGardenTs = matchedGardens.maxOfOrNull { it.timestamp } ?: 0L
+                val lastPfTs = matchedPfTx.maxOfOrNull { maxOf(it.dateMillis, it.createdAt) } ?: 0L
+                val lastActivity = maxOf(fallbackTimestamp, lastCropTs, lastGardenTs, lastPfTs)
+
+                val resolvedSerial = when {
+                    serialNumber.isNotBlank() -> serialNumber
+                    category.contains("Garden", ignoreCase = true) ->
+                        matchedGardens.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber
+                            ?: matchedCrops.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber.orEmpty()
+                    else ->
+                        matchedCrops.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber
+                            ?: matchedGardens.firstOrNull { it.serialNumber.isNotBlank() }?.serialNumber.orEmpty()
+                }
+
+                val resolvedStatus = when {
+                    totals.netPending > 0.01 -> "Pending"
+                    orderCount > 0 || matchedPfTx.isNotEmpty() -> "Cleared"
+                    else -> "Settled"
+                }
+
+                return ContactDisplayItem(
+                    id = id,
+                    name = name,
+                    phone = phone,
+                    address = address,
+                    category = category,
+                    serialNumber = resolvedSerial,
+                    isFromCropRecords = isFromCropRecords,
+                    associatedService = associatedService,
+                    totalAmount = totals.bookingsTotal,
+                    amountPaid = totals.bookingsPaid,
+                    paymentStatus = resolvedStatus,
+                    orderCount = orderCount,
+                    totalBookedAmount = totals.bookingsTotal,
+                    totalPaidAmount = totals.bookingsPaid + totals.payFlowGot,
+                    netPendingAmount = totals.netPending,
+                    payFlowNetBalance = totals.payFlowNet,
+                    lastActivityTimestamp = lastActivity,
+                    notes = notes,
+                    isDbBacked = isDbBacked
+                )
+            }
+
+            // 1. Saved DB contacts
+            dbContacts.forEach { fc ->
+                val cleanPhone = normalizeLast10Digits(fc.phone)
+                val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${fc.name.trim().lowercase()}"
+                if (!deletedContactKeys.contains(key)) {
+                    list.add(
+                        enrichItem(
+                            id = fc.id,
+                            name = fc.name,
+                            phone = fc.phone,
+                            address = fc.address,
+                            category = fc.category,
+                            serialNumber = "",
+                            isFromCropRecords = false,
+                            associatedService = "",
+                            notes = fc.notes,
+                            fallbackTimestamp = fc.timestamp,
+                            isDbBacked = true
+                        )
+                    )
+                    if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
+                    else if (fc.name.isNotBlank()) nameWithoutPhoneSet.add(fc.name.trim().lowercase())
+                }
+            }
+
+            // 2. Auto-discovered Crop / Booking Records not yet in list
+            cropRecords.forEach { record ->
+                val cleanPhone = normalizeLast10Digits(record.contactNumber)
+                val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${record.farmerName.trim().lowercase()}"
+                val isAlreadyPresent = if (cleanPhone.isNotEmpty()) {
+                    phoneSet.contains(cleanPhone)
+                } else {
+                    nameWithoutPhoneSet.contains(record.farmerName.trim().lowercase())
+                }
+                if (!deletedContactKeys.contains(key) && !isAlreadyPresent && (cleanPhone.isNotEmpty() || record.farmerName.isNotBlank())) {
+                    if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
+                    else nameWithoutPhoneSet.add(record.farmerName.trim().lowercase())
+                    list.add(
+                        enrichItem(
+                            id = record.id,
+                            name = record.farmerName,
+                            phone = record.contactNumber,
+                            address = record.farmerAddress,
+                            category = "Farmer (${record.serviceType})",
+                            serialNumber = record.serialNumber,
+                            isFromCropRecords = true,
+                            associatedService = record.serviceType,
+                            notes = "",
+                            fallbackTimestamp = record.timestamp,
+                            isDbBacked = false
+                        )
+                    )
+                }
+            }
+
+            // 3. Auto-discovered Garden Planning entries not yet in list
+            gardenPlanningEntries.forEach { entry ->
+                val cleanPhone = normalizeLast10Digits(entry.contactNumber)
+                val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${entry.farmerName.trim().lowercase()}"
+                val isAlreadyPresent = if (cleanPhone.isNotEmpty()) {
+                    phoneSet.contains(cleanPhone)
+                } else {
+                    nameWithoutPhoneSet.contains(entry.farmerName.trim().lowercase())
+                }
+                if (!deletedContactKeys.contains(key) && !isAlreadyPresent && (cleanPhone.isNotEmpty() || entry.farmerName.isNotBlank())) {
+                    if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
+                    else nameWithoutPhoneSet.add(entry.farmerName.trim().lowercase())
+                    list.add(
+                        enrichItem(
+                            id = entry.id,
+                            name = entry.farmerName,
+                            phone = entry.contactNumber,
+                            address = entry.farmerAddress,
+                            category = "Farmer (Garden Planning)",
+                            serialNumber = entry.serialNumber,
+                            isFromCropRecords = false,
+                            associatedService = "Garden Planning",
+                            notes = "",
+                            fallbackTimestamp = entry.timestamp,
+                            isDbBacked = false
+                        )
+                    )
+                }
+            }
+
+            // 4. Auto-discovered PayFlow parties not yet in list
+            payFlowParties.forEach { party ->
+                val cleanPhone = normalizeLast10Digits(party.phone)
+                val key = if (cleanPhone.isNotEmpty()) cleanPhone else "name_${party.name.trim().lowercase()}"
+                val isAlreadyPresent = if (cleanPhone.isNotEmpty()) {
+                    phoneSet.contains(cleanPhone)
+                } else {
+                    nameWithoutPhoneSet.contains(party.name.trim().lowercase())
+                }
+                if (!deletedContactKeys.contains(key) && !isAlreadyPresent && (cleanPhone.isNotEmpty() || party.name.isNotBlank())) {
+                    if (cleanPhone.isNotEmpty()) phoneSet.add(cleanPhone)
+                    else nameWithoutPhoneSet.add(party.name.trim().lowercase())
+                    list.add(
+                        enrichItem(
+                            id = 0L,
+                            name = party.name,
+                            phone = party.phone,
+                            address = party.address,
+                            category = party.category.ifBlank { "PayFlow Party" },
+                            serialNumber = "",
+                            isFromCropRecords = false,
+                            associatedService = "PayFlow",
+                            notes = party.notes,
+                            fallbackTimestamp = party.updatedAt,
+                            isDbBacked = false
+                        )
+                    )
+                }
+            }
+
+            val villageCounts = LinkedHashMap<String, Pair<String, Int>>()
+            list.forEach { item ->
+                val cleaned = item.address.trim().replace(CRM_WHITESPACE_REGEX, " ")
+                if (cleaned.isNotEmpty()) {
+                    val vKey = cleaned.lowercase(Locale.ROOT)
+                    val existing = villageCounts[vKey]
+                    villageCounts[vKey] = if (existing == null) cleaned to 1 else existing.first to (existing.second + 1)
+                }
+            }
+            val villages = villageCounts.values
+                .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.lowercase(Locale.ROOT) })
+
+            ContactsCrmBaseData(
+                baseContacts = list,
+                availableVillages = villages
+            )
+        }
     }
 
-    val allContactsList = remember(villageFilteredContacts, selectedFilter, selectedSortOrder) {
-        val filtered = when (selectedFilter) {
-            ContactCrmFilter.ALL -> villageFilteredContacts
-            ContactCrmFilter.PENDING_DUE -> villageFilteredContacts.filter { it.netPendingAmount > 0.01 }
-            ContactCrmFilter.REPEAT_BUYERS -> villageFilteredContacts.filter { it.orderCount >= 2 }
-            ContactCrmFilter.RECENT -> villageFilteredContacts
-        }
-        when (selectedSortOrder) {
-            ContactSortOrder.HIGHEST_DUE -> filtered.sortedWith(
-                compareByDescending<ContactDisplayItem> { it.netPendingAmount }
-                    .thenBy { it.name.lowercase(Locale.ROOT) }
+    val baseContactsList = crmBaseData.baseContacts
+    val availableVillages = crmBaseData.availableVillages
+
+    // Off-main-thread search, village filter, counts, and sorting (keeps previous list cached during typing/filter changes)
+    val crmFilteredData by produceState(
+        initialValue = ContactsCrmFilteredData(),
+        keys = arrayOf(baseContactsList, searchQuery, selectedVillage, selectedFilter, selectedSortOrder)
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val q = searchQuery.trim().lowercase()
+            val searchMatched = if (q.isEmpty()) baseContactsList
+            else baseContactsList.filter {
+                it.name.lowercase().contains(q) ||
+                    it.phone.contains(q) ||
+                    it.address.lowercase().contains(q) ||
+                    it.category.lowercase().contains(q) ||
+                    it.serialNumber.lowercase().contains(q) ||
+                    it.notes.lowercase().contains(q)
+            }
+
+            val targetVillage = selectedVillage?.trim()?.lowercase(Locale.ROOT)
+            val villageFiltered = if (targetVillage.isNullOrEmpty()) {
+                searchMatched
+            } else {
+                searchMatched.filter {
+                    it.address.trim().replace(CRM_WHITESPACE_REGEX, " ").lowercase(Locale.ROOT) == targetVillage
+                }
+            }
+
+            val counts = mapOf(
+                ContactCrmFilter.ALL to villageFiltered.size,
+                ContactCrmFilter.PENDING_DUE to villageFiltered.count { it.netPendingAmount > 0.01 },
+                ContactCrmFilter.REPEAT_BUYERS to villageFiltered.count { it.orderCount >= 2 },
+                ContactCrmFilter.RECENT to villageFiltered.size
             )
-            ContactSortOrder.MOST_ORDERS -> filtered.sortedWith(
-                compareByDescending<ContactDisplayItem> { it.orderCount }
-                    .thenByDescending { it.totalBookedAmount }
-                    .thenBy { it.name.lowercase(Locale.ROOT) }
+
+            val filtered = when (selectedFilter) {
+                ContactCrmFilter.ALL -> villageFiltered
+                ContactCrmFilter.PENDING_DUE -> villageFiltered.filter { it.netPendingAmount > 0.01 }
+                ContactCrmFilter.REPEAT_BUYERS -> villageFiltered.filter { it.orderCount >= 2 }
+                ContactCrmFilter.RECENT -> villageFiltered
+            }
+            val sorted = when (selectedSortOrder) {
+                ContactSortOrder.HIGHEST_DUE -> filtered.sortedWith(
+                    compareByDescending<ContactDisplayItem> { it.netPendingAmount }
+                        .thenBy { it.name.lowercase(Locale.ROOT) }
+                )
+                ContactSortOrder.MOST_ORDERS -> filtered.sortedWith(
+                    compareByDescending<ContactDisplayItem> { it.orderCount }
+                        .thenByDescending { it.totalBookedAmount }
+                        .thenBy { it.name.lowercase(Locale.ROOT) }
+                )
+                ContactSortOrder.ALPHA -> filtered.sortedBy { it.name.lowercase(Locale.ROOT) }
+            }
+
+            ContactsCrmFilteredData(
+                filterCounts = counts,
+                displayedContacts = sorted
             )
-            ContactSortOrder.ALPHA -> filtered.sortedBy { it.name.lowercase(Locale.ROOT) }
         }
     }
+
+    val filterCounts = crmFilteredData.filterCounts
+    val allContactsList = crmFilteredData.displayedContacts
 
     fun saveToSystemPhoneContacts(name: String, phone: String, address: String, serialNumber: String = "") {
         val keys = getContactKeys(name, phone, serialNumber)
@@ -928,7 +956,11 @@ fun ContactDirectoryDialog(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                items(ContactCrmFilter.entries, key = { it.name }) { filter ->
+                                items(
+                                    ContactCrmFilter.entries,
+                                    key = { it.name },
+                                    contentType = { "crm_filter_chip" }
+                                ) { filter ->
                                     val isSelected = selectedFilter == filter
                                     val count = filterCounts[filter] ?: 0
                                     val chipBg = when {
@@ -1208,7 +1240,8 @@ fun ContactDirectoryDialog(
                         } else {
                             items(
                                 allContactsList,
-                                key = { "${if (it.isDbBacked) "db" else "auto"}_${it.id}_${it.phone}_${it.name}" }
+                                key = { "${if (it.isDbBacked) "db" else "auto"}_${it.id}_${it.phone}_${it.name}" },
+                                contentType = { "contact_directory_card" }
                             ) { item ->
                                 val isSavedInPhone = remember(item.name, item.phone, item.serialNumber, savedPhoneKeys) {
                                     getContactKeys(item.name, item.phone, item.serialNumber).any { savedPhoneKeys.contains(it) }
@@ -1217,6 +1250,10 @@ fun ContactDirectoryDialog(
 
                                 Card(
                                     modifier = Modifier
+                                        .animateItem(
+                                            fadeInSpec = tween(150),
+                                            placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                        )
                                         .fillMaxWidth()
                                         .clip(contactCardShape)
                                         .then(
@@ -2780,7 +2817,11 @@ fun ContactDetailsDialog(
                                 )
 
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(ProfileTimelineFilter.entries, key = { it.name }) { filter ->
+                                    items(
+                                        ProfileTimelineFilter.entries,
+                                        key = { it.name },
+                                        contentType = { "timeline_filter_chip" }
+                                    ) { filter ->
                                         val isSelected = selectedTimelineFilter == filter
                                         val count = when (filter) {
                                             ProfileTimelineFilter.ALL -> fullTimeline.size
@@ -2864,7 +2905,13 @@ fun ContactDetailsDialog(
                                 }
                             }
                         } else {
-                            items(filteredTimeline, key = { it.key }) { entry ->
+                            items(
+                                filteredTimeline,
+                                key = { it.key },
+                                contentType = { entry ->
+                                    if (entry is FarmerTimelineEntry.BookingEntry) "timeline_booking" else "timeline_payflow"
+                                }
+                            ) { entry ->
                                 when (entry) {
                                     is FarmerTimelineEntry.BookingEntry -> {
                                         val badgeBg = when {
@@ -2878,7 +2925,10 @@ fun ContactDetailsDialog(
                                             else -> amberTint
                                         }
                                         Card(
-                                            modifier = cardModifier(appMediumShape()),
+                                            modifier = cardModifier(appMediumShape()).animateItem(
+                                                fadeInSpec = tween(150),
+                                                placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                            ),
                                             shape = appMediumShape(),
                                             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                             border = null
@@ -3002,7 +3052,10 @@ fun ContactDetailsDialog(
                                             else -> "+"
                                         }
                                         Card(
-                                            modifier = cardModifier(appMediumShape()),
+                                            modifier = cardModifier(appMediumShape()).animateItem(
+                                                fadeInSpec = tween(150),
+                                                placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                            ),
                                             shape = appMediumShape(),
                                             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                                             border = null
@@ -3599,7 +3652,7 @@ private fun ContactQuickPayFlowDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(modes, key = { it }) { mode ->
+                    items(modes, key = { it }, contentType = { "payflow_mode_chip" }) { mode ->
                         val isSel = selectedMode == mode
                         Surface(
                             onClick = {
@@ -3623,7 +3676,7 @@ private fun ContactQuickPayFlowDialog(
 
                 // Reason Chips + Input
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(PAYFLOW_REASON_CHIPS, key = { it }) { chip ->
+                    items(PAYFLOW_REASON_CHIPS, key = { it }, contentType = { "payflow_reason_chip" }) { chip ->
                         val isSel = reasonText.equals(chip, ignoreCase = true)
                         Surface(
                             onClick = {

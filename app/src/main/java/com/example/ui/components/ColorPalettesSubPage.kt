@@ -637,7 +637,8 @@ fun ColorPalettesSubPage(
                         ) {
                             itemsIndexed(
                                 items = wheelOptions,
-                                key = { _, opt -> opt.id ?: "phone_dynamic" }
+                                key = { _, opt -> opt.id ?: "phone_dynamic" },
+                                contentType = { _, _ -> "palette_wheel_option" }
                             ) { index, option ->
                                 val isCentered by remember(index) {
                                     derivedStateOf { centeredIndex == index }
@@ -750,27 +751,25 @@ fun ColorPalettesSubPage(
                     }
 
                     // Soft top & bottom fade scrims into matte page background
+                    val topFadeScrim = remember(flatBgColor) {
+                        Brush.verticalGradient(colors = listOf(flatBgColor, Color.Transparent))
+                    }
+                    val bottomFadeScrim = remember(flatBgColor) {
+                        Brush.verticalGradient(colors = listOf(Color.Transparent, flatBgColor))
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(64.dp)
                             .align(Alignment.TopCenter)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(flatBgColor, Color.Transparent)
-                                )
-                            )
+                            .background(topFadeScrim)
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(64.dp)
                             .align(Alignment.BottomCenter)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, flatBgColor)
-                                )
-                            )
+                            .background(bottomFadeScrim)
                     )
 
                     // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).

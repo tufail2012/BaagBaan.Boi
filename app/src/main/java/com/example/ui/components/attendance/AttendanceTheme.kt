@@ -458,20 +458,29 @@ internal fun workerInitials(name: String): String {
     }
 }
 
+internal val ATTENDANCE_YM_FMT = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM", Locale.US)
+}
+internal val ATTENDANCE_ISO_DATE_FMT = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM-dd", Locale.US)
+}
+private val ATTENDANCE_MONTH_DISPLAY_FMT = ThreadLocal.withInitial {
+    SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+}
+private val ATTENDANCE_FULL_DATE_DISPLAY_FMT = ThreadLocal.withInitial {
+    SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault())
+}
+
 internal fun formatMonthDisplay(yearMonth: String): String = try {
-    val sdfIn = SimpleDateFormat("yyyy-MM", Locale.US)
-    val sdfOut = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
-    val date = sdfIn.parse(yearMonth)
-    if (date != null) sdfOut.format(date) else yearMonth
+    val date = ATTENDANCE_YM_FMT.get()!!.parse(yearMonth)
+    if (date != null) ATTENDANCE_MONTH_DISPLAY_FMT.get()!!.format(date) else yearMonth
 } catch (_: Exception) {
     yearMonth
 }
 
 internal fun formatFullDateDisplay(dateStr: String): String = try {
-    val sdfIn = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val sdfOut = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault())
-    val date = sdfIn.parse(dateStr)
-    if (date != null) sdfOut.format(date) else dateStr
+    val date = ATTENDANCE_ISO_DATE_FMT.get()!!.parse(dateStr)
+    if (date != null) ATTENDANCE_FULL_DATE_DISPLAY_FMT.get()!!.format(date) else dateStr
 } catch (_: Exception) {
     dateStr
 }
@@ -489,7 +498,7 @@ internal fun formatDateDdMmYyyy(dateStr: String): String {
 }
 
 internal fun attendancePreviousMonth(yearMonth: String): String = try {
-    val sdf = SimpleDateFormat("yyyy-MM", Locale.US)
+    val sdf = ATTENDANCE_YM_FMT.get()!!
     val cal = Calendar.getInstance()
     cal.time = sdf.parse(yearMonth) ?: Date()
     cal.add(Calendar.MONTH, -1)
@@ -499,7 +508,7 @@ internal fun attendancePreviousMonth(yearMonth: String): String = try {
 }
 
 internal fun attendanceNextMonth(yearMonth: String): String = try {
-    val sdf = SimpleDateFormat("yyyy-MM", Locale.US)
+    val sdf = ATTENDANCE_YM_FMT.get()!!
     val cal = Calendar.getInstance()
     cal.time = sdf.parse(yearMonth) ?: Date()
     cal.add(Calendar.MONTH, 1)
@@ -509,7 +518,7 @@ internal fun attendanceNextMonth(yearMonth: String): String = try {
 }
 
 internal fun attendancePreviousDay(dateStr: String): String = try {
-    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val sdf = ATTENDANCE_ISO_DATE_FMT.get()!!
     val cal = Calendar.getInstance()
     cal.time = sdf.parse(dateStr) ?: Date()
     cal.add(Calendar.DAY_OF_MONTH, -1)
@@ -519,7 +528,7 @@ internal fun attendancePreviousDay(dateStr: String): String = try {
 }
 
 internal fun attendanceNextDay(dateStr: String): String = try {
-    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val sdf = ATTENDANCE_ISO_DATE_FMT.get()!!
     val cal = Calendar.getInstance()
     cal.time = sdf.parse(dateStr) ?: Date()
     cal.add(Calendar.DAY_OF_MONTH, 1)
