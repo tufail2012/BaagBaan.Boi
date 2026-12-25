@@ -733,37 +733,40 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(paintBgColor)
     ) {
-        // Strictly closed sibling background Box captured for true optical Liquid Glass cards
-        // (NEVER wraps LazyColumn — zero cyclic RenderNode / SIGSEGV risk).
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .vendoredLayerBackdrop(pageGlassBackdrop)
-                .layerBackdrop(pageCardsKyantBackdrop)
-        ) {
-            if (wpActive) {
-                PremiumGlassAmbientBackdrop(
-                    accentColor = accentTint,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    screen = WallpaperScreen.SETTINGS
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(pageBgColor)
-                )
-            }
-        }
-
-        // Foreground capture container for floating header & top blur scrim.
+        // Strictly non-cyclic 2-level composite backdrop for floating Top Bar, Search button & expanded Search bar:
+        //   - Layer A (closed sibling Box): records ONLY wallpaper / pageBgColor into pageGlassBackdrop & pageCardsKyantBackdrop.
+        //   - Layer B (sibling LazyColumn): cards sample ONLY Layer A (never headerBackdrop).
+        //   - Composite Box: records Layer A + Layer B into headerBackdrop for overlays outside this Box.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = settingsHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            // Layer A: CLOSED sibling background-only Box (NEVER wraps LazyColumn)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .vendoredLayerBackdrop(pageGlassBackdrop)
+                    .layerBackdrop(pageCardsKyantBackdrop)
+            ) {
+                if (wpActive) {
+                    PremiumGlassAmbientBackdrop(
+                        accentColor = accentTint,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = WallpaperScreen.SETTINGS
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(pageBgColor)
+                    )
+                }
+            }
+
+            // Layer B: Scrolling Settings content (sibling AFTER Layer A)
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalWallpaperScreen provides WallpaperScreen.SETTINGS,
                 LocalSettingsGlassBackdrop provides pageGlassBackdrop,
@@ -1120,13 +1123,23 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .align(Alignment.BottomEnd)
                 .then(
-                    if (searchActive) {
+                    if (searchActive && !(LiquidGlassPreference.enabled && !isMaterialLook && com.example.ui.components.isGlassSupported())) {
                         Modifier.background(
                             Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    pageBgColor.copy(alpha = 0.72f),
-                                    pageBgColor.copy(alpha = 0.94f)
+                                    pageBgColor.copy(alpha = 0.28f),
+                                    pageBgColor.copy(alpha = 0.56f)
+                                )
+                            )
+                        )
+                    } else if (searchActive) {
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    pageBgColor.copy(alpha = 0.14f),
+                                    pageBgColor.copy(alpha = 0.28f)
                                 )
                             )
                         )

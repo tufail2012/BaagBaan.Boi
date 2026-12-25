@@ -523,6 +523,16 @@ class GardenPlanningViewModel(
         }
     }
 
+    suspend fun updateEntryAwait(entry: GardenPlanningEntry): Boolean {
+        return try {
+            repository.update(entry)
+            true
+        } catch (e: Exception) {
+            userMessage.value = "Error updating entry: ${e.message}"
+            false
+        }
+    }
+
     fun setTrellisCompleted(entry: GardenPlanningEntry, completed: Boolean) {
         val updated = entry.copy(
             trellisCompleted = completed,

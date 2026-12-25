@@ -140,12 +140,15 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
 import com.example.util.MapHelper
 import com.example.util.RootstockFilter
 import com.example.util.countedQuantity
+import com.example.util.isCancelledBooking
 import com.example.util.rememberScrollHapticFeedback
+import com.example.util.replaceVarietySpellingInCropRecord
 import com.example.util.varietyQuantityRowsForRecords
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -1049,6 +1052,9 @@ fun FarmerRecordsScreen(
             }
 
             if (showVarietyQuantity) {
+                val activeBookingCount = remember(displayedRecords) {
+                    displayedRecords.count { !it.isCancelledBooking() }
+                }
                 VarietyQuantityScreen(
                     title = "$quantityUnitLabel by Variety",
                     rows = varietyRows,
@@ -1058,6 +1064,19 @@ fun FarmerRecordsScreen(
                     paletteAccent = paletteColor,
                     backdrop = recordsBackdrop,
                     hazeState = effectiveHazeState,
+                    totalBookings = activeBookingCount,
+                    wallpaperScreen = WallpaperScreen.RECORDS,
+                    onRenameOrMergeVariety = { oldName, newName ->
+                        var updatedCount = 0
+                        displayedRecords.forEach { rec ->
+                            val updated = replaceVarietySpellingInCropRecord(rec, oldName, newName)
+                            if (updated != null) {
+                                viewModel.updateRecordSync(updated)
+                                updatedCount++
+                            }
+                        }
+                        updatedCount
+                    },
                     onBack = { showVarietyQuantity = false }
                 )
             }

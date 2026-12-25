@@ -266,8 +266,11 @@ import androidx.compose.runtime.setValue
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
+import com.example.ui.theme.WallpaperScreen
 import com.example.util.countedQuantity
+import com.example.util.isCancelledBooking
 import com.example.util.matchesRootstockFilter
+import com.example.util.replaceVarietySpellingInGardenEntry
 import com.example.util.varietyQuantityRowsForGarden
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -3934,6 +3937,9 @@ fun GardenPlanningRecordsTab(
             }
 
             if (showVarietyQuantity) {
+                val activeBookingCount = remember(displayedEntries) {
+                    displayedEntries.count { !it.isCancelledBooking() }
+                }
                 VarietyQuantityScreen(
                     title = "Plants by Variety",
                     rows = varietyRows,
@@ -3943,6 +3949,18 @@ fun GardenPlanningRecordsTab(
                     paletteAccent = paletteAccent,
                     backdrop = backdrop,
                     hazeState = effectiveHazeState,
+                    totalBookings = activeBookingCount,
+                    wallpaperScreen = WallpaperScreen.RECORDS,
+                    onRenameOrMergeVariety = { oldName, newName ->
+                        var updatedCount = 0
+                        displayedEntries.forEach { entry ->
+                            val updated = replaceVarietySpellingInGardenEntry(entry, oldName, newName)
+                            if (updated != null && viewModel.updateEntryAwait(updated)) {
+                                updatedCount++
+                            }
+                        }
+                        updatedCount
+                    },
                     onBack = { showVarietyQuantity = false }
                 )
             }
