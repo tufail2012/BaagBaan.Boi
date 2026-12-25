@@ -99,6 +99,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.draw.drawBehind
@@ -321,12 +322,21 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+private val GARDEN_DDMMYYYY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+}
+private val GARDEN_ISO_LOCAL_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+}
+private fun gardenFormatDdMmYyyy(date: Date = Date()): String = GARDEN_DDMMYYYY_FMT.get()!!.format(date)
+private fun gardenFormatIsoLocal(date: Date = Date()): String = GARDEN_ISO_LOCAL_FMT.get()!!.format(date)
+
 // Data model for installment payment records
 data class GardenInstallment(
     val id: String = UUID.randomUUID().toString(),
     val amount: Double,
     val paymentMode: String = "Cash",
-    val date: String = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()),
+    val date: String = gardenFormatDdMmYyyy(),
     val note: String = ""
 )
 
@@ -337,7 +347,7 @@ fun parseGardenInstallments(jsonStr: String, currentPaid: Double = 0.0, bookingD
                 GardenInstallment(
                     id = "init_1",
                     amount = currentPaid,
-                    date = bookingDate.ifBlank { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) },
+                    date = bookingDate.ifBlank { gardenFormatIsoLocal() },
                     paymentMode = "Cash",
                     note = "Initial Advance Payment"
                 )
@@ -367,7 +377,7 @@ fun parseGardenInstallments(jsonStr: String, currentPaid: Double = 0.0, bookingD
                 GardenInstallment(
                     id = "init_1",
                     amount = currentPaid,
-                    date = bookingDate.ifBlank { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) },
+                    date = bookingDate.ifBlank { gardenFormatIsoLocal() },
                     paymentMode = "Cash",
                     note = "Initial Advance Payment"
                 )
@@ -2271,7 +2281,11 @@ fun GardenPlanningFormTab(
                                     color = insetSecondaryTextColor(isDark)
                                 )
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    items(paymentModes, key = { it }) { mode ->
+                                    items(
+                                        items = paymentModes,
+                                        key = { it },
+                                        contentType = { "payment_mode_chip" }
+                                    ) { mode ->
                                         val isModeSelected = selectedPaymentMode.equals(mode, ignoreCase = true)
                                         val chipBg = if (isModeSelected) {
                                             payModeAccent
@@ -3328,7 +3342,7 @@ fun GardenPlanningRecordsTab(
                 val newInstallment = GardenInstallment(
                     amount = addedAmount,
                     paymentMode = paymentModeNote,
-                    date = paymentDate.ifBlank { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()) },
+                    date = paymentDate.ifBlank { gardenFormatDdMmYyyy() },
                     note = if (newRemaining <= 0.01) "Final Payment" else "Quick Payment"
                 )
                 val updatedHistoryJson = serializeGardenInstallments(existingHistory + newInstallment)
@@ -3443,7 +3457,7 @@ fun GardenPlanningRecordsTab(
                 showBulkMarkPaidDialog = false
                 selectedIds = emptySet()
                 scope.launch(Dispatchers.IO) {
-                    val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                    val todayStr = gardenFormatIsoLocal()
                     toSettle.forEach { entry ->
                         val added = (entry.totalCost - entry.amountPaid).coerceAtLeast(0.0)
                         val existingHistory = parseGardenInstallments(
@@ -3756,7 +3770,10 @@ fun GardenPlanningRecordsTab(
                                 itemId = entry.id,
                                 index = index,
                                 animatedItemIds = animatedItemIds,
-                                modifier = Modifier.animateItem()
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(160),
+                                    placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                )
                             ) {
                                 if (isCompactView) {
                                     CompactGardenRecordRow(
@@ -4106,10 +4123,16 @@ private fun SwipeableGardenPlanningItem(
         val amountPaid = entry.amountPaid
         val remBalance = if (entry.remainingBalance > 0) entry.remainingBalance else maxOf(0.0, totalCost - amountPaid)
 
-        val parsedLines = if (entry.varietyLinesJson.isNotBlank()) parseVarietyLines(entry.varietyLinesJson) else emptyList()
+        val parsedLines = remember(entry.id, entry.varietyLinesJson) {
+            if (entry.varietyLinesJson.isNotBlank()) parseVarietyLines(entry.varietyLinesJson) else emptyList()
+        }
         val isMultiVariety = parsedLines.isNotEmpty()
-        val aggregateKanalArea = if (isMultiVariety) parsedLines.sumOf { it.kanalArea } else entry.totalKanalArea
-        val aggregateTotalPlants = if (isMultiVariety) parsedLines.sumOf { it.effectiveQuantity } else (entry.totalKanalArea * entry.plantsPerKanal).toInt()
+        val aggregateKanalArea = remember(parsedLines, entry.totalKanalArea) {
+            if (parsedLines.isNotEmpty()) parsedLines.sumOf { it.kanalArea } else entry.totalKanalArea
+        }
+        val aggregateTotalPlants = remember(parsedLines, entry.totalKanalArea, entry.plantsPerKanal) {
+            if (parsedLines.isNotEmpty()) parsedLines.sumOf { it.effectiveQuantity } else (entry.totalKanalArea * entry.plantsPerKanal).toInt()
+        }
         val totalPlantsCalculated = aggregateTotalPlants
 
         WhatsAppTemplateDialog(
@@ -4430,7 +4453,11 @@ private fun GardenLedgerControlsStrip(
         }
 
         // 3. Status & Trellis Filter Chips with Live Counts
-        items(chips, key = { it.first }) { (key, label, chipColor) ->
+        items(
+            items = chips,
+            key = { it.first },
+            contentType = { "garden_status_chip" }
+        ) { (key, label, chipColor) ->
             val isSelected = activeStatusChip == key
             val bgColor by animateColorAsState(
                 targetValue = when {
@@ -5365,12 +5392,16 @@ private fun GardenPlanningRecordCard(
                 }
             }
 
-            val parsedLines = remember(entry.varietyLinesJson) {
+            val parsedLines = remember(entry.id, entry.varietyLinesJson) {
                 if (entry.varietyLinesJson.isNotBlank()) com.example.data.parseVarietyLines(entry.varietyLinesJson) else emptyList()
             }
             val isMultiVariety = parsedLines.isNotEmpty()
-            val aggregateKanalArea = if (isMultiVariety) parsedLines.sumOf { it.kanalArea } else entry.totalKanalArea
-            val aggregateTotalPlants = if (isMultiVariety) parsedLines.sumOf { it.effectiveQuantity } else (entry.totalKanalArea * entry.plantsPerKanal).toInt()
+            val aggregateKanalArea = remember(parsedLines, entry.totalKanalArea) {
+                if (parsedLines.isNotEmpty()) parsedLines.sumOf { it.kanalArea } else entry.totalKanalArea
+            }
+            val aggregateTotalPlants = remember(parsedLines, entry.totalKanalArea, entry.plantsPerKanal) {
+                if (parsedLines.isNotEmpty()) parsedLines.sumOf { it.effectiveQuantity } else (entry.totalKanalArea * entry.plantsPerKanal).toInt()
+            }
             val groupingPref = DisplayPreferences.numberGrouping
             val formattedBookedPlants = remember(aggregateTotalPlants, groupingPref) {
                 AppFormatter.formatNumber(aggregateTotalPlants)
@@ -5940,8 +5971,7 @@ fun GardenBookingRecordDetailDialog(
     var selectedTemplate by remember { mutableStateOf("Booking Confirmation") }
     val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
-    val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
-
+    val todayStr = remember { gardenFormatIsoLocal() }
     val trellisHaptics = com.example.ui.haptics.rememberHaptics()
     var currentEntry by remember { mutableStateOf(entry) }
     val allEntriesForDetailSync by viewModel.allEntries.collectAsState()
@@ -5951,11 +5981,11 @@ fun GardenBookingRecordDetailDialog(
             currentEntry = latest
         }
     }
-    var installments by remember(currentEntry.installmentHistoryJson, currentEntry.amountPaid) {
+    var installments by remember(currentEntry.id, currentEntry.installmentHistoryJson, currentEntry.amountPaid, currentEntry.bookingDate) {
         mutableStateOf(parseGardenInstallments(currentEntry.installmentHistoryJson, currentEntry.amountPaid, currentEntry.bookingDate))
     }
 
-    LaunchedEffect(currentEntry.id, currentEntry.installmentHistoryJson, currentEntry.amountPaid) {
+    LaunchedEffect(currentEntry.id, currentEntry.installmentHistoryJson, currentEntry.amountPaid, currentEntry.bookingDate) {
         installments = parseGardenInstallments(currentEntry.installmentHistoryJson, currentEntry.amountPaid, currentEntry.bookingDate)
     }
 
@@ -5963,13 +5993,19 @@ fun GardenBookingRecordDetailDialog(
     var dateTFV by remember { mutableStateOf(TextFieldValue(text = todayStr, selection = TextRange(todayStr.length))) }
     var modeNoteText by remember { mutableStateOf("Cash") }
 
-    val parsedLines = if (currentEntry.varietyLinesJson.isNotBlank()) parseVarietyLines(currentEntry.varietyLinesJson) else emptyList()
+    val parsedLines = remember(currentEntry.id, currentEntry.varietyLinesJson) {
+        if (currentEntry.varietyLinesJson.isNotBlank()) parseVarietyLines(currentEntry.varietyLinesJson) else emptyList()
+    }
     val isMultiVariety = parsedLines.isNotEmpty()
-    val aggregateKanalArea = if (isMultiVariety) parsedLines.sumOf { it.kanalArea } else currentEntry.totalKanalArea
-    val aggregateTotalPlants = if (isMultiVariety) parsedLines.sumOf { it.effectiveQuantity } else (currentEntry.totalKanalArea * currentEntry.plantsPerKanal).toInt()
+    val aggregateKanalArea = remember(parsedLines, currentEntry.totalKanalArea) {
+        if (parsedLines.isNotEmpty()) parsedLines.sumOf { it.kanalArea } else currentEntry.totalKanalArea
+    }
+    val aggregateTotalPlants = remember(parsedLines, currentEntry.totalKanalArea, currentEntry.plantsPerKanal) {
+        if (parsedLines.isNotEmpty()) parsedLines.sumOf { it.effectiveQuantity } else (currentEntry.totalKanalArea * currentEntry.plantsPerKanal).toInt()
+    }
     val totalPlants = aggregateTotalPlants
     val totalRecordValue = currentEntry.totalCost
-    val totalPaidSoFar = installments.sumOf { it.amount }
+    val totalPaidSoFar = remember(installments) { installments.sumOf { it.amount } }
     val remainingBalance = maxOf(0.0, totalRecordValue - totalPaidSoFar)
 
     val detailHazeState = remember { HazeState() }

@@ -168,6 +168,22 @@ import java.util.TimeZone
 
 private val AUTO_SERIALS_LEDGER = setOf("LP-1001", "IMP-2042", "RS-3088", "SV-4012", "PR-5005")
 
+private val RECORDS_DDMMYYYY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+}
+private val RECORDS_ISO_LOCAL_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+}
+private val RECORDS_ISO_UTC_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+}
+private fun recordsFormatDdMmYyyy(date: Date = Date()): String = RECORDS_DDMMYYYY_FMT.get()!!.format(date)
+private fun recordsFormatIsoLocal(date: Date = Date()): String = RECORDS_ISO_LOCAL_FMT.get()!!.format(date)
+private fun recordsParseIsoUtc(text: String): Date? = RECORDS_ISO_UTC_FMT.get()!!.parse(text)
+private fun recordsFormatIsoUtc(date: Date): String = RECORDS_ISO_UTC_FMT.get()!!.format(date)
+
 private fun normalizeServiceCategory(raw: String): String = when (raw.lowercase().trim()) {
     "local", "local plants", "local plant" -> "local plants"
     "imported", "imported plants" -> "imported"
@@ -846,14 +862,17 @@ fun FarmerRecordsScreen(
                             itemsIndexed(
                                 items = displayedRecords,
                                 key = { _, record -> record.id },
-                                contentType = { _, _ -> if (isCompactView) "compact_record_row" else "record_card" }
+                                contentType = { _, _ -> if (isCompactView) "compact_record_row" else "farmer_record_card" }
                             ) { index, record ->
                                 val isSelected = record.id in selectedIds
                                 StaggeredEntranceWrapper(
                                     itemId = record.id,
                                     index = index,
                                     animatedItemIds = animatedItemIds,
-                                    modifier = Modifier.animateItem()
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = tween(160),
+                                        placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                    )
                                 ) {
                                     if (isCompactView) {
                                         CompactFarmerRecordRow(
@@ -1117,7 +1136,7 @@ fun FarmerRecordsScreen(
                 )
                 val newInstallment = PaymentInstallment(
                     amount = addedAmount,
-                    date = paymentDate.ifBlank { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()) },
+                    date = paymentDate.ifBlank { recordsFormatDdMmYyyy() },
                     modeNote = paymentModeNote,
                     typeLabel = if (totalAmount - newPaid <= 0.01) "Final Payment" else "Quick Payment"
                 )
@@ -1247,7 +1266,7 @@ fun FarmerRecordsScreen(
             }
         }
         val todayIso = remember {
-            SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            recordsFormatIsoUtc(Date())
         }
         var selectedReceivedDate by remember { mutableStateOf(todayIso) }
         var showReceivedDatePicker by remember { mutableStateOf(false) }
@@ -1370,10 +1389,7 @@ fun FarmerRecordsScreen(
         if (showReceivedDatePicker) {
             val datePickerState = rememberDatePickerState(
                 initialSelectedDateMillis = runCatching {
-                    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-                        timeZone = TimeZone.getTimeZone("UTC")
-                    }
-                    sdf.parse(selectedReceivedDate)?.time
+                    recordsParseIsoUtc(selectedReceivedDate)?.time
                 }.getOrNull() ?: System.currentTimeMillis()
             )
             DatePickerDialog(
@@ -1382,10 +1398,7 @@ fun FarmerRecordsScreen(
                     TextButton(
                         onClick = {
                             datePickerState.selectedDateMillis?.let { millis ->
-                                val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-                                    timeZone = TimeZone.getTimeZone("UTC")
-                                }
-                                selectedReceivedDate = sdf.format(Date(millis))
+                                selectedReceivedDate = recordsFormatIsoUtc(Date(millis))
                             }
                             showReceivedDatePicker = false
                         }
@@ -1424,7 +1437,7 @@ fun FarmerRecordsScreen(
                 showBulkMarkPaidConfirm = false
                 selectedIds = emptySet()
                 coroutineScope.launch(Dispatchers.IO) {
-                    val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                    val todayStr = recordsFormatIsoLocal()
                     toSettle.forEach { rec ->
                         val total = rec.calculateTotalAmountMultiVariety()
                         val added = (total - rec.amountPaid).coerceAtLeast(0.0)
@@ -1528,13 +1541,37 @@ private fun FarmerRecordCard(
     val isAmoled = isAppInAmoledMode()
     var showCardWhatsAppConfirm by remember { mutableStateOf(false) }
 
+    val groupingPref = DisplayPreferences.numberGrouping
     val isDarkOrAmoled = isDark || isAmoled
     val isCancelled = record.isCancelled || record.paymentStatus.equals("Cancelled", ignoreCase = true)
-    val totalAmount = remember(record) {
+    val totalAmount = remember(
+        record.id,
+        record.quantity,
+        record.varietyLinesJson,
+        record.serviceType,
+        record.notes,
+        record.landAreaAcres
+    ) {
         record.calculateTotalAmountMultiVariety()
     }
     val remBalance = remember(totalAmount, record.amountPaid, isCancelled) {
         if (isCancelled) 0.0 else record.calculateRemainingBalance()
+    }
+    val formattedTotal = remember(totalAmount, groupingPref) {
+        AppFormatter.formatMoneyWhole(totalAmount)
+    }
+    val formattedPaid = remember(record.amountPaid, groupingPref) {
+        AppFormatter.formatMoneyWhole(record.amountPaid)
+    }
+    val formattedRemaining = remember(remBalance, isCancelled, groupingPref) {
+        when {
+            isCancelled -> "Cancelled"
+            remBalance > 0.01 -> AppFormatter.formatMoneyWhole(remBalance)
+            else -> "Settled"
+        }
+    }
+    val formattedBookingDate = remember(record.id, record.bookingDate) {
+        if (record.bookingDate.isNotBlank()) AppFormatter.formatDisplayDateString(record.bookingDate) else ""
     }
     val paidRatio = remember(totalAmount, record.amountPaid, record.paymentStatus, isCancelled) {
         if (totalAmount > 0.01) {
@@ -1691,9 +1728,9 @@ private fun FarmerRecordCard(
                                     )
                                 }
                             }
-                            if (record.bookingDate.isNotBlank()) {
+                            if (formattedBookingDate.isNotBlank()) {
                                 Text(
-                                    text = "• ${AppFormatter.formatDisplayDateString(record.bookingDate)}",
+                                    text = "• $formattedBookingDate",
                                     fontSize = 10.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
@@ -1703,17 +1740,21 @@ private fun FarmerRecordCard(
                     }
 
                     val badgeShape = appSmallShape()
-                    val paymentBadgeLabel = when {
-                        isCancelled -> "Cancelled"
-                        remBalance <= 0.01 -> "Paid"
-                        record.amountPaid > 0.01 -> "Partial"
-                        else -> "Pending"
+                    val paymentBadgeLabel = remember(isCancelled, remBalance, record.amountPaid) {
+                        when {
+                            isCancelled -> "Cancelled"
+                            remBalance <= 0.01 -> "Paid"
+                            record.amountPaid > 0.01 -> "Partial"
+                            else -> "Pending"
+                        }
                     }
-                    val paymentBadgeColor = when {
-                        isCancelled -> if (isDarkOrAmoled) Color(0xFF94A3B8) else Color(0xFF64748B)
-                        remBalance <= 0.01 -> emerald
-                        record.amountPaid > 0.01 -> if (isDarkOrAmoled) Color(0xFFFBBF24) else Color(0xFFD97706)
-                        else -> red
+                    val paymentBadgeColor = remember(isCancelled, remBalance, record.amountPaid, isDarkOrAmoled, emerald, red) {
+                        when {
+                            isCancelled -> if (isDarkOrAmoled) Color(0xFF94A3B8) else Color(0xFF64748B)
+                            remBalance <= 0.01 -> emerald
+                            record.amountPaid > 0.01 -> if (isDarkOrAmoled) Color(0xFFFBBF24) else Color(0xFFD97706)
+                            else -> red
+                        }
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1762,15 +1803,16 @@ private fun FarmerRecordCard(
                 val isRootstock = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
                     record.serviceType.contains("Rootstock", ignoreCase = true)
                 val showBookedChip = !isSiteVisit
-                val parsedVarietyLines = remember(record.varietyLinesJson) {
-                    parseVarietyLines(record.varietyLinesJson)
+                val parsedVarietyLines = remember(record.id, record.varietyLinesJson) {
+                    if (record.varietyLinesJson.isNotBlank()) parseVarietyLines(record.varietyLinesJson) else emptyList()
                 }
-                val bookedCount = if (parsedVarietyLines.isNotEmpty()) {
-                    parsedVarietyLines.sumOf { it.effectiveQuantity }
-                } else {
-                    record.quantity
+                val bookedCount = remember(parsedVarietyLines, record.quantity) {
+                    if (parsedVarietyLines.isNotEmpty()) {
+                        parsedVarietyLines.sumOf { it.effectiveQuantity }
+                    } else {
+                        record.quantity
+                    }
                 }
-                val groupingPref = DisplayPreferences.numberGrouping
                 val formattedBookedCount = remember(bookedCount, groupingPref) {
                     AppFormatter.formatNumber(bookedCount)
                 }
@@ -1958,19 +2000,21 @@ private fun FarmerRecordCard(
                         }
                     }
                 } else {
-                    val specDetail = buildString {
-                        if (record.plantVariety.isNotBlank()) append(record.plantVariety)
-                        if (record.rootstock.isNotBlank()) {
+                    val specDetail = remember(record.id, record.plantVariety, record.rootstock, record.quantity, isRootstock, isSiteVisit) {
+                        buildString {
+                            if (record.plantVariety.isNotBlank()) append(record.plantVariety)
+                            if (record.rootstock.isNotBlank()) {
+                                if (isNotEmpty()) append(" • ")
+                                append(record.rootstock)
+                            }
+                            val unitLabel = when {
+                                isRootstock -> "Roots"
+                                isSiteVisit -> "Visits"
+                                else -> "Plants"
+                            }
                             if (isNotEmpty()) append(" • ")
-                            append(record.rootstock)
+                            append("${record.quantity} $unitLabel")
                         }
-                        val unitLabel = when {
-                            isRootstock -> "Roots"
-                            isSiteVisit -> "Visits"
-                            else -> "Plants"
-                        }
-                        if (isNotEmpty()) append(" • ")
-                        append("${record.quantity} $unitLabel")
                     }
                     Text(
                         text = specDetail.ifBlank { "${record.quantity} Units" },
@@ -2011,7 +2055,7 @@ private fun FarmerRecordCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = AppFormatter.formatMoneyWhole(totalAmount),
+                                text = formattedTotal,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isDark || isAmoled) Color.White else Color(0xFF0F172A),
@@ -2028,7 +2072,7 @@ private fun FarmerRecordCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = AppFormatter.formatMoneyWhole(record.amountPaid),
+                                text = formattedPaid,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = emerald,
@@ -2045,11 +2089,7 @@ private fun FarmerRecordCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = when {
-                                    record.isCancelled -> "Cancelled"
-                                    remBalance > 0.01 -> AppFormatter.formatMoneyWhole(remBalance)
-                                    else -> "Settled"
-                                },
+                                text = formattedRemaining,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = when {

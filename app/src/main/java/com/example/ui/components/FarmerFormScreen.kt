@@ -1217,13 +1217,16 @@ fun FarmerFormScreen(
                     label = "formSubTabContent"
                 ) { targetKey ->
                     val exitingListState = remember(targetKey) {
-                        val initialOffset = if (lazyListState.canScrollBackward) {
-                            lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()?.offset?.let { -it }?.coerceAtLeast(0) ?: 0
-                        } else {
-                            0
+                        val (initialIndex, initialOffset) = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+                            val offset = if (lazyListState.canScrollBackward) {
+                                lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()?.offset?.let { -it }?.coerceAtLeast(0) ?: 0
+                            } else {
+                                0
+                            }
+                            lazyListState.firstVisibleItemIndex to offset
                         }
                         androidx.compose.foundation.lazy.LazyListState(
-                            firstVisibleItemIndex = lazyListState.firstVisibleItemIndex,
+                            firstVisibleItemIndex = initialIndex,
                             firstVisibleItemScrollOffset = initialOffset
                         )
                     }
@@ -2848,7 +2851,11 @@ fun FarmerFormScreen(
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                             modifier = Modifier.testTag("payment_mode_chips_row")
                         ) {
-                            items(modeOptions.size) { i ->
+                            items(
+                                count = modeOptions.size,
+                                key = { i -> modeOptions[i] },
+                                contentType = { "payment_mode_chip" }
+                            ) { i ->
                                 val mode = modeOptions[i]
                                 val selected = selectedPaymentMode.equals(mode, ignoreCase = true)
                                 val chipBg = if (selected) NewEntryFieldAccordionColors.PaymentMode else NewEntryFieldAccordionColors.PaymentMode.copy(alpha = if (isDark || isAmoled) 0.16f else 0.10f)
@@ -4501,11 +4508,16 @@ fun AppDatePickerDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val headerDateFormat = remember {
+                                SimpleDateFormat("EEE, MMM d, yyyy", Locale.getDefault())
+                            }
                             val displayHeader = if (isManualMode) {
                                 if (manualInputTFV.text.isNotBlank()) manualInputTFV.text else "DD/MM/YYYY"
                             } else {
-                                val cal = Calendar.getInstance().apply { set(selectedYear, selectedMonth, selectedDay) }
-                                SimpleDateFormat("EEE, MMM d, yyyy", Locale.getDefault()).format(cal.time)
+                                remember(selectedYear, selectedMonth, selectedDay, headerDateFormat) {
+                                    val cal = Calendar.getInstance().apply { set(selectedYear, selectedMonth, selectedDay) }
+                                    headerDateFormat.format(cal.time)
+                                }
                             }
 
                             Text(
@@ -4614,7 +4626,7 @@ fun AppDatePickerDialog(
                         }
                     } else {
                         // Month Navigation
-                        val monthYearFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+                        val monthYearFormat = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()) }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,

@@ -4,6 +4,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1132,11 +1136,72 @@ fun AgriCropMainScreen(
                                             )
                                         }
 
+                                        val overlayReducedMotion = remember(context) {
+                                            IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled
+                                        }
+                                        val isFullScreenOverlayOpen = isPayFlowActive || selectedDetailCropRecord != null || selectedDetailGardenEntry != null
+                                        val overlayParallaxShift by animateFloatAsState(
+                                            targetValue = if (isFullScreenOverlayOpen) 1f else 0f,
+                                            animationSpec = if (overlayReducedMotion) snap() else spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = 322f
+                                            ),
+                                            label = "MainOverlayParallax"
+                                        )
+                                        val onGardenSelectThemeMode = remember(viewModel, context) {
+                                            { mode: AppThemeMode -> viewModel.setThemeMode(context, mode) }
+                                        }
+                                        val onGardenSelectColorHex = remember(viewModel, context) {
+                                            { hex: String -> viewModel.setAccentColorHex(context, hex) }
+                                        }
+                                        val onGardenSearchQueryChange = remember(viewModel) {
+                                            { newQuery: String -> viewModel.setSearchQuery(newQuery) }
+                                        }
+                                        val onGardenSearchActiveChange = remember(viewModel) {
+                                            { active: Boolean ->
+                                                if (active) viewModel.openGlobalSearch() else viewModel.closeGlobalSearch()
+                                            }
+                                        }
+                                        val onGardenToggleSearch = remember(viewModel) { { viewModel.openGlobalSearch() } }
+                                        val onGardenNavigateAttendance = remember { { isAttendanceActive = true } }
+                                        val onGardenNavigateBookings = remember(viewModel) { { viewModel.selectServiceCategory("Bookings") } }
+                                        val onGardenNavigateBackup = remember { { showBackupRestoreDialog = true } }
+                                        val onGardenNavigateContacts = remember { { showContactDirectoryDialog = true } }
+                                        val onGardenNavigatePayReminders = remember { { showPaymentRemindersDialog = true } }
+                                        val onGardenNavigateSeasonalReminders = remember { { showSeasonalRemindersDialog = true } }
+                                        val onGardenNavigateInventory = remember { { showInventoryDialog = true } }
+                                        val onGardenOpenRecycleBin = remember { { showRecycleBinDialog = true } }
+                                        val onGardenNavigateDashboard = remember { { isDashboardActive = true } }
+                                        val onGardenNavigateLogin = remember { { isLoginActive = true } }
+                                        val onGardenNavigateGarden = remember(viewModel) { { viewModel.selectServiceCategory("Garden Planning") } }
+                                        val onGardenOpenNotifications = remember { { showNotificationCenter = true } }
+                                        val onGardenManualSync = remember(coroutineScope, db) {
+                                            {
+                                                coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                                    com.example.data.FirestoreSyncManager().syncFromCloudToLocal(
+                                                        db.cropRecordDao(),
+                                                        db.attendanceDao(),
+                                                        db.gardenPlanningDao()
+                                                    )
+                                                }
+                                                Unit
+                                            }
+                                        }
+                                        val onGardenNavigateSettings = remember { { isSettingsActive = true } }
+                                        val onGardenOpenDetail = remember(viewModel) {
+                                            { entry: com.example.data.GardenPlanningEntry -> viewModel.openGardenEntryDetail(entry) }
+                                        }
+
                                         HorizontalPager(
                                             state = pagerState,
-                                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = pagerAlpha.value },
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    alpha = pagerAlpha.value
+                                                    translationX = -overlayParallaxShift * (size.width * 0.08f)
+                                                },
                                             beyondViewportPageCount = 0,
-                                            key = { mainTabs.getOrElse(it) { "$it" } }
+                                            key = { page -> mainTabs.getOrElse(page) { "$page" } }
                                         ) { page ->
                                             val tabCategory = mainTabs.getOrElse(page) { "Local Plants" }
                                             val formListState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -1209,36 +1274,32 @@ fun AgriCropMainScreen(
                                                             hazeState = hazeState,
                                                             backdrop = recordsBackdrop,
                                                             contentBackdrop = gardenContentBackdrop,
-                                                            onSelectThemeMode = { mode -> viewModel.setThemeMode(context, mode) },
-                                                            onSelectColorHex = { hex -> viewModel.setAccentColorHex(context, hex) },
+                                                            onSelectThemeMode = onGardenSelectThemeMode,
+                                                            onSelectColorHex = onGardenSelectColorHex,
                                                             searchQuery = searchQuery,
-                                                            onSearchQueryChange = { newQuery -> viewModel.setSearchQuery(newQuery) },
+                                                            onSearchQueryChange = onGardenSearchQueryChange,
                                                             isSearchActive = isGlobalSearchActive,
-                                                            onSearchActiveChange = { active -> if (active) viewModel.openGlobalSearch() else viewModel.closeGlobalSearch() },
-                                                            onToggleSearch = { viewModel.openGlobalSearch() },
-                                                            onNavigateToAttendance = { isAttendanceActive = true },
-                                                            onNavigateToBookings = { viewModel.selectServiceCategory("Bookings") },
-                                                            onNavigateToBackupRestore = { showBackupRestoreDialog = true },
-                                                            onNavigateToContactDirectory = { showContactDirectoryDialog = true },
-                                                            onNavigateToPaymentReminders = { showPaymentRemindersDialog = true },
-                                                            onNavigateToSeasonalReminders = { showSeasonalRemindersDialog = true },
-                                                            onNavigateToInventory = { showInventoryDialog = true },
-                                                            onOpenRecycleBin = { showRecycleBinDialog = true },
-                                                            onNavigateToDashboard = { isDashboardActive = true },
-                                                            onNavigateToLogin = { isLoginActive = true },
-                                                            onNavigateToGardenPlanning = { viewModel.selectServiceCategory("Garden Planning") },
+                                                            onSearchActiveChange = onGardenSearchActiveChange,
+                                                            onToggleSearch = onGardenToggleSearch,
+                                                            onNavigateToAttendance = onGardenNavigateAttendance,
+                                                            onNavigateToBookings = onGardenNavigateBookings,
+                                                            onNavigateToBackupRestore = onGardenNavigateBackup,
+                                                            onNavigateToContactDirectory = onGardenNavigateContacts,
+                                                            onNavigateToPaymentReminders = onGardenNavigatePayReminders,
+                                                            onNavigateToSeasonalReminders = onGardenNavigateSeasonalReminders,
+                                                            onNavigateToInventory = onGardenNavigateInventory,
+                                                            onOpenRecycleBin = onGardenOpenRecycleBin,
+                                                            onNavigateToDashboard = onGardenNavigateDashboard,
+                                                            onNavigateToLogin = onGardenNavigateLogin,
+                                                            onNavigateToGardenPlanning = onGardenNavigateGarden,
                                                             unreadNotificationCount = unreadCount,
-                                                            onOpenNotifications = { showNotificationCenter = true },
+                                                            onOpenNotifications = onGardenOpenNotifications,
                                                             currentUserEmail = currentUser?.email,
                                                             currentUserPhotoUrl = currentUser?.photoUrl?.toString(),
                                                             onLogout = performLogout,
-                                                            onManualSync = {
-                                                                coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                                                    com.example.data.FirestoreSyncManager().syncFromCloudToLocal(db.cropRecordDao(), db.attendanceDao(), db.gardenPlanningDao())
-                                                                }
-                                                            },
-                                                            onNavigateToSettings = { isSettingsActive = true },
-                                                            onOpenDetail = { entry -> viewModel.openGardenEntryDetail(entry) },
+                                                            onManualSync = onGardenManualSync,
+                                                            onNavigateToSettings = onGardenNavigateSettings,
+                                                            onOpenDetail = onGardenOpenDetail,
                                                             modifier = Modifier.fillMaxSize()
                                                         )
                                                     } else {
@@ -1292,10 +1353,8 @@ fun AgriCropMainScreen(
                                     .zIndex(9f)
                             )
 
-                            // Floating Bottom Navigation Bar with Liquid-Glass Lens
-                            AgriBottomNav(
-                                selectedCategory = selectedService,
-                                onCategorySelected = { category ->
+                            val onBottomNavCategorySelected = remember(mainTabs, gardenPlanningViewModel, viewModel, pagerState, coroutineScope, context) {
+                                { category: String ->
                                     val targetIndex = mainTabs.indexOfFirst { it.equals(category, ignoreCase = true) }
                                     if (category.equals("Garden Planning", ignoreCase = true) || category.equals("Garden", ignoreCase = true)) {
                                         gardenPlanningViewModel.resetToNewEntry()
@@ -1331,7 +1390,12 @@ fun AgriCropMainScreen(
                                             }
                                         }
                                     }
-                                },
+                                }
+                            }
+                            // Floating Bottom Navigation Bar with Liquid-Glass Lens
+                            AgriBottomNav(
+                                selectedCategory = selectedService,
+                                onCategorySelected = onBottomNavCategorySelected,
                                 hazeState = hazeState,
                                 accentColor = sectionAccentColor,
                                 glassBackdrop = navGlassBackdrop,
@@ -1344,12 +1408,8 @@ fun AgriCropMainScreen(
                             // Full-screen booking confirmation overlay
                             BookingConfirmationOverlay()
 
-                            // Dismissible post-save confirmation bar with 1-tap WhatsApp Receipt / Confirm / New Entry
-                            com.example.ui.components.PostSaveBookingActionSheet(
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                accentColor = sectionAccentColor,
-                                onDoneNewEntry = { snapshot ->
+                            val onPostSaveNewEntry = remember(gardenPlanningViewModel, viewModel) {
+                                { snapshot: com.example.ui.components.PostSaveBookingSnapshot ->
                                     if (snapshot.recordType == "gardenplanning") {
                                         gardenPlanningViewModel.resetToNewEntry()
                                         viewModel.selectServiceCategory("Garden Planning")
@@ -1357,7 +1417,14 @@ fun AgriCropMainScreen(
                                         viewModel.resetForm()
                                         viewModel.setViewMode(0)
                                     }
-                                },
+                                }
+                            }
+                            // Dismissible post-save confirmation bar with 1-tap WhatsApp Receipt / Confirm / New Entry
+                            com.example.ui.components.PostSaveBookingActionSheet(
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                accentColor = sectionAccentColor,
+                                onDoneNewEntry = onPostSaveNewEntry,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .zIndex(15f)
@@ -1371,11 +1438,54 @@ fun AgriCropMainScreen(
         }
     }
 
+        val skipOverlayAnim = remember(context) {
+            IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled
+        }
+        val iosParallaxIntSpring = remember(skipOverlayAnim) {
+            if (skipOverlayAnim) snap<IntOffset>()
+            else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 322f)
+        }
+        val iosParallaxFloatSpring = remember(skipOverlayAnim) {
+            if (skipOverlayAnim) snap<Float>()
+            else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 322f)
+        }
+        val overlayEnter = slideInHorizontally(animationSpec = iosParallaxIntSpring) { it } +
+            fadeIn(animationSpec = iosParallaxFloatSpring, initialAlpha = 0.92f)
+        val overlayExit = slideOutHorizontally(animationSpec = iosParallaxIntSpring) { it } +
+            fadeOut(animationSpec = iosParallaxFloatSpring)
+
+        val onDismissCropDetail = remember(viewModel) { { viewModel.dismissCropRecordDetail() } }
+        val onEditCropDetail = remember(viewModel) {
+            { rec: com.example.data.CropRecord ->
+                viewModel.dismissCropRecordDetail()
+                viewModel.loadRecordForEditing(rec)
+                isSettingsActive = false
+                isAccountSettingsActive = false
+                isDashboardActive = false
+                isAttendanceActive = false
+                isPayFlowActive = false
+                isMessageTemplatesActive = false
+                viewModel.closeGlobalSearch()
+            }
+        }
+        val onDeleteCropDetail = remember(viewModel) {
+            { rec: com.example.data.CropRecord ->
+                viewModel.dismissCropRecordDetail()
+                viewModel.deleteRecord(rec)
+            }
+        }
+        val onUpdateCropDetail: suspend (com.example.data.CropRecord) -> Unit = remember(viewModel) {
+            { updatedRec ->
+                viewModel.openCropRecordDetail(updatedRec)
+                viewModel.updateRecordSync(updatedRec)
+            }
+        }
+
         // Full-screen edge-to-edge View Details overlays hosted inside MainActivity's window
         AnimatedVisibility(
             visible = selectedDetailCropRecord != null,
-            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 18 } + scaleIn(tween(260), initialScale = 0.97f),
-            exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 24 } + scaleOut(tween(200), targetScale = 0.97f),
+            enter = overlayEnter,
+            exit = overlayExit,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(30f)
@@ -1385,26 +1495,10 @@ fun AgriCropMainScreen(
                 key(activeRecord.id) {
                     com.example.ui.components.BookingRecordDetailDialog(
                         record = activeRecord,
-                        onDismiss = { viewModel.dismissCropRecordDetail() },
-                        onEdit = { rec ->
-                            viewModel.dismissCropRecordDetail()
-                            viewModel.loadRecordForEditing(rec)
-                            isSettingsActive = false
-                            isAccountSettingsActive = false
-                            isDashboardActive = false
-                            isAttendanceActive = false
-                            isPayFlowActive = false
-                            isMessageTemplatesActive = false
-                            viewModel.closeGlobalSearch()
-                        },
-                        onDelete = { rec ->
-                            viewModel.dismissCropRecordDetail()
-                            viewModel.deleteRecord(rec)
-                        },
-                        onUpdateRecord = { updatedRec ->
-                            viewModel.openCropRecordDetail(updatedRec)
-                            viewModel.updateRecordSync(updatedRec)
-                        },
+                        onDismiss = onDismissCropDetail,
+                        onEdit = onEditCropDetail,
+                        onDelete = onDeleteCropDetail,
+                        onUpdateRecord = onUpdateCropDetail,
                         customPaletteColor = parsedPaletteColor,
                         hazeState = hazeState,
                         backdrop = null
@@ -1413,10 +1507,26 @@ fun AgriCropMainScreen(
             }
         }
 
+        val onDismissGardenDetail = remember(viewModel) { { viewModel.dismissGardenEntryDetail() } }
+        val onEditGardenDetail = remember(viewModel, gardenPlanningViewModel) {
+            { edited: com.example.data.GardenPlanningEntry ->
+                viewModel.dismissGardenEntryDetail()
+                gardenPlanningViewModel.loadEntryForEdit(edited)
+                viewModel.selectServiceCategory("Garden Planning")
+                isSettingsActive = false
+                isAccountSettingsActive = false
+                isDashboardActive = false
+                isAttendanceActive = false
+                isPayFlowActive = false
+                isMessageTemplatesActive = false
+                viewModel.closeGlobalSearch()
+            }
+        }
+
         AnimatedVisibility(
             visible = selectedDetailGardenEntry != null,
-            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 18 } + scaleIn(tween(260), initialScale = 0.97f),
-            exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 24 } + scaleOut(tween(200), targetScale = 0.97f),
+            enter = overlayEnter,
+            exit = overlayExit,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(30f)
@@ -1428,19 +1538,8 @@ fun AgriCropMainScreen(
                         entry = activeEntry,
                         viewModel = gardenPlanningViewModel,
                         isDark = isDark,
-                        onDismiss = { viewModel.dismissGardenEntryDetail() },
-                        onEdit = { edited ->
-                            viewModel.dismissGardenEntryDetail()
-                            gardenPlanningViewModel.loadEntryForEdit(edited)
-                            viewModel.selectServiceCategory("Garden Planning")
-                            isSettingsActive = false
-                            isAccountSettingsActive = false
-                            isDashboardActive = false
-                            isAttendanceActive = false
-                            isPayFlowActive = false
-                            isMessageTemplatesActive = false
-                            viewModel.closeGlobalSearch()
-                        },
+                        onDismiss = onDismissGardenDetail,
+                        onEdit = onEditGardenDetail,
                         paletteAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary,
                         hazeState = hazeState
                     )
@@ -1448,15 +1547,18 @@ fun AgriCropMainScreen(
             }
         }
 
-        androidx.activity.compose.BackHandler(enabled = isPayFlowActive) {
-            isPayFlowActive = false
-            payFlowInitialPartyId = null
+        val onClosePayFlow = remember {
+            {
+                isPayFlowActive = false
+                payFlowInitialPartyId = null
+            }
         }
+        androidx.activity.compose.BackHandler(enabled = isPayFlowActive, onBack = onClosePayFlow)
 
         AnimatedVisibility(
             visible = isPayFlowActive,
-            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 18 } + scaleIn(tween(260), initialScale = 0.97f),
-            exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 24 } + scaleOut(tween(200), targetScale = 0.97f),
+            enter = overlayEnter,
+            exit = overlayExit,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(25f)
@@ -1465,10 +1567,7 @@ fun AgriCropMainScreen(
                 viewModel = resolvedPayFlowViewModel,
                 initialPartyId = payFlowInitialPartyId,
                 customPaletteColor = parsedPaletteColor,
-                onBack = {
-                    isPayFlowActive = false
-                    payFlowInitialPartyId = null
-                }
+                onBack = onClosePayFlow
             )
         }
 

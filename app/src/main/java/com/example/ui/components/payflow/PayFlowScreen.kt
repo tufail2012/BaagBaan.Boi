@@ -585,34 +585,37 @@ fun PayFlowScreen(
                     .iosSwipeBack(enabled = !searchExpanded, onBack = onBack)
                     .testTag("payflow_home_screen")
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(ambientBackdrop)
-                ) {
-                    if (payflowWallpaperActive) {
-                        com.example.ui.components.PremiumGlassAmbientBackdrop(
-                            accentColor = accentColor,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            screen = com.example.ui.theme.WallpaperScreen.PAYFLOW
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(themeBgBrush)
-                        )
-                    }
-                }
-
-                // Scrollable content captured for floating header & bottom progressive blur
+                // Composite capture: Layer A (closed background-only) + Layer B (scrolling content)
+                // so floating Top Bar (Back/Share), Bottom Scrim, FAB & Search refract live wallpaper + cards.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .hazeSource(state = headerHazeState)
                         .layerBackdrop(headerBackdrop)
                 ) {
+                    // Layer A: STRICTLY CLOSED background-only sibling Box (never wraps LazyColumn)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(ambientBackdrop)
+                    ) {
+                        if (payflowWallpaperActive) {
+                            com.example.ui.components.PremiumGlassAmbientBackdrop(
+                                accentColor = accentColor,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                screen = com.example.ui.theme.WallpaperScreen.PAYFLOW
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(themeBgBrush)
+                            )
+                        }
+                    }
+
+                    // Layer B: Scrollable content (cards/pills sample ONLY ambientBackdrop)
                     BrandedPullToRefreshBox(
                         isRefreshing = isSyncing,
                         onRefresh = { viewModel.refreshFromCloud() },
@@ -1033,7 +1036,8 @@ fun PayFlowScreen(
                             ThemedIcon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = "Share ledger summary",
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                tint = accentColor,
+                                keepTint = true,
                                 modifier = Modifier.size(20.dp)
                             )
                         }

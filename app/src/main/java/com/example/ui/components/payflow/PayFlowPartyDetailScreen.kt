@@ -452,33 +452,37 @@ fun PayFlowPartyDetailScreen(
             .iosSwipeBack(enabled = true, onBack = onBack)
             .testTag("payflow_party_detail_screen")
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(ambientBackdrop)
-        ) {
-            if (detailWallpaperActive) {
-                com.example.ui.components.PremiumGlassAmbientBackdrop(
-                    accentColor = accentColor,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    screen = com.example.ui.theme.WallpaperScreen.PAYFLOW
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(themeBgBrush)
-                )
-            }
-        }
-
+        // Composite capture: Layer A (closed background-only) + Layer B (scrolling content)
+        // so floating Top Bar (Back/Edit/Delete), Bottom Scrim & Dock refract live wallpaper + cards.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = headerHazeState)
                 .layerBackdrop(headerBackdrop)
         ) {
+            // Layer A: STRICTLY CLOSED background-only sibling Box (never wraps LazyColumn)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(ambientBackdrop)
+            ) {
+                if (detailWallpaperActive) {
+                    com.example.ui.components.PremiumGlassAmbientBackdrop(
+                        accentColor = accentColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        screen = com.example.ui.theme.WallpaperScreen.PAYFLOW
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(themeBgBrush)
+                    )
+                }
+            }
+
+            // Layer B: Scrollable content (cards/pills sample ONLY ambientBackdrop)
             DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
