@@ -372,8 +372,8 @@ internal fun exportBusinessPnlPdf(
             alt = false
         )
         inY = drawLineItemRow(
-            label = "PayFlow Udhaar Recovered",
-            subtitle = "Transactions marked Wapas Mila (GOT)",
+            label = "PayFlow Recovered",
+            subtitle = "Receivables marked Received (GOT)",
             amountText = AppFormatter.formatMoneyWhole(payFlowGot),
             amountColor = emeraldDark,
             rowLeft = leftColX,
@@ -430,8 +430,8 @@ internal fun exportBusinessPnlPdf(
             alt = false
         )
         outY = drawLineItemRow(
-            label = "PayFlow Udhaar Disbursed",
-            subtitle = "Lent / recoverable given (GAVE)",
+            label = "PayFlow Total Lent",
+            subtitle = "Recoverable lending (GAVE)",
             amountText = AppFormatter.formatMoneyWhole(payFlowGave),
             amountColor = crimsonDark,
             rowLeft = rightColX,
@@ -514,9 +514,9 @@ internal fun exportBusinessPnlPdf(
                 textColor = amberDark
             ),
             PdfKpi(
-                label = "WAPAS LENA (UDHAAR)",
+                label = "TO RECEIVE (PAYFLOW)",
                 value = AppFormatter.formatMoneyWhole(payFlowSnapshot.recoverableUdhaarTotal),
-                sub = "${payFlowSnapshot.pendingUdhaarPartyCount} parties (GAVE - GOT)",
+                sub = "${payFlowSnapshot.pendingUdhaarPartyCount} parties (Lent - Recovered)",
                 bg = indigoBg,
                 border = indigoBorder,
                 textColor = indigoDark
@@ -732,7 +732,7 @@ internal fun exportBusinessPnlPdf(
         strokePaint.color = lineColor
         canvas.drawRoundRect(RectF(marginX, y, marginX + contentW, y + 30f), 6f, 6f, strokePaint)
         canvas.drawText(
-            "Accounting Note: PayFlow PAID entries are non-returnable expenses and never affect Wapas Lena (recoverable Udhaar = GAVE - GOT).",
+            "Accounting Note: PayFlow PAID entries are non-returnable expenses and never affect Total To Receive (Receivables = Lent - Recovered).",
             marginX + 8f,
             y + 12.5f,
             cellMutedPaint

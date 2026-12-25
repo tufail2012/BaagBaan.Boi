@@ -33,15 +33,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -116,10 +119,50 @@ internal enum class PaymentsPeriodFilter(val label: String) {
     TODAY("Today")
 }
 
+enum class PayFlowLedgerMode {
+    PAYMENTS,
+    RECEIVABLES
+}
+
 internal enum class UdhaarStatusFilter(val label: String) {
     ALL("All"),
-    PENDING("Pending (Wapas Lena)"),
+    PENDING("Pending (To Receive)"),
     SETTLED("Settled ✓")
+}
+
+internal data class PayFlowPaymentThreadSummary(
+    val party: PayFlowParty,
+    val totalPaid: Double,
+    val paymentCount: Int,
+    val lastTransactionAt: Long,
+    val lastMode: String,
+    val lastCategory: String,
+    val lastNote: String
+)
+
+internal fun buildPaymentThreadSummaries(
+    parties: List<PayFlowParty>,
+    paidTransactions: List<PayFlowTransaction>
+): List<PayFlowPaymentThreadSummary> {
+    if (paidTransactions.isEmpty()) return emptyList()
+    val partyById = parties.associateBy { it.id }
+    return paidTransactions
+        .groupBy { it.partyId }
+        .mapNotNull { (partyId, txs) ->
+            val party = partyById[partyId] ?: return@mapNotNull null
+            val latest = txs.maxByOrNull { if (it.dateMillis > 0L) it.dateMillis else it.createdAt } ?: return@mapNotNull null
+            val (cat, note) = decodeCategoryAndNote(latest.reason)
+            PayFlowPaymentThreadSummary(
+                party = party,
+                totalPaid = txs.sumOf { it.amount },
+                paymentCount = txs.size,
+                lastTransactionAt = if (latest.dateMillis > 0L) latest.dateMillis else latest.createdAt,
+                lastMode = normalizePayFlowDualMode(latest.paymentMode),
+                lastCategory = cat,
+                lastNote = note
+            )
+        }
+        .sortedByDescending { it.lastTransactionAt }
 }
 
 internal fun filterPaymentsByPeriod(
@@ -337,7 +380,7 @@ internal fun PaymentsTabHeroCard(
                     border = BorderStroke(0.75.dp, blueSlate.copy(alpha = 0.34f))
                 ) {
                     Text(
-                        text = "$paymentCount ${if (paymentCount == 1) "payment" else "payments"} • No Return",
+                        text = "$paymentCount ${if (paymentCount == 1) "payment" else "payments"} • Non-Returnable",
                         fontSize = 11.sp,
                         fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                         color = blueSlate,
@@ -540,6 +583,200 @@ internal fun PaymentLogCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PaymentPersonThreadCard(
+    thread: PayFlowPaymentThreadSummary,
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    blueSlate: Color,
+    onClick: () -> Unit,
+    onQuickPay: () -> Unit
+) {
+    val isDarkOrAmoled = isDark || isAmoled
+    val fontVis = LocalFontVisibilityLevel.current
+    val initial = thread.party.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P"
+    val lastDateText = remember(thread.lastTransactionAt) {
+        SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(thread.lastTransactionAt))
+    }
+    val countLabel = "${thread.paymentCount} ${if (thread.paymentCount == 1) "payment" else "payments"}"
+    val lastMeta = remember(lastDateText, thread.lastMode, thread.lastCategory) {
+        listOf(lastDateText, thread.lastMode, thread.lastCategory)
+            .filter { it.isNotBlank() }
+            .joinToString(" • ")
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .payFlowWalletCardSurface(
+                backdrop = backdrop,
+                cornerRadius = 22.dp,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                elevateSpecular = false
+            )
+            .iosPressable(onClick = onClick)
+            .testTag("payment_thread_card_${thread.party.id}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    blueSlate.copy(alpha = if (isDarkOrAmoled) 0.30f else 0.18f),
+                                    blueSlate.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f)
+                                )
+                            )
+                        )
+                        .border(1.dp, blueSlate.copy(alpha = 0.34f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = initial,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = blueSlate
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = thread.party.name,
+                            fontSize = 15.5.sp,
+                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = blueSlate.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.10f)
+                        ) {
+                            Text(
+                                text = countLabel,
+                                fontSize = 9.5.sp,
+                                fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                color = blueSlate,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
+                    if (thread.party.phone.isNotBlank()) {
+                        Text(
+                            text = thread.party.phone,
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        text = "Total Paid",
+                        fontSize = 10.sp,
+                        fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = AppFormatter.formatMoneyWhole(thread.totalPaid),
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = blueSlate,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Surface(
+                    shape = appSmallShape(),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.52f else 0.80f),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    Text(
+                        text = lastMeta,
+                        fontSize = 10.5.sp,
+                        fontWeight = boostTextWeight(FontWeight.Medium, fontVis),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = blueSlate.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f),
+                    border = BorderStroke(0.9.dp, blueSlate.copy(alpha = 0.42f)),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable(onClick = onQuickPay)
+                        .testTag("payment_thread_quick_pay_${thread.party.id}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Pay ${thread.party.name}",
+                            tint = blueSlate,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Pay",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = blueSlate,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun UdhaarTabHeroCard(
     totalWapasLena: Double,
@@ -590,7 +827,7 @@ internal fun UdhaarTabHeroCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "TOTAL WAPAS LENA",
+                    text = "TOTAL TO RECEIVE",
                     fontSize = 10.5.sp,
                     fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                     letterSpacing = 1.0.sp,
@@ -616,7 +853,7 @@ internal fun UdhaarTabHeroCard(
                 ) {
                     Text(
                         text = if (isAllSettled) {
-                            "All Udhaar Settled ✓ ($settledCount)"
+                            "All Receivables Settled ✓ ($settledCount)"
                         } else {
                             "$pendingCount Pending • $settledCount Settled"
                         },
@@ -650,7 +887,7 @@ internal fun UdhaarTabHeroCard(
                 }
             }
 
-            // Two mini-metrics: Udhaar Diya & Wapas Mila (zero Paid Out mixed in)
+            // Two mini-metrics: Total Lent & Recovered (zero Paid Out mixed in)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -676,7 +913,7 @@ internal fun UdhaarTabHeroCard(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = "Udhaar Diya",
+                                text = "Total Lent",
                                 fontSize = 11.sp,
                                 fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
                                 color = amber,
@@ -716,7 +953,7 @@ internal fun UdhaarTabHeroCard(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = "Wapas Mila",
+                                text = "Recovered",
                                 fontSize = 11.sp,
                                 fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
                                 color = emerald,
@@ -829,7 +1066,7 @@ internal fun UdhaarPartyCard(
                         if (lastDateText.isNotBlank()) add(lastDateText)
                     }.joinToString(" · ")
                     Text(
-                        text = metaLine.ifBlank { summary.lastReason.ifBlank { "Udhaar ledger" } },
+                        text = metaLine.ifBlank { summary.lastReason.ifBlank { "Receivables ledger" } },
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -843,7 +1080,7 @@ internal fun UdhaarPartyCard(
                 ) {
                     Text(
                         text = if (isPending) {
-                            "Wapas Lena: ${AppFormatter.formatMoneyWhole(summary.netBalance)}"
+                            "To Receive: ${AppFormatter.formatMoneyWhole(summary.netBalance)}"
                         } else {
                             "Settled ✓"
                         },
@@ -862,7 +1099,7 @@ internal fun UdhaarPartyCard(
                 }
             }
 
-            // Breakdown row: Udhaar Diya & Wapas Mila
+            // Breakdown row: Total Lent & Recovered
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -873,7 +1110,7 @@ internal fun UdhaarPartyCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = "Udhaar Diya ${AppFormatter.formatMoneyWhole(summary.totalGave)}",
+                        text = "Total Lent ${AppFormatter.formatMoneyWhole(summary.totalGave)}",
                         fontSize = 11.sp,
                         fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
                         color = amber,
@@ -889,7 +1126,7 @@ internal fun UdhaarPartyCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = "Wapas Mila ${AppFormatter.formatMoneyWhole(summary.totalGot)}",
+                        text = "Recovered ${AppFormatter.formatMoneyWhole(summary.totalGot)}",
                         fontSize = 11.sp,
                         fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
                         color = emerald,
@@ -901,7 +1138,7 @@ internal fun UdhaarPartyCard(
                 }
             }
 
-            // Action row on pending Udhaar cards: Prominent emerald "Mark Received" + WhatsApp reminder
+            // Action row on pending Receivable cards: Prominent emerald "Mark Received" + WhatsApp reminder
             if (isPending) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -947,7 +1184,7 @@ internal fun UdhaarPartyCard(
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Rounded.Chat,
-                            contentDescription = "Send WhatsApp Udhaar reminder to ${summary.party.name}",
+                            contentDescription = "Send WhatsApp reminder to ${summary.party.name}",
                             tint = emerald,
                             modifier = Modifier.size(19.dp)
                         )
@@ -972,6 +1209,7 @@ internal fun RecordPaymentBottomSheet(
         existingId: String?,
         existingPartyId: String?,
         payeeName: String,
+        payeePhone: String,
         amount: Double,
         reason: String,
         paymentMode: String,
@@ -992,6 +1230,8 @@ internal fun RecordPaymentBottomSheet(
 
     var selectedPartyId by remember(existingTransaction?.id, lockedParty?.id) { mutableStateOf(initialParty?.id) }
     var payeeName by remember(existingTransaction?.id, lockedParty?.id) { mutableStateOf(initialParty?.name.orEmpty()) }
+    var payeePhone by remember(existingTransaction?.id, lockedParty?.id) { mutableStateOf(initialParty?.phone.orEmpty()) }
+    var payeeSearch by remember(existingTransaction?.id, lockedParty?.id) { mutableStateOf("") }
     var amountInput by remember(existingTransaction?.id) { mutableStateOf(formatAmountInput(existingTransaction?.amount)) }
     var dateMillis by remember(existingTransaction?.id) {
         mutableLongStateOf(existingTransaction?.dateMillis ?: System.currentTimeMillis())
@@ -1004,6 +1244,14 @@ internal fun RecordPaymentBottomSheet(
     var category by remember(existingTransaction?.id) { mutableStateOf(initialCatNote.first) }
     var note by remember(existingTransaction?.id) { mutableStateOf(initialCatNote.second) }
     var showDatePicker by remember { mutableStateOf(false) }
+
+    val filteredPayees = remember(parties, payeeSearch) {
+        val q = payeeSearch.trim().lowercase(Locale.ROOT)
+        if (q.isEmpty()) parties
+        else parties.filter {
+            it.name.lowercase(Locale.ROOT).contains(q) || it.phone.lowercase(Locale.ROOT).contains(q)
+        }
+    }
 
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = payeeName.trim().isNotEmpty() && parsedAmount > 0.0
@@ -1031,17 +1279,21 @@ internal fun RecordPaymentBottomSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (existingTransaction == null) {
-                            "Record Payment (No Return)"
-                        } else {
-                            "Edit Payment (No Return)"
+                        text = when {
+                            existingTransaction != null -> "Edit Payment (Non-Returnable)"
+                            lockedParty != null -> "Pay ${lockedParty.name}"
+                            else -> "Record Payment (Non-Returnable)"
                         },
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Salary, purchases, or bills — excluded from Udhaar.",
+                        text = if (lockedParty != null && existingTransaction == null) {
+                            "Appends directly to this payee's payment thread."
+                        } else {
+                            "Salary, purchases, or bills — excluded from Receivables."
+                        },
                         fontSize = 12.sp,
                         color = blueSlate
                     )
@@ -1062,15 +1314,47 @@ internal fun RecordPaymentBottomSheet(
             }
 
             if (lockedParty == null && parties.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Select Saved Payee (or type new below)",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (parties.size > 4) {
+                        OutlinedTextField(
+                            value = payeeSearch,
+                            onValueChange = { payeeSearch = it },
+                            placeholder = { Text("Search existing payee...", fontSize = 13.sp) },
+                            leadingIcon = {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = blueSlate,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = {
+                                if (payeeSearch.isNotBlank()) {
+                                    IconButton(onClick = { payeeSearch = "" }) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Clear search",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = appInputShape(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("payment_sheet_payee_search")
+                        )
+                    }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(parties, key = { "pay_party_${it.id}" }) { party ->
+                        items(filteredPayees, key = { "pay_party_${it.id}" }) { party ->
                             val isSelected = selectedPartyId == party.id
                             Surface(
                                 shape = RoundedCornerShape(percent = 50),
@@ -1087,6 +1371,7 @@ internal fun RecordPaymentBottomSheet(
                                         haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                         selectedPartyId = party.id
                                         payeeName = party.name
+                                        payeePhone = party.phone
                                     }
                             ) {
                                 Text(
@@ -1107,8 +1392,9 @@ internal fun RecordPaymentBottomSheet(
                 onValueChange = { next ->
                     payeeName = next
                     if (lockedParty == null) {
-                        val match = parties.firstOrNull { it.name.equals(next.trim(), ignoreCase = true) }
+                        val match = parties.firstOrNull { it.name.trim().equals(next.trim(), ignoreCase = true) }
                         selectedPartyId = match?.id
+                        if (match != null && payeePhone.isBlank()) payeePhone = match.phone
                     }
                 },
                 readOnly = lockedParty != null,
@@ -1128,6 +1414,40 @@ internal fun RecordPaymentBottomSheet(
                     .fillMaxWidth()
                     .testTag("payment_sheet_payee_input")
             )
+
+            if (lockedParty == null && selectedPartyId == null) {
+                OutlinedTextField(
+                    value = payeePhone,
+                    onValueChange = { raw ->
+                        payeePhone = raw.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' }
+                        val digits = payeePhone.filter { it.isDigit() }.takeLast(10)
+                        if (digits.length >= 7) {
+                            val match = parties.firstOrNull {
+                                it.phone.filter { ch -> ch.isDigit() }.takeLast(10) == digits
+                            }
+                            if (match != null) {
+                                selectedPartyId = match.id
+                                if (payeeName.isBlank()) payeeName = match.name
+                            }
+                        }
+                    },
+                    label = { Text("Phone Number (optional)") },
+                    leadingIcon = {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Phone,
+                            contentDescription = null,
+                            tint = blueSlate,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    singleLine = true,
+                    shape = appInputShape(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("payment_sheet_phone_input")
+                )
+            }
 
             OutlinedTextField(
                 value = amountInput,
@@ -1269,6 +1589,7 @@ internal fun RecordPaymentBottomSheet(
                         existingTransaction?.id,
                         lockedParty?.id ?: selectedPartyId,
                         payeeName.trim(),
+                        payeePhone.trim(),
                         parsedAmount,
                         encoded,
                         paymentMode,
@@ -1391,7 +1712,7 @@ internal fun MarkReceivedBottomSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Remaining Balance (Wapas Lena)",
+                        text = "Remaining Balance (To Receive)",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1667,7 +1988,7 @@ internal fun GiveUdhaarBottomSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Give Udhaar (Wapas Lena)",
+                    text = "Record Lending (To Receive)",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -1776,7 +2097,7 @@ internal fun GiveUdhaarBottomSheet(
                 onValueChange = { raw ->
                     amountInput = raw.filter { it.isDigit() || it == '.' }
                 },
-                label = { Text("Udhaar Amount (₹) *") },
+                label = { Text("Lending Amount (₹) *") },
                 singleLine = true,
                 shape = appInputShape(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -1870,7 +2191,7 @@ internal fun GiveUdhaarBottomSheet(
                         personName.trim(),
                         phone.trim(),
                         parsedAmount,
-                        reason.trim().ifBlank { "Udhaar" },
+                        reason.trim().ifBlank { "Loan" },
                         paymentMode,
                         dateMillis
                     )
@@ -1894,7 +2215,7 @@ internal fun GiveUdhaarBottomSheet(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Save Udhaar",
+                    text = "Save Lending",
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 14.5.sp
                 )

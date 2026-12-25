@@ -64,9 +64,9 @@ class PayFlowViewModel(
                 lastReason = latestTx?.reason?.takeIf { it.isNotBlank() }
                     ?: when {
                         latestTx == null -> ""
-                        latestTx.type.equals(PayFlowTxType.GOT, ignoreCase = true) -> "Wapas Mila"
+                        latestTx.type.equals(PayFlowTxType.GOT, ignoreCase = true) -> "Received"
                         latestTx.type.equals(PayFlowTxType.PAID, ignoreCase = true) -> "Paid Out"
-                        else -> "Udhaar Diya"
+                        else -> "Lent"
                     },
                 totalPaidOut = totalPaidOut
             )
@@ -114,9 +114,9 @@ class PayFlowViewModel(
                 lastTransactionAt = latestTx?.dateMillis ?: party.updatedAt,
                 lastReason = latestTx?.reason?.takeIf { it.isNotBlank() }
                     ?: if (latestTx?.type.equals(PayFlowTxType.GOT, ignoreCase = true) == true) {
-                        "Wapas Mila"
+                        "Received"
                     } else {
-                        "Udhaar Diya"
+                        "Lent"
                     },
                 totalPaidOut = 0.0
             )
@@ -277,11 +277,16 @@ class PayFlowViewModel(
             PayFlowTxType.PAID -> PayFlowTxType.PAID
             else -> PayFlowTxType.GAVE
         }
+        val normalizedPhoneKey = payeePhone.filter { it.isDigit() }.takeLast(10)
         viewModelScope.launch(Dispatchers.IO) {
             val resolvedParty = existingPartyId
                 ?.takeIf { it.isNotBlank() }
                 ?.let { id -> allParties.value.firstOrNull { it.id == id } }
-                ?: allParties.value.firstOrNull { it.name.equals(trimmedName, ignoreCase = true) }
+                ?: allParties.value.firstOrNull { party ->
+                    party.name.trim().equals(trimmedName, ignoreCase = true) ||
+                        (normalizedPhoneKey.length >= 7 &&
+                            party.phone.filter { it.isDigit() }.takeLast(10) == normalizedPhoneKey)
+                }
 
             val partyToUse = if (resolvedParty != null) {
                 resolvedParty.copy(

@@ -155,14 +155,14 @@ internal fun payFlowBlueSlate(isDarkOrAmoled: Boolean): Color =
 
 internal fun payFlowTxTypeLabel(type: String): String = when (type.uppercase(Locale.ROOT)) {
     PayFlowTxType.PAID -> "Paid Out"
-    PayFlowTxType.GOT -> "Wapas Mila"
-    else -> "Udhaar Diya"
+    PayFlowTxType.GOT -> "Received"
+    else -> "Lent"
 }
 
 internal fun payFlowTxTypeShortVerb(type: String): String = when (type.uppercase(Locale.ROOT)) {
     PayFlowTxType.PAID -> "Paid Out"
-    PayFlowTxType.GOT -> "Wapas Mila"
-    else -> "Udhaar Diya"
+    PayFlowTxType.GOT -> "Received"
+    else -> "Lent"
 }
 
 data class PayFlowCategoryStyle(
@@ -687,15 +687,15 @@ fun PayFlowQuickEntrySheet(
             } else {
                 val activePartySummary = selectedSummary
                 if (activePartySummary != null) {
-                    // 3-Way Pill Selector: Paid Out (PAID) | Udhaar Diya (GAVE) | Wapas Mila (GOT)
+                    // 3-Way Pill Selector: Paid Out (PAID) | Lent (GAVE) | Received (GOT)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         val typeOptions = listOf(
-                            Triple(PayFlowTxType.PAID, "Paid Out", "No return") to blueSlate,
-                            Triple(PayFlowTxType.GAVE, "Udhaar Diya", "Wapas lena") to amber,
-                            Triple(PayFlowTxType.GOT, "Wapas Mila", "Recovery") to emerald
+                            Triple(PayFlowTxType.PAID, "Paid Out", "Non-returnable") to blueSlate,
+                            Triple(PayFlowTxType.GAVE, "Lent", "To receive") to amber,
+                            Triple(PayFlowTxType.GOT, "Received", "Recovery") to emerald
                         )
                         typeOptions.forEach { (meta, chipColor) ->
                             val (key, title, subtitle) = meta
@@ -741,9 +741,9 @@ fun PayFlowQuickEntrySheet(
 
                     // Helper banner clarifying selected accounting effect
                     val hintText = when (txType.uppercase(Locale.ROOT)) {
-                        PayFlowTxType.PAID -> "Normal payment • does NOT affect recoverable Udhaar balance."
-                        PayFlowTxType.GOT -> "Udhaar recovery • reduces pending Wapas Lena balance."
-                        else -> "Credit given • increases pending Wapas Lena balance."
+                        PayFlowTxType.PAID -> "Non-returnable payment • excluded from Receivables balance."
+                        PayFlowTxType.GOT -> "Recovery recorded • reduces pending To Receive balance."
+                        else -> "Amount lent • increases pending To Receive balance."
                     }
                     Text(
                         text = hintText,
@@ -987,8 +987,8 @@ fun PayFlowQuickEntrySheet(
                         Text(
                             text = when (txType.uppercase(Locale.ROOT)) {
                                 PayFlowTxType.PAID -> "Save Paid Out ₹"
-                                PayFlowTxType.GOT -> "Save Wapas Mila ₹"
-                                else -> "Save Udhaar Diya ₹"
+                                PayFlowTxType.GOT -> "Save Received ₹"
+                                else -> "Save Lent ₹"
                             },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1348,15 +1348,15 @@ suspend fun buildPayFlowPartyLedgerPdf(
             )
             y += 66f
 
-            // 4 Distinct Summary KPI Boxes: Paid Out (Non-Returnable), Udhaar Diya, Wapas Mila, Net Recoverable
+            // 4 Distinct Summary KPI Boxes: Paid Out (Non-Returnable), Total Lent, Recovered, To Receive
             val boxW = (contentW - 18f) / 4f
             val kpis = listOf(
                 Triple("PAID OUT", AppFormatter.formatMoneyWhole(summary.totalPaidOut), AndroidColor.rgb(37, 99, 235)),
-                Triple("UDHAAR DIYA", AppFormatter.formatMoneyWhole(summary.totalGave), AndroidColor.rgb(217, 119, 6)),
-                Triple("WAPAS MILA", AppFormatter.formatMoneyWhole(summary.totalGot), AndroidColor.rgb(5, 150, 105)),
+                Triple("TOTAL LENT", AppFormatter.formatMoneyWhole(summary.totalGave), AndroidColor.rgb(217, 119, 6)),
+                Triple("RECOVERED", AppFormatter.formatMoneyWhole(summary.totalGot), AndroidColor.rgb(5, 150, 105)),
                 Triple(
                     when {
-                        summary.netBalance > 0.01 -> "WAPAS LENA"
+                        summary.netBalance > 0.01 -> "TO RECEIVE"
                         summary.netBalance < -0.01 -> "PAYABLE"
                         else -> "SETTLED"
                     },
@@ -1395,7 +1395,7 @@ suspend fun buildPayFlowPartyLedgerPdf(
                 canvas.drawText("Reason", margin + 134f, y + 13f, boldPaint)
                 canvas.drawText("Mode", margin + 278f, y + 13f, boldPaint)
                 canvas.drawText("Amount", margin + 344f, y + 13f, boldPaint)
-                canvas.drawText("Udhaar Bal", margin + 422f, y + 13f, boldPaint)
+                canvas.drawText("Receivable Bal", margin + 414f, y + 13f, boldPaint)
                 y += 22f
             }
 
@@ -1433,16 +1433,16 @@ suspend fun buildPayFlowPartyLedgerPdf(
                     val amtText = AppFormatter.formatMoneyWhole(tx.amount)
                     canvas.drawText(amtText, margin + 344f, y + 11f, tp)
                     val balTxt = if (isPaid) {
-                        "No Return"
+                        "Non-returnable"
                     } else {
                         when {
-                            item.runningBalance > 0.01 -> "${AppFormatter.formatMoneyWhole(item.runningBalance)} Lena"
-                            item.runningBalance < -0.01 -> "${AppFormatter.formatMoneyWhole(abs(item.runningBalance))} Give"
+                            item.runningBalance > 0.01 -> "${AppFormatter.formatMoneyWhole(item.runningBalance)} Due"
+                            item.runningBalance < -0.01 -> "${AppFormatter.formatMoneyWhole(abs(item.runningBalance))} Overpaid"
                             else -> "Settled"
                         }
                     }
-                    val bp = if (isPaid) Paint(lblPaint).apply { color = AndroidColor.rgb(100, 116, 139); textSize = 8.2f } else boldPaint
-                    canvas.drawText(truncate(balTxt, 96f, bp), margin + 422f, y + 11f, bp)
+                    val bp = if (isPaid) Paint(lblPaint).apply { color = AndroidColor.rgb(100, 116, 139); textSize = 8.0f } else boldPaint
+                    canvas.drawText(truncate(balTxt, 104f, bp), margin + 414f, y + 11f, bp)
                     y += 20f
                 }
             }
@@ -1578,7 +1578,7 @@ suspend fun exportPayFlowPeriodSummaryPdf(
             fun drawFooter() {
                 canvas.drawLine(margin, pageH - 40f, pageW - margin, pageH - 40f, strokePaint)
                 canvas.drawText(
-                    "${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} • Cashflow & Udhaar Summary ($periodLabel)",
+                    "${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} • Cashflow & Receivables Summary ($periodLabel)",
                     margin, pageH - 24f, lblPaint
                 )
                 val pTxt = "Page $pageNum"
@@ -1607,7 +1607,7 @@ suspend fun exportPayFlowPeriodSummaryPdf(
                 margin + 16f, margin + 47f, subWhite
             )
             canvas.drawText(
-                "Entries: ${transactions.size}  •  Parties: ${summaries.size}  •  Paid Out excluded from recoverable Udhaar",
+                "Entries: ${transactions.size}  •  Parties: ${summaries.size}  •  Paid Out excluded from recoverable Receivables",
                 margin + 16f, margin + 63f, subWhite
             )
 
@@ -1616,9 +1616,9 @@ suspend fun exportPayFlowPeriodSummaryPdf(
             val boxW = (contentW - 18f) / 4f
             val execCards = listOf(
                 Triple("TOTAL PAID OUT", AppFormatter.formatMoneyWhole(totalPaidOut), AndroidColor.rgb(37, 99, 235)),
-                Triple("UDHAAR DIYA", AppFormatter.formatMoneyWhole(totalUdhaarGave), AndroidColor.rgb(217, 119, 6)),
-                Triple("WAPAS MILA", AppFormatter.formatMoneyWhole(totalUdhaarGot), AndroidColor.rgb(5, 150, 105)),
-                Triple("NET WAPAS LENA", AppFormatter.formatMoneyWhole(netRecoverableUdhaar), AndroidColor.rgb(217, 119, 6))
+                Triple("TOTAL LENT", AppFormatter.formatMoneyWhole(totalUdhaarGave), AndroidColor.rgb(217, 119, 6)),
+                Triple("RECOVERED", AppFormatter.formatMoneyWhole(totalUdhaarGot), AndroidColor.rgb(5, 150, 105)),
+                Triple("TOTAL TO RECEIVE", AppFormatter.formatMoneyWhole(netRecoverableUdhaar), AndroidColor.rgb(217, 119, 6))
             )
             execCards.forEachIndexed { idx, (label, value, colorInt) ->
                 val x = margin + idx * (boxW + 6f)
@@ -1664,9 +1664,9 @@ suspend fun exportPayFlowPeriodSummaryPdf(
                 canvas.drawText("Party Name", margin + 5f, y + 13f, boldPaint)
                 canvas.drawText("Phone", margin + 144f, y + 13f, boldPaint)
                 canvas.drawText("Paid Out", margin + 226f, y + 13f, boldPaint)
-                canvas.drawText("Udhaar Diya", margin + 292f, y + 13f, boldPaint)
-                canvas.drawText("Wapas Mila", margin + 368f, y + 13f, boldPaint)
-                canvas.drawText("Net Wapas Lena", margin + 436f, y + 13f, boldPaint)
+                canvas.drawText("Total Lent", margin + 292f, y + 13f, boldPaint)
+                canvas.drawText("Recovered", margin + 368f, y + 13f, boldPaint)
+                canvas.drawText("To Receive", margin + 436f, y + 13f, boldPaint)
                 y += 22f
             }
 
@@ -1725,6 +1725,215 @@ suspend fun exportPayFlowPeriodSummaryPdf(
 
     withContext(Dispatchers.Main) {
         shareGeneratedPdf(context, result, "PayFlow Cashflow Summary ($periodLabel)")
+    }
+}
+
+suspend fun exportPayFlowPaymentsThreadPdf(
+    context: Context,
+    businessInfo: BusinessInfo,
+    party: PayFlowParty,
+    transactions: List<PayFlowTransaction>,
+    filterLabel: String = "All"
+) {
+    val result = withContext(Dispatchers.IO) {
+        var doc: PdfDocument? = null
+        try {
+            val paidRows = transactions
+                .filter { it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
+                .sortedByDescending { if (it.dateMillis > 0L) it.dateMillis else it.createdAt }
+            val totalPaid = paidRows.sumOf { it.amount }
+            val modeTotals = linkedMapOf(
+                "GPay / UPI" to 0.0,
+                "Cash" to 0.0,
+                "Bank / Cheque" to 0.0
+            )
+            paidRows.forEach { tx ->
+                val raw = tx.paymentMode.trim().lowercase(Locale.ROOT)
+                val key = when {
+                    raw.contains("upi") || raw.contains("gpay") || raw.contains("mpay") || raw.contains("phonepe") || raw.contains("paytm") -> "GPay / UPI"
+                    raw.contains("bank") || raw.contains("cheque") || raw.contains("neft") || raw.contains("rtgs") || raw.contains("imps") || raw.contains("card") -> "Bank / Cheque"
+                    else -> "Cash"
+                }
+                modeTotals[key] = (modeTotals[key] ?: 0.0) + tx.amount
+            }
+
+            val pageW = 595
+            val pageH = 842
+            val margin = 36f
+            val contentW = pageW - margin * 2f
+            val dateFmt = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+
+            doc = PdfDocument()
+            var pageNum = 1
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create())
+            var canvas = page.canvas
+
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.WHITE
+                textSize = 17f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val subWhite = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.argb(225, 255, 255, 255)
+                textSize = 9.5f
+            }
+            val secPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.rgb(37, 99, 235)
+                textSize = 10.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val lblPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.rgb(95, 102, 112)
+                textSize = 8.5f
+            }
+            val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.rgb(24, 28, 34)
+                textSize = 8.5f
+            }
+            val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.rgb(24, 28, 34)
+                textSize = 8.5f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 0.8f
+                color = AndroidColor.rgb(214, 220, 226)
+            }
+
+            fun truncate(s: String, maxW: Float, p: Paint): String {
+                if (p.measureText(s) <= maxW) return s
+                var t = s
+                while (t.length > 2 && p.measureText("$t…") > maxW) t = t.dropLast(1)
+                return if (t.length < s.length) "$t…" else t
+            }
+
+            fun drawFooter() {
+                canvas.drawLine(margin, pageH - 40f, pageW - margin, pageH - 40f, strokePaint)
+                canvas.drawText(
+                    "${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} • Payments History (Non-Returnable)",
+                    margin, pageH - 24f, lblPaint
+                )
+                val pTxt = "Page $pageNum"
+                canvas.drawText(pTxt, pageW - margin - lblPaint.measureText(pTxt), pageH - 24f, lblPaint)
+            }
+
+            fun newPage(header: String): Float {
+                drawFooter()
+                doc.finishPage(page)
+                pageNum++
+                page = doc.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create())
+                canvas = page.canvas
+                canvas.drawText(header, margin, margin + 8f, secPaint)
+                return margin + 26f
+            }
+
+            // Header Banner (neutral royal blue for Payments Out)
+            fillPaint.color = AndroidColor.rgb(30, 58, 138)
+            canvas.drawRoundRect(RectF(margin, margin, pageW - margin, margin + 74f), 10f, 10f, fillPaint)
+            canvas.drawText(
+                truncate(businessInfo.businessName.ifBlank { "BaagBaan Boi" }, contentW - 32f, titlePaint),
+                margin + 16f, margin + 28f, titlePaint
+            )
+            canvas.drawText(
+                "Payments Statement • Non-Returnable History • ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())}",
+                margin + 16f, margin + 46f, subWhite
+            )
+            if (filterLabel != "All") {
+                canvas.drawText("Category Filter: $filterLabel", margin + 16f, margin + 61f, subWhite)
+            } else if (businessInfo.contactNumbers.isNotEmpty()) {
+                canvas.drawText("Contact: ${businessInfo.contactNumbers.first()}", margin + 16f, margin + 61f, subWhite)
+            }
+
+            var y = margin + 90f
+            // Payee Box
+            fillPaint.color = AndroidColor.rgb(245, 247, 250)
+            canvas.drawRoundRect(RectF(margin, y, pageW - margin, y + 52f), 8f, 8f, fillPaint)
+            canvas.drawRoundRect(RectF(margin, y, pageW - margin, y + 52f), 8f, 8f, strokePaint)
+            canvas.drawText(truncate(party.name, 280f, boldPaint), margin + 12f, y + 20f, boldPaint)
+            canvas.drawText(
+                listOf(party.phone, party.address, "Non-Returnable Payments Only")
+                    .filter { it.isNotBlank() }.joinToString("  •  "),
+                margin + 12f, y + 38f, lblPaint
+            )
+            y += 64f
+
+            // KPI Boxes (Total Paid Out, Count, GPay/UPI, Cash, Bank/Cheque)
+            val boxW = (contentW - 18f) / 4f
+            val kpis = listOf(
+                Triple("TOTAL PAID OUT", AppFormatter.formatMoneyWhole(totalPaid), AndroidColor.rgb(37, 99, 235)),
+                Triple("PAYMENTS COUNT", "${paidRows.size}", AndroidColor.rgb(15, 23, 42)),
+                Triple("GPAY / UPI", AppFormatter.formatMoneyWhole(modeTotals["GPay / UPI"] ?: 0.0), AndroidColor.rgb(37, 99, 235)),
+                Triple("CASH / BANK", AppFormatter.formatMoneyWhole((modeTotals["Cash"] ?: 0.0) + (modeTotals["Bank / Cheque"] ?: 0.0)), AndroidColor.rgb(51, 65, 85))
+            )
+            kpis.forEachIndexed { idx, (label, value, colorInt) ->
+                val x = margin + idx * (boxW + 6f)
+                fillPaint.color = AndroidColor.rgb(245, 247, 250)
+                canvas.drawRoundRect(RectF(x, y, x + boxW, y + 48f), 8f, 8f, fillPaint)
+                canvas.drawRoundRect(RectF(x, y, x + boxW, y + 48f), 8f, 8f, strokePaint)
+                val lp = Paint(lblPaint).apply { textSize = 7.4f }
+                canvas.drawText(label, x + 8f, y + 16f, lp)
+                val vp = Paint(boldPaint).apply { color = colorInt; textSize = 11.5f }
+                canvas.drawText(truncate(value, boxW - 14f, vp), x + 8f, y + 35f, vp)
+            }
+            y += 64f
+
+            canvas.drawText("PAYMENT HISTORY (${paidRows.size})", margin, y, secPaint)
+            y += 10f
+
+            fun drawTableHead() {
+                fillPaint.color = AndroidColor.rgb(235, 242, 255)
+                canvas.drawRect(margin, y, pageW - margin, y + 20f, fillPaint)
+                canvas.drawText("Date", margin + 6f, y + 13f, boldPaint)
+                canvas.drawText("Category", margin + 82f, y + 13f, boldPaint)
+                canvas.drawText("Note", margin + 170f, y + 13f, boldPaint)
+                canvas.drawText("Mode", margin + 350f, y + 13f, boldPaint)
+                canvas.drawText("Amount Paid", margin + 432f, y + 13f, boldPaint)
+                y += 22f
+            }
+
+            if (paidRows.isEmpty()) {
+                canvas.drawText("No payments recorded for this filter.", margin + 6f, y + 16f, lblPaint)
+            } else {
+                drawTableHead()
+                paidRows.forEachIndexed { idx, tx ->
+                    if (y > pageH - 64f) {
+                        y = newPage("PAYMENT HISTORY (cont.)")
+                        drawTableHead()
+                    }
+                    if (idx % 2 == 1) {
+                        fillPaint.color = AndroidColor.rgb(249, 250, 251)
+                        canvas.drawRect(margin, y - 2f, pageW - margin, y + 18f, fillPaint)
+                    }
+                    val (cat, note) = decodeCategoryAndNote(tx.reason)
+                    val amtPaint = Paint(boldPaint).apply { color = AndroidColor.rgb(37, 99, 235) }
+                    canvas.drawText(dateFmt.format(Date(if (tx.dateMillis > 0L) tx.dateMillis else tx.createdAt)), margin + 6f, y + 11f, bodyPaint)
+                    canvas.drawText(truncate(cat, 80f, boldPaint), margin + 82f, y + 11f, boldPaint)
+                    canvas.drawText(truncate(note.ifBlank { "—" }, 170f, bodyPaint), margin + 170f, y + 11f, bodyPaint)
+                    canvas.drawText(truncate(normalizePayFlowDualMode(tx.paymentMode), 74f, lblPaint), margin + 350f, y + 11f, lblPaint)
+                    canvas.drawText(AppFormatter.formatMoneyWhole(tx.amount), margin + 432f, y + 11f, amtPaint)
+                    y += 20f
+                }
+            }
+
+            drawFooter()
+            doc.finishPage(page)
+
+            val safeName = party.name.replace(Regex("[^A-Za-z0-9]+"), "_").trim('_').ifBlank { "Payee" }
+            val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
+            val outFile = File(dir, "Payments_${safeName}_${System.currentTimeMillis()}.pdf")
+            FileOutputStream(outFile).use { fos -> doc.writeTo(fos) }
+            Result.success(outFile)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            try { doc?.close() } catch (_: Exception) {}
+        }
+    }
+
+    withContext(Dispatchers.Main) {
+        shareGeneratedPdf(context, result, "Payments History - ${party.name}")
     }
 }
 

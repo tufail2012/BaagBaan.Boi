@@ -857,9 +857,9 @@ private fun QuickCommandTile(
 }
 
 /**
- * Compact glass-aware PayFlow Cash & Udhaar snapshot card for the Dashboard.
- * Shows recoverable Udhaar ("Wapas Lena") strictly excluding `PAID` transactions
- * alongside total normal paid out (`type == "PAID"`).
+ * Compact glass-aware PayFlow Cash & Receivables snapshot card for the Dashboard.
+ * Shows recoverable Receivables ("To Receive") strictly excluding `PAID` transactions
+ * alongside total non-returnable paid out (`type == "PAID"`).
  */
 @Composable
 internal fun PayFlowUdhaarSnapshotCard(
@@ -927,7 +927,7 @@ internal fun PayFlowUdhaarSnapshotCard(
                     }
                     Column {
                         Text(
-                            text = "PayFlow Cash & Udhaar",
+                            text = "PayFlow Cash & Receivables",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -936,9 +936,9 @@ internal fun PayFlowUdhaarSnapshotCard(
                         )
                         Text(
                             text = if (hasPending) {
-                                "${snapshot.pendingUdhaarPartyCount} ${if (snapshot.pendingUdhaarPartyCount == 1) "party" else "parties"} pending Udhaar"
+                                "${snapshot.pendingUdhaarPartyCount} ${if (snapshot.pendingUdhaarPartyCount == 1) "party" else "parties"} to receive"
                             } else {
-                                "All Udhaar settled"
+                                "All receivables settled"
                             },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -983,7 +983,7 @@ internal fun PayFlowUdhaarSnapshotCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Wapas Lena",
+                        text = "To Receive",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

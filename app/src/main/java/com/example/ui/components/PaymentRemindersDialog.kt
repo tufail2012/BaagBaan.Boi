@@ -793,7 +793,7 @@ fun PaymentRemindersDialog(
                                 pendingItems.isNotEmpty() && payFlowRecoverable.isNotEmpty() && serviceFilter == ServiceFilterChip.ALL ->
                                     "${pendingItems.size} due • ${payFlowRecoverable.size} PayFlow • $overdueCount overdue"
                                 serviceFilter == ServiceFilterChip.PAYFLOW && payFlowRecoverable.isNotEmpty() ->
-                                    "${payFlowRecoverable.size} PayFlow Udhaar pending"
+                                    "${payFlowRecoverable.size} PayFlow receivables pending"
                                 pendingItems.isNotEmpty() ->
                                     "${pendingItems.size} due • $overdueCount overdue"
                                 else -> "All caught up"
@@ -1014,7 +1014,7 @@ fun PaymentRemindersDialog(
                     if (showPayFlowSection) {
                         item(key = "payflow_udhaar_header") {
                             SpotlightSectionHeader(
-                                title = "PayFlow Recoverable Udhaar",
+                                title = "PayFlow Receivables",
                                 count = payFlowRecoverable.size,
                                 accent = ServiceFilterChip.PAYFLOW.accent,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
@@ -1033,7 +1033,7 @@ fun PaymentRemindersDialog(
                                         val partyName = cp.party.name.trim()
                                         val greeting = if (partyName.isNotBlank()) "Asalamualaikum $partyName," else "Asalamualaikum,"
                                         val biz = businessInfo.businessName.trim().ifBlank { "BaagBaan Boi" }
-                                        val msg = "$greeting\n\nThis is a polite reminder regarding your pending Udhaar balance of ${AppFormatter.formatMoneyWhole(cp.netBalance)} with $biz.\n\nKindly share an update at your convenience. JazakAllah / Thank you!"
+                                        val msg = "$greeting\n\nThis is a polite reminder regarding your remaining To Receive balance of ${AppFormatter.formatMoneyWhole(cp.netBalance)} with $biz.\n\nKindly share an update at your convenience. Thank you!"
                                         WhatsAppHelper.openWhatsAppChat(
                                             context = context,
                                             rawPhone = cp.party.phone,
@@ -2778,7 +2778,7 @@ private fun PayFlowUdhaarReminderCard(
                         )
                     )
                     Text(
-                        text = "Wapas Lena",
+                        text = "To Receive",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = accent

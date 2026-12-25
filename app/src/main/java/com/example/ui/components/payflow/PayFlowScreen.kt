@@ -296,10 +296,12 @@ fun PayFlowScreen(
     val totalGotAll by viewModel.totalUdhaarGotFlow.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
 
-    var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Payments, 1 = Udhaar
+    var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Payments, 1 = Receivables
     var selectedPartyId by rememberSaveable { mutableStateOf<String?>(initialPartyId) }
+    var selectedDetailMode by rememberSaveable { mutableStateOf(PayFlowLedgerMode.RECEIVABLES) }
     LaunchedEffect(initialPartyId) {
         if (!initialPartyId.isNullOrBlank()) {
+            selectedDetailMode = PayFlowLedgerMode.RECEIVABLES
             selectedPartyId = initialPartyId
             activeTab = 1
         }
@@ -312,18 +314,31 @@ fun PayFlowScreen(
     var paymentsCategory by rememberSaveable { mutableStateOf("All") }
     var showRecordPaymentSheet by remember { mutableStateOf(false) }
     var editingPaymentTx by remember { mutableStateOf<PayFlowTransaction?>(null) }
+    var quickPayLockedParty by remember { mutableStateOf<PayFlowParty?>(null) }
     var paymentToDelete by remember { mutableStateOf<PayFlowTransaction?>(null) }
 
-    // Tab 1 (Udhaar) isolated state
+    // Tab 1 (Receivables) isolated state
     var udhaarStatusFilter by rememberSaveable { mutableStateOf(UdhaarStatusFilter.ALL) }
     var showGiveUdhaarSheet by remember { mutableStateOf(false) }
     var markReceivedTarget by remember { mutableStateOf<PayFlowPartySummary?>(null) }
     var showAddPartyDialog by remember { mutableStateOf(false) }
 
-    val selectedSummary = remember(udhaarSummaries, summaries, selectedPartyId) {
+    val selectedSummary = remember(udhaarSummaries, summaries, allParties, selectedPartyId) {
         selectedPartyId?.let { id ->
             udhaarSummaries.firstOrNull { it.party.id == id }
                 ?: summaries.firstOrNull { it.party.id == id }
+                ?: allParties.firstOrNull { it.id == id }?.let { party ->
+                    PayFlowPartySummary(
+                        party = party,
+                        totalGave = 0.0,
+                        totalGot = 0.0,
+                        netBalance = 0.0,
+                        transactionCount = 0,
+                        lastTransactionAt = party.updatedAt,
+                        lastReason = "",
+                        totalPaidOut = 0.0
+                    )
+                }
         }
     }
 
@@ -356,7 +371,8 @@ fun PayFlowScreen(
                 summary = activeSummary,
                 viewModel = viewModel,
                 onBack = { selectedPartyId = null },
-                onPartyDeleted = { selectedPartyId = null }
+                onPartyDeleted = { selectedPartyId = null },
+                initialMode = selectedDetailMode
             )
         } else {
             val canvasBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
@@ -394,17 +410,23 @@ fun PayFlowScreen(
                 val q = searchQuery.trim().lowercase(Locale.ROOT)
                 periodPaidTransactions.filter { tx ->
                     val catOk = paymentMatchesCategoryFilter(tx.reason, paymentsCategory)
-                    val partyName = partyById[tx.partyId]?.name.orEmpty().lowercase(Locale.ROOT)
+                    val party = partyById[tx.partyId]
+                    val partyName = party?.name.orEmpty().lowercase(Locale.ROOT)
+                    val partyPhone = party?.phone.orEmpty().lowercase(Locale.ROOT)
                     val queryOk = if (q.isEmpty()) true else {
                         partyName.contains(q) ||
+                            partyPhone.contains(q) ||
                             tx.reason.lowercase(Locale.ROOT).contains(q) ||
                             tx.paymentMode.lowercase(Locale.ROOT).contains(q)
                     }
                     catOk && queryOk
                 }
             }
+            val paymentThreads = remember(allParties, filteredPaidTransactions) {
+                buildPaymentThreadSummaries(allParties, filteredPaidTransactions)
+            }
 
-            // TAB 1 — Strictly GAVE & GOT Udhaar parties only
+            // TAB 1 — Strictly GAVE & GOT Receivables parties only
             val udhaarTxReasonsByParty = remember(allTransactions) {
                 allTransactions
                     .filter { !it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
@@ -455,7 +477,7 @@ fun PayFlowScreen(
                     buildString {
                         appendLine("$biz — Payments Summary (${paymentsPeriod.label})")
                         appendLine("━━━━━━━━━━━━━━━━━━━━")
-                        appendLine("Total Paid Out (No Return): ${AppFormatter.formatMoneyWhole(periodPaidTotal)}")
+                        appendLine("Total Paid Out (Non-Returnable): ${AppFormatter.formatMoneyWhole(periodPaidTotal)}")
                         appendLine("Transactions: ${periodPaidTransactions.size}")
                         periodPaidTransactions.take(30).forEachIndexed { idx, tx ->
                             val payee = partyById[tx.partyId]?.name ?: "Payee"
@@ -465,16 +487,16 @@ fun PayFlowScreen(
                     }.trim()
                 } else {
                     buildString {
-                        appendLine("$biz — Udhaar Summary (Wapas Lena)")
+                        appendLine("$biz — Receivables Summary (To Receive)")
                         appendLine("━━━━━━━━━━━━━━━━━━━━")
-                        appendLine("Total Wapas Lena: ${AppFormatter.formatMoneyWhole(totalRecoverableUdhaar)}")
-                        appendLine("Udhaar Diya: ${AppFormatter.formatMoneyWhole(totalGaveAll)}")
-                        appendLine("Wapas Mila: ${AppFormatter.formatMoneyWhole(totalGotAll)}")
+                        appendLine("Total To Receive: ${AppFormatter.formatMoneyWhole(totalRecoverableUdhaar)}")
+                        appendLine("Total Lent: ${AppFormatter.formatMoneyWhole(totalGaveAll)}")
+                        appendLine("Recovered: ${AppFormatter.formatMoneyWhole(totalGotAll)}")
                         if (udhaarSummaries.isNotEmpty()) {
                             appendLine()
                             udhaarSummaries.take(30).forEachIndexed { idx, s ->
                                 val status = if (s.netBalance > 0.01) {
-                                    "Wapas Lena ${AppFormatter.formatMoneyWhole(s.netBalance)}"
+                                    "To Receive ${AppFormatter.formatMoneyWhole(s.netBalance)}"
                                 } else {
                                     "Settled ✓"
                                 }
@@ -483,7 +505,7 @@ fun PayFlowScreen(
                         }
                     }.trim()
                 }
-                shareTextPlain(context, if (activeTab == 0) "PayFlow Payments Summary" else "PayFlow Udhaar Summary", text)
+                shareTextPlain(context, if (activeTab == 0) "PayFlow Payments Summary" else "PayFlow Receivables Summary", text)
             }
 
             val searchFocusRequester = remember { FocusRequester() }
@@ -553,13 +575,13 @@ fun PayFlowScreen(
                                 item(key = "payflow_large_title") {
                                     IosLargeTitleBlock(
                                         title = "PayFlow",
-                                        subtitle = if (activeTab == 0) "Paid Out • No Return" else "Wapas Lena • Recoverable",
+                                        subtitle = if (activeTab == 0) "Paid Out • Non-Returnable" else "Money To Receive • Recoverable",
                                         isCollapsed = isLargeTitleCollapsed,
                                         titleTestTag = "payflow_large_title"
                                     )
                                 }
 
-                                // Top 2-Tab System Switcher (100% isolated Payments vs Udhaar)
+                                // Top 2-Tab System Switcher (100% isolated Payments vs Receivables)
                                 item(key = "payflow_dual_tab_switcher") {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         AgriSegmentedControl(
@@ -572,7 +594,7 @@ fun PayFlowScreen(
                                             },
                                             hazeState = headerHazeState,
                                             newEntryLabel = "Payments",
-                                            recordsLabel = "Udhaar",
+                                            recordsLabel = "Receivables",
                                             accentColor = if (activeTab == 0) blueSlate else amber,
                                             backdrop = ambientBackdrop,
                                             modifier = Modifier
@@ -581,9 +603,9 @@ fun PayFlowScreen(
                                         )
                                         Text(
                                             text = if (activeTab == 0) {
-                                                "Non-returnable payments (Salary, Purchase, Bills)"
+                                                "Non-returnable payments grouped by person"
                                             } else {
-                                                "Recoverable Udhaar tracked strictly apart from Payments"
+                                                "Recoverable receivables tracked strictly apart from Payments"
                                             },
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -661,7 +683,7 @@ fun PayFlowScreen(
                                         }
                                     }
 
-                                    if (filteredPaidTransactions.isEmpty()) {
+                                    if (paymentThreads.isEmpty()) {
                                         item(key = "payments_empty_state") {
                                             Box(
                                                 modifier = Modifier
@@ -695,13 +717,13 @@ fun PayFlowScreen(
                                                         )
                                                     }
                                                     Text(
-                                                        text = if (paidTransactions.isEmpty()) "No payments recorded yet" else "No matching payments",
+                                                        text = if (paidTransactions.isEmpty()) "No payments recorded yet" else "No matching payees",
                                                         fontSize = 15.sp,
                                                         fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                                                         color = MaterialTheme.colorScheme.onSurface
                                                     )
                                                     Text(
-                                                        text = "Tap + Record Payment to log salary, purchases, or bills paid out.",
+                                                        text = "Tap + New Payment to start a person thread for salary, purchases, or bills.",
                                                         fontSize = 12.5.sp,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         textAlign = TextAlign.Center
@@ -710,24 +732,29 @@ fun PayFlowScreen(
                                             }
                                         }
                                     } else {
-                                        items(filteredPaidTransactions, key = { "paid_${it.id}" }) { tx ->
-                                            PaymentLogCard(
-                                                transaction = tx,
-                                                payeeName = partyById[tx.partyId]?.name ?: "Payee",
+                                        items(paymentThreads, key = { "pay_thread_${it.party.id}" }) { thread ->
+                                            PaymentPersonThreadCard(
+                                                thread = thread,
                                                 backdrop = ambientBackdrop,
                                                 isDark = isDark,
                                                 isAmoled = isAmoled,
                                                 blueSlate = blueSlate,
                                                 onClick = {
-                                                    haptics.play(Haptic.Tick)
-                                                    editingPaymentTx = tx
+                                                    haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                                    selectedDetailMode = PayFlowLedgerMode.PAYMENTS
+                                                    selectedPartyId = thread.party.id
+                                                },
+                                                onQuickPay = {
+                                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                    editingPaymentTx = null
+                                                    quickPayLockedParty = thread.party
                                                     showRecordPaymentSheet = true
                                                 }
                                             )
                                         }
                                     }
                                 } else {
-                                    // ==================== TAB 1: UDHAAR (GAVE & GOT ONLY) ====================
+                                    // ==================== TAB 1: RECEIVABLES (GAVE & GOT ONLY) ====================
                                     item(key = "udhaar_hero_card") {
                                         UdhaarTabHeroCard(
                                             totalWapasLena = totalRecoverableUdhaar,
@@ -750,7 +777,7 @@ fun PayFlowScreen(
                                         ) {
                                             val filterItems = listOf(
                                                 Triple(UdhaarStatusFilter.ALL, "All (${udhaarSummaries.size})", accentColor),
-                                                Triple(UdhaarStatusFilter.PENDING, "Pending (Wapas Lena) (${udhaarCounts.first})", amber),
+                                                Triple(UdhaarStatusFilter.PENDING, "Pending (To Receive) (${udhaarCounts.first})", amber),
                                                 Triple(UdhaarStatusFilter.SETTLED, "Settled ✓ (${udhaarCounts.second})", emerald)
                                             )
                                             items(filterItems, key = { "udhaar_flt_${it.first.name}" }) { (filter, label, color) ->
@@ -831,13 +858,13 @@ fun PayFlowScreen(
                                                         )
                                                     }
                                                     Text(
-                                                        text = if (udhaarSummaries.isEmpty()) "No Udhaar accounts yet" else "No matching Udhaar entries",
+                                                        text = if (udhaarSummaries.isEmpty()) "No receivable accounts yet" else "No matching receivables",
                                                         fontSize = 15.sp,
                                                         fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                                                         color = MaterialTheme.colorScheme.onSurface
                                                     )
                                                     Text(
-                                                        text = "Tap + Give Udhaar to track recoverable money separately from Payments.",
+                                                        text = "Tap + Add Lending to track recoverable money separately from Payments.",
                                                         fontSize = 12.5.sp,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         textAlign = TextAlign.Center
@@ -856,6 +883,7 @@ fun PayFlowScreen(
                                                 amber = amber,
                                                 onClick = {
                                                     haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                                    selectedDetailMode = PayFlowLedgerMode.RECEIVABLES
                                                     selectedPartyId = summary.party.id
                                                 },
                                                 onMarkReceived = {
@@ -865,7 +893,7 @@ fun PayFlowScreen(
                                                 onWhatsAppRemind = {
                                                     haptics.play(Haptic.Tick)
                                                     val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
-                                                    val msg = "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Pending Udhaar balance (Wapas Lena) is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
+                                                    val msg = "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Remaining To Receive balance is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
                                                     WhatsAppHelper.openWhatsAppChat(
                                                         context = context,
                                                         rawPhone = summary.party.phone,
@@ -962,9 +990,9 @@ fun PayFlowScreen(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Contextual Extended FAB: "+ Record Payment" (Tab 0) / "+ Give Udhaar" (Tab 1)
+                    // Contextual Extended FAB: "+ New Payment" (Tab 0) / "+ Add Lending" (Tab 1)
                     val fabAccent = if (activeTab == 0) blueSlate else amber
-                    val fabLabel = if (activeTab == 0) "Record Payment" else "Give Udhaar"
+                    val fabLabel = if (activeTab == 0) "New Payment" else "Add Lending"
                     val fabPillShape = RoundedCornerShape(percent = 50)
                     Row(
                         modifier = Modifier
@@ -980,6 +1008,7 @@ fun PayFlowScreen(
                                     haptics.play(Haptic.Tick)
                                     if (activeTab == 0) {
                                         editingPaymentTx = null
+                                        quickPayLockedParty = null
                                         showRecordPaymentSheet = true
                                     } else {
                                         showGiveUdhaarSheet = true
@@ -1149,22 +1178,26 @@ fun PayFlowScreen(
                     RecordPaymentBottomSheet(
                         parties = allParties,
                         existingTransaction = editingPaymentTx,
+                        lockedParty = quickPayLockedParty,
                         isDark = isDark,
                         isAmoled = isAmoled,
                         onDismiss = {
                             showRecordPaymentSheet = false
                             editingPaymentTx = null
+                            quickPayLockedParty = null
                         },
                         onDelete = { tx ->
                             showRecordPaymentSheet = false
                             editingPaymentTx = null
+                            quickPayLockedParty = null
                             paymentToDelete = tx
                         },
-                        onSave = { existingId, existingPartyId, payeeName, amount, reason, paymentMode, dateMillis ->
+                        onSave = { existingId, existingPartyId, payeeName, payeePhone, amount, reason, paymentMode, dateMillis ->
                             viewModel.saveTransactionWithPayeeName(
                                 existingTxId = existingId,
                                 existingPartyId = existingPartyId,
                                 payeeName = payeeName,
+                                payeePhone = payeePhone,
                                 defaultCategory = "Other",
                                 type = PayFlowTxType.PAID,
                                 amount = amount,
@@ -1184,6 +1217,7 @@ fun PayFlowScreen(
                             ).show()
                             showRecordPaymentSheet = false
                             editingPaymentTx = null
+                            quickPayLockedParty = null
                         }
                     )
                 }
@@ -1247,7 +1281,7 @@ fun PayFlowScreen(
                             haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
                             Toast.makeText(
                                 context,
-                                "Udhaar ${AppFormatter.formatMoneyWhole(amount)} saved · $personName",
+                                "Lent ${AppFormatter.formatMoneyWhole(amount)} saved · $personName",
                                 Toast.LENGTH_SHORT
                             ).show()
                             showGiveUdhaarSheet = false
@@ -1323,11 +1357,11 @@ private fun PayFlowHeroBalanceCard(
     val fontVis = LocalFontVisibilityLevel.current
     val accent = MaterialTheme.colorScheme.primary
 
-    // Main hero figure is strictly Net Recoverable Udhaar ("Wapas Lena"), NEVER including PAID expenses
+    // Main hero figure is strictly Total To Receive (recoverable), NEVER including PAID expenses
     val displayHeroNet = totalToReceive.coerceAtLeast(0.0)
     val isSettled = abs(displayHeroNet) <= 0.01
     val heroAccent = if (isSettled) emerald else amber
-    val statusPillLabel = if (isSettled) "All Udhaar Settled ✓" else "Wapas Lena ($receiveCount)"
+    val statusPillLabel = if (isSettled) "All Receivables Settled ✓" else "To Receive ($receiveCount)"
 
     val statGave = if (selectedPeriod == PayFlowPeriodFilter.ALL) totalGaveAll else periodGave
     val statGot = if (selectedPeriod == PayFlowPeriodFilter.ALL) totalGotAll else periodGot
@@ -1407,14 +1441,14 @@ private fun PayFlowHeroBalanceCard(
                 }
             }
 
-            // Center hero Net Recoverable Udhaar ("Wapas Lena") figure + crisp status pill
+            // Center hero Total To Receive figure + crisp status pill
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "NET RECOVERABLE UDHAAR",
+                    text = "TOTAL TO RECEIVE",
                     fontSize = 10.5.sp,
                     fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                     letterSpacing = 1.05.sp,
@@ -1448,7 +1482,7 @@ private fun PayFlowHeroBalanceCard(
                 }
             }
 
-            // Udhaar Recovery Ratio Bar + 3 Glass Stat Pills (Udhaar Diya | Wapas Mila | Paid Out)
+            // Recovery Ratio Bar + 3 Glass Stat Pills (Total Lent | Recovered | Paid Out)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier
@@ -1475,7 +1509,7 @@ private fun PayFlowHeroBalanceCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // 1. Udhaar Diya (Amber)
+                    // 1. Total Lent (Amber)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = amber.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
@@ -1487,7 +1521,7 @@ private fun PayFlowHeroBalanceCard(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "Udhaar Diya",
+                                text = "Total Lent",
                                 fontSize = 10.sp,
                                 fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
                                 color = amber,
@@ -1512,7 +1546,7 @@ private fun PayFlowHeroBalanceCard(
                         }
                     }
 
-                    // 2. Wapas Mila (Emerald)
+                    // 2. Recovered (Emerald)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = emerald.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f),
@@ -1524,7 +1558,7 @@ private fun PayFlowHeroBalanceCard(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "Wapas Mila",
+                                text = "Recovered",
                                 fontSize = 10.sp,
                                 fontWeight = boostTextWeight(FontWeight.SemiBold, fontVis),
                                 color = emerald,
@@ -1627,7 +1661,7 @@ private fun PayFlowHeroBalanceCard(
             }
 
             Text(
-                text = "Paid Out is excluded from recoverable Udhaar • Payable: ${AppFormatter.formatMoneyWhole(totalToPay)}",
+                text = "Paid Out is excluded from recoverable Receivables • Payable: ${AppFormatter.formatMoneyWhole(totalToPay)}",
                 fontSize = 10.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -2130,8 +2164,8 @@ private fun PayFlowPartyCard(
                     )
                     Text(
                         text = when {
-                            summary.netBalance > 0.01 -> "Wapas Lena"
-                            summary.netBalance < -0.01 -> "You'll Give"
+                            summary.netBalance > 0.01 -> "To Receive"
+                            summary.netBalance < -0.01 -> "Overpaid"
                             else -> "Settled ✓"
                         },
                         fontSize = 10.sp,
@@ -2165,7 +2199,7 @@ private fun PayFlowPartyCard(
                 }
             }
 
-            // Compact 1-tap "+₹ Got" emerald quick-recovery pill on cards with pending Wapas Lena
+            // Compact 1-tap "+₹ Got" emerald quick-recovery pill on cards with pending To Receive
             if (summary.netBalance > 0.01) {
                 Row(
                     modifier = Modifier

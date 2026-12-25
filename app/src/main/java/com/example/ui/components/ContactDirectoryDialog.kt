@@ -2453,9 +2453,9 @@ fun ContactDetailsDialog(
                                     if (relatedPayFlowTx.isNotEmpty()) {
                                         Spacer(modifier = Modifier.height(8.dp))
                                         val pfNote = buildString {
-                                            append("PayFlow: Udhaar ${formatRupeesCompact(totals.payFlowGave)} • Got ${formatRupeesCompact(totals.payFlowGot)}")
+                                            append("PayFlow: Lent ${formatRupeesCompact(totals.payFlowGave)} • Received ${formatRupeesCompact(totals.payFlowGot)}")
                                             if (totals.payFlowPaidOut > 0.01) {
-                                                append(" • Paid Out ${formatRupeesCompact(totals.payFlowPaidOut)} (No Return)")
+                                                append(" • Paid Out ${formatRupeesCompact(totals.payFlowPaidOut)}")
                                             }
                                         }
                                         Text(
@@ -2992,9 +2992,9 @@ fun ContactDetailsDialog(
                                             else -> positiveGreenBg
                                         }
                                         val resolvedBadge = when {
-                                            isPaid -> "PAID • No Return"
-                                            isGave -> "GAVE • Udhaar Diya"
-                                            else -> "GOT • Wapas Mila"
+                                            isPaid -> "Paid Out"
+                                            isGave -> "Lent"
+                                            else -> "Received"
                                         }
                                         val resolvedPrefix = when {
                                             isPaid -> ""
@@ -3342,9 +3342,9 @@ fun ContactDetailsDialog(
                             }
                             repo.upsertParty(party)
                             val fallbackReason = when (txType) {
-                                PayFlowTxType.PAID -> "Normal Paid Out"
-                                PayFlowTxType.GOT -> "Wapas Mila"
-                                else -> "Udhaar Diya"
+                                PayFlowTxType.PAID -> "Paid Out"
+                                PayFlowTxType.GOT -> "Received"
+                                else -> "Lent"
                             }
                             val tx = PayFlowTransaction(
                                 partyId = party.id,
@@ -3514,8 +3514,8 @@ private fun ContactQuickPayFlowDialog(
                 ) {
                     listOf(
                         Triple(PayFlowTxType.PAID, "Paid Out", blueSlate),
-                        Triple(PayFlowTxType.GAVE, "Udhaar Diya", amber),
-                        Triple(PayFlowTxType.GOT, "Wapas Mila", emerald)
+                        Triple(PayFlowTxType.GAVE, "Lent", amber),
+                        Triple(PayFlowTxType.GOT, "Received", emerald)
                     ).forEach { (typeKey, label, color) ->
                         val isSel = selectedType == typeKey
                         Surface(
@@ -3563,7 +3563,7 @@ private fun ContactQuickPayFlowDialog(
                     )
                 )
 
-                // Quick Half / Full Settle buttons when Udhaar is owed and GOT is selected
+                // Quick Half / Full Settle buttons when receivable balance exists and GOT is selected
                 if (selectedType == PayFlowTxType.GOT && pendingUdhaarBalance > 0.01) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
@@ -3717,7 +3717,7 @@ private fun ContactQuickPayFlowDialog(
                             Text(
                                 text = when (selectedType) {
                                     PayFlowTxType.PAID -> "Save Paid Out"
-                                    PayFlowTxType.GAVE -> "Save Udhaar"
+                                    PayFlowTxType.GAVE -> "Save Lending"
                                     else -> "Save Received"
                                 },
                                 fontWeight = FontWeight.Bold,

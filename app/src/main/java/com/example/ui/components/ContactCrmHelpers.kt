@@ -257,9 +257,9 @@ fun buildFarmerTimeline(
         val ts = if (tx.dateMillis > 0L) tx.dateMillis else tx.createdAt
         val normalizedType = tx.type.trim().uppercase(Locale.ROOT)
         val defaultReason = when (normalizedType) {
-            PayFlowTxType.PAID -> "Normal Paid Out"
-            PayFlowTxType.GOT -> "Wapas Mila"
-            else -> "Udhaar Diya"
+            PayFlowTxType.PAID -> "Paid Out"
+            PayFlowTxType.GOT -> "Received"
+            else -> "Lent"
         }
         items.add(
             FarmerTimelineEntry.PayFlowEntry(
@@ -307,7 +307,7 @@ fun computeFarmerStatementTotals(
             PayFlowTxType.GOT -> payFlowGot += tx.amount
         }
     }
-    // PAID transactions are non-returnable and NEVER inflate recoverable Udhaar or combined pending due.
+    // PAID transactions are non-returnable and NEVER inflate receivables or combined pending due.
     val payFlowNet = payFlowGave - payFlowGot
     val netPending = bookingsDue + payFlowNet
     return FarmerStatementTotals(
@@ -361,16 +361,16 @@ fun buildFarmerStatementWhatsAppText(
     val pfEntries = timeline.filterIsInstance<FarmerTimelineEntry.PayFlowEntry>()
     if (pfEntries.isNotEmpty()) {
         sb.appendLine("*PAYFLOW LEDGER (${pfEntries.size} entries):*")
-        sb.appendLine("• Udhaar Diya (GAVE): ${formatRupeesCompact(totals.payFlowGave)}")
-        sb.appendLine("• Wapas Mila (GOT): ${formatRupeesCompact(totals.payFlowGot)}")
+        sb.appendLine("• Total Lent: ${formatRupeesCompact(totals.payFlowGave)}")
+        sb.appendLine("• Recovered: ${formatRupeesCompact(totals.payFlowGot)}")
         val pfLabel = when {
-            totals.payFlowNet > 0.01 -> "Receivable ${formatRupeesCompact(totals.payFlowNet)}"
-            totals.payFlowNet < -0.01 -> "Advance/Payable ${formatRupeesCompact(abs(totals.payFlowNet))}"
+            totals.payFlowNet > 0.01 -> "To Receive ${formatRupeesCompact(totals.payFlowNet)}"
+            totals.payFlowNet < -0.01 -> "To Pay / Credit ${formatRupeesCompact(abs(totals.payFlowNet))}"
             else -> "Settled (₹0)"
         }
-        sb.appendLine("• PayFlow Udhaar (Wapas Lena): $pfLabel")
+        sb.appendLine("• PayFlow Receivables: $pfLabel")
         if (totals.payFlowPaidOut > 0.01) {
-            sb.appendLine("• Normal Paid Out (No Return): ${formatRupeesCompact(totals.payFlowPaidOut)}")
+            sb.appendLine("• Paid Out (Non-Returnable): ${formatRupeesCompact(totals.payFlowPaidOut)}")
         }
         sb.appendLine()
     }
@@ -691,9 +691,9 @@ suspend fun generateAndShareFarmerStatementPdf(
                     else -> "Settled (₹0)"
                 }
                 val pfSummaryLine = buildString {
-                    append("PayFlow Udhaar (Wapas Lena): $udhaarLabel")
+                    append("PayFlow Receivables (To Receive): $udhaarLabel")
                     if (totals.payFlowPaidOut > 0.01) {
-                        append("   •   Normal Paid Out (No Return): ${formatRupeesCompact(totals.payFlowPaidOut)}")
+                        append("   •   Paid Out (Non-Returnable): ${formatRupeesCompact(totals.payFlowPaidOut)}")
                     }
                 }
                 y += 6f
@@ -734,9 +734,9 @@ suspend fun generateAndShareFarmerStatementPdf(
                     val txType = pf.type.trim().uppercase(Locale.ROOT)
                     canvas.drawText(truncateText(pf.dateLabel, 84f, bodyPaint), margin + 6f, y + 11f, bodyPaint)
                     val (typeLabel, typeColor) = when (txType) {
-                        PayFlowTxType.PAID -> "PAID (No Return)" to AndroidColor.rgb(51, 65, 85)
-                        PayFlowTxType.GAVE -> "GAVE (Udhaar)" to AndroidColor.rgb(180, 83, 9)
-                        else -> "GOT (Wapas Mila)" to AndroidColor.rgb(27, 94, 32)
+                        PayFlowTxType.PAID -> "Paid Out" to AndroidColor.rgb(51, 65, 85)
+                        PayFlowTxType.GAVE -> "Lent" to AndroidColor.rgb(180, 83, 9)
+                        else -> "Received" to AndroidColor.rgb(27, 94, 32)
                     }
                     val typePaint = Paint(boldBodyPaint).apply { color = typeColor }
                     canvas.drawText(typeLabel, margin + 96f, y + 11f, typePaint)
@@ -857,7 +857,7 @@ fun exportFarmerContactsCsv(
     }
     return try {
         val sb = StringBuilder()
-        sb.appendLine("Farmer Name,Phone,Village/Address,Total Orders,Booking Total,Booking Paid,Booking Due,PayFlow Udhaar Due,Combined Net Due,Notes")
+        sb.appendLine("Farmer Name,Phone,Village/Address,Total Orders,Booking Total,Booking Paid,Booking Due,PayFlow Receivable Due,Combined Net Due,Notes")
         contacts.forEach { item ->
             val bookingDue = maxOf(0.0, item.totalBookedAmount - item.amountPaid)
             val row = listOf(

@@ -6,12 +6,12 @@ import androidx.room.PrimaryKey
 import java.util.UUID
 
 val PAYFLOW_CATEGORIES = listOf("Customer", "Supplier", "Worker", "Personal")
-val PAYFLOW_REASON_CHIPS = listOf("Advance", "Nursery", "Transport", "Labour", "Supplies", "Udhaar", "Personal", "Settlement")
+val PAYFLOW_REASON_CHIPS = listOf("Salary", "Purchase", "Bill Paid", "Transport", "Nursery", "Labour", "Advance", "Loan", "Settlement", "Other")
 
 object PayFlowTxType {
-    const val PAID = "PAID" // Normal payment / expense (non-returnable)
-    const val GAVE = "GAVE" // Udhaar Diya / Wapas Lena
-    const val GOT = "GOT"   // Wapas Mila / Udhaar recovery
+    const val PAID = "PAID" // Non-returnable payment / expense
+    const val GAVE = "GAVE" // Lent / To Receive
+    const val GOT = "GOT"   // Received / Recovered
 }
 
 @Entity(tableName = "payflow_parties")
@@ -43,9 +43,9 @@ data class PayFlowTransaction(
 
 /**
  * Aggregated ledger summary for a single [PayFlowParty].
- * [netBalance] = [totalGave] - [totalGot] (PAID transactions NEVER affect netBalance or recoverable Udhaar).
- * - `> 0`: "Wapas Lena" (Recoverable Udhaar)
- * - `< 0`: "You'll Give" (Payable)
+ * [netBalance] = [totalGave] - [totalGot] (PAID transactions NEVER affect netBalance or receivables).
+ * - `> 0`: "To Receive" (Recoverable)
+ * - `< 0`: "To Pay" (Payable / Overpaid)
  * - `== 0`: "Settled"
  */
 data class PayFlowPartySummary(
