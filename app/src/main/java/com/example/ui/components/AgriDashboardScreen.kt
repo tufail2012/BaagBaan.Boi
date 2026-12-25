@@ -42,10 +42,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,6 +83,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Locale
+
+private val DASHBOARD_ISO_EN_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH)
+}
 
 /**
  * Orchard Command Center Dashboard.
@@ -134,8 +140,14 @@ fun AgriDashboardScreen(
     val inventoryItems by db.inventoryDao().getAllItems().collectAsState(initial = emptyList())
     val payFlowParties by db.payFlowDao().getAllParties().collectAsState(initial = emptyList())
     val payFlowTransactions by db.payFlowDao().getAllTransactions().collectAsState(initial = emptyList())
-    val payFlowSnapshot = remember(payFlowParties, payFlowTransactions) {
-        computePayFlowUdhaarSnapshot(payFlowParties, payFlowTransactions)
+    val payFlowSnapshot by produceState(
+        initialValue = remember { computePayFlowUdhaarSnapshot(emptyList(), emptyList()) },
+        key1 = payFlowParties,
+        key2 = payFlowTransactions
+    ) {
+        value = withContext(Dispatchers.Default) {
+            computePayFlowUdhaarSnapshot(payFlowParties, payFlowTransactions)
+        }
     }
 
     val outOfStockCount = remember(inventoryItems) { inventoryItems.count { it.isOutOfStock() } }
@@ -148,14 +160,26 @@ fun AgriDashboardScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     var isExportingPnlPdf by remember { mutableStateOf(false) }
 
-    // Pure memoized aggregation so scrolling stays locked at 120Hz
-    val snapshot = remember(allRecords, gardenEntries, inventoryItems, selectedTimeRange) {
-        computeDashboardSnapshot(
-            allRecords = allRecords,
-            allGardenEntries = gardenEntries,
-            inventoryItems = inventoryItems,
-            timeRange = selectedTimeRange
-        )
+    // Off-main-thread snapshot aggregation (keeps previous snapshot visible while recomputing for locked 120fps open)
+    val snapshot by produceState(
+        initialValue = remember {
+            computeDashboardSnapshot(
+                allRecords = emptyList(),
+                allGardenEntries = emptyList(),
+                inventoryItems = emptyList(),
+                timeRange = DashboardTimeRange.ALL
+            )
+        },
+        keys = arrayOf(allRecords, gardenEntries, inventoryItems, selectedTimeRange)
+    ) {
+        value = withContext(Dispatchers.Default) {
+            computeDashboardSnapshot(
+                allRecords = allRecords,
+                allGardenEntries = gardenEntries,
+                inventoryItems = inventoryItems,
+                timeRange = selectedTimeRange
+            )
+        }
     }
 
     val triggerPnlPdfExport: () -> Unit = {
@@ -169,7 +193,7 @@ fun AgriDashboardScreen(
                 try {
                     withContext(Dispatchers.IO) {
                         val cutoff = filterCutoffMillis(rangeSnapshot)
-                        val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH)
+                        val dateFmt = DASHBOARD_ISO_EN_FMT.get()!!
                         fun parseIsoDate(dateStr: String): Long? = try {
                             dateFmt.parse(dateStr.trim())?.time
                         } catch (_: Exception) {
@@ -312,7 +336,7 @@ fun AgriDashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     // iOS 27 Collapsing Large Title
-                    item(key = "large_title") {
+                    item(key = "large_title", contentType = "large_title") {
                         IosLargeTitleBlock(
                             title = "Dashboard",
                             subtitle = "$greeting · ${AppFormatter.formatNumber(snapshot.totalRecordsCount)} bookings · ${selectedTimeRange.label}",
@@ -322,7 +346,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 0. Interactive Time-Range Filter Pill (All | Month | Week | Today)
-                    item(key = "time_range_pill") {
+                    item(key = "time_range_pill", contentType = "time_range_pill") {
                         SegmentedLiquidGlassPill(
                             segments = timeRangeSegments,
                             selectedIndex = DashboardTimeRange.entries.indexOf(selectedTimeRange),
@@ -336,7 +360,7 @@ fun AgriDashboardScreen(
 
                     // 0b. Smart Low-Stock Nursery Alert Strip (hidden completely when stock is healthy)
                     if (lowStockCount > 0 || outOfStockCount > 0) {
-                        item(key = "low_stock_alert_strip") {
+                        item(key = "low_stock_alert_strip", contentType = "low_stock_alert") {
                             SmartLowStockAlertStrip(
                                 outOfStockCount = outOfStockCount,
                                 lowStockCount = lowStockCount,
@@ -352,7 +376,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 1. Hero Financial & Collection Health Card
-                    item(key = "hero_financial") {
+                    item(key = "hero_financial", contentType = "hero_financial") {
                         HeroFinancialHealthCard(
                             snapshot = snapshot,
                             backdrop = dashboardBackdrop,
@@ -364,7 +388,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 1b. PayFlow Cash & Udhaar Snapshot Card
-                    item(key = "payflow_udhaar_snapshot") {
+                    item(key = "payflow_udhaar_snapshot", contentType = "payflow_snapshot") {
                         PayFlowUdhaarSnapshotCard(
                             snapshot = payFlowSnapshot,
                             backdrop = dashboardBackdrop,
@@ -375,7 +399,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 2. Interactive Service Performance Chart Card
-                    item(key = "service_chart") {
+                    item(key = "service_chart", contentType = "service_chart") {
                         ServicePerformanceChartCard(
                             summaries = snapshot.serviceSummaries,
                             selectedMetric = selectedChartMetric,
@@ -393,7 +417,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 3. Quick Command Hub (2×4 Tactile Action Grid + 1-tap P&L Report PDF)
-                    item(key = "quick_command_hub") {
+                    item(key = "quick_command_hub", contentType = "quick_command_hub") {
                         QuickCommandHubCard(
                             pendingPaymentsCount = snapshot.pendingBookingsCount,
                             hasLowStock = lowStockCount > 0 || outOfStockCount > 0,
@@ -414,7 +438,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 3b. Delivery Readiness & Fulfillment Tracker Card
-                    item(key = "delivery_readiness") {
+                    item(key = "delivery_readiness", contentType = "delivery_readiness") {
                         DeliveryReadinessCard(
                             snapshot = snapshot,
                             accent = dashboardAccent,
@@ -426,7 +450,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 4. Garden Planning & Trellis Progress Card
-                    item(key = "garden_progress") {
+                    item(key = "garden_progress", contentType = "garden_progress") {
                         GardenPlanningProgressCard(
                             gardenSitesCount = snapshot.gardenSitesCount,
                             totalKanalArea = snapshot.totalKanalArea,
@@ -439,7 +463,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 5. Top Pending Dues — Quick Follow-Up Card
-                    item(key = "top_pending_dues") {
+                    item(key = "top_pending_dues", contentType = "top_pending_dues") {
                         TopPendingDuesCard(
                             topDues = snapshot.topDues,
                             backdrop = dashboardBackdrop,
@@ -450,7 +474,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 6. Top Varieties & Rootstocks Leaderboard Card
-                    item(key = "top_varieties") {
+                    item(key = "top_varieties", contentType = "top_varieties") {
                         TopVarietiesLeaderboardCard(
                             varieties = snapshot.topVarieties,
                             backdrop = dashboardBackdrop,
@@ -461,7 +485,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 6b. Top Villages Leaderboard Card
-                    item(key = "top_villages") {
+                    item(key = "top_villages", contentType = "top_villages") {
                         TopVillagesLeaderboardCard(
                             villages = snapshot.topVillages,
                             accent = dashboardAccent,
@@ -472,7 +496,7 @@ fun AgriDashboardScreen(
                     }
 
                     // 7. Recent Bookings Feed
-                    item(key = "recent_bookings") {
+                    item(key = "recent_bookings", contentType = "recent_bookings") {
                         RecentBookingsFeedCard(
                             feedItems = snapshot.recentFeed,
                             backdrop = dashboardBackdrop,
@@ -482,7 +506,7 @@ fun AgriDashboardScreen(
                         )
                     }
 
-                    item(key = "bottom_spacer") {
+                    item(key = "bottom_spacer", contentType = "spacer") {
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
@@ -588,50 +612,53 @@ private fun DashboardAtmosphereCanvas(
     val emerald = Color(0xFF10B981)
     val teal = Color(0xFF0EA5E9)
 
+    val auroraColors = remember {
+        listOf(
+            Color(0xFFD97736), // Warm Copper
+            Color(0xFFF59E0B), // Orchard Amber
+            Color(0xFF1E3A5F)  // Midnight Slate
+        )
+    }
     Box(modifier = Modifier.fillMaxSize()) {
-        Canvas(
+        Spacer(
             modifier = Modifier
                 .fillMaxSize()
                 .background(baseBgColor)
-        ) {
-            val w = size.width
-            val h = size.height
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(accentColor.copy(alpha = primaryAlpha), Color.Transparent),
-                    center = Offset(w * 0.88f, h * 0.10f),
-                    radius = w * 0.78f
-                ),
-                center = Offset(w * 0.88f, h * 0.10f),
-                radius = w * 0.78f
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(emerald.copy(alpha = secondaryAlpha), Color.Transparent),
-                    center = Offset(w * 0.12f, h * 0.38f),
-                    radius = w * 0.72f
-                ),
-                center = Offset(w * 0.12f, h * 0.38f),
-                radius = w * 0.72f
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(teal.copy(alpha = secondaryAlpha), Color.Transparent),
-                    center = Offset(w * 0.84f, h * 0.76f),
-                    radius = w * 0.74f
-                ),
-                center = Offset(w * 0.84f, h * 0.76f),
-                radius = w * 0.74f
-            )
-        }
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val c1 = Offset(w * 0.88f, h * 0.10f)
+                    val r1 = (w * 0.78f).coerceAtLeast(1f)
+                    val b1 = Brush.radialGradient(
+                        colors = listOf(accentColor.copy(alpha = primaryAlpha), Color.Transparent),
+                        center = c1,
+                        radius = r1
+                    )
+                    val c2 = Offset(w * 0.12f, h * 0.38f)
+                    val r2 = (w * 0.72f).coerceAtLeast(1f)
+                    val b2 = Brush.radialGradient(
+                        colors = listOf(emerald.copy(alpha = secondaryAlpha), Color.Transparent),
+                        center = c2,
+                        radius = r2
+                    )
+                    val c3 = Offset(w * 0.84f, h * 0.76f)
+                    val r3 = (w * 0.74f).coerceAtLeast(1f)
+                    val b3 = Brush.radialGradient(
+                        colors = listOf(teal.copy(alpha = secondaryAlpha), Color.Transparent),
+                        center = c3,
+                        radius = r3
+                    )
+                    onDrawBehind {
+                        drawCircle(brush = b1, center = c1, radius = r1)
+                        drawCircle(brush = b2, center = c2, radius = r2)
+                        drawCircle(brush = b3, center = c3, radius = r3)
+                    }
+                }
+        )
         if (!isAmoled) {
             com.example.ui.animation.MeshAuroraBackdrop(
                 intensity = 0.18f,
-                colors = listOf(
-                    Color(0xFFD97736), // Warm Copper
-                    Color(0xFFF59E0B), // Orchard Amber
-                    Color(0xFF1E3A5F)  // Midnight Slate
-                )
+                colors = auroraColors
             )
         }
     }

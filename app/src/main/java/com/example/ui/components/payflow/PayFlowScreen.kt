@@ -128,6 +128,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.BusinessInfoRepository
@@ -266,7 +267,7 @@ internal fun Modifier.payFlowFloatingHeaderSurface(
 }
 
 internal fun formatPayFlowShortDate(millis: Long): String =
-    SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(millis))
+    PAYFLOW_DD_MMM_FMT.get()!!.format(Date(millis))
 
 @Composable
 fun PayFlowScreen(
@@ -369,15 +370,31 @@ fun PayFlowScreen(
         customPaletteColor ?: MaterialTheme.colorScheme.primary
     }
 
+    val pfContext = LocalContext.current
+    val pfReduceMotion = remember(pfContext) {
+        IosMotion.isReducedMotion(pfContext) || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled
+    }
     AnimatedContent(
         targetState = selectedSummary != null,
         transitionSpec = {
-            if (targetState) {
-                (slideInHorizontally(tween(260)) { it / 4 } + fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(180)))
+            if (pfReduceMotion) {
+                fadeIn(snap()) togetherWith fadeOut(snap())
             } else {
-                (slideInHorizontally(tween(260)) { -it / 6 } + fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(180)))
+                val parallaxSpring = spring<IntOffset>(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = 322f
+                )
+                val fadeSpring = spring<Float>(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = 322f
+                )
+                if (targetState) {
+                    (slideInHorizontally(parallaxSpring) { it } + fadeIn(fadeSpring, initialAlpha = 0.9f)) togetherWith
+                        (slideOutHorizontally(parallaxSpring) { -it / 5 } + fadeOut(fadeSpring, targetAlpha = 0.85f))
+                } else {
+                    (slideInHorizontally(parallaxSpring) { -it / 5 } + fadeIn(fadeSpring, initialAlpha = 0.85f)) togetherWith
+                        (slideOutHorizontally(parallaxSpring) { it } + fadeOut(fadeSpring))
+                }
             }
         },
         label = "payflow_screen_switch",
@@ -720,7 +737,11 @@ fun PayFlowScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            items(PAYMENTS_FILTER_CATEGORIES, key = { "pay_cat_$it" }) { cat ->
+                                            items(
+                                                items = PAYMENTS_FILTER_CATEGORIES,
+                                                key = { "pay_cat_$it" },
+                                                contentType = { "payflow_category_chip" }
+                                            ) { cat ->
                                                 val isSelected = paymentsCategory == cat
                                                 Box(
                                                     modifier = Modifier
@@ -804,25 +825,36 @@ fun PayFlowScreen(
                                             }
                                         }
                                     } else {
-                                        items(paymentThreads, key = { "pay_thread_${it.party.id}" }) { thread ->
-                                            PaymentPersonThreadCard(
-                                                thread = thread,
-                                                backdrop = ambientBackdrop,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                blueSlate = blueSlate,
-                                                onClick = {
-                                                    haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
-                                                    selectedDetailMode = PayFlowLedgerMode.PAYMENTS
-                                                    selectedPartyId = thread.party.id
-                                                },
-                                                onQuickPay = {
-                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                                    editingPaymentTx = null
-                                                    quickPayLockedParty = thread.party
-                                                    showRecordPaymentSheet = true
-                                                }
-                                            )
+                                        items(
+                                            items = paymentThreads,
+                                            key = { "pay_thread_${it.party.id}" },
+                                            contentType = { "payment_thread_card" }
+                                        ) { thread ->
+                                            Box(
+                                                modifier = Modifier.animateItem(
+                                                    fadeInSpec = tween(150),
+                                                    placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                                )
+                                            ) {
+                                                PaymentPersonThreadCard(
+                                                    thread = thread,
+                                                    backdrop = ambientBackdrop,
+                                                    isDark = isDark,
+                                                    isAmoled = isAmoled,
+                                                    blueSlate = blueSlate,
+                                                    onClick = {
+                                                        haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                                        selectedDetailMode = PayFlowLedgerMode.PAYMENTS
+                                                        selectedPartyId = thread.party.id
+                                                    },
+                                                    onQuickPay = {
+                                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                        editingPaymentTx = null
+                                                        quickPayLockedParty = thread.party
+                                                        showRecordPaymentSheet = true
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 } else {
@@ -882,7 +914,11 @@ fun PayFlowScreen(
                                                 Triple(UdhaarStatusFilter.PENDING, "Pending (To Receive) (${udhaarCounts.first})", rose),
                                                 Triple(UdhaarStatusFilter.SETTLED, "Settled ✓ (${udhaarCounts.second})", emerald)
                                             )
-                                            items(filterItems, key = { "udhaar_flt_${it.first.name}" }) { (filter, label, color) ->
+                                            items(
+                                                items = filterItems,
+                                                key = { "udhaar_flt_${it.first.name}" },
+                                                contentType = { "udhaar_filter_chip" }
+                                            ) { (filter, label, color) ->
                                                 val isSelected = udhaarStatusFilter == filter
                                                 Box(
                                                     modifier = Modifier
@@ -966,34 +1002,45 @@ fun PayFlowScreen(
                                             }
                                         }
                                     } else {
-                                        items(filteredUdhaarSummaries, key = { "udhaar_${it.party.id}" }) { summary ->
-                                            UdhaarPartyCard(
-                                                summary = summary,
-                                                backdrop = ambientBackdrop,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                emerald = emerald,
-                                                amber = amber,
-                                                onClick = {
-                                                    haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
-                                                    selectedDetailMode = PayFlowLedgerMode.RECEIVABLES
-                                                    selectedPartyId = summary.party.id
-                                                },
-                                                onMarkReceived = {
-                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                                    markReceivedTarget = summary
-                                                },
-                                                onWhatsAppRemind = {
-                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                                    val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
-                                                    val msg = "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Remaining To Receive balance is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
-                                                    WhatsAppHelper.openWhatsAppChat(
-                                                        context = context,
-                                                        rawPhone = summary.party.phone,
-                                                        messageText = msg
-                                                    )
-                                                }
-                                            )
+                                        items(
+                                            items = filteredUdhaarSummaries,
+                                            key = { "udhaar_${it.party.id}" },
+                                            contentType = { "udhaar_party_card" }
+                                        ) { summary ->
+                                            Box(
+                                                modifier = Modifier.animateItem(
+                                                    fadeInSpec = tween(150),
+                                                    placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                                )
+                                            ) {
+                                                UdhaarPartyCard(
+                                                    summary = summary,
+                                                    backdrop = ambientBackdrop,
+                                                    isDark = isDark,
+                                                    isAmoled = isAmoled,
+                                                    emerald = emerald,
+                                                    amber = amber,
+                                                    onClick = {
+                                                        haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                                        selectedDetailMode = PayFlowLedgerMode.RECEIVABLES
+                                                        selectedPartyId = summary.party.id
+                                                    },
+                                                    onMarkReceived = {
+                                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                        markReceivedTarget = summary
+                                                    },
+                                                    onWhatsAppRemind = {
+                                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                        val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
+                                                        val msg = "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Remaining To Receive balance is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
+                                                        WhatsAppHelper.openWhatsAppChat(
+                                                            context = context,
+                                                            rawPhone = summary.party.phone,
+                                                            messageText = msg
+                                                        )
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1629,7 +1676,11 @@ private fun PaymentsSpendingBreakdownCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                items(nonZeroModes, key = { "mode_brk_${it.key}" }) { (mode, total) ->
+                items(
+                    items = nonZeroModes,
+                    key = { "mode_brk_${it.key}" },
+                    contentType = { "mode_breakdown_row" }
+                ) { (mode, total) ->
                     val modePct = ((total / safeGrandTotal) * 100.0).toInt()
                     Row(
                         modifier = Modifier
@@ -2570,7 +2621,11 @@ private fun PayFlowCashflowInsightsCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(vertical = 2.dp)
                     ) {
-                        items(activeModes, key = { "mode_${it.mode}" }) { item ->
+                        items(
+                            items = activeModes,
+                            key = { "mode_${it.mode}" },
+                            contentType = { "mode_pill" }
+                        ) { item ->
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (isAmoled) Color(0xFF1A1B21) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.55f else 0.78f),
@@ -2662,19 +2717,20 @@ private fun PayFlowPartyCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Circular category-tinted gradient monogram avatar with micro category icon badge
+                val avatarBrush = remember(catStyle.primaryColor, catStyle.secondaryColor, isDarkOrAmoled) {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            catStyle.primaryColor.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
+                            catStyle.secondaryColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)
+                        )
+                    )
+                }
                 Box(modifier = Modifier.size(46.dp)) {
                     Box(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        catStyle.primaryColor.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
-                                        catStyle.secondaryColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)
-                                    )
-                                )
-                            )
+                            .background(avatarBrush)
                             .border(1.dp, catStyle.primaryColor.copy(alpha = 0.38f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {

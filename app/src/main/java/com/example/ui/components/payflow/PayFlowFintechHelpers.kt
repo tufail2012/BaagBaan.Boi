@@ -66,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -237,12 +238,40 @@ fun filterTransactionsByPeriod(
     }
 }
 
+private val PAYFLOW_EEE_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("EEE", Locale.getDefault())
+}
+private val PAYFLOW_ISO_US_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM-dd", Locale.US)
+}
+private val PAYFLOW_DAY_KEY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyyMMdd", Locale.US)
+}
+internal val PAYFLOW_DD_MMM_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("dd MMM", Locale.getDefault())
+}
+internal val PAYFLOW_DD_MMM_YY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("dd MMM yy", Locale.getDefault())
+}
+internal val PAYFLOW_DD_MMM_YYYY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+}
+private val PAYFLOW_MMMM_YYYY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+}
+internal val PAYFLOW_DD_MMM_TIME_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("dd MMM · hh:mm a", Locale.getDefault())
+}
+private val PAYFLOW_PDF_STAMP_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+}
+
 fun computeLast7DaysCashflow(
     transactions: List<PayFlowTransaction>,
     nowMillis: Long = System.currentTimeMillis()
 ): List<PayFlowDayBar> {
-    val labelFmt = SimpleDateFormat("EEE", Locale.getDefault())
-    val dayKeyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val labelFmt = PAYFLOW_EEE_FMT.get()!!
+    val dayKeyFmt = PAYFLOW_ISO_US_FMT.get()!!
 
     val bucketLabels = LinkedHashMap<String, String>()
     val bucketGot = HashMap<String, Double>()
@@ -381,7 +410,7 @@ internal fun buildPayFlowPaymentProofText(
     val (category, note) = decodeCategoryAndNote(tx.reason)
     val modeLabel = normalizePayFlowDualMode(tx.paymentMode)
     val ts = if (tx.dateMillis > 0L) tx.dateMillis else tx.createdAt
-    val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(ts))
+    val dateStr = PAYFLOW_DD_MMM_YYYY_FMT.get()!!.format(Date(ts))
     return buildString {
         appendLine("Asalamualaikum $partyName,")
         appendLine()
@@ -397,7 +426,7 @@ internal fun buildPayFlowPaymentProofText(
 
 fun formatRelativePayFlowDate(millis: Long, nowMillis: Long = System.currentTimeMillis()): String {
     if (millis <= 0L) return ""
-    val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.US)
+    val dayFmt = PAYFLOW_DAY_KEY_FMT.get()!!
     val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
     val txCal = Calendar.getInstance().apply { timeInMillis = millis }
 
@@ -410,11 +439,11 @@ fun formatRelativePayFlowDate(millis: Long, nowMillis: Long = System.currentTime
 
     val diffDays = ((nowMillis - millis) / (24L * 60L * 60L * 1000L)).toInt()
     return if (diffDays in 2..6) "${diffDays}d ago"
-    else SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(millis))
+    else PAYFLOW_DD_MMM_FMT.get()!!.format(Date(millis))
 }
 
 fun formatTimelineGroupHeader(millis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-    val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.US)
+    val dayFmt = PAYFLOW_DAY_KEY_FMT.get()!!
     val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
     val txCal = Calendar.getInstance().apply { timeInMillis = millis }
     if (dayFmt.format(nowCal.time) == dayFmt.format(txCal.time)) return "Today"
@@ -425,7 +454,7 @@ fun formatTimelineGroupHeader(millis: Long, nowMillis: Long = System.currentTime
     }
     if (dayFmt.format(yestCal.time) == dayFmt.format(txCal.time)) return "Yesterday"
 
-    return SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(millis))
+    return PAYFLOW_MMMM_YYYY_FMT.get()!!.format(Date(millis))
 }
 
 @Composable
@@ -452,25 +481,53 @@ internal fun Modifier.payFlowWalletCardSurface(
         isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
         else -> Color.White
     }
-    val borderBrush = Brush.verticalGradient(
-        colors = when {
-            isAmoled -> listOf(
-                Color.White.copy(alpha = 0.24f),
-                effectiveAccent.copy(alpha = 0.14f),
-                Color.White.copy(alpha = 0.08f)
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val borderBrush = remember(isAmoled, isDark, effectiveAccent, outlineVariant) {
+        Brush.verticalGradient(
+            colors = when {
+                isAmoled -> listOf(
+                    Color.White.copy(alpha = 0.24f),
+                    effectiveAccent.copy(alpha = 0.14f),
+                    Color.White.copy(alpha = 0.08f)
+                )
+                isDark -> listOf(
+                    Color.White.copy(alpha = 0.20f),
+                    effectiveAccent.copy(alpha = 0.10f),
+                    Color.White.copy(alpha = 0.06f)
+                )
+                else -> listOf(
+                    Color.White.copy(alpha = 0.85f),
+                    effectiveAccent.copy(alpha = 0.16f),
+                    outlineVariant.copy(alpha = 0.42f)
+                )
+            }
+        )
+    }
+    val glassTintBrush = remember(tintAccent, isAmoled, isDark) {
+        if (tintAccent != Color.Transparent) {
+            Brush.verticalGradient(
+                listOf(
+                    tintAccent.copy(alpha = if (isAmoled) 0.10f else if (isDark) 0.08f else 0.05f),
+                    Color.Transparent
+                )
             )
-            isDark -> listOf(
-                Color.White.copy(alpha = 0.20f),
-                effectiveAccent.copy(alpha = 0.10f),
-                Color.White.copy(alpha = 0.06f)
+        } else null
+    }
+    val flatFillBrush = remember(tintAccent, baseSurface) {
+        Brush.verticalGradient(
+            colors = listOf(
+                if (tintAccent != Color.Transparent) {
+                    Color(
+                        red = (baseSurface.red * 0.94f + tintAccent.red * 0.06f).coerceIn(0f, 1f),
+                        green = (baseSurface.green * 0.94f + tintAccent.green * 0.06f).coerceIn(0f, 1f),
+                        blue = (baseSurface.blue * 0.94f + tintAccent.blue * 0.06f).coerceIn(0f, 1f),
+                        alpha = 1f
+                    )
+                } else baseSurface,
+                baseSurface
             )
-            else -> listOf(
-                Color.White.copy(alpha = 0.85f),
-                effectiveAccent.copy(alpha = 0.16f),
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
-            )
-        }
-    )
+        )
+    }
 
     return this
         .clip(shape)
@@ -483,16 +540,8 @@ internal fun Modifier.payFlowWalletCardSurface(
                         area = LiquidGlassArea.DASHBOARD_AND_TOOLS
                     )
                     .then(
-                        if (tintAccent != Color.Transparent) {
-                            Modifier.background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        tintAccent.copy(alpha = if (isAmoled) 0.10f else if (isDark) 0.08f else 0.05f),
-                                        Color.Transparent
-                                    )
-                                ),
-                                shape = shape
-                            )
+                        if (glassTintBrush != null) {
+                            Modifier.background(glassTintBrush, shape = shape)
                         } else Modifier
                     )
                 isMaterial -> Modifier
@@ -505,56 +554,45 @@ internal fun Modifier.payFlowWalletCardSurface(
                     )
                     .border(0.85.dp, borderBrush, shape)
                 else -> Modifier
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                if (tintAccent != Color.Transparent) {
-                                    Color(
-                                        red = (baseSurface.red * 0.94f + tintAccent.red * 0.06f).coerceIn(0f, 1f),
-                                        green = (baseSurface.green * 0.94f + tintAccent.green * 0.06f).coerceIn(0f, 1f),
-                                        blue = (baseSurface.blue * 0.94f + tintAccent.blue * 0.06f).coerceIn(0f, 1f),
-                                        alpha = 1f
-                                    )
-                                } else baseSurface,
-                                baseSurface
-                            )
-                        ),
-                        shape = shape
-                    )
+                    .background(flatFillBrush, shape = shape)
                     .border(0.85.dp, borderBrush, shape)
             }
         )
         .then(
             if (elevateSpecular) {
-                Modifier.drawWithContent {
-                    drawContent()
+                Modifier.drawWithCache {
                     val r = cornerRadius.toPx()
-                    // Diagonal Apple Wallet ambient specular sheen
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                effectiveAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
-                                Color.White.copy(alpha = if (isDark || isAmoled) 0.06f else 0.22f),
-                                Color.Transparent
-                            ),
-                            start = Offset(0f, 0f),
-                            end = Offset(size.width * 0.72f, size.height * 0.72f)
+                    val cornerRad = CornerRadius(r, r)
+                    val lineY = 0.75.dp.toPx()
+                    val startX = r * 0.7f
+                    val endX = size.width - startX
+                    val strokeW = 1.dp.toPx()
+                    val sheenBrush = Brush.linearGradient(
+                        colors = listOf(
+                            effectiveAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
+                            Color.White.copy(alpha = if (isDark || isAmoled) 0.06f else 0.22f),
+                            Color.Transparent
                         ),
-                        cornerRadius = CornerRadius(r, r)
+                        start = Offset.Zero,
+                        end = Offset(size.width * 0.72f, size.height * 0.72f)
                     )
-                    // Crisp top-edge specular gleam
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = if (isDark || isAmoled) 0.30f else 0.75f),
-                                Color.Transparent
-                            )
-                        ),
-                        start = Offset(r * 0.7f, 0.75.dp.toPx()),
-                        end = Offset(size.width - r * 0.7f, 0.75.dp.toPx()),
-                        strokeWidth = 1.dp.toPx()
+                    val gleamBrush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = if (isDark || isAmoled) 0.30f else 0.75f),
+                            Color.Transparent
+                        )
                     )
+                    onDrawWithContent {
+                        drawContent()
+                        drawRoundRect(brush = sheenBrush, cornerRadius = cornerRad)
+                        drawLine(
+                            brush = gleamBrush,
+                            start = Offset(startX, lineY),
+                            end = Offset(endX, lineY),
+                            strokeWidth = strokeW
+                        )
+                    }
                 }
             } else Modifier
         )
@@ -577,12 +615,14 @@ internal fun Modifier.payFlowGlassFilterChip(
         backdrop != null
 
     if (selected) {
-        val specularBorder = Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (isDark || isAmoled) 0.42f else 0.58f),
-                selectedColor.copy(alpha = 0.85f)
+        val specularBorder = remember(isDark, isAmoled, selectedColor) {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isDark || isAmoled) 0.42f else 0.58f),
+                    selectedColor.copy(alpha = 0.85f)
+                )
             )
-        )
+        }
         return this
             .clip(shape)
             .background(selectedColor, shape)
@@ -666,7 +706,7 @@ fun PayFlowQuickEntrySheet(
     var showDatePicker by remember { mutableStateOf(false) }
 
     val dateDisplay = remember(dateMillis) {
-        SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(dateMillis))
+        PAYFLOW_DD_MMM_YYYY_FMT.get()!!.format(Date(dateMillis))
     }
 
     val filteredParties = remember(summaries, searchQuery) {
@@ -779,8 +819,17 @@ fun PayFlowQuickEntrySheet(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(vertical = 2.dp)
                     ) {
-                        items(filteredParties, key = { "qe_${it.party.id}" }) { item ->
+                        items(
+                            items = filteredParties,
+                            key = { "qe_${it.party.id}" },
+                            contentType = { "quick_entry_party" }
+                        ) { item ->
                             val catStyle = payFlowCategoryStyle(item.party.category, isDarkOrAmoled)
+                            val avatarBrush = remember(catStyle.primaryColor, catStyle.secondaryColor) {
+                                Brush.linearGradient(
+                                    listOf(catStyle.primaryColor.copy(alpha = 0.28f), catStyle.secondaryColor.copy(alpha = 0.14f))
+                                )
+                            }
                             val balColor = when {
                                 item.netBalance > 0.01 -> amber
                                 item.netBalance < -0.01 -> blueSlate
@@ -811,11 +860,7 @@ fun PayFlowQuickEntrySheet(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(catStyle.primaryColor.copy(alpha = 0.28f), catStyle.secondaryColor.copy(alpha = 0.14f))
-                                                )
-                                            ),
+                                            .background(avatarBrush),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -1313,7 +1358,7 @@ suspend fun buildPayFlowPdfSummary(
             canvas.drawRoundRect(RectF(margin, margin, pageW - margin, margin + 78f), 10f, 10f, fillPaint)
             canvas.drawText(businessInfo.businessName.ifBlank { "BaagBaan Boi" }, margin + 16f, margin + 28f, titlePaint)
             canvas.drawText(
-                truncate("PayFlow Cashflow & Khata Summary • ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())}", contentW - 32f, subWhite),
+                truncate("PayFlow Cashflow & Khata Summary • ${PAYFLOW_PDF_STAMP_FMT.get()!!.format(Date())}", contentW - 32f, subWhite),
                 margin + 16f, margin + 46f, subWhite
             )
             val bizMeta = listOf(businessInfo.address, businessInfo.contactNumbers.firstOrNull().orEmpty())
@@ -1429,7 +1474,7 @@ suspend fun buildPayFlowPartyLedgerPdf(
             val pageH = 842
             val margin = 36f
             val contentW = pageW - margin * 2f
-            val dateFmt = SimpleDateFormat("dd MMM yy", Locale.getDefault())
+            val dateFmt = PAYFLOW_DD_MMM_YY_FMT.get()!!
 
             doc = PdfDocument()
             var pageNum = 1
@@ -1502,7 +1547,7 @@ suspend fun buildPayFlowPartyLedgerPdf(
             canvas.drawRoundRect(RectF(margin, margin, pageW - margin, margin + 74f), 10f, 10f, fillPaint)
             canvas.drawText(businessInfo.businessName.ifBlank { "BaagBaan Boi" }, margin + 16f, margin + 28f, titlePaint)
             canvas.drawText(
-                "PayFlow Party Statement • ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())}",
+                "PayFlow Party Statement • ${PAYFLOW_DD_MMM_YYYY_FMT.get()!!.format(Date())}",
                 margin + 16f, margin + 46f, subWhite
             )
             if (businessInfo.contactNumbers.isNotEmpty()) {
@@ -1773,7 +1818,7 @@ suspend fun exportPayFlowPeriodSummaryPdf(
                 margin + 16f, margin + 28f, titlePaint
             )
             canvas.drawText(
-                "Period: $periodLabel  •  Generated ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())}",
+                "Period: $periodLabel  •  Generated ${PAYFLOW_PDF_STAMP_FMT.get()!!.format(Date())}",
                 margin + 16f, margin + 47f, subWhite
             )
             canvas.drawText(
@@ -1940,7 +1985,7 @@ suspend fun exportPayFlowPaymentsThreadPdf(
             val pageH = 842
             val margin = 36f
             val contentW = pageW - margin * 2f
-            val dateFmt = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+            val dateFmt = PAYFLOW_DD_MMM_YYYY_FMT.get()!!
 
             doc = PdfDocument()
             var pageNum = 1
@@ -2016,7 +2061,7 @@ suspend fun exportPayFlowPaymentsThreadPdf(
                 margin + 16f, margin + 28f, titlePaint
             )
             canvas.drawText(
-                "Payments Statement • Non-Returnable History • ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())}",
+                "Payments Statement • Non-Returnable History • ${PAYFLOW_DD_MMM_YYYY_FMT.get()!!.format(Date())}",
                 margin + 16f, margin + 46f, subWhite
             )
             if (filterLabel != "All") {

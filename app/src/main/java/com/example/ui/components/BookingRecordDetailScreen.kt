@@ -167,6 +167,7 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.roundToInt
+import kotlinx.coroutines.withContext
 import com.example.ui.theme.getSectionAccentColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -192,6 +193,13 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+private val DETAIL_ISO_LOCAL_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+}
+private val DETAIL_DDMMYYYY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+}
+
 data class PaymentInstallment(
     val id: String = UUID.randomUUID().toString(),
     val amount: Double,
@@ -207,7 +215,7 @@ fun parsePaymentHistory(json: String, currentPaid: Double, bookingDate: String):
                 PaymentInstallment(
                     id = "init_1",
                     amount = currentPaid,
-                    date = bookingDate.ifBlank { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) },
+                    date = bookingDate.ifBlank { DETAIL_ISO_LOCAL_FMT.get()!!.format(Date()) },
                     modeNote = "Cash",
                     typeLabel = "Initial Advance Payment"
                 )
@@ -285,13 +293,15 @@ fun Modifier.bookingDetailLiquidGlass(
             com.example.ui.theme.LiquidGlassArea.RECORDS_AND_CARDS
         )
     if (isRecordsGlassOn && backdrop != null && isGlassSupported()) {
-        val rimBrush = Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.55f),
-                Color.White.copy(alpha = if (isDark || isAmoled) 0.10f else 0.22f),
-                Color.White.copy(alpha = if (isDark || isAmoled) 0.03f else 0.08f)
+        val rimBrush = remember(isDark, isAmoled) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.55f),
+                    Color.White.copy(alpha = if (isDark || isAmoled) 0.10f else 0.22f),
+                    Color.White.copy(alpha = if (isDark || isAmoled) 0.03f else 0.08f)
+                )
             )
-        )
+        }
         val cornerShape = shape as? CornerBasedShape ?: appCardShape()
 
         return this
@@ -353,14 +363,14 @@ fun BookingRecordDetailDialog(
     var selectedTemplate by remember { mutableStateOf("Booking Confirmation") }
     val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
-    val todayStr = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()) }
+    val todayStr = remember { DETAIL_DDMMYYYY_FMT.get()!!.format(Date()) }
     val detailHaptics = com.example.ui.haptics.rememberHaptics()
 
-    var installments by remember(record.paymentHistoryJson, record.amountPaid) {
+    var installments by remember(record.id, record.paymentHistoryJson, record.amountPaid, record.bookingDate) {
         mutableStateOf(parsePaymentHistory(record.paymentHistoryJson, record.amountPaid, record.bookingDate))
     }
 
-    LaunchedEffect(record.id, record.paymentHistoryJson, record.amountPaid) {
+    LaunchedEffect(record.id, record.paymentHistoryJson, record.amountPaid, record.bookingDate) {
         installments = parsePaymentHistory(record.paymentHistoryJson, record.amountPaid, record.bookingDate)
     }
 
@@ -368,8 +378,17 @@ fun BookingRecordDetailDialog(
     var dateTFV by remember { mutableStateOf(TextFieldValue(text = todayStr, selection = TextRange(todayStr.length))) }
     var modeNoteText by remember { mutableStateOf("Cash") }
 
-    val totalRecordValue = record.calculateTotalAmount()
-    val totalPaidSoFar = installments.sumOf { it.amount }
+    val totalRecordValue = remember(
+        record.id,
+        record.quantity,
+        record.varietyLinesJson,
+        record.serviceType,
+        record.notes,
+        record.landAreaAcres
+    ) {
+        record.calculateTotalAmount()
+    }
+    val totalPaidSoFar = remember(installments) { installments.sumOf { it.amount } }
     val remainingBalance = maxOf(0.0, totalRecordValue - totalPaidSoFar)
     val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
     val sectionAccentColor = customPaletteColor ?: MaterialTheme.colorScheme.primary
@@ -458,7 +477,9 @@ fun BookingRecordDetailDialog(
             record.serviceType.equals("Imported Rootstocks", ignoreCase = true) ||
             record.serviceType.equals("Imported Rootstock", ignoreCase = true)
     val isSiteVisit = record.serviceType.equals("Site Visit", ignoreCase = true)
-    val parsedVarietyLines = remember(record.varietyLinesJson) { com.example.data.parseVarietyLines(record.varietyLinesJson) }
+    val parsedVarietyLines = remember(record.id, record.varietyLinesJson) {
+        if (record.varietyLinesJson.isNotBlank()) com.example.data.parseVarietyLines(record.varietyLinesJson) else emptyList()
+    }
     val isSettledPayment = remainingBalance <= 0.01 && (totalRecordValue > 0.0 || totalPaidSoFar > 0.0)
     val heroStatusLabel = when {
         record.isCancelled -> "Cancelled"
@@ -533,8 +554,12 @@ fun BookingRecordDetailDialog(
             receivedDate = record.receivedDate,
             isCancelled = record.isCancelled
         )
-        val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)
-        receiptPreviewBitmap = bmp
+        coroutineScope.launch {
+            val bmp = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                ReceiptGenerator.generateReceiptBitmap(rData, context)
+            }
+            receiptPreviewBitmap = bmp
+        }
     }
 
     CompositionLocalProvider(
@@ -597,7 +622,7 @@ fun BookingRecordDetailDialog(
                     ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    item(key = "large_title") {
+                    item(key = "large_title", contentType = "large_title") {
                         IosLargeTitleBlock(
                             title = "Serial No. ${record.serialNumber.ifBlank { "01" }}",
                             subtitle = buildString {
@@ -610,7 +635,7 @@ fun BookingRecordDetailDialog(
                     }
 
                     // 1. Apple Wallet-Style Booking Hero Pass Card
-                    item(key = "wallet_hero_pass") {
+                    item(key = "wallet_hero_pass", contentType = "wallet_hero_pass") {
                         WalletBookingHeroPassCard(
                             serviceCategory = record.serviceType.ifBlank { "Local Plants" },
                             serialNumber = record.serialNumber,
@@ -638,7 +663,7 @@ fun BookingRecordDetailDialog(
                     }
 
                     // 2. Visual Order Journey Stepper Card + 1-tap toggle Delivery/Received pill
-                    item(key = "journey_stepper_card") {
+                    item(key = "journey_stepper_card", contentType = "journey_stepper") {
                         val cropLifecycleSteps = listOf(
                             OrderLifecycleStep(
                                 title = "Booked",
@@ -707,7 +732,7 @@ fun BookingRecordDetailDialog(
                     }
 
                     // 3. Grouped iOS Order & Varieties Breakdown Card
-                    item(key = "order_varieties_card") {
+                    item(key = "order_varieties_card", contentType = "order_varieties") {
                         val isRootstockBooking = record.serviceType.equals("Rootstocks", ignoreCase = true) ||
                             record.serviceType.contains("Rootstock", ignoreCase = true)
                         val graftTotalAmount = if (isRootstockBooking) {
@@ -896,7 +921,7 @@ fun BookingRecordDetailDialog(
                     }
 
                     // 4. Vertical Payment Installment Timeline Card
-                    item(key = "payment_timeline_card") {
+                    item(key = "payment_timeline_card", contentType = "payment_timeline") {
                         val timelineItems = remember(installments, todayStr) {
                             installments.map { inst ->
                                 DossierTimelineInstallment(
@@ -921,7 +946,7 @@ fun BookingRecordDetailDialog(
                     }
 
                     // 5. Collapsible Message Templates Hub (Collapsed by default)
-                    item(key = "messaging_hub_card") {
+                    item(key = "messaging_hub_card", contentType = "messaging_hub") {
                         val generatedRecordMsg = com.example.util.MessageTemplateHelper.generateMessage(
                             template = selectedTemplate,
                             farmerName = record.farmerName,

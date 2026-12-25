@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -537,18 +538,19 @@ fun PayFlowPartyDetailScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
+                                        val headerAvatarBrush = remember(blueSlate, isDarkOrAmoled) {
+                                            Brush.linearGradient(
+                                                listOf(
+                                                    blueSlate.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
+                                                    blueSlate.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.09f)
+                                                )
+                                            )
+                                        }
                                         Box(
                                             modifier = Modifier
                                                 .size(50.dp)
                                                 .clip(CircleShape)
-                                                .background(
-                                                    Brush.linearGradient(
-                                                        listOf(
-                                                            blueSlate.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
-                                                            blueSlate.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.09f)
-                                                        )
-                                                    )
-                                                )
+                                                .background(headerAvatarBrush)
                                                 .border(1.dp, blueSlate.copy(alpha = 0.40f), CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -692,7 +694,11 @@ fun PayFlowPartyDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                items(PAYMENTS_FILTER_CATEGORIES, key = { "pay_thread_cat_$it" }) { cat ->
+                                items(
+                                    items = PAYMENTS_FILTER_CATEGORIES,
+                                    key = { "pay_thread_cat_$it" },
+                                    contentType = { "pay_thread_cat_chip" }
+                                ) { cat ->
                                     val isSelected = paymentCategoryFilter == cat
                                     Box(
                                         modifier = Modifier
@@ -790,34 +796,45 @@ fun PayFlowPartyDetailScreen(
                                         }
                                     }
                                 }
-                                items(groupItems, key = { "pay_bubble_${it.transaction.id}" }) { item ->
-                                    PaymentThreadBubbleCard(
-                                        tx = item.transaction,
-                                        backdrop = ambientBackdrop,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        blueSlate = accentColor,
-                                        emerald = emerald,
-                                        onClick = {
-                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                            prefillPaidTx = null
-                                            editingPaidTx = item.transaction
-                                            showRecordPaymentSheet = true
-                                        },
-                                        onShareProof = {
-                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                            val proofMsg = buildPayFlowPaymentProofText(
-                                                businessName = businessInfo.businessName,
-                                                partyName = summary.party.name,
-                                                tx = item.transaction
-                                            )
-                                            WhatsAppHelper.openWhatsAppChat(
-                                                context = context,
-                                                rawPhone = summary.party.phone,
-                                                messageText = proofMsg
-                                            )
-                                        }
-                                    )
+                                items(
+                                    items = groupItems,
+                                    key = { "pay_bubble_${it.transaction.id}" },
+                                    contentType = { "payment_bubble" }
+                                ) { item ->
+                                    Box(
+                                        modifier = Modifier.animateItem(
+                                            fadeInSpec = tween(150),
+                                            placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                        )
+                                    ) {
+                                        PaymentThreadBubbleCard(
+                                            tx = item.transaction,
+                                            backdrop = ambientBackdrop,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            blueSlate = accentColor,
+                                            emerald = emerald,
+                                            onClick = {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                prefillPaidTx = null
+                                                editingPaidTx = item.transaction
+                                                showRecordPaymentSheet = true
+                                            },
+                                            onShareProof = {
+                                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                val proofMsg = buildPayFlowPaymentProofText(
+                                                    businessName = businessInfo.businessName,
+                                                    partyName = summary.party.name,
+                                                    tx = item.transaction
+                                                )
+                                                WhatsAppHelper.openWhatsAppChat(
+                                                    context = context,
+                                                    rawPhone = summary.party.phone,
+                                                    messageText = proofMsg
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -848,19 +865,20 @@ fun PayFlowPartyDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
+                                    val detailAvatarBrush = remember(catStyle.primaryColor, catStyle.secondaryColor, isDarkOrAmoled) {
+                                        Brush.linearGradient(
+                                            listOf(
+                                                catStyle.primaryColor.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
+                                                catStyle.secondaryColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)
+                                            )
+                                        )
+                                    }
                                     Box(modifier = Modifier.size(52.dp)) {
                                         Box(
                                             modifier = Modifier
                                                 .size(50.dp)
                                                 .clip(CircleShape)
-                                                .background(
-                                                    Brush.linearGradient(
-                                                        listOf(
-                                                            catStyle.primaryColor.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.22f),
-                                                            catStyle.secondaryColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f)
-                                                        )
-                                                    )
-                                                )
+                                                .background(detailAvatarBrush)
                                                 .border(1.dp, catStyle.primaryColor.copy(alpha = 0.40f), CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1142,7 +1160,11 @@ fun PayFlowPartyDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                items(DetailTxTypeFilter.entries, key = { it.name }) { filter ->
+                                items(
+                                    items = DetailTxTypeFilter.entries,
+                                    key = { it.name },
+                                    contentType = { "detail_tx_filter_chip" }
+                                ) { filter ->
                                     val isSelected = typeFilter == filter
                                     val color = when (filter) {
                                         DetailTxTypeFilter.ALL -> accentColor
@@ -1918,7 +1940,7 @@ private fun PayFlowGroupedTransactionRow(
     }
     val typeLabel = payFlowTxTypeLabel(upperType)
     val timeStr = remember(tx.dateMillis) {
-        SimpleDateFormat("dd MMM · hh:mm a", Locale.getDefault()).format(Date(tx.dateMillis))
+        PAYFLOW_DD_MMM_TIME_FMT.get()!!.format(Date(tx.dateMillis))
     }
     val balText = if (isPaid) {
         "Non-returnable"
@@ -2088,7 +2110,7 @@ private fun AddEditPayFlowTransactionDialog(
     val isValid = parsedAmount > 0.0
 
     val dateDisplay = remember(dateMillis) {
-        SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(dateMillis))
+        PAYFLOW_DD_MMM_YYYY_FMT.get()!!.format(Date(dateMillis))
     }
 
     MorphAlertDialog(
@@ -2463,7 +2485,7 @@ private fun PaymentThreadBubbleCard(
     val modeLabel = remember(tx.paymentMode) { normalizePayFlowDualMode(tx.paymentMode) }
     val timeStr = remember(tx.dateMillis, tx.createdAt) {
         val ts = if (tx.dateMillis > 0L) tx.dateMillis else tx.createdAt
-        SimpleDateFormat("dd MMM · hh:mm a", Locale.getDefault()).format(Date(ts))
+        PAYFLOW_DD_MMM_TIME_FMT.get()!!.format(Date(ts))
     }
 
     Box(

@@ -161,20 +161,24 @@ fun Modifier.walletPassHeroSurface(
         backdrop != null &&
         isGlassSupported()
 
-    val specularRim = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.72f),
-            accentColor.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.14f),
-            Color.White.copy(alpha = if (isDarkOrAmoled) 0.04f else 0.10f)
+    val specularRim = remember(isDarkOrAmoled, accentColor) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDarkOrAmoled) 0.34f else 0.72f),
+                accentColor.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.14f),
+                Color.White.copy(alpha = if (isDarkOrAmoled) 0.04f else 0.10f)
+            )
         )
-    )
+    }
 
-    val subtleWash = Brush.verticalGradient(
-        colors = listOf(
-            accentColor.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.09f),
-            Color.Transparent
+    val subtleWash = remember(isDarkOrAmoled, accentColor) {
+        Brush.verticalGradient(
+            colors = listOf(
+                accentColor.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.09f),
+                Color.Transparent
+            )
         )
-    )
+    }
 
     return when {
         isMaterialLook -> this
@@ -1444,17 +1448,25 @@ fun DossierPaymentTimelineCard(
     }
 }
 
+private val DOSSIER_DDMMYYYY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+}
+private val DOSSIER_PARSE_FMTS: ThreadLocal<List<SimpleDateFormat>> = ThreadLocal.withInitial {
+    listOf("dd/MM/yyyy", "dd-MM-yyyy", "yyyy-MM-dd").map { pattern ->
+        SimpleDateFormat(pattern, Locale.getDefault()).apply { isLenient = false }
+    }
+}
+
 internal fun formatDateMillisDdMmYyyy(millis: Long): String {
-    return SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(millis))
+    return DOSSIER_DDMMYYYY_FMT.get()!!.format(Date(millis))
 }
 
 internal fun parseDateToMillisOrNow(dateStr: String): Long {
     val trimmed = dateStr.trim()
     if (trimmed.isBlank()) return System.currentTimeMillis()
-    val patterns = listOf("dd/MM/yyyy", "dd-MM-yyyy", "yyyy-MM-dd")
-    for (pattern in patterns) {
+    val formatters = DOSSIER_PARSE_FMTS.get()!!
+    for (sdf in formatters) {
         try {
-            val sdf = SimpleDateFormat(pattern, Locale.getDefault()).apply { isLenient = false }
             val parsed = sdf.parse(trimmed)
             if (parsed != null) {
                 val cal = Calendar.getInstance().apply {
