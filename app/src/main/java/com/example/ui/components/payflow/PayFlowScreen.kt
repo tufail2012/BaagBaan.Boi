@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.SwapVert
@@ -92,6 +93,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -124,6 +126,7 @@ import com.example.data.BusinessInfoRepository
 import com.example.data.PAYFLOW_CATEGORIES
 import com.example.data.PayFlowParty
 import com.example.data.PayFlowPartySummary
+import com.example.data.PayFlowTransaction
 import com.example.data.PayFlowTxType
 import com.example.ui.PayFlowViewModel
 import com.example.ui.animation.DisablePlatformOverscroll
@@ -132,6 +135,7 @@ import com.example.ui.animation.RollingCurrencyText
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.iosSwipeBack
+import com.example.ui.components.AgriSegmentedControl
 import com.example.ui.components.AppFormatter
 import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.BrandedPullToRefreshBox
@@ -282,38 +286,45 @@ fun PayFlowScreen(
     }
     val businessInfo by BusinessInfoRepository.businessInfo.collectAsState()
 
+    val allParties by viewModel.allParties.collectAsState()
     val summaries by viewModel.partySummaries.collectAsState()
+    val udhaarSummaries by viewModel.udhaarPartySummariesFlow.collectAsState()
+    val paidTransactions by viewModel.paidTransactionsFlow.collectAsState()
     val allTransactions by viewModel.allTransactions.collectAsState()
-    val totalToReceive by viewModel.totalToReceive.collectAsState()
     val totalRecoverableUdhaar by viewModel.totalRecoverableUdhaarFlow.collectAsState()
-    val totalToPay by viewModel.totalToPay.collectAsState()
     val totalGaveAll by viewModel.totalUdhaarGaveFlow.collectAsState()
     val totalGotAll by viewModel.totalUdhaarGotFlow.collectAsState()
-    val totalPaidOutAll by viewModel.totalPaidOutFlow.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
 
+    var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Payments, 1 = Udhaar
     var selectedPartyId by rememberSaveable { mutableStateOf<String?>(initialPartyId) }
     LaunchedEffect(initialPartyId) {
         if (!initialPartyId.isNullOrBlank()) {
             selectedPartyId = initialPartyId
+            activeTab = 1
         }
     }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var statusFilter by rememberSaveable { mutableStateOf(PayFlowStatusFilter.ALL) }
-    var categoryFilter by rememberSaveable { mutableStateOf("All") }
-    var sortOrder by rememberSaveable { mutableStateOf(PayFlowSortOrder.RECENT) }
-    var periodFilter by rememberSaveable { mutableStateOf(PayFlowPeriodFilter.ALL) }
-    var insightsExpanded by rememberSaveable { mutableStateOf(true) }
-    var showAddPartyDialog by remember { mutableStateOf(false) }
-    var showQuickEntrySheet by remember { mutableStateOf(false) }
-    var quickEntryTargetSummary by remember { mutableStateOf<PayFlowPartySummary?>(null) }
-    var quickEntryInitialType by remember { mutableStateOf<String?>(null) }
-    var isGeneratingPdf by remember { mutableStateOf(false) }
-    var isExportingMonthlyPdf by remember { mutableStateOf(false) }
 
-    val selectedSummary = remember(summaries, selectedPartyId) {
-        selectedPartyId?.let { id -> summaries.firstOrNull { it.party.id == id } }
+    // Tab 0 (Payments) isolated state
+    var paymentsPeriod by rememberSaveable { mutableStateOf(PaymentsPeriodFilter.ALL) }
+    var paymentsCategory by rememberSaveable { mutableStateOf("All") }
+    var showRecordPaymentSheet by remember { mutableStateOf(false) }
+    var editingPaymentTx by remember { mutableStateOf<PayFlowTransaction?>(null) }
+    var paymentToDelete by remember { mutableStateOf<PayFlowTransaction?>(null) }
+
+    // Tab 1 (Udhaar) isolated state
+    var udhaarStatusFilter by rememberSaveable { mutableStateOf(UdhaarStatusFilter.ALL) }
+    var showGiveUdhaarSheet by remember { mutableStateOf(false) }
+    var markReceivedTarget by remember { mutableStateOf<PayFlowPartySummary?>(null) }
+    var showAddPartyDialog by remember { mutableStateOf(false) }
+
+    val selectedSummary = remember(udhaarSummaries, summaries, selectedPartyId) {
+        selectedPartyId?.let { id ->
+            udhaarSummaries.firstOrNull { it.party.id == id }
+                ?: summaries.firstOrNull { it.party.id == id }
+        }
     }
 
     BackHandler(enabled = selectedSummary == null) {
@@ -361,70 +372,68 @@ fun PayFlowScreen(
                 isGlassSupported() &&
                 LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.DASHBOARD_AND_TOOLS)
 
-            // Period-filtered transactions for Hero Card & Cashflow Insights (party balances stay accurate lifetime)
-            val periodTransactions = remember(allTransactions, periodFilter) {
-                filterTransactionsByPeriod(allTransactions, periodFilter)
+            val partyById = remember(allParties) { allParties.associateBy { it.id } }
+
+            // TAB 0 — Strictly PAID transactions only
+            val periodPaidTransactions = remember(paidTransactions, paymentsPeriod) {
+                filterPaymentsByPeriod(paidTransactions, paymentsPeriod)
             }
-            val periodGot = remember(periodTransactions) {
-                periodTransactions.filter { it.type.equals(PayFlowTxType.GOT, ignoreCase = true) }.sumOf { it.amount }
+            val periodPaidTotal = remember(periodPaidTransactions) {
+                periodPaidTransactions.sumOf { it.amount }
             }
-            val periodGave = remember(periodTransactions) {
-                periodTransactions.filter { it.type.equals(PayFlowTxType.GAVE, ignoreCase = true) }.sumOf { it.amount }
+            val periodModeTotals = remember(periodPaidTransactions) {
+                val totals = LinkedHashMap<String, Double>()
+                PAYFLOW_DUAL_MODES.forEach { totals[it] = 0.0 }
+                periodPaidTransactions.forEach { tx ->
+                    val mode = normalizePayFlowDualMode(tx.paymentMode)
+                    totals[mode] = (totals[mode] ?: 0.0) + tx.amount
+                }
+                totals
             }
-            val periodPaidOut = remember(periodTransactions) {
-                periodTransactions.filter { it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }.sumOf { it.amount }
-            }
-            val last7DayBars = remember(allTransactions) {
-                computeLast7DaysCashflow(allTransactions)
-            }
-            val modeBreakdown = remember(periodTransactions) {
-                computePaymentModeBreakdown(periodTransactions)
+            val filteredPaidTransactions = remember(periodPaidTransactions, paymentsCategory, searchQuery, partyById) {
+                val q = searchQuery.trim().lowercase(Locale.ROOT)
+                periodPaidTransactions.filter { tx ->
+                    val catOk = paymentMatchesCategoryFilter(tx.reason, paymentsCategory)
+                    val partyName = partyById[tx.partyId]?.name.orEmpty().lowercase(Locale.ROOT)
+                    val queryOk = if (q.isEmpty()) true else {
+                        partyName.contains(q) ||
+                            tx.reason.lowercase(Locale.ROOT).contains(q) ||
+                            tx.paymentMode.lowercase(Locale.ROOT).contains(q)
+                    }
+                    catOk && queryOk
+                }
             }
 
-            val txReasonsByParty = remember(allTransactions) {
-                allTransactions.groupBy { it.partyId }
+            // TAB 1 — Strictly GAVE & GOT Udhaar parties only
+            val udhaarTxReasonsByParty = remember(allTransactions) {
+                allTransactions
+                    .filter { !it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
+                    .groupBy { it.partyId }
                     .mapValues { (_, list) -> list.joinToString(" ") { it.reason }.lowercase(Locale.ROOT) }
             }
-
-            val statusCounts = remember(summaries) {
-                var receiveCount = 0
-                var payCount = 0
-                var settledCount = 0
-                summaries.forEach { s ->
-                    when {
-                        s.netBalance > 0.01 -> receiveCount++
-                        s.netBalance < -0.01 -> payCount++
-                        else -> settledCount++
-                    }
+            val udhaarCounts = remember(udhaarSummaries) {
+                var pending = 0
+                var settled = 0
+                udhaarSummaries.forEach { s ->
+                    if (s.netBalance > 0.01) pending++ else settled++
                 }
-                Triple(receiveCount, payCount, settledCount)
+                pending to settled
             }
-
-            val filteredSummaries = remember(summaries, searchQuery, statusFilter, categoryFilter, sortOrder, txReasonsByParty) {
+            val filteredUdhaarSummaries = remember(udhaarSummaries, udhaarStatusFilter, searchQuery, udhaarTxReasonsByParty) {
                 val q = searchQuery.trim().lowercase(Locale.ROOT)
-                val base = summaries.filter { s ->
-                    val statusMatch = when (statusFilter) {
-                        PayFlowStatusFilter.ALL -> true
-                        PayFlowStatusFilter.TO_RECEIVE -> s.netBalance > 0.01
-                        PayFlowStatusFilter.TO_PAY -> s.netBalance < -0.01
-                        PayFlowStatusFilter.SETTLED -> abs(s.netBalance) <= 0.01
+                udhaarSummaries.filter { s ->
+                    val statusOk = when (udhaarStatusFilter) {
+                        UdhaarStatusFilter.ALL -> true
+                        UdhaarStatusFilter.PENDING -> s.netBalance > 0.01
+                        UdhaarStatusFilter.SETTLED -> s.netBalance <= 0.01
                     }
-                    val categoryMatch = categoryFilter == "All" ||
-                        s.party.category.equals(categoryFilter, ignoreCase = true)
-                    val queryMatch = if (q.isEmpty()) true else {
+                    val queryOk = if (q.isEmpty()) true else {
                         s.party.name.lowercase(Locale.ROOT).contains(q) ||
                             s.party.phone.lowercase(Locale.ROOT).contains(q) ||
                             s.party.address.lowercase(Locale.ROOT).contains(q) ||
-                            s.party.notes.lowercase(Locale.ROOT).contains(q) ||
-                            txReasonsByParty[s.party.id].orEmpty().contains(q)
+                            udhaarTxReasonsByParty[s.party.id].orEmpty().contains(q)
                     }
-                    statusMatch && categoryMatch && queryMatch
-                }
-                when (sortOrder) {
-                    PayFlowSortOrder.RECENT -> base.sortedByDescending { it.lastTransactionAt }
-                    PayFlowSortOrder.HIGHEST_RECEIVABLE -> base.sortedByDescending { it.netBalance }
-                    PayFlowSortOrder.HIGHEST_PAYABLE -> base.sortedBy { it.netBalance }
-                    PayFlowSortOrder.NAME_AZ -> base.sortedBy { it.party.name.lowercase(Locale.ROOT) }
+                    statusOk && queryOk
                 }
             }
 
@@ -440,79 +449,41 @@ fun PayFlowScreen(
             val listState = rememberLazyListState()
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
-            val netOverall = totalToReceive - totalToPay
             val shareSummaryText = {
-                val text = buildString {
-                    appendLine("${businessInfo.businessName.ifBlank { "BaagBaan Boi" }} — PayFlow Summary")
-                    appendLine("━━━━━━━━━━━━━━━━━━━━")
-                    appendLine("People: ${summaries.size}")
-                    appendLine("You'll Get (To Receive): ${AppFormatter.formatMoneyWhole(totalToReceive)}")
-                    appendLine("You'll Give (To Pay): ${AppFormatter.formatMoneyWhole(totalToPay)}")
-                    val netLabel = when {
-                        netOverall > 0.01 -> "Net To Receive: ${AppFormatter.formatMoneyWhole(netOverall)}"
-                        netOverall < -0.01 -> "Net To Pay: ${AppFormatter.formatMoneyWhole(abs(netOverall))}"
-                        else -> "Net Position: All Settled"
-                    }
-                    appendLine(netLabel)
-                    appendLine("Udhaar Diya: ${AppFormatter.formatMoneyWhole(totalGaveAll)}")
-                    appendLine("Wapas Mila: ${AppFormatter.formatMoneyWhole(totalGotAll)}")
-                    appendLine("Paid Out (Non-Returnable): ${AppFormatter.formatMoneyWhole(totalPaidOutAll)}")
-                    if (summaries.isNotEmpty()) {
-                        appendLine()
-                        appendLine("Balances:")
-                        summaries.take(30).forEachIndexed { idx, s ->
-                            val status = when {
-                                s.netBalance > 0.01 -> "Wapas Lena ${AppFormatter.formatMoneyWhole(s.netBalance)}"
-                                s.netBalance < -0.01 -> "You'll Give ${AppFormatter.formatMoneyWhole(abs(s.netBalance))}"
-                                else -> "Settled ✓"
+                val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
+                val text = if (activeTab == 0) {
+                    buildString {
+                        appendLine("$biz — Payments Summary (${paymentsPeriod.label})")
+                        appendLine("━━━━━━━━━━━━━━━━━━━━")
+                        appendLine("Total Paid Out (No Return): ${AppFormatter.formatMoneyWhole(periodPaidTotal)}")
+                        appendLine("Transactions: ${periodPaidTransactions.size}")
+                        periodPaidTransactions.take(30).forEachIndexed { idx, tx ->
+                            val payee = partyById[tx.partyId]?.name ?: "Payee"
+                            val (cat, _) = decodeCategoryAndNote(tx.reason)
+                            appendLine("${idx + 1}. $payee — ${AppFormatter.formatMoneyWhole(tx.amount)} ($cat • ${normalizePayFlowDualMode(tx.paymentMode)})")
+                        }
+                    }.trim()
+                } else {
+                    buildString {
+                        appendLine("$biz — Udhaar Summary (Wapas Lena)")
+                        appendLine("━━━━━━━━━━━━━━━━━━━━")
+                        appendLine("Total Wapas Lena: ${AppFormatter.formatMoneyWhole(totalRecoverableUdhaar)}")
+                        appendLine("Udhaar Diya: ${AppFormatter.formatMoneyWhole(totalGaveAll)}")
+                        appendLine("Wapas Mila: ${AppFormatter.formatMoneyWhole(totalGotAll)}")
+                        if (udhaarSummaries.isNotEmpty()) {
+                            appendLine()
+                            udhaarSummaries.take(30).forEachIndexed { idx, s ->
+                                val status = if (s.netBalance > 0.01) {
+                                    "Wapas Lena ${AppFormatter.formatMoneyWhole(s.netBalance)}"
+                                } else {
+                                    "Settled ✓"
+                                }
+                                appendLine("${idx + 1}. ${s.party.name} · $status")
                             }
-                            appendLine("${idx + 1}. ${s.party.name} (${s.party.category}) · $status")
                         }
-                    }
-                }.trim()
-                shareTextPlain(context, "PayFlow Ledger Summary", text)
-            }
-
-            val triggerPdfReport = {
-                if (!isGeneratingPdf) {
-                    isGeneratingPdf = true
-                    haptics.play(Haptic.Tick)
-                    scope.launch {
-                        exportPayFlowPeriodSummaryPdf(
-                            context = context,
-                            businessInfo = businessInfo,
-                            summaries = summaries,
-                            transactions = periodTransactions,
-                            periodLabel = if (periodFilter == PayFlowPeriodFilter.ALL) "All Time" else periodFilter.label
-                        )
-                        isGeneratingPdf = false
-                    }
+                    }.trim()
                 }
-            }
-
-            val triggerMonthlyPdf = {
-                if (!isExportingMonthlyPdf) {
-                    isExportingMonthlyPdf = true
-                    haptics.play(Haptic.Tick)
-                    scope.launch {
-                        val effectivePeriod = if (periodFilter == PayFlowPeriodFilter.ALL) PayFlowPeriodFilter.MONTH else periodFilter
-                        val txsForPdf = filterTransactionsByPeriod(allTransactions, effectivePeriod)
-                        val label = when (effectivePeriod) {
-                            PayFlowPeriodFilter.MONTH -> "This Month"
-                            PayFlowPeriodFilter.WEEK -> "Last 7 Days"
-                            PayFlowPeriodFilter.TODAY -> "Today"
-                            PayFlowPeriodFilter.ALL -> "All Time"
-                        }
-                        exportPayFlowPeriodSummaryPdf(
-                            context = context,
-                            businessInfo = businessInfo,
-                            summaries = summaries,
-                            transactions = txsForPdf,
-                            periodLabel = label
-                        )
-                        isExportingMonthlyPdf = false
-                    }
-                }
+                shareTextPlain(context, if (activeTab == 0) "PayFlow Payments Summary" else "PayFlow Udhaar Summary", text)
             }
 
             val searchFocusRequester = remember { FocusRequester() }
@@ -582,131 +553,208 @@ fun PayFlowScreen(
                                 item(key = "payflow_large_title") {
                                     IosLargeTitleBlock(
                                         title = "PayFlow",
-                                        subtitle = "Cashflow & Khata Ledger",
+                                        subtitle = if (activeTab == 0) "Paid Out • No Return" else "Wapas Lena • Recoverable",
                                         isCollapsed = isLargeTitleCollapsed,
                                         titleTestTag = "payflow_large_title"
                                     )
                                 }
 
-                                // 1. Apple Wallet-Style Hero Balance Card
-                                item(key = "payflow_hero_card") {
-                                    PayFlowHeroBalanceCard(
-                                        selectedPeriod = periodFilter,
-                                        onPeriodSelect = { period ->
-                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                            periodFilter = period
-                                        },
-                                        netBalance = totalRecoverableUdhaar,
-                                        totalToReceive = totalRecoverableUdhaar,
-                                        totalToPay = totalToPay,
-                                        receiveCount = statusCounts.first,
-                                        payCount = statusCounts.second,
-                                        periodGave = periodGave,
-                                        periodGot = periodGot,
-                                        periodPaidOut = periodPaidOut,
-                                        totalGaveAll = totalGaveAll,
-                                        totalGotAll = totalGotAll,
-                                        totalPaidOutAll = totalPaidOutAll,
-                                        isGeneratingPdf = isGeneratingPdf,
-                                        backdrop = ambientBackdrop,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        emerald = emerald,
-                                        rose = rose,
-                                        amber = amber,
-                                        blueSlate = blueSlate,
-                                        slate = slate,
-                                        onQuickEntry = {
-                                            if (summaries.isEmpty()) {
-                                                Toast.makeText(context, "Add a person first to log a Quick Entry", Toast.LENGTH_SHORT).show()
-                                                showAddPartyDialog = true
+                                // Top 2-Tab System Switcher (100% isolated Payments vs Udhaar)
+                                item(key = "payflow_dual_tab_switcher") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        AgriSegmentedControl(
+                                            selectedMode = activeTab,
+                                            onModeSelected = { next ->
+                                                if (next != activeTab) {
+                                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                    activeTab = next
+                                                }
+                                            },
+                                            hazeState = headerHazeState,
+                                            newEntryLabel = "Payments",
+                                            recordsLabel = "Udhaar",
+                                            accentColor = if (activeTab == 0) blueSlate else amber,
+                                            backdrop = ambientBackdrop,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("payflow_dual_tab_control")
+                                        )
+                                        Text(
+                                            text = if (activeTab == 0) {
+                                                "Non-returnable payments (Salary, Purchase, Bills)"
                                             } else {
-                                                haptics.play(Haptic.Tick)
-                                                quickEntryTargetSummary = null
-                                                quickEntryInitialType = null
-                                                showQuickEntrySheet = true
+                                                "Recoverable Udhaar tracked strictly apart from Payments"
+                                            },
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
+
+                                if (activeTab == 0) {
+                                    // ==================== TAB 0: PAYMENTS (PAID ONLY) ====================
+                                    item(key = "payments_hero_card") {
+                                        PaymentsTabHeroCard(
+                                            selectedPeriod = paymentsPeriod,
+                                            onPeriodSelect = { next ->
+                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                paymentsPeriod = next
+                                            },
+                                            totalPaidOut = periodPaidTotal,
+                                            paymentCount = periodPaidTransactions.size,
+                                            modeTotals = periodModeTotals,
+                                            backdrop = ambientBackdrop,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            blueSlate = blueSlate
+                                        )
+                                    }
+
+                                    item(key = "payments_category_chips") {
+                                        LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            items(PAYMENTS_FILTER_CATEGORIES, key = { "pay_cat_$it" }) { cat ->
+                                                val isSelected = paymentsCategory == cat
+                                                val bg by animateColorAsState(
+                                                    targetValue = when {
+                                                        isSelected -> blueSlate
+                                                        isAmoled -> Color(0xFF141519)
+                                                        isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                                        else -> Color.White
+                                                    },
+                                                    animationSpec = tween(150),
+                                                    label = "pay_cat_bg"
+                                                )
+                                                Surface(
+                                                    shape = RoundedCornerShape(percent = 50),
+                                                    color = bg,
+                                                    border = BorderStroke(
+                                                        0.75.dp,
+                                                        if (isSelected) blueSlate else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                                    ),
+                                                    modifier = Modifier
+                                                        .minimumInteractiveComponentSize()
+                                                        .clip(RoundedCornerShape(percent = 50))
+                                                        .iosPressable {
+                                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                            paymentsCategory = cat
+                                                        }
+                                                        .testTag("payments_cat_${cat.lowercase(Locale.ROOT).replace(" ", "_")}")
+                                                ) {
+                                                    Text(
+                                                        text = cat,
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = boostTextWeight(
+                                                            if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                            fontVis
+                                                        ),
+                                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                                                    )
+                                                }
                                             }
-                                        },
-                                        onAddParty = {
-                                            haptics.play(Haptic.Tick)
-                                            showAddPartyDialog = true
-                                        },
-                                        onExportPdf = triggerPdfReport
-                                    )
-                                }
+                                        }
+                                    }
 
-                                // 2. Collapsible Cashflow & Payment Mode Insights Card (with Monthly PDF export button)
-                                item(key = "payflow_insights_card") {
-                                    PayFlowCashflowInsightsCard(
-                                        expanded = insightsExpanded,
-                                        onToggleExpand = {
-                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                            insightsExpanded = !insightsExpanded
-                                        },
-                                        selectedPeriod = periodFilter,
-                                        dayBars = last7DayBars,
-                                        modeBreakdown = modeBreakdown,
-                                        isExportingMonthlyPdf = isExportingMonthlyPdf,
-                                        onExportMonthlyPdf = triggerMonthlyPdf,
-                                        backdrop = ambientBackdrop,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        emerald = emerald,
-                                        rose = rose,
-                                        slate = slate
-                                    )
-                                }
+                                    if (filteredPaidTransactions.isEmpty()) {
+                                        item(key = "payments_empty_state") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .payFlowWalletCardSurface(
+                                                        backdrop = ambientBackdrop,
+                                                        cornerRadius = 22.dp,
+                                                        isDark = isDark,
+                                                        isAmoled = isAmoled,
+                                                        elevateSpecular = false
+                                                    )
+                                                    .padding(horizontal = 24.dp, vertical = 34.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(52.dp)
+                                                            .clip(CircleShape)
+                                                            .background(blueSlate.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        ThemedIcon(
+                                                            imageVector = Icons.Rounded.Payments,
+                                                            contentDescription = null,
+                                                            tint = blueSlate,
+                                                            modifier = Modifier.size(26.dp)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = if (paidTransactions.isEmpty()) "No payments recorded yet" else "No matching payments",
+                                                        fontSize = 15.sp,
+                                                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = "Tap + Record Payment to log salary, purchases, or bills paid out.",
+                                                        fontSize = 12.5.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        textAlign = TextAlign.Center
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        items(filteredPaidTransactions, key = { "paid_${it.id}" }) { tx ->
+                                            PaymentLogCard(
+                                                transaction = tx,
+                                                payeeName = partyById[tx.partyId]?.name ?: "Payee",
+                                                backdrop = ambientBackdrop,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                blueSlate = blueSlate,
+                                                onClick = {
+                                                    haptics.play(Haptic.Tick)
+                                                    editingPaymentTx = tx
+                                                    showRecordPaymentSheet = true
+                                                }
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    // ==================== TAB 1: UDHAAR (GAVE & GOT ONLY) ====================
+                                    item(key = "udhaar_hero_card") {
+                                        UdhaarTabHeroCard(
+                                            totalWapasLena = totalRecoverableUdhaar,
+                                            totalUdhaarDiya = totalGaveAll,
+                                            totalWapasMila = totalGotAll,
+                                            pendingCount = udhaarCounts.first,
+                                            settledCount = udhaarCounts.second,
+                                            backdrop = ambientBackdrop,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            emerald = emerald,
+                                            amber = amber
+                                        )
+                                    }
 
-                                // 3. Ultra-crisp iOS 27 Status Filter Pills + Category Pills + Sort Cycle
-                                item(key = "payflow_filter_strip") {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    item(key = "udhaar_filter_chips") {
                                         LazyRow(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            item(key = "sort_pill") {
-                                                Surface(
-                                                    shape = RoundedCornerShape(percent = 50),
-                                                    color = accentColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.11f),
-                                                    border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(percent = 50))
-                                                        .iosPressable {
-                                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                                            sortOrder = sortOrder.next()
-                                                        }
-                                                        .testTag("payflow_sort_pill")
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                    ) {
-                                                        ThemedIcon(
-                                                            imageVector = Icons.Rounded.SwapVert,
-                                                            contentDescription = "Cycle sort order",
-                                                            tint = accentColor,
-                                                            modifier = Modifier.size(14.dp)
-                                                        )
-                                                        Text(
-                                                            text = sortOrder.label,
-                                                            fontSize = 11.5.sp,
-                                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
-                                                            color = accentColor,
-                                                            maxLines = 1
-                                                        )
-                                                    }
-                                                }
-                                            }
-
-                                            val statusItems = listOf(
-                                                Triple(PayFlowStatusFilter.ALL, "All (${summaries.size})", accentColor),
-                                                Triple(PayFlowStatusFilter.TO_RECEIVE, "To Receive (${statusCounts.first})", emerald),
-                                                Triple(PayFlowStatusFilter.TO_PAY, "To Pay (${statusCounts.second})", rose),
-                                                Triple(PayFlowStatusFilter.SETTLED, "Settled (${statusCounts.third})", slate)
+                                            val filterItems = listOf(
+                                                Triple(UdhaarStatusFilter.ALL, "All (${udhaarSummaries.size})", accentColor),
+                                                Triple(UdhaarStatusFilter.PENDING, "Pending (Wapas Lena) (${udhaarCounts.first})", amber),
+                                                Triple(UdhaarStatusFilter.SETTLED, "Settled ✓ (${udhaarCounts.second})", emerald)
                                             )
-                                            items(statusItems, key = { it.first.name }) { (filter, label, color) ->
-                                                val isSelected = statusFilter == filter
+                                            items(filterItems, key = { "udhaar_flt_${it.first.name}" }) { (filter, label, color) ->
+                                                val isSelected = udhaarStatusFilter == filter
                                                 val bg by animateColorAsState(
                                                     targetValue = when {
                                                         isSelected -> color
@@ -714,8 +762,8 @@ fun PayFlowScreen(
                                                         isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
                                                         else -> Color.White
                                                     },
-                                                    animationSpec = tween(160),
-                                                    label = "pf_status_bg"
+                                                    animationSpec = tween(150),
+                                                    label = "udhaar_flt_bg"
                                                 )
                                                 Surface(
                                                     shape = RoundedCornerShape(percent = 50),
@@ -725,12 +773,13 @@ fun PayFlowScreen(
                                                         if (isSelected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                                     ),
                                                     modifier = Modifier
+                                                        .minimumInteractiveComponentSize()
                                                         .clip(RoundedCornerShape(percent = 50))
                                                         .iosPressable {
                                                             haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                                            statusFilter = filter
+                                                            udhaarStatusFilter = filter
                                                         }
-                                                        .testTag("payflow_status_${filter.name.lowercase(Locale.ROOT)}")
+                                                        .testTag("udhaar_filter_${filter.name.lowercase(Locale.ROOT)}")
                                                 ) {
                                                     Text(
                                                         text = label,
@@ -741,141 +790,90 @@ fun PayFlowScreen(
                                                         ),
                                                         color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                                                         maxLines = 1,
-                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        val categoryOptions = listOf("All") + PAYFLOW_CATEGORIES
-                                        LazyRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            items(categoryOptions, key = { "cat_$it" }) { cat ->
-                                                val isSelected = categoryFilter == cat
-                                                Surface(
-                                                    shape = RoundedCornerShape(percent = 50),
-                                                    color = if (isSelected) {
-                                                        accentColor.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.14f)
-                                                    } else {
-                                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDarkOrAmoled) 0.45f else 0.65f)
-                                                    },
-                                                    border = BorderStroke(
-                                                        if (isSelected) 1.dp else 0.75.dp,
-                                                        if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                                    ),
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(percent = 50))
-                                                        .clickable {
-                                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                                            categoryFilter = cat
-                                                        }
-                                                        .testTag("payflow_category_${cat.lowercase(Locale.ROOT)}")
-                                                ) {
-                                                    Text(
-                                                        text = cat,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = boostTextWeight(
-                                                            if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                            fontVis
-                                                        ),
-                                                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
                                                     )
                                                 }
                                             }
                                         }
                                     }
-                                }
 
-                                // 4. Party Ledger List or Empty State
-                                if (filteredSummaries.isEmpty()) {
-                                    item(key = "payflow_empty_state") {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .payFlowWalletCardSurface(
-                                                    backdrop = ambientBackdrop,
-                                                    cornerRadius = 22.dp,
-                                                    isDark = isDark,
-                                                    isAmoled = isAmoled,
-                                                    elevateSpecular = false
-                                                )
-                                                .padding(horizontal = 24.dp, vertical = 34.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    if (filteredUdhaarSummaries.isEmpty()) {
+                                        item(key = "udhaar_empty_state") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .payFlowWalletCardSurface(
+                                                        backdrop = ambientBackdrop,
+                                                        cornerRadius = 22.dp,
+                                                        isDark = isDark,
+                                                        isAmoled = isAmoled,
+                                                        elevateSpecular = false
+                                                    )
+                                                    .padding(horizontal = 24.dp, vertical = 34.dp),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(52.dp)
-                                                        .clip(CircleShape)
-                                                        .background(accentColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f)),
-                                                    contentAlignment = Alignment.Center
+                                                Column(
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    ThemedIcon(
-                                                        imageVector = Icons.Default.AccountBalanceWallet,
-                                                        contentDescription = null,
-                                                        tint = accentColor,
-                                                        modifier = Modifier.size(26.dp)
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(52.dp)
+                                                            .clip(CircleShape)
+                                                            .background(amber.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        ThemedIcon(
+                                                            imageVector = Icons.Default.AccountBalanceWallet,
+                                                            contentDescription = null,
+                                                            tint = amber,
+                                                            modifier = Modifier.size(26.dp)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = if (udhaarSummaries.isEmpty()) "No Udhaar accounts yet" else "No matching Udhaar entries",
+                                                        fontSize = 15.sp,
+                                                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = "Tap + Give Udhaar to track recoverable money separately from Payments.",
+                                                        fontSize = 12.5.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        textAlign = TextAlign.Center
                                                     )
                                                 }
-                                                Text(
-                                                    text = if (summaries.isEmpty()) "No ledger accounts yet" else "No matching people",
-                                                    fontSize = 15.sp,
-                                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                                Text(
-                                                    text = if (summaries.isEmpty()) {
-                                                        "Tap Add Party or the + button to track credit, payments, and live cashflow."
-                                                    } else {
-                                                        "Try clearing your search or switching status and category filters."
-                                                    },
-                                                    fontSize = 12.5.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    textAlign = TextAlign.Center
-                                                )
                                             }
                                         }
-                                    }
-                                } else {
-                                    items(filteredSummaries, key = { it.party.id }) { summary ->
-                                        PayFlowPartyCard(
-                                            summary = summary,
-                                            backdrop = ambientBackdrop,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            emerald = emerald,
-                                            rose = rose,
-                                            amber = amber,
-                                            blueSlate = blueSlate,
-                                            slate = slate,
-                                            onClick = {
-                                                haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
-                                                selectedPartyId = summary.party.id
-                                            },
-                                            onQuickGot = {
-                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                                quickEntryTargetSummary = summary
-                                                quickEntryInitialType = PayFlowTxType.GOT
-                                                showQuickEntrySheet = true
-                                            },
-                                            onWhatsAppRemind = {
-                                                haptics.play(Haptic.Tick)
-                                                val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
-                                                val msg = "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Pending Udhaar balance (Wapas Lena) is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
-                                                WhatsAppHelper.openWhatsAppChat(
-                                                    context = context,
-                                                    rawPhone = summary.party.phone,
-                                                    messageText = msg
-                                                )
-                                            }
-                                        )
+                                    } else {
+                                        items(filteredUdhaarSummaries, key = { "udhaar_${it.party.id}" }) { summary ->
+                                            UdhaarPartyCard(
+                                                summary = summary,
+                                                backdrop = ambientBackdrop,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                emerald = emerald,
+                                                amber = amber,
+                                                onClick = {
+                                                    haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                                    selectedPartyId = summary.party.id
+                                                },
+                                                onMarkReceived = {
+                                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                    markReceivedTarget = summary
+                                                },
+                                                onWhatsAppRemind = {
+                                                    haptics.play(Haptic.Tick)
+                                                    val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
+                                                    val msg = "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Pending Udhaar balance (Wapas Lena) is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
+                                                    WhatsAppHelper.openWhatsAppChat(
+                                                        context = context,
+                                                        rawPhone = summary.party.phone,
+                                                        messageText = msg
+                                                    )
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -964,29 +962,47 @@ fun PayFlowScreen(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Circular + Add Party FAB
-                    Box(
+                    // Contextual Extended FAB: "+ Record Payment" (Tab 0) / "+ Give Udhaar" (Tab 1)
+                    val fabAccent = if (activeTab == 0) blueSlate else amber
+                    val fabLabel = if (activeTab == 0) "Record Payment" else "Give Udhaar"
+                    val fabPillShape = RoundedCornerShape(percent = 50)
+                    Row(
                         modifier = Modifier
                             .pressScale(fabInteraction)
-                            .size(controlSize)
-                            .clip(fabShape)
-                            .then(unifiedControlSurface(fabShape))
+                            .height(controlSize)
+                            .clip(fabPillShape)
+                            .then(unifiedControlSurface(fabPillShape))
+                            .border(0.9.dp, fabAccent.copy(alpha = 0.45f), fabPillShape)
                             .clickable(
                                 interactionSource = fabInteraction,
                                 indication = LocalIndication.current,
                                 onClick = {
                                     haptics.play(Haptic.Tick)
-                                    showAddPartyDialog = true
+                                    if (activeTab == 0) {
+                                        editingPaymentTx = null
+                                        showRecordPaymentSheet = true
+                                    } else {
+                                        showGiveUdhaarSheet = true
+                                    }
                                 }
                             )
-                            .testTag("payflow_add_person_fab"),
-                        contentAlignment = Alignment.Center
+                            .padding(horizontal = 18.dp)
+                            .testTag(if (activeTab == 0) "payflow_record_payment_fab" else "payflow_give_udhaar_fab"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Add,
-                            contentDescription = "Add Party",
-                            tint = accentColor,
-                            modifier = Modifier.size(28.dp)
+                            contentDescription = fabLabel,
+                            tint = fabAccent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = fabLabel,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = fabAccent,
+                            maxLines = 1
                         )
                     }
 
@@ -1129,37 +1145,144 @@ fun PayFlowScreen(
                     )
                 }
 
-                if (showQuickEntrySheet) {
-                    PayFlowQuickEntrySheet(
-                        summaries = summaries,
+                if (showRecordPaymentSheet) {
+                    RecordPaymentBottomSheet(
+                        parties = allParties,
+                        existingTransaction = editingPaymentTx,
                         isDark = isDark,
                         isAmoled = isAmoled,
-                        initialPartySummary = quickEntryTargetSummary,
-                        initialType = quickEntryInitialType,
                         onDismiss = {
-                            showQuickEntrySheet = false
-                            quickEntryTargetSummary = null
-                            quickEntryInitialType = null
+                            showRecordPaymentSheet = false
+                            editingPaymentTx = null
                         },
-                        onSaveTransaction = { party, type, amount, reason, paymentMode, dateMillis ->
-                            viewModel.saveTransaction(
-                                partyId = party.id,
-                                type = type,
+                        onDelete = { tx ->
+                            showRecordPaymentSheet = false
+                            editingPaymentTx = null
+                            paymentToDelete = tx
+                        },
+                        onSave = { existingId, existingPartyId, payeeName, amount, reason, paymentMode, dateMillis ->
+                            viewModel.saveTransactionWithPayeeName(
+                                existingTxId = existingId,
+                                existingPartyId = existingPartyId,
+                                payeeName = payeeName,
+                                defaultCategory = "Other",
+                                type = PayFlowTxType.PAID,
                                 amount = amount,
                                 reason = reason,
                                 paymentMode = paymentMode,
                                 dateMillis = dateMillis
                             )
                             haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
-                            val verb = payFlowTxTypeShortVerb(type)
                             Toast.makeText(
                                 context,
-                                "$verb ${AppFormatter.formatMoneyWhole(amount)} · ${party.name}",
+                                if (existingId == null) {
+                                    "Paid ${AppFormatter.formatMoneyWhole(amount)} to $payeeName"
+                                } else {
+                                    "Updated payment to $payeeName"
+                                },
                                 Toast.LENGTH_SHORT
                             ).show()
-                            showQuickEntrySheet = false
-                            quickEntryTargetSummary = null
-                            quickEntryInitialType = null
+                            showRecordPaymentSheet = false
+                            editingPaymentTx = null
+                        }
+                    )
+                }
+
+                paymentToDelete?.let { tx ->
+                    val payee = partyById[tx.partyId]?.name ?: "Payee"
+                    MorphAlertDialog(
+                        onDismissRequest = { paymentToDelete = null },
+                        title = { Text("Delete payment?", fontWeight = FontWeight.Bold) },
+                        text = {
+                            Text(
+                                "Remove payment of ${AppFormatter.formatMoneyWhole(tx.amount)} to $payee?",
+                                fontSize = 13.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { paymentToDelete = null }) {
+                                Text("Cancel")
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    viewModel.deleteTransaction(tx.id)
+                                    haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                    Toast.makeText(context, "Payment deleted", Toast.LENGTH_SHORT).show()
+                                    paymentToDelete = null
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFDC2626),
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(percent = 50),
+                                modifier = Modifier.testTag("confirm_delete_payment_button")
+                            ) {
+                                Text("Delete", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    )
+                }
+
+                if (showGiveUdhaarSheet) {
+                    GiveUdhaarBottomSheet(
+                        parties = allParties,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onDismiss = { showGiveUdhaarSheet = false },
+                        onSave = { existingPartyId, personName, phone, amount, reason, paymentMode, dateMillis ->
+                            viewModel.saveTransactionWithPayeeName(
+                                existingPartyId = existingPartyId,
+                                payeeName = personName,
+                                payeePhone = phone,
+                                defaultCategory = "Customer",
+                                type = PayFlowTxType.GAVE,
+                                amount = amount,
+                                reason = reason,
+                                paymentMode = paymentMode,
+                                dateMillis = dateMillis
+                            )
+                            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                            Toast.makeText(
+                                context,
+                                "Udhaar ${AppFormatter.formatMoneyWhole(amount)} saved · $personName",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            showGiveUdhaarSheet = false
+                        }
+                    )
+                }
+
+                markReceivedTarget?.let { target ->
+                    MarkReceivedBottomSheet(
+                        partyName = target.party.name,
+                        remainingBalance = target.netBalance,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        onDismiss = { markReceivedTarget = null },
+                        onConfirm = { amount, dateMillis, paymentMode, note ->
+                            viewModel.saveTransaction(
+                                partyId = target.party.id,
+                                type = PayFlowTxType.GOT,
+                                amount = amount,
+                                reason = note,
+                                paymentMode = paymentMode,
+                                dateMillis = dateMillis
+                            )
+                            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                            val settledNow = (target.netBalance - amount) <= 0.01
+                            Toast.makeText(
+                                context,
+                                if (settledNow) {
+                                    "${target.party.name} marked Settled ✓"
+                                } else {
+                                    "Received ${AppFormatter.formatMoneyWhole(amount)} · ${target.party.name}"
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            markReceivedTarget = null
                         }
                     )
                 }

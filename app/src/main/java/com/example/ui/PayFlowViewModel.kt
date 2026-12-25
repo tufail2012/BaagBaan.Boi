@@ -73,13 +73,63 @@ class PayFlowViewModel(
         }.sortedByDescending { it.lastTransactionAt }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val totalToReceive: StateFlow<Double> = partySummaries
+    val paidTransactionsFlow: StateFlow<List<PayFlowTransaction>> = repository.allTransactions
+        .map { list ->
+            list.filter { it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
+                .sortedWith(
+                    compareByDescending<PayFlowTransaction> { it.dateMillis }
+                        .thenByDescending { it.createdAt }
+                )
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val udhaarPartySummariesFlow: StateFlow<List<PayFlowPartySummary>> = combine(
+        repository.allParties,
+        repository.allTransactions
+    ) { parties, transactions ->
+        val udhaarTxByParty = transactions
+            .filter { !it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
+            .groupBy { it.partyId }
+        parties.mapNotNull { party ->
+            val partyTxs = udhaarTxByParty[party.id].orEmpty()
+            if (partyTxs.isEmpty()) return@mapNotNull null
+            var totalGave = 0.0
+            var totalGot = 0.0
+            for (tx in partyTxs) {
+                if (tx.type.equals(PayFlowTxType.GOT, ignoreCase = true)) {
+                    totalGot += tx.amount
+                } else {
+                    totalGave += tx.amount
+                }
+            }
+            val latestTx = partyTxs.maxWithOrNull(
+                compareBy<PayFlowTransaction> { it.dateMillis }.thenBy { it.createdAt }
+            )
+            PayFlowPartySummary(
+                party = party,
+                totalGave = totalGave,
+                totalGot = totalGot,
+                netBalance = totalGave - totalGot,
+                transactionCount = partyTxs.size,
+                lastTransactionAt = latestTx?.dateMillis ?: party.updatedAt,
+                lastReason = latestTx?.reason?.takeIf { it.isNotBlank() }
+                    ?: if (latestTx?.type.equals(PayFlowTxType.GOT, ignoreCase = true) == true) {
+                        "Wapas Mila"
+                    } else {
+                        "Udhaar Diya"
+                    },
+                totalPaidOut = 0.0
+            )
+        }.sortedByDescending { it.lastTransactionAt }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val totalToReceive: StateFlow<Double> = udhaarPartySummariesFlow
         .map { list -> list.filter { it.netBalance > 0.01 }.sumOf { it.netBalance } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     val totalRecoverableUdhaarFlow: StateFlow<Double> = totalToReceive
 
-    val totalToPay: StateFlow<Double> = partySummaries
+    val totalToPay: StateFlow<Double> = udhaarPartySummariesFlow
         .map { list -> list.filter { it.netBalance < -0.01 }.sumOf { -it.netBalance } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
@@ -95,8 +145,8 @@ class PayFlowViewModel(
 
     val totalUdhaarGotFlow: StateFlow<Double> = totalGotAll
 
-    val totalPaidOutFlow: StateFlow<Double> = allTransactions
-        .map { list -> list.filter { it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }.sumOf { it.amount } }
+    val totalPaidOutFlow: StateFlow<Double> = paidTransactionsFlow
+        .map { list -> list.sumOf { it.amount } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
 
     init {
@@ -204,6 +254,66 @@ class PayFlowViewModel(
             allParties.value.firstOrNull { it.id == partyId }?.let { party ->
                 repository.upsertParty(party.copy(updatedAt = maxOf(party.updatedAt, dateMillis, now)))
             }
+        }
+    }
+
+    fun saveTransactionWithPayeeName(
+        existingTxId: String? = null,
+        existingPartyId: String? = null,
+        payeeName: String,
+        payeePhone: String = "",
+        defaultCategory: String = "Other",
+        type: String,
+        amount: Double,
+        reason: String,
+        paymentMode: String,
+        dateMillis: Long
+    ) {
+        val trimmedName = payeeName.trim()
+        if (trimmedName.isBlank() || amount <= 0.0) return
+        val now = System.currentTimeMillis()
+        val normalizedType = when (type.uppercase()) {
+            PayFlowTxType.GOT -> PayFlowTxType.GOT
+            PayFlowTxType.PAID -> PayFlowTxType.PAID
+            else -> PayFlowTxType.GAVE
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val resolvedParty = existingPartyId
+                ?.takeIf { it.isNotBlank() }
+                ?.let { id -> allParties.value.firstOrNull { it.id == id } }
+                ?: allParties.value.firstOrNull { it.name.equals(trimmedName, ignoreCase = true) }
+
+            val partyToUse = if (resolvedParty != null) {
+                resolvedParty.copy(
+                    phone = resolvedParty.phone.ifBlank { payeePhone.trim() },
+                    updatedAt = maxOf(resolvedParty.updatedAt, dateMillis, now)
+                )
+            } else {
+                PayFlowParty(
+                    id = UUID.randomUUID().toString(),
+                    name = trimmedName,
+                    phone = payeePhone.trim(),
+                    address = "",
+                    category = defaultCategory.trim().ifBlank { "Other" },
+                    notes = "",
+                    createdAt = now,
+                    updatedAt = maxOf(dateMillis, now)
+                )
+            }
+            repository.upsertParty(partyToUse)
+
+            val existingTx = existingTxId?.let { id -> allTransactions.value.firstOrNull { it.id == id } }
+            val tx = PayFlowTransaction(
+                id = existingTx?.id ?: UUID.randomUUID().toString(),
+                partyId = partyToUse.id,
+                type = normalizedType,
+                amount = amount,
+                reason = reason.trim(),
+                paymentMode = paymentMode.trim().ifBlank { "Cash" },
+                dateMillis = dateMillis,
+                createdAt = existingTx?.createdAt ?: now
+            )
+            repository.upsertTransaction(tx)
         }
     }
 

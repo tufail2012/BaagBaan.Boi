@@ -151,10 +151,10 @@ import java.util.TimeZone
 import kotlin.math.abs
 
 private enum class DetailTxTypeFilter(val label: String) {
-    ALL("All"),
-    PAID("Paid Out"),
+    ALL("All Udhaar"),
     GAVE("Udhaar Diya"),
-    GOT("Wapas Mila")
+    GOT("Wapas Mila"),
+    PAID("Payments (No Return)")
 }
 
 private data class PayFlowTxDialogState(
@@ -202,12 +202,42 @@ fun PayFlowPartyDetailScreen(
     var showEditPartyDialog by remember { mutableStateOf(false) }
     var showDeletePartyConfirm by remember { mutableStateOf(false) }
     var txDialogState by remember { mutableStateOf<PayFlowTxDialogState?>(null) }
+    var showMarkReceivedSheet by remember { mutableStateOf(false) }
+    var showRecordPaymentSheet by remember { mutableStateOf(false) }
+    var editingPaidTx by remember { mutableStateOf<PayFlowTransaction?>(null) }
     var txToDelete by remember { mutableStateOf<PayFlowTransaction?>(null) }
     var settleBurstCount by remember { mutableIntStateOf(0) }
     var isGeneratingPdf by remember { mutableStateOf(false) }
 
     var typeFilter by rememberSaveable { mutableStateOf(DetailTxTypeFilter.ALL) }
     var modeFilter by rememberSaveable { mutableStateOf("All Modes") }
+
+    // Strictly separate Udhaar (GAVE/GOT) metrics from non-returnable Payments (PAID)
+    val udhaarTotals = remember(entries) {
+        var gave = 0.0
+        var got = 0.0
+        var udhaarCount = 0
+        var paidCount = 0
+        entries.forEach { item ->
+            when (item.transaction.type.uppercase(Locale.ROOT)) {
+                PayFlowTxType.GOT -> {
+                    got += item.transaction.amount
+                    udhaarCount++
+                }
+                PayFlowTxType.PAID -> paidCount++
+                else -> {
+                    gave += item.transaction.amount
+                    udhaarCount++
+                }
+            }
+        }
+        listOf(gave, got, udhaarCount.toDouble(), paidCount.toDouble())
+    }
+    val liveUdhaarGave = udhaarTotals[0]
+    val liveUdhaarGot = udhaarTotals[1]
+    val liveUdhaarCount = udhaarTotals[2].toInt()
+    val livePaidCount = udhaarTotals[3].toInt()
+    val liveUdhaarNet = liveUdhaarGave - liveUdhaarGot
 
     val availableModes = remember(entries) {
         val extras = entries.map { it.transaction.paymentMode.trim().ifBlank { "Cash" } }
@@ -220,7 +250,7 @@ fun PayFlowPartyDetailScreen(
         entries.filter { item ->
             val tx = item.transaction
             val typeOk = when (typeFilter) {
-                DetailTxTypeFilter.ALL -> true
+                DetailTxTypeFilter.ALL -> !tx.type.equals(PayFlowTxType.PAID, ignoreCase = true)
                 DetailTxTypeFilter.PAID -> tx.type.equals(PayFlowTxType.PAID, ignoreCase = true)
                 DetailTxTypeFilter.GAVE -> tx.type.equals(PayFlowTxType.GAVE, ignoreCase = true)
                 DetailTxTypeFilter.GOT -> tx.type.equals(PayFlowTxType.GOT, ignoreCase = true)
@@ -253,19 +283,19 @@ fun PayFlowPartyDetailScreen(
     }
 
     val balanceColor = when {
-        summary.netBalance > 0.01 -> amber
-        summary.netBalance < -0.01 -> rose
+        liveUdhaarNet > 0.01 -> amber
+        liveUdhaarNet < -0.01 -> rose
         else -> emerald
     }
     val statusPillText = when {
-        summary.netBalance > 0.01 -> "Wapas Lena"
-        summary.netBalance < -0.01 -> "You'll Give"
+        liveUdhaarNet > 0.01 -> "Wapas Lena: ${AppFormatter.formatMoneyWhole(liveUdhaarNet)}"
+        liveUdhaarNet < -0.01 -> "Overpaid: ${AppFormatter.formatMoneyWhole(abs(liveUdhaarNet))}"
         else -> "Settled ✓"
     }
 
-    val totalVol = summary.totalGave + summary.totalGot
+    val totalVol = liveUdhaarGave + liveUdhaarGot
     val splitRatioTarget = if (totalVol > 0.0) {
-        (summary.totalGot / totalVol).toFloat().coerceIn(0.04f, 0.96f)
+        (liveUdhaarGot / totalVol).toFloat().coerceIn(0.04f, 0.96f)
     } else 0.5f
     val animatedSplitRatio by animateFloatAsState(
         targetValue = splitRatioTarget,
@@ -300,10 +330,10 @@ fun PayFlowPartyDetailScreen(
     val openReminder: () -> Unit = {
         val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
         val msg = when {
-            summary.netBalance > 0.01 ->
-                "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Your pending Udhaar balance (Wapas Lena) is ${AppFormatter.formatMoneyWhole(summary.netBalance)}. Thank you!"
-            summary.netBalance < -0.01 ->
-                "Asalamualaikum ${summary.party.name}, update from $biz. Current payable balance on our side is ${AppFormatter.formatMoneyWhole(abs(summary.netBalance))}."
+            liveUdhaarNet > 0.01 ->
+                "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Your pending Udhaar balance (Wapas Lena) is ${AppFormatter.formatMoneyWhole(liveUdhaarNet)}. Thank you!"
+            liveUdhaarNet < -0.01 ->
+                "Asalamualaikum ${summary.party.name}, update from $biz. Your Udhaar account shows an extra credit of ${AppFormatter.formatMoneyWhole(abs(liveUdhaarNet))}."
             else ->
                 "Asalamualaikum ${summary.party.name}, greetings from $biz! Your PayFlow Udhaar account is currently settled (₹0)."
         }
@@ -331,15 +361,17 @@ fun PayFlowPartyDetailScreen(
     }
 
     val openSettleDialog: () -> Unit = {
-        if (abs(summary.netBalance) <= 0.01) {
-            Toast.makeText(context, "Account is already settled ✓", Toast.LENGTH_SHORT).show()
+        if (abs(liveUdhaarNet) <= 0.01) {
+            Toast.makeText(context, "Udhaar account is already settled ✓", Toast.LENGTH_SHORT).show()
+        } else if (liveUdhaarNet > 0.01) {
+            haptics.play(Haptic.Tick)
+            showMarkReceivedSheet = true
         } else {
             haptics.play(Haptic.Tick)
-            val settleType = if (summary.netBalance > 0.0) PayFlowTxType.GOT else PayFlowTxType.GAVE
             txDialogState = PayFlowTxDialogState(
                 existing = null,
-                initialType = settleType,
-                initialAmount = abs(summary.netBalance),
+                initialType = PayFlowTxType.GAVE,
+                initialAmount = abs(liveUdhaarNet),
                 initialReason = "Settlement"
             )
         }
@@ -511,15 +543,29 @@ fun PayFlowPartyDetailScreen(
                                     }
                                 }
 
-                                // Large centered tabular-nums Net Balance
+                                // 1. Udhaar-Only Hero Card (PAID transactions NEVER shown in balance)
+                                Text(
+                                    text = "$liveUdhaarCount Udhaar entries",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                                )
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
+                                    Text(
+                                        text = if (liveUdhaarNet > 0.01) "WAPAS LENA" else "UDHAAR STATUS",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                        letterSpacing = 0.9.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                     RollingCurrencyText(
-                                        formattedAmount = if (abs(summary.netBalance) <= 0.01) "₹0" else AppFormatter.formatMoneyWhole(abs(summary.netBalance)),
-                                        numericValue = abs(summary.netBalance),
+                                        formattedAmount = if (abs(liveUdhaarNet) <= 0.01) "₹0" else AppFormatter.formatMoneyWhole(abs(liveUdhaarNet)),
+                                        numericValue = abs(liveUdhaarNet),
                                         style = TextStyle(
                                             fontSize = 30.sp,
                                             fontFeatureSettings = "tnum",
@@ -543,7 +589,7 @@ fun PayFlowPartyDetailScreen(
                                     }
                                 }
 
-                                // Total Gave vs Total Got split bar
+                                // Udhaar Diya vs Wapas Mila split bar
                                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Box(
                                         modifier = Modifier
@@ -551,7 +597,7 @@ fun PayFlowPartyDetailScreen(
                                             .height(7.dp)
                                             .clip(RoundedCornerShape(percent = 50))
                                             .background(
-                                                if (totalVol > 0.0) rose.copy(alpha = if (isDarkOrAmoled) 0.72f else 0.80f)
+                                                if (totalVol > 0.0) amber.copy(alpha = if (isDarkOrAmoled) 0.72f else 0.80f)
                                                 else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
                                             )
                                     ) {
@@ -571,36 +617,51 @@ fun PayFlowPartyDetailScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "Wapas Mila: ${AppFormatter.formatMoneyWhole(summary.totalGot)}",
+                                            text = "Wapas Mila: ${AppFormatter.formatMoneyWhole(liveUdhaarGot)}",
                                             fontSize = 11.5.sp,
                                             fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                                             color = emerald,
                                             style = TextStyle(fontFeatureSettings = "tnum")
                                         )
                                         Text(
-                                            text = "Udhaar Diya: ${AppFormatter.formatMoneyWhole(summary.totalGave)}",
+                                            text = "Udhaar Diya: ${AppFormatter.formatMoneyWhole(liveUdhaarGave)}",
                                             fontSize = 11.5.sp,
                                             fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                                             color = amber,
                                             style = TextStyle(fontFeatureSettings = "tnum")
                                         )
                                     }
-                                    if (summary.totalPaidOut > 0.01) {
-                                        Surface(
-                                            shape = RoundedCornerShape(percent = 50),
-                                            color = blueSlate.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.09f),
-                                            border = BorderStroke(0.75.dp, blueSlate.copy(alpha = 0.28f)),
-                                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                                        ) {
-                                            Text(
-                                                text = "Paid Out (Non-returnable): ${AppFormatter.formatMoneyWhole(summary.totalPaidOut)}",
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = blueSlate,
-                                                style = TextStyle(fontFeatureSettings = "tnum"),
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                                            )
-                                        }
+                                }
+
+                                // Primary emerald Mark Received button when pending Udhaar exists
+                                if (liveUdhaarNet > 0.01) {
+                                    Button(
+                                        onClick = {
+                                            haptics.play(Haptic.Tick)
+                                            showMarkReceivedSheet = true
+                                        },
+                                        shape = RoundedCornerShape(percent = 50),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFF059669),
+                                            contentColor = Color.White
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("payflow_detail_mark_received_button")
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Mark Received",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
                                     }
                                 }
 
@@ -637,8 +698,8 @@ fun PayFlowPartyDetailScreen(
                                     IosCircularActionButton(
                                         label = "Settle",
                                         icon = Icons.Rounded.CheckCircle,
-                                        tint = if (abs(summary.netBalance) > 0.01) {
-                                            if (summary.netBalance > 0.0) emerald else rose
+                                        tint = if (abs(liveUdhaarNet) > 0.01) {
+                                            if (liveUdhaarNet > 0.0) emerald else rose
                                         } else slate,
                                         isDarkOrAmoled = isDarkOrAmoled,
                                         testTag = "payflow_settle_button",
@@ -722,7 +783,11 @@ fun PayFlowPartyDetailScreen(
                                             .testTag("detail_filter_${filter.name.lowercase(Locale.ROOT)}")
                                     ) {
                                         Text(
-                                            text = filter.label,
+                                            text = if (filter == DetailTxTypeFilter.PAID && livePaidCount > 0) {
+                                                "${filter.label} ($livePaidCount)"
+                                            } else {
+                                                filter.label
+                                            },
                                             fontSize = 11.5.sp,
                                             fontWeight = boostTextWeight(
                                                 if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -856,10 +921,15 @@ fun PayFlowPartyDetailScreen(
                                                 slate = slate,
                                                 onClick = {
                                                     haptics.play(Haptic.Tick)
-                                                    txDialogState = PayFlowTxDialogState(
-                                                        existing = item.transaction,
-                                                        initialType = item.transaction.type
-                                                    )
+                                                    if (item.transaction.type.equals(PayFlowTxType.PAID, ignoreCase = true)) {
+                                                        editingPaidTx = item.transaction
+                                                        showRecordPaymentSheet = true
+                                                    } else {
+                                                        txDialogState = PayFlowTxDialogState(
+                                                            existing = item.transaction,
+                                                            initialType = item.transaction.type
+                                                        )
+                                                    }
                                                 }
                                             )
                                             if (idx < groupItems.lastIndex) {
@@ -977,14 +1047,12 @@ fun PayFlowPartyDetailScreen(
                 Button(
                     onClick = {
                         haptics.play(Haptic.Tick)
-                        txDialogState = PayFlowTxDialogState(
-                            existing = null,
-                            initialType = PayFlowTxType.PAID
-                        )
+                        editingPaidTx = null
+                        showRecordPaymentSheet = true
                     },
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDarkOrAmoled) Color(0xFF2563EB) else Color(0xFF2563EB),
+                        containerColor = Color(0xFF2563EB),
                         contentColor = Color.White
                     ),
                     contentPadding = PaddingValues(horizontal = 6.dp),
@@ -994,7 +1062,7 @@ fun PayFlowPartyDetailScreen(
                         .testTag("payflow_paid_out_button")
                 ) {
                     Text(
-                        text = "Paid Out",
+                        text = "Pay Out",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1
@@ -1012,7 +1080,7 @@ fun PayFlowPartyDetailScreen(
                     interactionSource = gaveInteraction,
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDarkOrAmoled) Color(0xFFD97706) else Color(0xFFD97706),
+                        containerColor = Color(0xFFD97706),
                         contentColor = Color.White
                     ),
                     contentPadding = PaddingValues(horizontal = 6.dp),
@@ -1023,7 +1091,7 @@ fun PayFlowPartyDetailScreen(
                         .testTag("payflow_you_gave_button")
                 ) {
                     Text(
-                        text = "Udhaar Diya",
+                        text = "Give Udhaar",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1
@@ -1033,10 +1101,7 @@ fun PayFlowPartyDetailScreen(
                 Button(
                     onClick = {
                         haptics.play(Haptic.Tick)
-                        txDialogState = PayFlowTxDialogState(
-                            existing = null,
-                            initialType = PayFlowTxType.GOT
-                        )
+                        showMarkReceivedSheet = true
                     },
                     interactionSource = gotInteraction,
                     shape = RoundedCornerShape(percent = 50),
@@ -1046,14 +1111,14 @@ fun PayFlowPartyDetailScreen(
                     ),
                     contentPadding = PaddingValues(horizontal = 6.dp),
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.15f)
                         .height(48.dp)
                         .iosPressScale(gotInteraction, scaleDown = 0.96f)
                         .testTag("payflow_you_got_button")
                 ) {
                     Text(
-                        text = "Wapas Mila",
-                        fontSize = 12.sp,
+                        text = "Mark Received",
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1
                     )
@@ -1119,10 +1184,81 @@ fun PayFlowPartyDetailScreen(
             )
         }
 
+        if (showMarkReceivedSheet) {
+            MarkReceivedBottomSheet(
+                partyName = summary.party.name,
+                remainingBalance = liveUdhaarNet,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onDismiss = { showMarkReceivedSheet = false },
+                onConfirm = { amount, dateMillis, paymentMode, note ->
+                    val settledNow = liveUdhaarNet > 0.01 && (liveUdhaarNet - amount) <= 0.01
+                    viewModel.saveTransaction(
+                        partyId = summary.party.id,
+                        type = PayFlowTxType.GOT,
+                        amount = amount,
+                        reason = note,
+                        paymentMode = paymentMode,
+                        dateMillis = dateMillis
+                    )
+                    if (settledNow) settleBurstCount++
+                    haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                    Toast.makeText(
+                        context,
+                        if (settledNow) "Udhaar settled ✓" else "Received ${AppFormatter.formatMoneyWhole(amount)} via $paymentMode",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    showMarkReceivedSheet = false
+                }
+            )
+        }
+
+        if (showRecordPaymentSheet) {
+            RecordPaymentBottomSheet(
+                parties = listOf(summary.party),
+                existingTransaction = editingPaidTx,
+                lockedParty = summary.party,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                onDismiss = {
+                    showRecordPaymentSheet = false
+                    editingPaidTx = null
+                },
+                onDelete = { tx ->
+                    showRecordPaymentSheet = false
+                    editingPaidTx = null
+                    txToDelete = tx
+                },
+                onSave = { existingId, _, _, amount, reason, paymentMode, dateMillis ->
+                    viewModel.saveTransaction(
+                        existingId = existingId,
+                        partyId = summary.party.id,
+                        type = PayFlowTxType.PAID,
+                        amount = amount,
+                        reason = reason,
+                        paymentMode = paymentMode,
+                        dateMillis = dateMillis
+                    )
+                    haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                    Toast.makeText(
+                        context,
+                        if (existingId == null) {
+                            "Paid Out ${AppFormatter.formatMoneyWhole(amount)} (Not in Udhaar)"
+                        } else {
+                            "Updated payment"
+                        },
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    showRecordPaymentSheet = false
+                    editingPaidTx = null
+                }
+            )
+        }
+
         txDialogState?.let { state ->
             AddEditPayFlowTransactionDialog(
                 state = state,
-                currentNetBalance = summary.netBalance,
+                currentNetBalance = liveUdhaarNet,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 onDismiss = { txDialogState = null },
@@ -1136,15 +1272,15 @@ fun PayFlowPartyDetailScreen(
                     val upperType = type.uppercase(Locale.ROOT)
                     val projectedNet = if (state.existing == null) {
                         when (upperType) {
-                            PayFlowTxType.GOT -> summary.netBalance - amount
-                            PayFlowTxType.PAID -> summary.netBalance
-                            else -> summary.netBalance + amount
+                            PayFlowTxType.GOT -> liveUdhaarNet - amount
+                            PayFlowTxType.PAID -> liveUdhaarNet
+                            else -> liveUdhaarNet + amount
                         }
                     } else {
-                        summary.netBalance
+                        liveUdhaarNet
                     }
                     val settledNow = upperType != PayFlowTxType.PAID && (
-                        (state.existing == null && abs(summary.netBalance) > 0.01 && abs(projectedNet) <= 0.01) ||
+                        (state.existing == null && abs(liveUdhaarNet) > 0.01 && abs(projectedNet) <= 0.01) ||
                             (state.initialReason.equals("Settlement", ignoreCase = true) && abs(projectedNet) <= 0.01)
                         )
                     viewModel.saveTransaction(
@@ -1298,7 +1434,7 @@ private fun PayFlowGroupedTransactionRow(
         SimpleDateFormat("dd MMM · hh:mm a", Locale.getDefault()).format(Date(tx.dateMillis))
     }
     val balText = if (isPaid) {
-        "Non-returnable"
+        "Paid Out • Not in Udhaar"
     } else {
         when {
             item.runningBalance > 0.01 -> "Udhaar: ${AppFormatter.formatMoneyWhole(item.runningBalance)} Lena"
