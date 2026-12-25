@@ -1464,6 +1464,7 @@ fun AgriCropMainScreen(
             com.example.ui.components.payflow.PayFlowScreen(
                 viewModel = resolvedPayFlowViewModel,
                 initialPartyId = payFlowInitialPartyId,
+                customPaletteColor = parsedPaletteColor,
                 onBack = {
                     isPayFlowActive = false
                     payFlowInitialPartyId = null

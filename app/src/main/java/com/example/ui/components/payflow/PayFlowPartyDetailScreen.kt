@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -138,6 +139,7 @@ import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
+import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.WhatsAppHelper
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -173,7 +175,8 @@ fun PayFlowPartyDetailScreen(
     onBack: () -> Unit,
     onPartyDeleted: () -> Unit,
     modifier: Modifier = Modifier,
-    initialMode: PayFlowLedgerMode = PayFlowLedgerMode.RECEIVABLES
+    initialMode: PayFlowLedgerMode = PayFlowLedgerMode.RECEIVABLES,
+    customPaletteColor: Color? = null
 ) {
     BackHandler(onBack = onBack)
     val isPaymentsThreadMode = initialMode == PayFlowLedgerMode.PAYMENTS
@@ -209,6 +212,7 @@ fun PayFlowPartyDetailScreen(
     var showMarkReceivedSheet by remember { mutableStateOf(false) }
     var showRecordPaymentSheet by remember { mutableStateOf(false) }
     var editingPaidTx by remember { mutableStateOf<PayFlowTransaction?>(null) }
+    var prefillPaidTx by remember { mutableStateOf<PayFlowTransaction?>(null) }
     var txToDelete by remember { mutableStateOf<PayFlowTransaction?>(null) }
     var settleBurstCount by remember { mutableIntStateOf(0) }
     var isGeneratingPdf by remember { mutableStateOf(false) }
@@ -224,6 +228,9 @@ fun PayFlowPartyDetailScreen(
     // Strictly separate Receivables (GAVE/GOT) metrics from non-returnable Payments (PAID)
     val paidEntries = remember(entries) {
         entries.filter { it.transaction.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
+    }
+    val latestPaidTx = remember(paidEntries) {
+        paidEntries.maxByOrNull { if (it.transaction.dateMillis > 0L) it.transaction.dateMillis else it.transaction.createdAt }?.transaction
     }
     val totalPaidThread = remember(paidEntries) {
         paidEntries.sumOf { it.transaction.amount }
@@ -302,16 +309,23 @@ fun PayFlowPartyDetailScreen(
     val emerald = payFlowEmerald(isDarkOrAmoled)
     val rose = payFlowRose(isDarkOrAmoled)
     val amber = payFlowAmber(isDarkOrAmoled)
-    val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
     val slate = payFlowSlate(isDarkOrAmoled)
-    val accentColor = MaterialTheme.colorScheme.primary
+    val accentColor = if (MaterialLookPreference.enabled) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        customPaletteColor ?: MaterialTheme.colorScheme.primary
+    }
+    val blueSlate = accentColor
+    val themeBgBrush = remember(accentColor, isDark, isAmoled) {
+        getAppDimBackgroundBrush(accentColor, isDark = isDark, isAmoled = isAmoled)
+    }
     val catStyle = remember(summary.party.category, isDarkOrAmoled) {
         payFlowCategoryStyle(summary.party.category, isDarkOrAmoled)
     }
 
     val balanceColor = when {
-        liveUdhaarNet > 0.01 -> amber
-        liveUdhaarNet < -0.01 -> rose
+        liveUdhaarNet > 0.01 -> rose
+        liveUdhaarNet < -0.01 -> amber
         else -> emerald
     }
     val statusPillText = when {
@@ -330,9 +344,13 @@ fun PayFlowPartyDetailScreen(
         label = "party_detail_split_ratio"
     )
 
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(canvasBg) {
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(themeBgBrush, isAmoled) {
         {
-            drawRect(canvasBg)
+            if (isAmoled) {
+                drawRect(Color.Black)
+            } else {
+                drawRect(brush = themeBgBrush)
+            }
             drawContent()
         }
     }
@@ -374,25 +392,29 @@ fun PayFlowPartyDetailScreen(
     val exportLedgerPdf: () -> Unit = {
         if (!isGeneratingPdf) {
             isGeneratingPdf = true
-            haptics.play(Haptic.Tick)
+            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
             scope.launch {
-                if (isPaymentsThreadMode) {
-                    exportPayFlowPaymentsThreadPdf(
-                        context = context,
-                        businessInfo = businessInfo,
-                        party = summary.party,
-                        transactions = filteredPaidEntries.map { it.transaction },
-                        filterLabel = paymentCategoryFilter
-                    )
-                } else {
-                    buildPayFlowPartyLedgerPdf(
-                        context = context,
-                        businessInfo = businessInfo,
-                        summary = summary,
-                        entries = entries
-                    )
+                try {
+                    if (isPaymentsThreadMode) {
+                        exportPayFlowPaymentsThreadPdf(
+                            context = context,
+                            businessInfo = businessInfo,
+                            party = summary.party,
+                            transactions = filteredPaidEntries.map { it.transaction },
+                            filterLabel = paymentCategoryFilter
+                        )
+                    } else {
+                        buildPayFlowPartyLedgerPdf(
+                            context = context,
+                            businessInfo = businessInfo,
+                            summary = summary,
+                            entries = entries
+                        )
+                    }
+                    haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                } finally {
+                    isGeneratingPdf = false
                 }
-                isGeneratingPdf = false
             }
         }
     }
@@ -422,7 +444,10 @@ fun PayFlowPartyDetailScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (detailWallpaperActive) Color.Transparent else canvasBg)
+            .then(
+                if (detailWallpaperActive) Modifier.background(Color.Transparent)
+                else Modifier.background(themeBgBrush)
+            )
             .iosSwipeBack(enabled = true, onBack = onBack)
             .testTag("payflow_party_detail_screen")
     ) {
@@ -430,14 +455,19 @@ fun PayFlowPartyDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(ambientBackdrop)
-                .background(if (detailWallpaperActive) Color.Transparent else canvasBg)
         ) {
             if (detailWallpaperActive) {
                 com.example.ui.components.PremiumGlassAmbientBackdrop(
-                    accentColor = MaterialTheme.colorScheme.primary,
+                    accentColor = accentColor,
                     isDark = isDark,
                     isAmoled = isAmoled,
                     screen = com.example.ui.theme.WallpaperScreen.PAYFLOW
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(themeBgBrush)
                 )
             }
         }
@@ -460,7 +490,7 @@ fun PayFlowPartyDetailScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = rememberIosLargeTitleContentTopPadding(),
-                        bottom = navBarBottom + 112.dp
+                        bottom = navBarBottom + if (isPaymentsThreadMode && latestPaidTx != null) 158.dp else 112.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -660,7 +690,7 @@ fun PayFlowPartyDetailScreen(
                                 items(PAYMENTS_FILTER_CATEGORIES, key = { "pay_thread_cat_$it" }) { cat ->
                                     val isSelected = paymentCategoryFilter == cat
                                     val bg by animateColorAsState(
-                                        targetValue = if (isSelected) blueSlate else if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        targetValue = if (isSelected) accentColor else if (isAmoled) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         animationSpec = tween(150),
                                         label = "pay_thread_cat_bg"
                                     )
@@ -669,12 +699,12 @@ fun PayFlowPartyDetailScreen(
                                         color = bg,
                                         border = BorderStroke(
                                             0.75.dp,
-                                            if (isSelected) blueSlate else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                            if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                         ),
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(percent = 50))
                                             .iosPressable {
-                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                 paymentCategoryFilter = cat
                                             }
                                             .testTag("payments_thread_filter_${cat.lowercase(Locale.ROOT).replace(' ', '_')}")
@@ -763,11 +793,26 @@ fun PayFlowPartyDetailScreen(
                                         backdrop = ambientBackdrop,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
-                                        blueSlate = blueSlate,
+                                        blueSlate = accentColor,
+                                        emerald = emerald,
                                         onClick = {
-                                            haptics.play(Haptic.Tick)
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                            prefillPaidTx = null
                                             editingPaidTx = item.transaction
                                             showRecordPaymentSheet = true
+                                        },
+                                        onShareProof = {
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                            val proofMsg = buildPayFlowPaymentProofText(
+                                                businessName = businessInfo.businessName,
+                                                partyName = summary.party.name,
+                                                tx = item.transaction
+                                            )
+                                            WhatsAppHelper.openWhatsAppChat(
+                                                context = context,
+                                                rawPhone = summary.party.phone,
+                                                messageText = proofMsg
+                                            )
                                         }
                                     )
                                 }
@@ -1103,7 +1148,7 @@ fun PayFlowPartyDetailScreen(
                                         DetailTxTypeFilter.GOT -> emerald
                                     }
                                     val bg by animateColorAsState(
-                                        targetValue = if (isSelected) color else if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        targetValue = if (isSelected) color else if (isAmoled) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         animationSpec = tween(150),
                                         label = "detail_type_bg"
                                     )
@@ -1117,7 +1162,7 @@ fun PayFlowPartyDetailScreen(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(percent = 50))
                                             .iosPressable {
-                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                 typeFilter = filter
                                             }
                                             .testTag("detail_filter_${filter.name.lowercase(Locale.ROOT)}")
@@ -1145,7 +1190,7 @@ fun PayFlowPartyDetailScreen(
                                     Surface(
                                         shape = RoundedCornerShape(percent = 50),
                                         color = if (isModeActive) accentColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)
-                                        else if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        else if (isAmoled) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         border = BorderStroke(
                                             0.75.dp,
                                             if (isModeActive) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
@@ -1153,7 +1198,7 @@ fun PayFlowPartyDetailScreen(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(percent = 50))
                                             .iosPressable {
-                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                 val idx = availableModes.indexOf(modeFilter).coerceAtLeast(0)
                                                 modeFilter = availableModes[(idx + 1) % availableModes.size]
                                             }
@@ -1259,6 +1304,7 @@ fun PayFlowPartyDetailScreen(
                                                 emerald = emerald,
                                                 rose = rose,
                                                 slate = slate,
+                                                accentColor = accentColor,
                                                 onClick = {
                                                     haptics.play(Haptic.Tick)
                                                     if (item.transaction.type.equals(PayFlowTxType.PAID, ignoreCase = true)) {
@@ -1345,156 +1391,211 @@ fun PayFlowPartyDetailScreen(
         val gaveInteraction = remember { MutableInteractionSource() }
         val gotInteraction = remember { MutableInteractionSource() }
 
-        Box(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .clip(dockShape)
-                .then(
-                    when {
-                        useGlassDock -> Modifier
-                            .liquidGlassNav(
-                                shape = dockShape,
-                                backdrop = headerBackdrop,
-                                area = LiquidGlassArea.NAV_AND_HEADER
-                            )
-                            .glassEdge(dockShape, LiquidGlassArea.NAV_AND_HEADER)
-                        MaterialLookPreference.enabled -> Modifier
-                            .material3SoftBlurSurface(
-                                backdrop = headerBackdrop,
-                                shape = dockShape,
-                                blurRadius = 22.dp,
-                                darkAlpha = 0.72f,
-                                lightAlpha = 0.82f
-                            )
-                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), dockShape)
-                        else -> Modifier
-                            .background(
-                                color = if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = dockShape
-                            )
-                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f), dockShape)
-                    }
-                )
-                .padding(6.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (isPaymentsThreadMode) {
-                Button(
-                    onClick = {
-                        haptics.play(Haptic.Tick)
-                        editingPaidTx = null
-                        showRecordPaymentSheet = true
-                    },
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2563EB),
-                        contentColor = Color.White
-                    ),
+            // 1-Tap "Repeat Last Payment" Liquid Glass chip right above bottom dock (Tab 0 only)
+            if (isPaymentsThreadMode && latestPaidTx != null) {
+                val repeatModeLabel = normalizePayFlowDualMode(latestPaidTx.paymentMode)
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("payments_thread_add_pay_button")
+                        .payFlowWalletCardSurface(
+                            backdrop = headerBackdrop,
+                            cornerRadius = 24.dp,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            tintAccent = accentColor,
+                            elevateSpecular = false
+                        )
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            editingPaidTx = null
+                            prefillPaidTx = latestPaidTx
+                            showRecordPaymentSheet = true
+                        }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                        .testTag("repeat_last_payment_chip"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    ThemedIcon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Pay $firstName",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Repeat last payment",
+                            tint = accentColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Repeat ${AppFormatter.formatMoneyWhole(latestPaidTx.amount)} • $repeatModeLabel",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(dockShape)
+                    .then(
+                        when {
+                            useGlassDock -> Modifier
+                                .liquidGlassNav(
+                                    shape = dockShape,
+                                    backdrop = headerBackdrop,
+                                    area = LiquidGlassArea.NAV_AND_HEADER
+                                )
+                                .glassEdge(dockShape, LiquidGlassArea.NAV_AND_HEADER)
+                            MaterialLookPreference.enabled -> Modifier
+                                .material3SoftBlurSurface(
+                                    backdrop = headerBackdrop,
+                                    shape = dockShape,
+                                    blurRadius = 22.dp,
+                                    darkAlpha = 0.72f,
+                                    lightAlpha = 0.82f
+                                )
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), dockShape)
+                            else -> Modifier
+                                .background(
+                                    color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = dockShape
+                                )
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f), dockShape)
+                        }
+                    )
+                    .padding(6.dp)
+            ) {
+                if (isPaymentsThreadMode) {
                     Button(
                         onClick = {
-                            haptics.play(Haptic.Tick)
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                             editingPaidTx = null
+                            prefillPaidTx = null
                             showRecordPaymentSheet = true
                         },
                         shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF2563EB),
+                            containerColor = accentColor,
                             contentColor = Color.White
                         ),
-                        contentPadding = PaddingValues(horizontal = 6.dp),
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .height(48.dp)
-                            .testTag("payflow_paid_out_button")
+                            .testTag("payments_thread_add_pay_button")
                     ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Pay Out",
-                            fontSize = 12.sp,
+                            text = "Pay $firstName",
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1
                         )
                     }
-
-                    Button(
-                        onClick = {
-                            haptics.play(Haptic.Tick)
-                            txDialogState = PayFlowTxDialogState(
-                                existing = null,
-                                initialType = PayFlowTxType.GAVE
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                editingPaidTx = null
+                                prefillPaidTx = null
+                                showRecordPaymentSheet = true
+                            },
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accentColor,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("payflow_paid_out_button")
+                        ) {
+                            Text(
+                                text = "Pay Out",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
                             )
-                        },
-                        interactionSource = gaveInteraction,
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFD97706),
-                            contentColor = Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 6.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .iosPressScale(gaveInteraction, scaleDown = 0.96f)
-                            .testTag("payflow_you_gave_button")
-                    ) {
-                        Text(
-                            text = "Add Lending",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
-                        )
-                    }
+                        }
 
-                    Button(
-                        onClick = {
-                            haptics.play(Haptic.Tick)
-                            showMarkReceivedSheet = true
-                        },
-                        interactionSource = gotInteraction,
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF059669),
-                            contentColor = Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 6.dp),
-                        modifier = Modifier
-                            .weight(1.15f)
-                            .height(48.dp)
-                            .iosPressScale(gotInteraction, scaleDown = 0.96f)
-                            .testTag("payflow_you_got_button")
-                    ) {
-                        Text(
-                            text = "Mark Received",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
-                        )
+                        Button(
+                            onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                txDialogState = PayFlowTxDialogState(
+                                    existing = null,
+                                    initialType = PayFlowTxType.GAVE
+                                )
+                            },
+                            interactionSource = gaveInteraction,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFD97706),
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .iosPressScale(gaveInteraction, scaleDown = 0.96f)
+                                .testTag("payflow_you_gave_button")
+                        ) {
+                            Text(
+                                text = "Add Lending",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                showMarkReceivedSheet = true
+                            },
+                            interactionSource = gotInteraction,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = emerald,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            modifier = Modifier
+                                .weight(1.15f)
+                                .height(48.dp)
+                                .iosPressScale(gotInteraction, scaleDown = 0.96f)
+                                .testTag("payflow_you_got_button")
+                        ) {
+                            Text(
+                                text = "Mark Received",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -1591,16 +1692,19 @@ fun PayFlowPartyDetailScreen(
             RecordPaymentBottomSheet(
                 parties = listOf(summary.party),
                 existingTransaction = editingPaidTx,
+                prefillTransaction = prefillPaidTx,
                 lockedParty = summary.party,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 onDismiss = {
                     showRecordPaymentSheet = false
                     editingPaidTx = null
+                    prefillPaidTx = null
                 },
                 onDelete = { tx ->
                     showRecordPaymentSheet = false
                     editingPaidTx = null
+                    prefillPaidTx = null
                     txToDelete = tx
                 },
                 onSave = { existingId, _, _, _, amount, reason, paymentMode, dateMillis ->
@@ -1625,6 +1729,7 @@ fun PayFlowPartyDetailScreen(
                     ).show()
                     showRecordPaymentSheet = false
                     editingPaidTx = null
+                    prefillPaidTx = null
                 }
             )
         }
@@ -1635,6 +1740,7 @@ fun PayFlowPartyDetailScreen(
                 currentNetBalance = liveUdhaarNet,
                 isDark = isDark,
                 isAmoled = isAmoled,
+                accentColor = accentColor,
                 onDismiss = { txDialogState = null },
                 onRequestDelete = state.existing?.let { existingTx ->
                     {
@@ -1784,11 +1890,12 @@ private fun PayFlowGroupedTransactionRow(
     emerald: Color,
     rose: Color,
     slate: Color,
+    accentColor: Color = payFlowBlueSlate(isDarkOrAmoled),
     onClick: () -> Unit
 ) {
     val fontVis = LocalFontVisibilityLevel.current
     val amber = payFlowAmber(isDarkOrAmoled)
-    val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
+    val blueSlate = accentColor
     val tx = item.transaction
     val upperType = tx.type.uppercase(Locale.ROOT)
     val isGot = upperType == PayFlowTxType.GOT
@@ -1934,6 +2041,7 @@ private fun AddEditPayFlowTransactionDialog(
     currentNetBalance: Double,
     isDark: Boolean,
     isAmoled: Boolean,
+    accentColor: Color = payFlowBlueSlate(isDark || isAmoled),
     onDismiss: () -> Unit,
     onRequestDelete: (() -> Unit)?,
     onSave: (type: String, amount: Double, reason: String, paymentMode: String, dateMillis: Long) -> Unit
@@ -1943,8 +2051,8 @@ private fun AddEditPayFlowTransactionDialog(
     val emerald = payFlowEmerald(isDarkOrAmoled)
     val rose = payFlowRose(isDarkOrAmoled)
     val amber = payFlowAmber(isDarkOrAmoled)
-    val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
-    val accent = MaterialTheme.colorScheme.primary
+    val blueSlate = accentColor
+    val accent = accentColor
 
     var txType by remember(state) { mutableStateOf((state.existing?.type ?: state.initialType).uppercase(Locale.ROOT)) }
     var amountInput by remember(state) {
@@ -2285,8 +2393,8 @@ private fun AddEditPayFlowTransactionDialog(
                 enabled = isValid,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = when (txType) {
-                        PayFlowTxType.GOT -> Color(0xFF059669)
-                        PayFlowTxType.PAID -> Color(0xFF2563EB)
+                        PayFlowTxType.GOT -> Color(0xFF10B981)
+                        PayFlowTxType.PAID -> accentColor
                         else -> Color(0xFFD97706)
                     },
                     contentColor = Color.White
@@ -2339,7 +2447,9 @@ private fun PaymentThreadBubbleCard(
     isDark: Boolean,
     isAmoled: Boolean,
     blueSlate: Color,
-    onClick: () -> Unit
+    emerald: Color,
+    onClick: () -> Unit,
+    onShareProof: () -> Unit
 ) {
     val isDarkOrAmoled = isDark || isAmoled
     val fontVis = LocalFontVisibilityLevel.current
@@ -2408,12 +2518,38 @@ private fun PaymentThreadBubbleCard(
                         )
                     }
 
-                    Text(
-                        text = timeStr,
-                        fontSize = 10.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = timeStr,
+                            fontSize = 10.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                        IconButton(
+                            onClick = onShareProof,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("payment_proof_whatsapp_${tx.id}")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(emerald.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.11f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.Chat,
+                                    contentDescription = "Share payment proof on WhatsApp",
+                                    tint = emerald,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 FlowRow(

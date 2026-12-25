@@ -71,13 +71,17 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -143,6 +147,7 @@ import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
+import com.example.ui.components.adaptiveGlassPillAccent
 import com.example.ui.components.glassEdge
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
@@ -167,6 +172,7 @@ import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
+import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.WhatsAppHelper
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -197,11 +203,11 @@ private enum class PayFlowSortOrder(val label: String) {
 
 @Composable
 internal fun payFlowEmerald(isDarkOrAmoled: Boolean): Color =
-    if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF10B981)
 
 @Composable
 internal fun payFlowRose(isDarkOrAmoled: Boolean): Color =
-    if (isDarkOrAmoled) Color(0xFFFB7185) else Color(0xFFE11D48)
+    if (isDarkOrAmoled) Color(0xFFFB7185) else Color(0xFFF43F5E)
 
 @Composable
 internal fun payFlowSlate(isDarkOrAmoled: Boolean): Color =
@@ -263,6 +269,7 @@ fun PayFlowScreen(
     viewModel: PayFlowViewModel,
     onBack: () -> Unit,
     initialPartyId: String? = null,
+    customPaletteColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val isDark = isAppInDarkMode()
@@ -351,6 +358,12 @@ fun PayFlowScreen(
         }
     }
 
+    val accentColor = if (MaterialLookPreference.enabled) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        customPaletteColor ?: MaterialTheme.colorScheme.primary
+    }
+
     AnimatedContent(
         targetState = selectedSummary != null,
         transitionSpec = {
@@ -372,15 +385,18 @@ fun PayFlowScreen(
                 viewModel = viewModel,
                 onBack = { selectedPartyId = null },
                 onPartyDeleted = { selectedPartyId = null },
-                initialMode = selectedDetailMode
+                initialMode = selectedDetailMode,
+                customPaletteColor = accentColor
             )
         } else {
             val canvasBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
-            val accentColor = MaterialTheme.colorScheme.primary
+            val themeBgBrush = remember(accentColor, isDark, isAmoled) {
+                getAppDimBackgroundBrush(accentColor, isDark = isDark, isAmoled = isAmoled)
+            }
             val emerald = payFlowEmerald(isDarkOrAmoled)
             val rose = payFlowRose(isDarkOrAmoled)
             val amber = payFlowAmber(isDarkOrAmoled)
-            val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
+            val blueSlate = accentColor
             val slate = payFlowSlate(isDarkOrAmoled)
             val isMaterialLook = MaterialLookPreference.enabled
             val useRealGlass = !isMaterialLook &&
@@ -407,6 +423,9 @@ fun PayFlowScreen(
                 }
                 totals
             }
+            val periodCategoryBreakdown = remember(periodPaidTransactions) {
+                computePaymentsCategoryBreakdown(periodPaidTransactions)
+            }
             val filteredPaidTransactions = remember(periodPaidTransactions, paymentsCategory, searchQuery, partyById) {
                 val q = searchQuery.trim().lowercase(Locale.ROOT)
                 periodPaidTransactions.filter { tx ->
@@ -428,11 +447,16 @@ fun PayFlowScreen(
             }
 
             // TAB 1 — Strictly GAVE & GOT Receivables parties only
-            val udhaarTxReasonsByParty = remember(allTransactions) {
+            val udhaarTxSearchTextByParty = remember(allTransactions) {
                 allTransactions
                     .filter { !it.type.equals(PayFlowTxType.PAID, ignoreCase = true) }
                     .groupBy { it.partyId }
-                    .mapValues { (_, list) -> list.joinToString(" ") { it.reason }.lowercase(Locale.ROOT) }
+                    .mapValues { (_, list) ->
+                        list.joinToString(" ") { "${it.reason} ${it.paymentMode}" }.lowercase(Locale.ROOT)
+                    }
+            }
+            val oldestPendingReceivable = remember(udhaarSummaries, allTransactions) {
+                computeOldestPendingReceivable(udhaarSummaries, allTransactions)
             }
             val udhaarCounts = remember(udhaarSummaries) {
                 var pending = 0
@@ -442,7 +466,7 @@ fun PayFlowScreen(
                 }
                 pending to settled
             }
-            val filteredUdhaarSummaries = remember(udhaarSummaries, udhaarStatusFilter, searchQuery, udhaarTxReasonsByParty) {
+            val filteredUdhaarSummaries = remember(udhaarSummaries, udhaarStatusFilter, searchQuery, udhaarTxSearchTextByParty) {
                 val q = searchQuery.trim().lowercase(Locale.ROOT)
                 udhaarSummaries.filter { s ->
                     val statusOk = when (udhaarStatusFilter) {
@@ -454,15 +478,19 @@ fun PayFlowScreen(
                         s.party.name.lowercase(Locale.ROOT).contains(q) ||
                             s.party.phone.lowercase(Locale.ROOT).contains(q) ||
                             s.party.address.lowercase(Locale.ROOT).contains(q) ||
-                            udhaarTxReasonsByParty[s.party.id].orEmpty().contains(q)
+                            udhaarTxSearchTextByParty[s.party.id].orEmpty().contains(q)
                     }
                     statusOk && queryOk
                 }
             }
 
-            val paintBackdrop: ContentDrawScope.() -> Unit = remember(canvasBg) {
+            val paintBackdrop: ContentDrawScope.() -> Unit = remember(themeBgBrush, isAmoled) {
                 {
-                    drawRect(canvasBg)
+                    if (isAmoled) {
+                        drawRect(Color.Black)
+                    } else {
+                        drawRect(brush = themeBgBrush)
+                    }
                     drawContent()
                 }
             }
@@ -524,7 +552,10 @@ fun PayFlowScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(if (payflowWallpaperActive) Color.Transparent else canvasBg)
+                    .then(
+                        if (payflowWallpaperActive) Modifier.background(Color.Transparent)
+                        else Modifier.background(themeBgBrush)
+                    )
                     .iosSwipeBack(enabled = !searchExpanded, onBack = onBack)
                     .testTag("payflow_home_screen")
             ) {
@@ -532,7 +563,6 @@ fun PayFlowScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .layerBackdrop(ambientBackdrop)
-                        .background(if (payflowWallpaperActive) Color.Transparent else canvasBg)
                 ) {
                     if (payflowWallpaperActive) {
                         com.example.ui.components.PremiumGlassAmbientBackdrop(
@@ -540,6 +570,12 @@ fun PayFlowScreen(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             screen = com.example.ui.theme.WallpaperScreen.PAYFLOW
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(themeBgBrush)
                         )
                     }
                 }
@@ -589,14 +625,14 @@ fun PayFlowScreen(
                                             selectedMode = activeTab,
                                             onModeSelected = { next ->
                                                 if (next != activeTab) {
-                                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                     activeTab = next
                                                 }
                                             },
                                             hazeState = headerHazeState,
                                             newEntryLabel = "Payments",
                                             recordsLabel = "Receivables",
-                                            accentColor = if (activeTab == 0) blueSlate else amber,
+                                            accentColor = adaptiveGlassPillAccent(accentColor, isDarkOrAmoled),
                                             backdrop = ambientBackdrop,
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -622,7 +658,7 @@ fun PayFlowScreen(
                                         PaymentsTabHeroCard(
                                             selectedPeriod = paymentsPeriod,
                                             onPeriodSelect = { next ->
-                                                haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                 paymentsPeriod = next
                                             },
                                             totalPaidOut = periodPaidTotal,
@@ -631,8 +667,22 @@ fun PayFlowScreen(
                                             backdrop = ambientBackdrop,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
-                                            blueSlate = blueSlate
+                                            blueSlate = accentColor
                                         )
+                                    }
+
+                                    if (periodPaidTransactions.isNotEmpty()) {
+                                        item(key = "payments_spending_breakdown") {
+                                            PaymentsSpendingBreakdownCard(
+                                                categories = periodCategoryBreakdown,
+                                                modeTotals = periodModeTotals,
+                                                grandTotal = periodPaidTotal,
+                                                backdrop = ambientBackdrop,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                themeAccent = accentColor
+                                            )
+                                        }
                                     }
 
                                     item(key = "payments_category_chips") {
@@ -644,8 +694,8 @@ fun PayFlowScreen(
                                                 val isSelected = paymentsCategory == cat
                                                 val bg by animateColorAsState(
                                                     targetValue = when {
-                                                        isSelected -> blueSlate
-                                                        isAmoled -> Color(0xFF141519)
+                                                        isSelected -> accentColor
+                                                        isAmoled -> Color.White.copy(alpha = 0.08f)
                                                         isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
                                                         else -> Color.White
                                                     },
@@ -657,13 +707,13 @@ fun PayFlowScreen(
                                                     color = bg,
                                                     border = BorderStroke(
                                                         0.75.dp,
-                                                        if (isSelected) blueSlate else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                                        if (isSelected) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                                                     ),
                                                     modifier = Modifier
                                                         .minimumInteractiveComponentSize()
                                                         .clip(RoundedCornerShape(percent = 50))
                                                         .iosPressable {
-                                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                             paymentsCategory = cat
                                                         }
                                                         .testTag("payments_cat_${cat.lowercase(Locale.ROOT).replace(" ", "_")}")
@@ -746,7 +796,7 @@ fun PayFlowScreen(
                                                     selectedPartyId = thread.party.id
                                                 },
                                                 onQuickPay = {
-                                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                                     editingPaymentTx = null
                                                     quickPayLockedParty = thread.party
                                                     showRecordPaymentSheet = true
@@ -771,6 +821,29 @@ fun PayFlowScreen(
                                         )
                                     }
 
+                                    if (udhaarSummaries.isNotEmpty()) {
+                                        item(key = "receivables_recovery_progress") {
+                                            ReceivablesRecoveryProgressCard(
+                                                totalLent = totalGaveAll,
+                                                totalRecovered = totalGotAll,
+                                                pendingCount = udhaarCounts.first,
+                                                settledCount = udhaarCounts.second,
+                                                oldestPending = oldestPendingReceivable,
+                                                backdrop = ambientBackdrop,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                emerald = emerald,
+                                                rose = rose,
+                                                themeAccent = accentColor,
+                                                onOldestPendingClick = { targetSummary ->
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    selectedDetailMode = PayFlowLedgerMode.RECEIVABLES
+                                                    selectedPartyId = targetSummary.party.id
+                                                }
+                                            )
+                                        }
+                                    }
+
                                     item(key = "udhaar_filter_chips") {
                                         LazyRow(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -778,7 +851,7 @@ fun PayFlowScreen(
                                         ) {
                                             val filterItems = listOf(
                                                 Triple(UdhaarStatusFilter.ALL, "All (${udhaarSummaries.size})", accentColor),
-                                                Triple(UdhaarStatusFilter.PENDING, "Pending (To Receive) (${udhaarCounts.first})", amber),
+                                                Triple(UdhaarStatusFilter.PENDING, "Pending (To Receive) (${udhaarCounts.first})", rose),
                                                 Triple(UdhaarStatusFilter.SETTLED, "Settled ✓ (${udhaarCounts.second})", emerald)
                                             )
                                             items(filterItems, key = { "udhaar_flt_${it.first.name}" }) { (filter, label, color) ->
@@ -786,7 +859,7 @@ fun PayFlowScreen(
                                                 val bg by animateColorAsState(
                                                     targetValue = when {
                                                         isSelected -> color
-                                                        isAmoled -> Color(0xFF141519)
+                                                        isAmoled -> Color.White.copy(alpha = 0.08f)
                                                         isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
                                                         else -> Color.White
                                                     },
@@ -804,7 +877,7 @@ fun PayFlowScreen(
                                                         .minimumInteractiveComponentSize()
                                                         .clip(RoundedCornerShape(percent = 50))
                                                         .iosPressable {
-                                                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                             udhaarStatusFilter = filter
                                                         }
                                                         .testTag("udhaar_filter_${filter.name.lowercase(Locale.ROOT)}")
@@ -888,11 +961,11 @@ fun PayFlowScreen(
                                                     selectedPartyId = summary.party.id
                                                 },
                                                 onMarkReceived = {
-                                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                                     markReceivedTarget = summary
                                                 },
                                                 onWhatsAppRemind = {
-                                                    haptics.play(Haptic.Tick)
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                                     val biz = businessInfo.businessName.ifBlank { "BaagBaan Boi" }
                                                     val msg = "Asalamualaikum ${summary.party.name}, polite payment reminder from $biz. Remaining To Receive balance is ${AppFormatter.formatMoneyWhole(summary.netBalance)}."
                                                     WhatsAppHelper.openWhatsAppChat(
@@ -934,7 +1007,10 @@ fun PayFlowScreen(
                     modifier = Modifier.align(Alignment.TopCenter),
                     trailingContent = {
                         IconButton(
-                            onClick = shareSummaryText,
+                            onClick = {
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                shareSummaryText()
+                            },
                             modifier = Modifier.testTag("payflow_share_summary_button")
                         ) {
                             ThemedIcon(
@@ -947,9 +1023,9 @@ fun PayFlowScreen(
                     }
                 )
 
-                // Bottom-Right Floating + Add Party FAB & Expanding Search Pill Below It (matching ContactDirectoryDialog)
-                val controlSize = 56.dp
-                val fabShape = CircleShape
+                // Bottom-Right Floating + FAB & 52.dp Circular Liquid Glass Search Button Below It
+                val fabHeight = 52.dp
+                val searchButtonSize = 52.dp
                 val fabInteraction = remember { MutableInteractionSource() }
                 val searchInteraction = remember { MutableInteractionSource() }
                 val unifiedControlSurface: @Composable (androidx.compose.foundation.shape.CornerBasedShape) -> Modifier = { shape ->
@@ -965,12 +1041,12 @@ fun PayFlowScreen(
                             .liquidGlassNav(
                                 shape = shape,
                                 backdrop = headerBackdrop,
-                                area = LiquidGlassArea.DASHBOARD_AND_TOOLS
+                                area = LiquidGlassArea.NAV_AND_HEADER
                             )
-                            .glassEdge(shape, LiquidGlassArea.DASHBOARD_AND_TOOLS)
+                            .glassEdge(shape, LiquidGlassArea.NAV_AND_HEADER)
                         else -> Modifier
                             .background(
-                                color = if (isAmoled) Color(0xFF141519) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = shape
                             )
                             .border(
@@ -991,14 +1067,14 @@ fun PayFlowScreen(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Contextual Extended FAB: "+ New Payment" (Tab 0) / "+ Add Lending" (Tab 1)
-                    val fabAccent = if (activeTab == 0) blueSlate else amber
+                    // Contextual Extended FAB: "+ New Payment" (Tab 0) / "+ Add Lending" (Tab 1) — synced to themeAccent
+                    val fabAccent = accentColor
                     val fabLabel = if (activeTab == 0) "New Payment" else "Add Lending"
                     val fabPillShape = RoundedCornerShape(percent = 50)
                     Row(
                         modifier = Modifier
                             .pressScale(fabInteraction)
-                            .height(controlSize)
+                            .height(fabHeight)
                             .clip(fabPillShape)
                             .then(unifiedControlSurface(fabPillShape))
                             .border(0.9.dp, fabAccent.copy(alpha = 0.45f), fabPillShape)
@@ -1006,7 +1082,7 @@ fun PayFlowScreen(
                                 interactionSource = fabInteraction,
                                 indication = LocalIndication.current,
                                 onClick = {
-                                    haptics.play(Haptic.Tick)
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     if (activeTab == 0) {
                                         editingPaymentTx = null
                                         quickPayLockedParty = null
@@ -1036,13 +1112,13 @@ fun PayFlowScreen(
                         )
                     }
 
-                    // Bottom-expanding horizontal Search Pill
+                    // Bottom-expanding 52.dp Circular Liquid Glass Search Button (matches Records, Contacts & Settings)
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         val expandedWidth = maxWidth
-                        val targetWidth = if (searchExpanded) expandedWidth else controlSize
+                        val targetWidth = if (searchExpanded) expandedWidth else searchButtonSize
                         val animatedWidth by animateDpAsState(
                             targetValue = targetWidth,
                             animationSpec = if (reduceMotion) snap() else spring(
@@ -1056,7 +1132,7 @@ fun PayFlowScreen(
                         Box(
                             modifier = Modifier
                                 .width(animatedWidth)
-                                .height(controlSize)
+                                .height(searchButtonSize)
                                 .clip(pillShape)
                                 .then(unifiedControlSurface(pillShape))
                                 .then(
@@ -1066,7 +1142,10 @@ fun PayFlowScreen(
                                             .clickable(
                                                 interactionSource = searchInteraction,
                                                 indication = LocalIndication.current,
-                                                onClick = { searchExpanded = true }
+                                                onClick = {
+                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    searchExpanded = true
+                                                }
                                             )
                                     } else Modifier
                                 )
@@ -1136,6 +1215,7 @@ fun PayFlowScreen(
                                     }
                                     IconButton(
                                         onClick = {
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                             if (searchQuery.isNotEmpty()) {
                                                 searchQuery = ""
                                             } else {
@@ -1327,6 +1407,456 @@ fun PayFlowScreen(
 }
 
 @Composable
+private fun PaymentsSpendingBreakdownCard(
+    categories: List<PayFlowCategoryTotal>,
+    modeTotals: Map<String, Double>,
+    grandTotal: Double,
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    themeAccent: Color
+) {
+    val fontVisibility = LocalFontVisibilityLevel.current
+    val primaryText = if (isDark || isAmoled) Color.White else Color(0xFF0F172A)
+    val secondaryText = if (isDark || isAmoled) Color.White.copy(alpha = 0.66f) else Color(0xFF475569)
+    val trackColor = themeAccent.copy(alpha = if (isDark || isAmoled) 0.16f else 0.11f)
+    val topCategories = remember(categories) { categories.take(5) }
+    val nonZeroModes = remember(modeTotals) {
+        modeTotals.entries
+            .filter { it.value > 0.01 }
+            .sortedByDescending { it.value }
+    }
+    val safeGrandTotal = grandTotal.coerceAtLeast(1.0)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .payFlowWalletCardSurface(
+                backdrop = backdrop,
+                cornerRadius = 22.dp,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                tintAccent = themeAccent,
+                elevateSpecular = false
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("payments_spending_breakdown_card"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(themeAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.13f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.PieChart,
+                        contentDescription = null,
+                        tint = themeAccent,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Text(
+                    text = "SPENDING BREAKDOWN",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = boostTextWeight(FontWeight.Bold, fontVisibility),
+                        letterSpacing = 0.7.sp
+                    ),
+                    color = secondaryText
+                )
+            }
+            Text(
+                text = if (categories.size > 5) "Top 5 of ${categories.size}" else "${categories.size} ${if (categories.size == 1) "category" else "categories"}",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = boostTextWeight(FontWeight.SemiBold, fontVisibility)
+                ),
+                color = themeAccent
+            )
+        }
+
+        if (topCategories.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                topCategories.forEachIndexed { index, item ->
+                    val ratio = (item.total / safeGrandTotal).toFloat().coerceIn(0f, 1f)
+                    val animatedRatio by animateFloatAsState(
+                        targetValue = ratio,
+                        animationSpec = tween(durationMillis = 420),
+                        label = "cat_bar_$index"
+                    )
+                    val pct = (ratio * 100f).toInt()
+                    val barAlpha = (1f - index * 0.14f).coerceAtLeast(0.45f)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = item.category,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontWeight = boostTextWeight(FontWeight.SemiBold, fontVisibility)
+                                ),
+                                color = primaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "${AppFormatter.formatMoneyWhole(item.total)} · $pct%",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = boostTextWeight(FontWeight.Bold, fontVisibility)
+                                ),
+                                color = secondaryText,
+                                maxLines = 1
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(trackColor)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(animatedRatio.coerceAtLeast(if (item.total > 0.0) 0.03f else 0f))
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(themeAccent.copy(alpha = barAlpha))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (nonZeroModes.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "BY PAYMENT MODE",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = boostTextWeight(FontWeight.Bold, fontVisibility),
+                    fontSize = 10.sp,
+                    letterSpacing = 0.6.sp
+                ),
+                color = secondaryText.copy(alpha = 0.88f)
+            )
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(nonZeroModes, key = { "mode_brk_${it.key}" }) { (mode, total) ->
+                    val modePct = ((total / safeGrandTotal) * 100.0).toInt()
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                themeAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
+                            )
+                            .border(
+                                width = 0.8.dp,
+                                color = themeAccent.copy(alpha = if (isDark || isAmoled) 0.28f else 0.22f),
+                                shape = RoundedCornerShape(999.dp)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(themeAccent)
+                        )
+                        Text(
+                            text = mode,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVisibility)
+                            ),
+                            color = primaryText,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "${AppFormatter.formatMoneyWhole(total)} ($modePct%)",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = boostTextWeight(FontWeight.Bold, fontVisibility)
+                            ),
+                            color = themeAccent,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceivablesRecoveryProgressCard(
+    totalLent: Double,
+    totalRecovered: Double,
+    pendingCount: Int,
+    settledCount: Int,
+    oldestPending: OldestPendingReceivable?,
+    backdrop: Backdrop?,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    emerald: Color,
+    rose: Color,
+    themeAccent: Color,
+    onOldestPendingClick: (PayFlowPartySummary) -> Unit
+) {
+    val fontVisibility = LocalFontVisibilityLevel.current
+    val primaryText = if (isDark || isAmoled) Color.White else Color(0xFF0F172A)
+    val secondaryText = if (isDark || isAmoled) Color.White.copy(alpha = 0.66f) else Color(0xFF475569)
+    val ratio = if (totalLent > 0.01) (totalRecovered / totalLent).toFloat().coerceIn(0f, 1f) else if (pendingCount == 0 && settledCount > 0) 1f else 0f
+    val animatedRatio by animateFloatAsState(
+        targetValue = ratio,
+        animationSpec = tween(durationMillis = 480),
+        label = "receivables_recovery_bar"
+    )
+    val recoveredPct = (ratio * 100f).toInt()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .payFlowWalletCardSurface(
+                backdrop = backdrop,
+                cornerRadius = 22.dp,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                tintAccent = themeAccent,
+                elevateSpecular = false
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("receivables_recovery_progress_card"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.TrendingUp,
+                        contentDescription = null,
+                        tint = emerald,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Text(
+                    text = "RECOVERY PROGRESS",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = boostTextWeight(FontWeight.Bold, fontVisibility),
+                        letterSpacing = 0.7.sp
+                    ),
+                    color = secondaryText
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(emerald.copy(alpha = if (isDark || isAmoled) 0.20f else 0.13f))
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "$recoveredPct% recovered",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = boostTextWeight(FontWeight.Bold, fontVisibility)
+                    ),
+                    color = emerald,
+                    maxLines = 1
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    if (pendingCount > 0) rose.copy(alpha = if (isDark || isAmoled) 0.26f else 0.16f)
+                    else emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animatedRatio)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(emerald)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(rose)
+                    )
+                    Text(
+                        text = "$pendingCount Pending",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = boostTextWeight(FontWeight.SemiBold, fontVisibility)
+                        ),
+                        color = primaryText
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(emerald)
+                    )
+                    Text(
+                        text = "$settledCount Settled ✓",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = boostTextWeight(FontWeight.SemiBold, fontVisibility)
+                        ),
+                        color = primaryText
+                    )
+                }
+            }
+            Text(
+                text = "${AppFormatter.formatMoneyWhole(totalRecovered)} / ${AppFormatter.formatMoneyWhole(totalLent)}",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = boostTextWeight(FontWeight.Medium, fontVisibility)
+                ),
+                color = secondaryText,
+                maxLines = 1
+            )
+        }
+
+        if (oldestPending != null) {
+            val waitLabel = when (oldestPending.daysWaiting) {
+                0 -> "Today"
+                1 -> "1 day waiting"
+                else -> "${oldestPending.daysWaiting} days waiting"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(rose.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f))
+                    .border(
+                        width = 0.8.dp,
+                        color = rose.copy(alpha = if (isDark || isAmoled) 0.34f else 0.24f),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .clickable { onOldestPendingClick(oldestPending.summary) }
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                    .testTag("oldest_pending_receivable_chip"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(rose.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = "Oldest pending receivable",
+                            tint = rose,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = "OLDEST PENDING",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = boostTextWeight(FontWeight.Bold, fontVisibility),
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.6.sp
+                            ),
+                            color = rose
+                        )
+                        Text(
+                            text = "${oldestPending.summary.party.name} • $waitLabel",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = boostTextWeight(FontWeight.SemiBold, fontVisibility)
+                            ),
+                            color = primaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = AppFormatter.formatMoneyWhole(oldestPending.summary.netBalance),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = boostTextWeight(FontWeight.Bold, fontVisibility)
+                        ),
+                        color = rose,
+                        maxLines = 1
+                    )
+                    ThemedIcon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = rose.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PayFlowHeroBalanceCard(
     selectedPeriod: PayFlowPeriodFilter,
     onPeriodSelect: (PayFlowPeriodFilter) -> Unit,
@@ -1356,7 +1886,7 @@ private fun PayFlowHeroBalanceCard(
 ) {
     val isDarkOrAmoled = isDark || isAmoled
     val fontVis = LocalFontVisibilityLevel.current
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = blueSlate
 
     // Main hero figure is strictly Total To Receive (recoverable), NEVER including PAID expenses
     val displayHeroNet = totalToReceive.coerceAtLeast(0.0)
@@ -1395,13 +1925,19 @@ private fun PayFlowHeroBalanceCard(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Top row: Period pill switcher ("All | Month | Week | Today")
+            val activePillText = adaptiveGlassPillAccent(accent, isDarkOrAmoled)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(percent = 50))
                     .background(
-                        if (isAmoled) Color.White.copy(alpha = 0.08f)
-                        else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.58f else 0.85f)
+                        if (isDarkOrAmoled) Color.White.copy(alpha = 0.07f)
+                        else Color.Black.copy(alpha = 0.045f)
+                    )
+                    .border(
+                        width = 0.75.dp,
+                        color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(percent = 50)
                     )
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1410,9 +1946,8 @@ private fun PayFlowHeroBalanceCard(
                     val isSelected = selectedPeriod == period
                     val pillBg by animateColorAsState(
                         targetValue = when {
-                            isSelected && isAmoled -> Color(0xFF262830)
-                            isSelected && isDark -> MaterialTheme.colorScheme.surfaceContainerLowest
-                            isSelected -> Color.White
+                            isSelected && isDarkOrAmoled -> activePillText.copy(alpha = 0.22f)
+                            isSelected -> Color.White.copy(alpha = 0.68f)
                             else -> Color.Transparent
                         },
                         animationSpec = tween(160),
@@ -1424,6 +1959,13 @@ private fun PayFlowHeroBalanceCard(
                             .height(34.dp)
                             .clip(RoundedCornerShape(percent = 50))
                             .background(pillBg)
+                            .then(
+                                if (isSelected) Modifier.border(
+                                    width = 0.75.dp,
+                                    color = activePillText.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.28f),
+                                    shape = RoundedCornerShape(percent = 50)
+                                ) else Modifier
+                            )
                             .clickable { onPeriodSelect(period) }
                             .testTag("payflow_period_${period.name.lowercase(Locale.ROOT)}"),
                         contentAlignment = Alignment.Center
@@ -1435,7 +1977,7 @@ private fun PayFlowHeroBalanceCard(
                                 if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 fontVis
                             ),
-                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isSelected) activePillText else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
                     }

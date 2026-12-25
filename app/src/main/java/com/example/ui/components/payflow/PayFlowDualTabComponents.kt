@@ -92,6 +92,7 @@ import com.example.ui.animation.RollingCurrencyText
 import com.example.ui.animation.iosPressable
 import com.example.ui.components.AppFormatter
 import com.example.ui.components.ThemedIcon
+import com.example.ui.components.adaptiveGlassPillAccent
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
@@ -313,13 +314,19 @@ internal fun PaymentsTabHeroCard(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Period pills: All Time | This Month | Last 30d | Today
+            val activePillText = adaptiveGlassPillAccent(blueSlate, isDarkOrAmoled)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(percent = 50))
                     .background(
-                        if (isAmoled) Color.White.copy(alpha = 0.08f)
-                        else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.58f else 0.85f)
+                        if (isDarkOrAmoled) Color.White.copy(alpha = 0.07f)
+                        else Color.Black.copy(alpha = 0.045f)
+                    )
+                    .border(
+                        width = 0.75.dp,
+                        color = if (isDarkOrAmoled) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(percent = 50)
                     )
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -328,9 +335,8 @@ internal fun PaymentsTabHeroCard(
                     val isSelected = selectedPeriod == period
                     val pillBg by animateColorAsState(
                         targetValue = when {
-                            isSelected && isAmoled -> Color(0xFF262830)
-                            isSelected && isDark -> MaterialTheme.colorScheme.surfaceContainerLowest
-                            isSelected -> Color.White
+                            isSelected && isDarkOrAmoled -> activePillText.copy(alpha = 0.22f)
+                            isSelected -> Color.White.copy(alpha = 0.68f)
                             else -> Color.Transparent
                         },
                         animationSpec = tween(160),
@@ -343,6 +349,13 @@ internal fun PaymentsTabHeroCard(
                             .height(36.dp)
                             .clip(RoundedCornerShape(percent = 50))
                             .background(pillBg)
+                            .then(
+                                if (isSelected) Modifier.border(
+                                    width = 0.75.dp,
+                                    color = activePillText.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.28f),
+                                    shape = RoundedCornerShape(percent = 50)
+                                ) else Modifier
+                            )
                             .clickable { onPeriodSelect(period) }
                             .testTag("payments_period_${period.name.lowercase(Locale.ROOT)}"),
                         contentAlignment = Alignment.Center
@@ -354,7 +367,7 @@ internal fun PaymentsTabHeroCard(
                                 if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 fontVis
                             ),
-                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isSelected) activePillText else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1235,6 +1248,7 @@ internal fun UdhaarPartyCard(
 internal fun RecordPaymentBottomSheet(
     parties: List<PayFlowParty>,
     existingTransaction: PayFlowTransaction? = null,
+    prefillTransaction: PayFlowTransaction? = null,
     lockedParty: PayFlowParty? = null,
     isDark: Boolean,
     isAmoled: Boolean,
@@ -1256,28 +1270,29 @@ internal fun RecordPaymentBottomSheet(
     val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val initialParty = lockedParty ?: existingTransaction?.let { tx ->
+    val seedTx = existingTransaction ?: prefillTransaction
+    val initialParty = lockedParty ?: seedTx?.let { tx ->
         parties.firstOrNull { it.id == tx.partyId }
     }
-    val initialCatNote = remember(existingTransaction?.id) {
-        if (existingTransaction != null) decodeCategoryAndNote(existingTransaction.reason) else "Salary" to ""
+    val initialCatNote = remember(existingTransaction?.id, prefillTransaction?.id) {
+        if (seedTx != null) decodeCategoryAndNote(seedTx.reason) else "Salary" to ""
     }
 
-    var selectedPartyId by remember(existingTransaction?.id, lockedParty?.id) { mutableStateOf(initialParty?.id) }
-    var payeeName by remember(existingTransaction?.id, lockedParty?.id) { mutableStateOf(initialParty?.name.orEmpty()) }
-    var payeePhone by remember(existingTransaction?.id, lockedParty?.id) { mutableStateOf(initialParty?.phone.orEmpty()) }
-    var payeeSearch by remember(existingTransaction?.id, lockedParty?.id) { mutableStateOf("") }
-    var amountInput by remember(existingTransaction?.id) { mutableStateOf(formatAmountInput(existingTransaction?.amount)) }
-    var dateMillis by remember(existingTransaction?.id) {
+    var selectedPartyId by remember(existingTransaction?.id, prefillTransaction?.id, lockedParty?.id) { mutableStateOf(initialParty?.id) }
+    var payeeName by remember(existingTransaction?.id, prefillTransaction?.id, lockedParty?.id) { mutableStateOf(initialParty?.name.orEmpty()) }
+    var payeePhone by remember(existingTransaction?.id, prefillTransaction?.id, lockedParty?.id) { mutableStateOf(initialParty?.phone.orEmpty()) }
+    var payeeSearch by remember(existingTransaction?.id, prefillTransaction?.id, lockedParty?.id) { mutableStateOf("") }
+    var amountInput by remember(existingTransaction?.id, prefillTransaction?.id) { mutableStateOf(formatAmountInput(seedTx?.amount)) }
+    var dateMillis by remember(existingTransaction?.id, prefillTransaction?.id) {
         mutableLongStateOf(existingTransaction?.dateMillis ?: System.currentTimeMillis())
     }
-    val initialModePair = remember(existingTransaction?.id) {
-        splitPayFlowPaymentMode(existingTransaction?.paymentMode, defaultPreset = "GPay / UPI")
+    val initialModePair = remember(existingTransaction?.id, prefillTransaction?.id) {
+        splitPayFlowPaymentMode(seedTx?.paymentMode, defaultPreset = "GPay / UPI")
     }
-    var selectedPresetMode by remember(existingTransaction?.id) { mutableStateOf(initialModePair.first) }
-    var customModeText by remember(existingTransaction?.id) { mutableStateOf(initialModePair.second) }
-    var category by remember(existingTransaction?.id) { mutableStateOf(initialCatNote.first) }
-    var note by remember(existingTransaction?.id) { mutableStateOf(initialCatNote.second) }
+    var selectedPresetMode by remember(existingTransaction?.id, prefillTransaction?.id) { mutableStateOf(initialModePair.first) }
+    var customModeText by remember(existingTransaction?.id, prefillTransaction?.id) { mutableStateOf(initialModePair.second) }
+    var category by remember(existingTransaction?.id, prefillTransaction?.id) { mutableStateOf(initialCatNote.first) }
+    var note by remember(existingTransaction?.id, prefillTransaction?.id) { mutableStateOf(initialCatNote.second) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val filteredPayees = remember(parties, payeeSearch) {
@@ -1606,7 +1621,7 @@ internal fun RecordPaymentBottomSheet(
                 enabled = isValid,
                 shape = RoundedCornerShape(percent = 50),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2563EB),
+                    containerColor = blueSlate,
                     contentColor = Color.White
                 ),
                 modifier = Modifier

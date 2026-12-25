@@ -97,6 +97,7 @@ import com.example.ui.components.glassEdge
 import com.example.ui.components.isGlassSupported
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurSurface
+import com.example.ui.components.recordsLiquidGlass
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
@@ -150,7 +151,7 @@ internal fun payFlowAmber(isDarkOrAmoled: Boolean): Color =
 
 @Composable
 internal fun payFlowBlueSlate(isDarkOrAmoled: Boolean): Color =
-    if (isDarkOrAmoled) Color(0xFF60A5FA) else Color(0xFF2563EB)
+    MaterialTheme.colorScheme.primary
 
 internal fun payFlowTxTypeLabel(type: String): String = when (type.uppercase(Locale.ROOT)) {
     PayFlowTxType.PAID -> "Paid Out"
@@ -314,6 +315,86 @@ fun computePaymentModeBreakdown(transactions: List<PayFlowTransaction>): List<Pa
         .sortedWith(compareByDescending<PayFlowModeTotal> { it.totalVolume > 0.0 }.thenByDescending { it.totalVolume })
 }
 
+internal data class PayFlowCategoryTotal(
+    val category: String,
+    val total: Double,
+    val count: Int
+)
+
+internal data class OldestPendingReceivable(
+    val summary: PayFlowPartySummary,
+    val oldestTxMillis: Long,
+    val daysWaiting: Int
+)
+
+internal fun computePaymentsCategoryBreakdown(
+    transactions: List<PayFlowTransaction>
+): List<PayFlowCategoryTotal> {
+    data class Acc(var total: Double = 0.0, var count: Int = 0)
+    val byCat = LinkedHashMap<String, Acc>()
+    transactions.forEach { tx ->
+        val (cat, _) = decodeCategoryAndNote(tx.reason)
+        val key = cat.ifBlank { "Other" }
+        val existingKey = byCat.keys.firstOrNull { it.equals(key, ignoreCase = true) } ?: key
+        val acc = byCat.getOrPut(existingKey) { Acc() }
+        acc.total += tx.amount
+        acc.count++
+    }
+    return byCat.entries
+        .map { (cat, acc) -> PayFlowCategoryTotal(category = cat, total = acc.total, count = acc.count) }
+        .sortedByDescending { it.total }
+}
+
+internal fun computeOldestPendingReceivable(
+    udhaarSummaries: List<PayFlowPartySummary>,
+    allTransactions: List<PayFlowTransaction>,
+    nowMillis: Long = System.currentTimeMillis()
+): OldestPendingReceivable? {
+    val pending = udhaarSummaries.filter { it.netBalance > 0.01 }
+    if (pending.isEmpty()) return null
+    val gaveByParty = allTransactions
+        .filter { it.type.equals(PayFlowTxType.GAVE, ignoreCase = true) }
+        .groupBy { it.partyId }
+    var best: OldestPendingReceivable? = null
+    pending.forEach { s ->
+        val oldestTs = gaveByParty[s.party.id]
+            ?.map { if (it.dateMillis > 0L) it.dateMillis else it.createdAt }
+            ?.filter { it > 0L }
+            ?.minOrNull()
+            ?: s.lastTransactionAt
+        if (oldestTs > 0L) {
+            val days = ((nowMillis - oldestTs) / (24L * 60L * 60L * 1000L)).toInt().coerceAtLeast(0)
+            if (best == null || oldestTs < best!!.oldestTxMillis) {
+                best = OldestPendingReceivable(summary = s, oldestTxMillis = oldestTs, daysWaiting = days)
+            }
+        }
+    }
+    return best
+}
+
+internal fun buildPayFlowPaymentProofText(
+    businessName: String,
+    partyName: String,
+    tx: PayFlowTransaction
+): String {
+    val biz = businessName.ifBlank { "BaagBaan Boi" }
+    val (category, note) = decodeCategoryAndNote(tx.reason)
+    val modeLabel = normalizePayFlowDualMode(tx.paymentMode)
+    val ts = if (tx.dateMillis > 0L) tx.dateMillis else tx.createdAt
+    val dateStr = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(ts))
+    return buildString {
+        appendLine("Asalamualaikum $partyName,")
+        appendLine()
+        appendLine("Payment confirmation from *$biz*:")
+        appendLine("• Amount Paid: *${AppFormatter.formatMoneyWhole(tx.amount)}*")
+        appendLine("• Date: $dateStr")
+        appendLine("• Mode: $modeLabel")
+        appendLine("• Reason: $category${if (note.isNotBlank()) " — $note" else ""}")
+        appendLine()
+        append("JazakAllah Khair.")
+    }.trim()
+}
+
 fun formatRelativePayFlowDate(millis: Long, nowMillis: Long = System.currentTimeMillis()): String {
     if (millis <= 0L) return ""
     val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.US)
@@ -357,6 +438,8 @@ internal fun Modifier.payFlowWalletCardSurface(
     elevateSpecular: Boolean = true
 ): Modifier {
     val shape = RoundedCornerShape(cornerRadius)
+    val themeAccent = MaterialTheme.colorScheme.primary
+    val effectiveAccent = if (tintAccent != Color.Transparent) tintAccent else themeAccent
     val isMaterial = MaterialLookPreference.enabled
     val useGlass = !isMaterial &&
         LiquidGlassPreference.enabled &&
@@ -365,47 +448,62 @@ internal fun Modifier.payFlowWalletCardSurface(
         backdrop != null
 
     val baseSurface = when {
-        isAmoled -> Color(0xFF101114)
+        isAmoled -> Color(0xFF0E1014)
         isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
         else -> Color.White
     }
-    val borderColor = if (isAmoled) {
-        Color.White.copy(alpha = 0.14f)
-    } else if (isDark) {
-        Color.White.copy(alpha = 0.10f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    }
+    val borderBrush = Brush.verticalGradient(
+        colors = when {
+            isAmoled -> listOf(
+                Color.White.copy(alpha = 0.24f),
+                effectiveAccent.copy(alpha = 0.14f),
+                Color.White.copy(alpha = 0.08f)
+            )
+            isDark -> listOf(
+                Color.White.copy(alpha = 0.20f),
+                effectiveAccent.copy(alpha = 0.10f),
+                Color.White.copy(alpha = 0.06f)
+            )
+            else -> listOf(
+                Color.White.copy(alpha = 0.85f),
+                effectiveAccent.copy(alpha = 0.16f),
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
+            )
+        }
+    )
 
     return this
         .clip(shape)
         .then(
             when {
                 useGlass -> Modifier
-                    .liquidGlassNav(
-                        shape = shape,
+                    .recordsLiquidGlass(
                         backdrop = backdrop,
+                        shape = shape,
                         area = LiquidGlassArea.DASHBOARD_AND_TOOLS
                     )
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                baseSurface.copy(alpha = if (isAmoled) 0.72f else if (isDark) 0.58f else 0.76f),
-                                baseSurface.copy(alpha = if (isAmoled) 0.84f else if (isDark) 0.72f else 0.88f)
+                    .then(
+                        if (tintAccent != Color.Transparent) {
+                            Modifier.background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        tintAccent.copy(alpha = if (isAmoled) 0.10f else if (isDark) 0.08f else 0.05f),
+                                        Color.Transparent
+                                    )
+                                ),
+                                shape = shape
                             )
-                        ),
-                        shape = shape
+                        } else Modifier
                     )
-                    .glassEdge(shape, LiquidGlassArea.DASHBOARD_AND_TOOLS)
                 isMaterial -> Modifier
                     .material3SoftBlurSurface(
                         backdrop = backdrop,
                         shape = shape,
                         blurRadius = 22.dp,
-                        darkAlpha = if (isAmoled) 0.86f else 0.72f,
-                        lightAlpha = 0.90f
+                        darkAlpha = if (isAmoled) 0.84f else 0.72f,
+                        lightAlpha = 0.88f
                     )
-                    .border(0.75.dp, borderColor, shape)
+                    .border(0.85.dp, borderBrush, shape)
                 else -> Modifier
                     .background(
                         Brush.verticalGradient(
@@ -423,7 +521,7 @@ internal fun Modifier.payFlowWalletCardSurface(
                         ),
                         shape = shape
                     )
-                    .border(0.75.dp, borderColor, shape)
+                    .border(0.85.dp, borderBrush, shape)
             }
         )
         .then(
@@ -431,28 +529,32 @@ internal fun Modifier.payFlowWalletCardSurface(
                 Modifier.drawWithContent {
                     drawContent()
                     val r = cornerRadius.toPx()
-                    // Subtle top-edge Apple Wallet specular highlight
+                    // Diagonal Apple Wallet ambient specular sheen
+                    drawRoundRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                effectiveAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
+                                Color.White.copy(alpha = if (isDark || isAmoled) 0.06f else 0.22f),
+                                Color.Transparent
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width * 0.72f, size.height * 0.72f)
+                        ),
+                        cornerRadius = CornerRadius(r, r)
+                    )
+                    // Crisp top-edge specular gleam
                     drawLine(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = if (isDark || isAmoled) 0.22f else 0.65f),
+                                Color.White.copy(alpha = if (isDark || isAmoled) 0.30f else 0.75f),
                                 Color.Transparent
                             )
                         ),
-                        start = Offset(r * 0.8f, 0.75.dp.toPx()),
-                        end = Offset(size.width - r * 0.8f, 0.75.dp.toPx()),
+                        start = Offset(r * 0.7f, 0.75.dp.toPx()),
+                        end = Offset(size.width - r * 0.7f, 0.75.dp.toPx()),
                         strokeWidth = 1.dp.toPx()
                     )
-                    if (tintAccent != Color.Transparent) {
-                        drawRoundRect(
-                            color = tintAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f),
-                            topLeft = Offset(0.5f, 0.5f),
-                            size = Size(size.width - 1f, size.height - 1f),
-                            cornerRadius = CornerRadius(r, r),
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-                    }
                 }
             } else Modifier
         )
