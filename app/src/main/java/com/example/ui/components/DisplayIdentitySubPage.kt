@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -248,6 +247,7 @@ fun DisplayIdentitySubPage(
     val iconListState = rememberLazyListState(initialFirstVisibleItemIndex = initialIconIdx)
     val iconFlingBehavior = rememberSnapFlingBehavior(lazyListState = iconListState)
     var centeredIconIndex by remember { mutableIntStateOf(initialIconIdx) }
+    var isIconWheelUnlocked by remember { mutableStateOf(false) }
 
     LaunchedEffect(iconListState) {
         snapshotFlow {
@@ -266,7 +266,7 @@ fun DisplayIdentitySubPage(
             .collect { newCenter ->
                 if (newCenter != centeredIconIndex) {
                     centeredIconIndex = newCenter
-                    customHaptics.play(Haptic.Tick)
+                    customHaptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
                 }
             }
     }
@@ -388,128 +388,217 @@ fun DisplayIdentitySubPage(
                     isCollapsed = isLargeTitleCollapsed
                 )
 
-                // 1. App Launcher Icon — Horizontal Snap-Scrolling Real Liquid Glass Slide Picker
-                SettingsInsetGroup(
-                    title = "App Launcher Icon",
-                    isAmoled = isAmoled,
-                    isDark = isDark
-                ) {
-                    val iconWheelBackdrop = rememberVendoredLayerBackdrop()
-                    val iconLensShape = remember { RoundedCornerShape(28.dp) }
-                    val iconLensProgress = rememberWheelLensProgress(isMoving = iconListState.isScrollInProgress)
-                    val iconItemSizePx = with(density) { ICON_WHEEL_ITEM_SIZE.toPx() }
-
-                    Column(
+                // 1. App Launcher Icon — Long-Press-to-Drag Locked Horizontal Liquid Glass Slide Picker
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val iconHeaderColor = when {
+                        wpActive && (isDark || isAmoled) -> Color.White.copy(alpha = 0.86f)
+                        wpActive -> Color(0xFF0F172A).copy(alpha = 0.82f)
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    val iconCaptionColor by animateColorAsState(
+                        targetValue = if (isIconWheelUnlocked) currentAccentColor else iconHeaderColor.copy(alpha = 0.78f),
+                        animationSpec = tween(durationMillis = 160),
+                        label = "icon_wheel_lock_caption_color"
+                    )
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        BoxWithConstraints(
+                        Text(
+                            text = "App Launcher Icon",
+                            fontSize = 13.sp,
+                            fontWeight = if (wpActive) FontWeight.SemiBold else FontWeight.Medium,
+                            color = iconHeaderColor
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.testTag("app_icon_lock_caption")
+                        ) {
+                            if (!isIconWheelUnlocked) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "Locked",
+                                    tint = iconCaptionColor,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                            Text(
+                                text = if (isIconWheelUnlocked) "Drag to select..." else "Hold & drag to change",
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isIconWheelUnlocked) FontWeight.SemiBold else FontWeight.Medium,
+                                color = iconCaptionColor
+                            )
+                        }
+                    }
+
+                    SettingsInsetGroup(
+                        title = null,
+                        isAmoled = isAmoled,
+                        isDark = isDark
+                    ) {
+                        val iconWheelBackdrop = rememberVendoredLayerBackdrop()
+                        val iconLensShape = remember { RoundedCornerShape(28.dp) }
+                        val iconLensProgress = rememberWheelLensProgress(
+                            isMoving = isIconWheelUnlocked || iconListState.isScrollInProgress
+                        )
+                        val iconItemSizePx = with(density) { ICON_WHEEL_ITEM_SIZE.toPx() }
+                        val unlockedIconRimAlpha by animateFloatAsState(
+                            targetValue = if (isIconWheelUnlocked) 1f else 0f,
+                            animationSpec = tween(durationMillis = 180),
+                            label = "icon_wheel_unlocked_rim"
+                        )
+
+                        fun snapIconWheel() {
+                            isIconWheelUnlocked = false
+                            val layout = iconListState.layoutInfo
+                            val visible = layout.visibleItemsInfo
+                            val nearestIndex = if (visible.isEmpty()) {
+                                centeredIconIndex
+                            } else {
+                                val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                                visible.minByOrNull { item ->
+                                    abs((item.offset + item.size / 2f) - viewportCenter)
+                                }?.index ?: centeredIconIndex
+                            }.coerceIn(0, (iconOptions.size - 1).coerceAtLeast(0))
+                            centeredIconIndex = nearestIndex
+                            coroutineScope.launch {
+                                iconListState.animateScrollToItem(nearestIndex)
+                            }
+                            customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                        }
+
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(106.dp)
-                                .testTag("app_icon_wheel_container"),
-                            contentAlignment = Alignment.Center
+                                .padding(vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            val horizPad = ((maxWidth - ICON_WHEEL_ITEM_SIZE) / 2f).coerceAtLeast(0.dp)
-
-                            // Layer A — Resting / Settled capsule drawn BEHIND horizontal icons (100% razor-sharp at rest).
-                            WheelRestingCapsule(
-                                shape = iconLensShape,
-                                lensProgress = iconLensProgress,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                accentRimColor = currentAccentColor,
-                                glassActive = glassCardActive,
-                                modifier = Modifier.size(width = 96.dp, height = 96.dp)
-                            )
-
-                            // Sibling horizontal icon roller captured transparently into iconWheelBackdrop.
-                            Box(
+                            BoxWithConstraints(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .vendoredLayerBackdrop(iconWheelBackdrop)
+                                    .fillMaxWidth()
+                                    .height(106.dp)
+                                    .pointerInput(iconOptions) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = {
+                                                isIconWheelUnlocked = true
+                                                customHaptics.play(Haptic.ToggleOn, HapticArea.CARDS_AND_GESTURES)
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                coroutineScope.launch {
+                                                    iconListState.scrollBy(-dragAmount.x)
+                                                }
+                                            },
+                                            onDragEnd = { snapIconWheel() },
+                                            onDragCancel = { snapIconWheel() }
+                                        )
+                                    }
+                                    .testTag("app_icon_wheel_container"),
+                                contentAlignment = Alignment.Center
                             ) {
-                                LazyRow(
-                                    state = iconListState,
-                                    flingBehavior = iconFlingBehavior,
-                                    contentPadding = PaddingValues(horizontal = horizPad),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                val horizPad = ((maxWidth - ICON_WHEEL_ITEM_SIZE) / 2f).coerceAtLeast(0.dp)
+
+                                // Layer A — Resting / Settled capsule drawn BEHIND horizontal icons (100% razor-sharp at rest).
+                                WheelRestingCapsule(
+                                    shape = iconLensShape,
+                                    lensProgress = iconLensProgress,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    accentRimColor = currentAccentColor,
+                                    glassActive = glassCardActive,
+                                    modifier = Modifier
+                                        .size(width = 96.dp, height = 96.dp)
+                                        .then(
+                                            if (unlockedIconRimAlpha > 0.01f) {
+                                                Modifier
+                                                    .shadow(
+                                                        elevation = (10f * unlockedIconRimAlpha).dp,
+                                                        shape = iconLensShape,
+                                                        clip = false,
+                                                        ambientColor = currentAccentColor.copy(alpha = 0.35f * unlockedIconRimAlpha),
+                                                        spotColor = currentAccentColor.copy(alpha = 0.45f * unlockedIconRimAlpha)
+                                                    )
+                                                    .border(
+                                                        width = 1.75.dp,
+                                                        color = currentAccentColor.copy(alpha = unlockedIconRimAlpha),
+                                                        shape = iconLensShape
+                                                    )
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                )
+
+                                // Sibling horizontal icon roller captured transparently into iconWheelBackdrop.
+                                Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .testTag("app_icon_wheel_list")
+                                        .vendoredLayerBackdrop(iconWheelBackdrop)
                                 ) {
-                                    itemsIndexed(
-                                        items = iconOptions,
-                                        key = { _, opt -> opt.id }
-                                    ) { index, option ->
-                                        val isCentered by remember(index) {
-                                            derivedStateOf { centeredIconIndex == index }
-                                        }
-                                        val bgRes = when (option) {
-                                            AppIconOption.CLASSIC -> null
-                                            AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_bg
-                                            AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_bg
-                                            AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_bg
-                                            AppIconOption.KASHMIR_BLOSSOM -> R.drawable.ic_launcher_bg_kashmir_blossom
-                                            AppIconOption.EMERALD_PRISM -> R.drawable.ic_launcher_bg_emerald_prism
-                                            AppIconOption.OBSIDIAN_GOLD -> R.drawable.ic_launcher_bg_obsidian_gold
-                                        }
-                                        val fgRes = when (option) {
-                                            AppIconOption.CLASSIC -> R.drawable.ic_launcher_foreground
-                                            AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_fg
-                                            AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_fg
-                                            AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_fg
-                                            AppIconOption.KASHMIR_BLOSSOM -> R.drawable.ic_launcher_fg_kashmir_blossom
-                                            AppIconOption.EMERALD_PRISM -> R.drawable.ic_launcher_fg_emerald_prism
-                                            AppIconOption.OBSIDIAN_GOLD -> R.drawable.ic_launcher_fg_obsidian_gold
-                                        }
-                                        val isFlagshipIcon = option == AppIconOption.KASHMIR_BLOSSOM ||
-                                            option == AppIconOption.EMERALD_PRISM ||
-                                            option == AppIconOption.OBSIDIAN_GOLD
-                                        Box(
-                                            modifier = Modifier
-                                                .size(ICON_WHEEL_ITEM_SIZE)
-                                                .graphicsLayer {
-                                                    val layout = iconListState.layoutInfo
-                                                    val info = layout.visibleItemsInfo.firstOrNull { it.index == index }
-                                                    if (info != null && iconItemSizePx > 0f) {
-                                                        val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-                                                        val itemCenter = info.offset + info.size / 2f
-                                                        val deltaSteps = abs(itemCenter - viewportCenter) / iconItemSizePx
-                                                        val t = (deltaSteps / 1.8f).coerceIn(0f, 1f)
-                                                        val s = lerp(1.0f, 0.78f, t)
-                                                        scaleX = s
-                                                        scaleY = s
-                                                        alpha = lerp(1.0f, 0.48f, t)
-                                                    }
-                                                }
-                                                .clickable {
-                                                    if (isCentered) {
-                                                        if (option.id != appliedIconId) {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                            val changed = DisplayPreferences.setAppIcon(context, option.id)
-                                                            if (changed) {
-                                                                Toast.makeText(
-                                                                    context,
-                                                                    "App icon updated — launcher may take a moment to refresh",
-                                                                    Toast.LENGTH_SHORT
-                                                                ).show()
-                                                            }
-                                                        }
-                                                    } else {
-                                                        customHaptics.play(Haptic.Select)
-                                                        coroutineScope.launch {
-                                                            iconListState.animateScrollToItem(index)
+                                    LazyRow(
+                                        state = iconListState,
+                                        flingBehavior = iconFlingBehavior,
+                                        userScrollEnabled = false,
+                                        contentPadding = PaddingValues(horizontal = horizPad),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .testTag("app_icon_wheel_list")
+                                    ) {
+                                        itemsIndexed(
+                                            items = iconOptions,
+                                            key = { _, opt -> opt.id }
+                                        ) { index, option ->
+                                            val isCentered by remember(index) {
+                                                derivedStateOf { centeredIconIndex == index }
+                                            }
+                                            val bgRes = when (option) {
+                                                AppIconOption.CLASSIC -> null
+                                                AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_bg
+                                                AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_bg
+                                                AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_bg
+                                                AppIconOption.KASHMIR_BLOSSOM -> R.drawable.ic_launcher_bg_kashmir_blossom
+                                                AppIconOption.EMERALD_PRISM -> R.drawable.ic_launcher_bg_emerald_prism
+                                                AppIconOption.OBSIDIAN_GOLD -> R.drawable.ic_launcher_bg_obsidian_gold
+                                            }
+                                            val fgRes = when (option) {
+                                                AppIconOption.CLASSIC -> R.drawable.ic_launcher_foreground
+                                                AppIconOption.MIDNIGHT -> R.drawable.ic_launcher_midnight_fg
+                                                AppIconOption.ROYAL_GOLD -> R.drawable.ic_launcher_royal_gold_fg
+                                                AppIconOption.MINIMAL_MONO -> R.drawable.ic_launcher_minimal_mono_fg
+                                                AppIconOption.KASHMIR_BLOSSOM -> R.drawable.ic_launcher_fg_kashmir_blossom
+                                                AppIconOption.EMERALD_PRISM -> R.drawable.ic_launcher_fg_emerald_prism
+                                                AppIconOption.OBSIDIAN_GOLD -> R.drawable.ic_launcher_fg_obsidian_gold
+                                            }
+                                            val isFlagshipIcon = option == AppIconOption.KASHMIR_BLOSSOM ||
+                                                option == AppIconOption.EMERALD_PRISM ||
+                                                option == AppIconOption.OBSIDIAN_GOLD
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(ICON_WHEEL_ITEM_SIZE)
+                                                    .graphicsLayer {
+                                                        val layout = iconListState.layoutInfo
+                                                        val info = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                                                        if (info != null && iconItemSizePx > 0f) {
+                                                            val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                                                            val itemCenter = info.offset + info.size / 2f
+                                                            val deltaSteps = abs(itemCenter - viewportCenter) / iconItemSizePx
+                                                            val t = (deltaSteps / 1.8f).coerceIn(0f, 1f)
+                                                            val s = lerp(1.0f, 0.78f, t)
+                                                            scaleX = s
+                                                            scaleY = s
+                                                            alpha = lerp(1.0f, 0.48f, t)
                                                         }
                                                     }
-                                                }
-                                                .testTag("app_icon_tile_${option.id}"),
-                                            contentAlignment = Alignment.Center
-                                        ) {
+                                                    .testTag("app_icon_tile_${option.id}"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
                                             val iconShape = appMediumShape()
                                             Box(
                                                 modifier = Modifier
@@ -685,6 +774,7 @@ fun DisplayIdentitySubPage(
                             }
                         }
                     }
+                }
                 }
 
                 // 2. Default Open Tab — Long-Press-to-Drag Locked Vertical Liquid Glass Wheel
@@ -945,17 +1035,6 @@ fun DisplayIdentitySubPage(
                     val isCappedAt60 = (selectedRefreshMode == RefreshRateMode.HZ_120 ||
                         selectedRefreshMode == RefreshRateMode.HZ_90) &&
                         DisplayPreferences.activeRefreshRateHz <= 62f
-                    val pillTrackColor = if (isDark || isAmoled) {
-                        Color.White.copy(alpha = 0.08f)
-                    } else {
-                        Color.Black.copy(alpha = 0.055f)
-                    }
-                    val pillBorderColor = if (isDark || isAmoled) {
-                        Color.White.copy(alpha = 0.14f)
-                    } else {
-                        Color.Black.copy(alpha = 0.08f)
-                    }
-                    val onAccentColor = if (currentAccentColor.luminance() > 0.52f) Color(0xFF0F172A) else Color.White
 
                     Column(
                         modifier = Modifier
@@ -998,63 +1077,22 @@ fun DisplayIdentitySubPage(
                             }
                         }
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(pillTrackColor)
-                                .border(0.75.dp, pillBorderColor, RoundedCornerShape(14.dp))
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RefreshRateMode.entries.forEach { mode ->
-                                val isSelected = selectedRefreshMode == mode
-                                val pillBg by animateColorAsState(
-                                    targetValue = if (isSelected) currentAccentColor else Color.Transparent,
-                                    animationSpec = tween(durationMillis = 160),
-                                    label = "refresh_rate_pill_bg_${mode.id}"
-                                )
-                                val pillTextColor by animateColorAsState(
-                                    targetValue = if (isSelected) onAccentColor else primaryTextColor.copy(alpha = 0.85f),
-                                    animationSpec = tween(durationMillis = 160),
-                                    label = "refresh_rate_pill_fg_${mode.id}"
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .minimumInteractiveComponentSize()
-                                        .heightIn(min = 38.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .background(pillBg)
-                                        .then(
-                                            if (isSelected && glassCardActive) {
-                                                Modifier.border(
-                                                    width = 0.85.dp,
-                                                    color = Color.White.copy(alpha = 0.35f),
-                                                    shape = RoundedCornerShape(11.dp)
-                                                )
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
-                                        .clickable {
-                                            customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                            DisplayPreferences.setRefreshRateMode(context, mode, activity)
-                                        }
-                                        .testTag("refresh_rate_option_${mode.id}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = mode.label,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = pillTextColor,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
+                        AgriSegmentedControl(
+                            options = remember { RefreshRateMode.entries.map { it.label } },
+                            selectedIndex = RefreshRateMode.entries.indexOf(selectedRefreshMode).coerceAtLeast(0),
+                            onOptionSelected = { idx ->
+                                val mode = RefreshRateMode.entries[idx]
+                                DisplayPreferences.setRefreshRateMode(context, mode, activity)
+                            },
+                            hazeState = headerHazeState,
+                            accentColor = currentAccentColor,
+                            backdrop = controlsBackdrop,
+                            optionTestTags = remember { RefreshRateMode.entries.map { "refresh_rate_option_${it.id}" } },
+                            barHeight = 46.dp,
+                            fontSize = 13.sp,
+                            softWrap = false,
+                            modifier = Modifier.testTag("refresh_rate_segmented_control")
+                        )
 
                         if (isCappedAt60) {
                             val warningTint = if (isDark || isAmoled) Color(0xFFFFB74D) else Color(0xFFB45309)

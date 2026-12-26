@@ -390,6 +390,16 @@ enum class RefreshRateMode(
     }
 }
 
+enum class HeaderStyle(val id: String, val label: String) {
+    SPLIT_ISLAND("split_island", "Split Island"),
+    FLOATING_PILL("floating_pill", "Floating Pill");
+
+    companion object {
+        fun fromId(id: String?): HeaderStyle =
+            entries.firstOrNull { it.id == id } ?: SPLIT_ISLAND
+    }
+}
+
 /**
  * Persisted display, typography, launcher icon, haptic, and startup preferences
  * for the Appearance studio.
@@ -420,6 +430,7 @@ object DisplayPreferences {
     private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
     private const val KEY_NAV_SHOW_LABELS = "nav_show_labels"
     private const val KEY_NAV_INDICATOR_STYLE = "nav_indicator_style"
+    private const val KEY_HEADER_STYLE = "header_style"
     private const val KEY_CARD_SHADOW_LEVEL = "card_shadow_level"
     private const val KEY_CARD_BORDER_ENABLED = "card_border_enabled"
     private const val KEY_DENSITY_LEVEL = "density_level"
@@ -559,6 +570,9 @@ object DisplayPreferences {
     var navIndicatorStyle by mutableStateOf(NavIndicatorStyle.PILL)
         private set
 
+    var headerStyle by mutableStateOf(HeaderStyle.SPLIT_ISLAND)
+        private set
+
     var cardShadowLevel by mutableStateOf(CardShadowLevel.SOFT)
         private set
 
@@ -669,6 +683,9 @@ object DisplayPreferences {
         navShowLabels = prefs.getBoolean(KEY_NAV_SHOW_LABELS, true)
         navIndicatorStyle = NavIndicatorStyle.fromId(
             prefs.getString(KEY_NAV_INDICATOR_STYLE, NavIndicatorStyle.PILL.id)
+        )
+        headerStyle = HeaderStyle.fromId(
+            prefs.getString(KEY_HEADER_STYLE, HeaderStyle.SPLIT_ISLAND.id)
         )
         cardShadowLevel = CardShadowLevel.fromId(
             prefs.getString(KEY_CARD_SHADOW_LEVEL, CardShadowLevel.SOFT.id)
@@ -1004,6 +1021,15 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_NAV_INDICATOR_STYLE, style.id)
+            .apply()
+    }
+
+    fun setHeaderStyle(context: Context, style: HeaderStyle) {
+        headerStyle = style
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_HEADER_STYLE, style.id)
             .apply()
     }
 

@@ -10,6 +10,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Colorize
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.WarningAmber
@@ -72,6 +75,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -79,6 +83,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -112,6 +117,7 @@ import com.example.ui.theme.AppFontFamilyOption
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.FontVisibilityLevel
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -207,6 +213,7 @@ fun TypographySubPage(
     val fontListState = rememberLazyListState(initialFirstVisibleItemIndex = initialFontIndex)
     val fontFlingBehavior = rememberSnapFlingBehavior(lazyListState = fontListState)
     var centeredFontIndex by remember { mutableIntStateOf(initialFontIndex) }
+    var isFontWheelUnlocked by remember { mutableStateOf(false) }
 
     LaunchedEffect(fontListState) {
         snapshotFlow {
@@ -225,7 +232,7 @@ fun TypographySubPage(
             .collect { newCenter ->
                 if (newCenter != centeredFontIndex) {
                     centeredFontIndex = newCenter
-                    customHaptics.play(Haptic.Tick)
+                    customHaptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
                 }
             }
     }
@@ -420,15 +427,48 @@ fun TypographySubPage(
                     }
                 }
 
-                // 2. Font Style — Vertical Snap-Scrolling Real Liquid Glass Wheel
-                Text(
-                    text = "FONT STYLE",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                // 2. Font Style — Long-Press-to-Drag Locked Vertical Real Liquid Glass Wheel
+                val fontHeaderColor = MaterialTheme.colorScheme.onSurfaceVariant
+                val fontCaptionColor by animateColorAsState(
+                    targetValue = if (isFontWheelUnlocked) currentAccentColor else fontHeaderColor.copy(alpha = 0.78f),
+                    animationSpec = tween(durationMillis = 160),
+                    label = "font_wheel_lock_caption_color"
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "FONT STYLE",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.8.sp,
+                        color = fontHeaderColor
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.testTag("font_style_lock_caption")
+                    ) {
+                        if (!isFontWheelUnlocked) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Locked",
+                                tint = fontCaptionColor,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isFontWheelUnlocked) "Drag to select..." else "Hold & drag to change",
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isFontWheelUnlocked) FontWeight.SemiBold else FontWeight.Medium,
+                            color = fontCaptionColor
+                        )
+                    }
+                }
 
                 val density = LocalDensity.current
                 val fontWheelBackdrop = rememberVendoredLayerBackdrop()
@@ -436,8 +476,37 @@ fun TypographySubPage(
                 val glassActive = LiquidGlassPreference.enabled &&
                     isGlassSupported() &&
                     LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS)
-                val fontLensProgress = rememberWheelLensProgress(isMoving = fontListState.isScrollInProgress)
+                val fontLensProgress = rememberWheelLensProgress(
+                    isMoving = isFontWheelUnlocked || fontListState.isScrollInProgress
+                )
                 val itemHeightPx = with(density) { FONT_WHEEL_ITEM_HEIGHT.toPx() }
+                val unlockedFontRimAlpha by animateFloatAsState(
+                    targetValue = if (isFontWheelUnlocked) 1f else 0f,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "font_wheel_unlocked_rim"
+                )
+
+                fun snapAndCommitFontWheel() {
+                    isFontWheelUnlocked = false
+                    val layout = fontListState.layoutInfo
+                    val visible = layout.visibleItemsInfo
+                    val nearestIndex = if (visible.isEmpty()) {
+                        centeredFontIndex
+                    } else {
+                        val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                        visible.minByOrNull { item ->
+                            abs((item.offset + item.size / 2f) - viewportCenter)
+                        }?.index ?: centeredFontIndex
+                    }.coerceIn(0, (fontOptions.size - 1).coerceAtLeast(0))
+                    centeredFontIndex = nearestIndex
+                    coroutineScope.launch {
+                        fontListState.animateScrollToItem(nearestIndex)
+                    }
+                    customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                    fontOptions.getOrNull(nearestIndex)?.let { selectedFont ->
+                        DisplayPreferences.setFontFamily(context, selectedFont)
+                    }
+                }
 
                 Surface(
                     shape = appCardShape(),
@@ -451,6 +520,22 @@ fun TypographySubPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(FONT_WHEEL_HEIGHT)
+                            .pointerInput(fontOptions) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        isFontWheelUnlocked = true
+                                        customHaptics.play(Haptic.ToggleOn, HapticArea.CARDS_AND_GESTURES)
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        coroutineScope.launch {
+                                            fontListState.scrollBy(-dragAmount.y)
+                                        }
+                                    },
+                                    onDragEnd = { snapAndCommitFontWheel() },
+                                    onDragCancel = { snapAndCommitFontWheel() }
+                                )
+                            }
                             .testTag("font_wheel_container"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -466,6 +551,25 @@ fun TypographySubPage(
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp)
                                 .height(FONT_WHEEL_ITEM_HEIGHT)
+                                .then(
+                                    if (unlockedFontRimAlpha > 0.01f) {
+                                        Modifier
+                                            .shadow(
+                                                elevation = (10f * unlockedFontRimAlpha).dp,
+                                                shape = lensShape,
+                                                clip = false,
+                                                ambientColor = currentAccentColor.copy(alpha = 0.35f * unlockedFontRimAlpha),
+                                                spotColor = currentAccentColor.copy(alpha = 0.45f * unlockedFontRimAlpha)
+                                            )
+                                            .border(
+                                                width = 1.75.dp,
+                                                color = currentAccentColor.copy(alpha = unlockedFontRimAlpha),
+                                                shape = lensShape
+                                            )
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                         )
 
                         // Scrolling drum recorded transparently into sibling fontWheelBackdrop (never cyclic).
@@ -477,6 +581,7 @@ fun TypographySubPage(
                             LazyColumn(
                                 state = fontListState,
                                 flingBehavior = fontFlingBehavior,
+                                userScrollEnabled = false,
                                 contentPadding = PaddingValues(vertical = FONT_WHEEL_VERTICAL_PADDING),
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -513,12 +618,6 @@ fun TypographySubPage(
                                                 }
                                             }
                                             .clip(appMediumShape())
-                                            .clickable {
-                                                customHaptics.play(Haptic.Select)
-                                                coroutineScope.launch {
-                                                    fontListState.animateScrollToItem(index)
-                                                }
-                                            }
                                             .testTag("font_family_tile_${option.id}"),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(14.dp)

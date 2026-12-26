@@ -12,6 +12,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Icon
@@ -62,12 +65,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -90,6 +95,7 @@ import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.AppPalette
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -236,6 +242,7 @@ fun ColorPalettesSubPage(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     var centeredIndex by remember { mutableIntStateOf(initialIndex) }
+    var isPaletteWheelUnlocked by remember { mutableStateOf(false) }
 
     // Keep track of whichever item sits closest to the vertical center lens.
     LaunchedEffect(listState) {
@@ -255,7 +262,7 @@ fun ColorPalettesSubPage(
             .collect { newCenter ->
                 if (newCenter != centeredIndex) {
                     centeredIndex = newCenter
-                    customHaptics.play(Haptic.Tick)
+                    customHaptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
                 }
             }
     }
@@ -581,29 +588,110 @@ fun ColorPalettesSubPage(
                     }
                 }
 
-                // Helper caption
-                Text(
-                    text = "SLIDE UP OR DOWN TO PREVIEW PALETTES",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp,
-                    color = secondaryTextColor
+                // Header + Lock caption
+                val paletteCaptionColor by animateColorAsState(
+                    targetValue = if (isPaletteWheelUnlocked) previewPrimary else secondaryTextColor,
+                    animationSpec = tween(durationMillis = 160),
+                    label = "palette_wheel_lock_caption_color"
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "COLOR PALETTES",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.8.sp,
+                        color = secondaryTextColor
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.testTag("palette_wheel_lock_caption")
+                    ) {
+                        if (!isPaletteWheelUnlocked) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Locked",
+                                tint = paletteCaptionColor,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isPaletteWheelUnlocked) "Drag to select..." else "Hold & drag to change",
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isPaletteWheelUnlocked) FontWeight.SemiBold else FontWeight.Medium,
+                            color = paletteCaptionColor
+                        )
+                    }
+                }
 
-                // 2. Vertical Slide-Up / Slide-Down Smart-Scroll Liquid Glass Palette Roller
+                // 2. Vertical Long-Press-to-Drag Locked Liquid Glass Palette Roller
                 val density = LocalDensity.current
                 val wheelListBackdrop = rememberVendoredLayerBackdrop()
                 val lensShape = remember { RoundedCornerShape(28.dp) }
                 val glassActive = LiquidGlassPreference.enabled &&
                     isGlassSupported() &&
                     LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS)
-                val lensProgress = rememberWheelLensProgress(isMoving = listState.isScrollInProgress)
+                val lensProgress = rememberWheelLensProgress(
+                    isMoving = isPaletteWheelUnlocked || listState.isScrollInProgress
+                )
                 val itemHeightPx = with(density) { WHEEL_ITEM_HEIGHT.toPx() }
+                val unlockedPaletteRimAlpha by animateFloatAsState(
+                    targetValue = if (isPaletteWheelUnlocked) 1f else 0f,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "palette_wheel_unlocked_rim"
+                )
+
+                fun snapAndApplyPaletteWheel() {
+                    isPaletteWheelUnlocked = false
+                    val layout = listState.layoutInfo
+                    val visible = layout.visibleItemsInfo
+                    val nearestIndex = if (visible.isEmpty()) {
+                        centeredIndex
+                    } else {
+                        val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                        visible.minByOrNull { item ->
+                            abs((item.offset + item.size / 2f) - viewportCenter)
+                        }?.index ?: centeredIndex
+                    }.coerceIn(0, (wheelOptions.size - 1).coerceAtLeast(0))
+                    centeredIndex = nearestIndex
+                    coroutineScope.launch {
+                        listState.animateScrollToItem(nearestIndex)
+                    }
+                    customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                    wheelOptions.getOrNull(nearestIndex)?.let { selected ->
+                        if (selected.id != currentSelectedId) {
+                            turnOffActiveLook()
+                            currentOnSelect(selected.id)
+                        }
+                    }
+                }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(WHEEL_HEIGHT)
+                        .pointerInput(wheelOptions) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    isPaletteWheelUnlocked = true
+                                    customHaptics.play(Haptic.ToggleOn, HapticArea.CARDS_AND_GESTURES)
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    coroutineScope.launch {
+                                        listState.scrollBy(-dragAmount.y)
+                                    }
+                                },
+                                onDragEnd = { snapAndApplyPaletteWheel() },
+                                onDragCancel = { snapAndApplyPaletteWheel() }
+                            )
+                        }
                         .testTag("palette_wheel_container"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -619,6 +707,25 @@ fun ColorPalettesSubPage(
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp)
                             .height(WHEEL_ITEM_HEIGHT)
+                            .then(
+                                if (unlockedPaletteRimAlpha > 0.01f) {
+                                    Modifier
+                                        .shadow(
+                                            elevation = (10f * unlockedPaletteRimAlpha).dp,
+                                            shape = lensShape,
+                                            clip = false,
+                                            ambientColor = previewPrimary.copy(alpha = 0.35f * unlockedPaletteRimAlpha),
+                                            spotColor = previewPrimary.copy(alpha = 0.45f * unlockedPaletteRimAlpha)
+                                        )
+                                        .border(
+                                            width = 1.75.dp,
+                                            color = previewPrimary.copy(alpha = unlockedPaletteRimAlpha),
+                                            shape = lensShape
+                                        )
+                                } else {
+                                    Modifier
+                                }
+                            )
                     )
 
                     // Scrolling vertical drum recorded transparently into sibling wheelListBackdrop (never cyclic).
@@ -630,6 +737,7 @@ fun ColorPalettesSubPage(
                         LazyColumn(
                             state = listState,
                             flingBehavior = flingBehavior,
+                            userScrollEnabled = false,
                             contentPadding = PaddingValues(vertical = WHEEL_VERTICAL_PADDING),
                             modifier = Modifier
                                 .fillMaxSize()
@@ -666,13 +774,6 @@ fun ColorPalettesSubPage(
                                             }
                                         }
                                         .clip(appMediumShape())
-                                        .clickable {
-                                            customHaptics.play(Haptic.Select)
-                                            turnOffActiveLook()
-                                            coroutineScope.launch {
-                                                listState.animateScrollToItem(index)
-                                            }
-                                        }
                                         .testTag("palette_wheel_item_${option.id ?: "phone_dynamic"}"),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)

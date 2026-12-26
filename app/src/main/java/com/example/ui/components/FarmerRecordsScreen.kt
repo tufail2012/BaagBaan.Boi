@@ -219,7 +219,8 @@ fun FarmerRecordsScreen(
     hazeState: HazeState? = LocalAppGlassHazeState.current,
     backdrop: Backdrop? = null,
     contentBackdrop: LayerBackdrop? = null,
-    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    onOpenVarietyQuantity: (com.example.ui.VarietyQuantityOverlayRequest) -> Unit = {}
 ) {
     val rawHazeState = hazeState ?: LocalAppGlassHazeState.current
     val fallbackHazeState = remember { HazeState() }
@@ -585,7 +586,6 @@ fun FarmerRecordsScreen(
             else -> "Plants"
         }
     }
-    var showVarietyQuantity by rememberSaveable { mutableStateOf(false) }
     val varietyRows = remember(displayedRecords) { varietyQuantityRowsForRecords(displayedRecords) }
 
     val selectStatusFilter: (String) -> Unit = { chipKey ->
@@ -832,7 +832,35 @@ fun FarmerRecordsScreen(
                                                 haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                                 selectStatusFilter("Pending")
                                             },
-                                            onTotalQuantityClick = { showVarietyQuantity = true },
+                                            onTotalQuantityClick = {
+                                                val recordsSnapshot = displayedRecords
+                                                val activeBookingCount = recordsSnapshot.count { !it.isCancelledBooking() }
+                                                onOpenVarietyQuantity(
+                                                    com.example.ui.VarietyQuantityOverlayRequest(
+                                                        bookTitle = "$quantityUnitLabel by Variety",
+                                                        rows = varietyRows,
+                                                        totalQuantity = totalQuantity,
+                                                        unitLabel = quantityUnitLabel,
+                                                        accentColor = paletteColor,
+                                                        isGardenPlanning = false,
+                                                        totalBookings = activeBookingCount,
+                                                        onSelectVariety = { varietyName ->
+                                                            selectedVarietyFilter = varietyName
+                                                        },
+                                                        onRenameVariety = { oldName, newName ->
+                                                            var updatedCount = 0
+                                                            recordsSnapshot.forEach { rec ->
+                                                                val updated = replaceVarietySpellingInCropRecord(rec, oldName, newName)
+                                                                if (updated != null) {
+                                                                    viewModel.updateRecordSync(updated)
+                                                                    updatedCount++
+                                                                }
+                                                            }
+                                                            updatedCount
+                                                        }
+                                                    )
+                                                )
+                                            },
                                             onCollapseClick = { isSummaryCollapsed = true }
                                         )
                                     }
@@ -1234,39 +1262,6 @@ fun FarmerRecordsScreen(
                     backdrop = fabEffectiveBackdrop,
                     hazeState = effectiveHazeState,
                     testTag = "crop_scroll_to_top_btn"
-                )
-            }
-
-            if (showVarietyQuantity) {
-                val activeBookingCount = remember(displayedRecords) {
-                    displayedRecords.count { !it.isCancelledBooking() }
-                }
-                VarietyQuantityScreen(
-                    title = "$quantityUnitLabel by Variety",
-                    rows = varietyRows,
-                    totalQuantity = totalQuantity,
-                    unitLabel = quantityUnitLabel,
-                    isDark = isDark,
-                    paletteAccent = paletteColor,
-                    backdrop = recordsBackdrop,
-                    hazeState = effectiveHazeState,
-                    totalBookings = activeBookingCount,
-                    wallpaperScreen = WallpaperScreen.RECORDS,
-                    onRenameOrMergeVariety = { oldName, newName ->
-                        var updatedCount = 0
-                        displayedRecords.forEach { rec ->
-                            val updated = replaceVarietySpellingInCropRecord(rec, oldName, newName)
-                            if (updated != null) {
-                                viewModel.updateRecordSync(updated)
-                                updatedCount++
-                            }
-                        }
-                        updatedCount
-                    },
-                    onSelectVarietyFilter = { varietyName ->
-                        selectedVarietyFilter = varietyName
-                    },
-                    onBack = { showVarietyQuantity = false }
                 )
             }
 

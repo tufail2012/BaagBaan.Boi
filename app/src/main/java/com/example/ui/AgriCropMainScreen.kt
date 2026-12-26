@@ -167,6 +167,13 @@ fun AgriCropMainScreen(
     var payFlowInitialPartyId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var isSettingsActive by remember { mutableStateOf(false) }
     var isAccountSettingsActive by remember { mutableStateOf(false) }
+    var activeVarietyQuantityRequest by remember { mutableStateOf<VarietyQuantityOverlayRequest?>(null) }
+    var lastVarietyQuantityRequest by remember { mutableStateOf<VarietyQuantityOverlayRequest?>(null) }
+    LaunchedEffect(activeVarietyQuantityRequest) {
+        if (activeVarietyQuantityRequest != null) {
+            lastVarietyQuantityRequest = activeVarietyQuantityRequest
+        }
+    }
 
     val effectiveAppLockManager = remember { appLockManager ?: AppLockManager.getInstance(context.applicationContext) }
     val isAppLockEnabled by effectiveAppLockManager.isAppLockEnabled.collectAsState()
@@ -495,7 +502,11 @@ fun AgriCropMainScreen(
         }
     }
     androidx.compose.runtime.SideEffect {
-        com.example.util.CrashReporter.currentScreenName = if (isPayFlowActive) "PayFlow" else crashScreenLabel
+        com.example.util.CrashReporter.currentScreenName = when {
+            activeVarietyQuantityRequest != null -> "Variety Quantity"
+            isPayFlowActive -> "PayFlow"
+            else -> crashScreenLabel
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -1172,7 +1183,10 @@ fun AgriCropMainScreen(
                                         val overlayReducedMotion = remember(context) {
                                             IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled
                                         }
-                                        val isFullScreenOverlayOpen = isPayFlowActive || selectedDetailCropRecord != null || selectedDetailGardenEntry != null
+                                        val isFullScreenOverlayOpen = isPayFlowActive ||
+                                            activeVarietyQuantityRequest != null ||
+                                            selectedDetailCropRecord != null ||
+                                            selectedDetailGardenEntry != null
                                         val isAnyMajorModalOpen = isFullScreenOverlayOpen ||
                                             showBackupRestoreDialog ||
                                             showRecycleBinDialog ||
@@ -1237,6 +1251,9 @@ fun AgriCropMainScreen(
                                         val onGardenNavigateSettings = remember { { isSettingsActive = true } }
                                         val onGardenOpenDetail = remember(viewModel) {
                                             { entry: com.example.data.GardenPlanningEntry -> viewModel.openGardenEntryDetail(entry) }
+                                        }
+                                        val onOpenVarietyQuantity = remember {
+                                            { request: VarietyQuantityOverlayRequest -> activeVarietyQuantityRequest = request }
                                         }
 
                                         HorizontalPager(
@@ -1360,6 +1377,7 @@ fun AgriCropMainScreen(
                                                             onManualSync = onGardenManualSync,
                                                             onNavigateToSettings = onGardenNavigateSettings,
                                                             onOpenDetail = onGardenOpenDetail,
+                                                            onOpenVarietyQuantity = onOpenVarietyQuantity,
                                                             modifier = Modifier.fillMaxSize()
                                                         )
                                                     } else {
@@ -1389,7 +1407,8 @@ fun AgriCropMainScreen(
                                                                         hazeState = hazeState,
                                                                         backdrop = recordsBackdrop,
                                                                         contentBackdrop = recordsContentBackdrop,
-                                                                        listState = recordsListState
+                                                                        listState = recordsListState,
+                                                                        onOpenVarietyQuantity = onOpenVarietyQuantity
                                                                     )
                                                                 }
                                                             }
@@ -1633,6 +1652,56 @@ fun AgriCropMainScreen(
             )
         }
 
+        val onCloseVarietyQuantity = remember { { activeVarietyQuantityRequest = null } }
+        androidx.activity.compose.BackHandler(
+            enabled = activeVarietyQuantityRequest != null,
+            onBack = onCloseVarietyQuantity
+        )
+
+        AnimatedVisibility(
+            visible = activeVarietyQuantityRequest != null,
+            enter = overlayEnter,
+            exit = overlayExit,
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(30f)
+        ) {
+            val req = activeVarietyQuantityRequest ?: lastVarietyQuantityRequest
+            if (req != null) {
+                com.example.ui.components.VarietyQuantityScreen(
+                    title = req.bookTitle,
+                    rows = req.rows,
+                    totalQuantity = req.totalQuantity,
+                    unitLabel = req.unitLabel,
+                    isDark = isDark,
+                    paletteAccent = req.accentColor,
+                    totalBookings = req.totalBookings,
+                    wallpaperScreen = com.example.ui.theme.WallpaperScreen.RECORDS,
+                    onRenameOrMergeVariety = { oldName, newName ->
+                        val updatedCount = req.onRenameVariety(oldName, newName)
+                        if (updatedCount > 0) {
+                            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                activeVarietyQuantityRequest?.let { current ->
+                                    val mergedRows = com.example.ui.components.mergeVarietyRowsAfterRename(
+                                        current.rows,
+                                        oldName,
+                                        newName
+                                    )
+                                    activeVarietyQuantityRequest = current.copy(rows = mergedRows)
+                                }
+                            }
+                        }
+                        updatedCount
+                    },
+                    onSelectVarietyFilter = { varietyName ->
+                        req.onSelectVariety(varietyName)
+                        activeVarietyQuantityRequest = null
+                    },
+                    onBack = onCloseVarietyQuantity
+                )
+            }
+        }
+
         // First-time Setup Wizard (shown right after login when not yet completed, or replayed from Appearance).
         // Strictly placed BELOW AppLockScreen so App Lock is NEVER bypassed.
         val isLockedNow = isAppLockEnabled && isAppLocked
@@ -1682,4 +1751,16 @@ fun AgriCropMainScreen(
     }
     }
 }
+
+data class VarietyQuantityOverlayRequest(
+    val bookTitle: String,
+    val rows: List<com.example.util.VarietyQuantityRow>,
+    val totalQuantity: Int,
+    val unitLabel: String,
+    val accentColor: Color,
+    val isGardenPlanning: Boolean,
+    val totalBookings: Int? = null,
+    val onSelectVariety: (String) -> Unit,
+    val onRenameVariety: suspend (oldName: String, newName: String) -> Int
+)
 

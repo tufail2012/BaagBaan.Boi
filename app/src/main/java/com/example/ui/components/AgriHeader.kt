@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -110,8 +111,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material3.minimumInteractiveComponentSize
 import com.example.ui.theme.FontVisibilityLevel
 import com.example.ui.theme.GlassStyle
+import com.example.ui.theme.HeaderStyle
+import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.LocalLiquidGlassConfig
@@ -209,6 +213,7 @@ fun AgriHeader(
 
     val isAttendanceScreen = title.equals("Worker Attendance", ignoreCase = true) || title.equals("Attendance", ignoreCase = true)
     val activeSearchMode = (isSearchActive || searchQuery.isNotEmpty()) && !isAttendanceScreen
+    val headerStyle = com.example.ui.theme.DisplayPreferences.headerStyle
 
     LaunchedEffect(isSearchActive) {
         if (isSearchActive && !isAttendanceScreen) {
@@ -395,6 +400,274 @@ fun AgriHeader(
                             onOpenThemeDialog = onOpenThemeDialog,
                             onOpenRecycleBin = onOpenRecycleBin
                         )
+                    }
+                }
+            }
+        } else if (headerStyle == HeaderStyle.SPLIT_ISLAND) {
+            // iOS 27 Split Island Header: Open containerless title + compact Floating Glass Action Island
+            val islandSurfaceModifier = when {
+                com.example.ui.theme.MaterialLookPreference.enabled -> {
+                    val supportsBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                    val islandBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+                        alpha = if (isDark) 0.35f else 0.45f
+                    )
+                    if (supportsBlur) {
+                        Modifier
+                            .clip(headerShape)
+                            .hazeEffect(
+                                state = hazeState,
+                                style = HazeStyle(
+                                    backgroundColor = Color.Transparent,
+                                    blurRadius = 20.dp,
+                                    tints = listOf(
+                                        HazeTint(
+                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                                alpha = if (isDark) 0.58f else 0.65f
+                                            )
+                                        )
+                                    ),
+                                    noiseFactor = 0.02f
+                                )
+                            )
+                            .border(0.75.dp, islandBorderColor, headerShape)
+                    } else {
+                        Modifier
+                            .clip(headerShape)
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                    alpha = if (isDark) 0.62f else 0.72f
+                                ),
+                                headerShape
+                            )
+                            .border(0.75.dp, islandBorderColor, headerShape)
+                    }
+                }
+                !LiquidGlassPreference.enabled ||
+                    !com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER) -> {
+                    val flatIslandBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+                    Modifier
+                        .clip(headerShape)
+                        .background(flatIslandBg, headerShape)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), headerShape)
+                }
+                backdrop != null && isGlassSupported() -> {
+                    Modifier
+                        .liquidGlassNav(shape = headerShape, backdrop = backdrop)
+                        .glassEdge(headerShape, LiquidGlassArea.NAV_AND_HEADER)
+                }
+                else -> {
+                    Modifier
+                        .clip(headerShape)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f), headerShape)
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // LEFT SIDE: Open Title (NO pill or card wrapper around the title)
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (onBack != null || isAttendanceScreen) {
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(40.dp)
+                                .then(islandSurfaceModifier)
+                                .clickable {
+                                    haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                                    onBack?.invoke()
+                                }
+                                .testTag("header_back_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.ArrowBack,
+                                contentDescription = "Back",
+                                tint = glassContentColor(),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    val isAppLogo = when (title.lowercase()) {
+                        "agricrop", "baagbaan boi", "home", "dashboard" -> true
+                        "local", "local plants", "imported", "imported plants", "rootstocks", "imported rootstocks", "site visit", "pruning", "bookings", "garden planning", "garden", "attendance", "worker attendance" -> false
+                        else -> false
+                    }
+
+                    val headerBadgeIcon = when (title.lowercase()) {
+                        "local", "local plants" -> AgriNavIcons.LocalPlantsFilled
+                        "imported", "imported plants" -> AgriNavIcons.ImportedPlantsFilled
+                        "rootstocks", "imported rootstocks" -> AgriNavIcons.RootstocksFilled
+                        "site visit" -> AgriNavIcons.SiteVisitFilled
+                        "pruning" -> AgriNavIcons.PruningFilled
+                        "bookings" -> Icons.Default.PlaylistAddCheck
+                        "garden planning", "garden" -> AgriNavIcons.GardenPlanningFilled
+                        "attendance", "worker attendance" -> Icons.Default.CalendarToday
+                        else -> null
+                    }
+
+                    if (isAppLogo || headerBadgeIcon == null) {
+                        AppBrandLogo(
+                            size = 30.dp,
+                            shape = RoundedCornerShape(9.dp),
+                            elevation = 1.dp,
+                            contentDescription = "App Logo"
+                        )
+                    } else {
+                        val headerPalettePrimary = com.example.ui.theme.LocalAppPalette.current.getPrimary(
+                            isDark = isDark,
+                            isAmoled = isAmoled
+                        )
+                        ThemedIcon(
+                            imageVector = headerBadgeIcon,
+                            contentDescription = "$title Icon",
+                            tint = headerPalettePrimary,
+                            keepTint = true,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    val splitTitleWeight = when (fontVisibility) {
+                        FontVisibilityLevel.NORMAL -> FontWeight.Bold
+                        FontVisibilityLevel.CRISP -> FontWeight.ExtraBold
+                        FontVisibilityLevel.HIGH_CONTRAST -> FontWeight.ExtraBold
+                    }
+                    val splitTitleColor = if (isDark || isAmoled) Color.White else Color(0xFF0F172A)
+                    val splitTitleShadow = legibilityTextShadow(fontVisibility, isDark || isAmoled)
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = splitTitleWeight,
+                            fontSize = 21.sp,
+                            letterSpacing = (-0.4).sp,
+                            shadow = splitTitleShadow
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = splitTitleColor
+                    )
+                }
+
+                // RIGHT SIDE: Compact Floating Glass Action Island
+                if (!isAttendanceScreen) {
+                    Row(
+                        modifier = Modifier
+                            .then(islandSurfaceModifier)
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        IconButton(
+                            onClick = onOpenNotifications,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("header_notifications_button")
+                        ) {
+                            BadgedBox(
+                                badge = {
+                                    if (unreadNotificationCount > 0) {
+                                        Badge(
+                                            containerColor = com.example.ui.theme.paletteTertiaryAccent(),
+                                            contentColor = com.example.ui.theme.getAccessibleTextColor(com.example.ui.theme.paletteTertiaryAccent())
+                                        ) {
+                                            Text(
+                                                text = if (unreadNotificationCount > 99) "99+" else "$unreadNotificationCount",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Default.Notifications,
+                                    contentDescription = "Notification Center",
+                                    tint = glassContentColor()
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                                onSearchActiveChange(true)
+                                onToggleSearch()
+                            },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("header_search_button")
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search Records",
+                                tint = glassContentColor()
+                            )
+                        }
+
+                        var profileAnchorBounds by remember { mutableStateOf(Rect.Zero) }
+                        val profileRecoil = rememberMorphTriggerRecoilController()
+                        Box {
+                            HeaderProfileAvatar(
+                                photoUrl = effectivePhotoUrl,
+                                currentUserEmail = currentUserEmail,
+                                isDark = isDark,
+                                onClick = {
+                                    haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
+                                    menuExpanded = true
+                                },
+                                backdrop = backdrop,
+                                modifier = Modifier
+                                    .onGloballyPositioned { profileAnchorBounds = it.boundsInWindow() }
+                                    .morphMenuTriggerRecoil(controller = profileRecoil)
+                            )
+
+                            MorphPopupMenu(
+                                expanded = menuExpanded,
+                                anchorBounds = profileAnchorBounds,
+                                onDismissRequest = { menuExpanded = false },
+                                width = 270.dp,
+                                panelShape = RoundedCornerShape(22.dp),
+                                backdrop = resolvedProfileVendoredBackdrop,
+                                hazeState = hazeState,
+                                triggerRecoil = profileRecoil
+                            ) {
+                                OverflowMenuContent(
+                                    themeMode = themeMode,
+                                    currentUserEmail = currentUserEmail,
+                                    tagSuffix = "_2",
+                                    parsedPaletteColor = sectionAccent,
+                                    hazeState = hazeState,
+                                    onDismiss = { menuExpanded = false },
+                                    onNavigateToDashboard = onNavigateToDashboard,
+                                    onNavigateToPayFlow = onNavigateToPayFlow,
+                                    onNavigateToInventory = onNavigateToInventory,
+                                    onNavigateToAttendance = onNavigateToAttendance,
+                                    onNavigateToContactDirectory = onNavigateToContactDirectory,
+                                    onNavigateToPaymentReminders = onNavigateToPaymentReminders,
+                                    onNavigateToSeasonalReminders = onNavigateToSeasonalReminders,
+                                    onNavigateToBackupRestore = onNavigateToBackupRestore,
+                                    onNavigateToLogin = onNavigateToLogin,
+                                    onNavigateToGardenPlanning = onNavigateToGardenPlanning,
+                                    onNavigateToSettings = onNavigateToSettings,
+                                    onNavigateToBusinessInfo = onNavigateToBusinessInfo,
+                                    onNavigateToMessageTemplates = onNavigateToMessageTemplates,
+                                    onLogout = onLogout,
+                                    onOpenThemeDialog = onOpenThemeDialog,
+                                    onOpenRecycleBin = onOpenRecycleBin
+                                )
+                            }
+                        }
                     }
                 }
             }

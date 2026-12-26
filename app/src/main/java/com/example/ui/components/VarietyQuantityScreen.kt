@@ -75,7 +75,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosPressable
@@ -89,9 +88,9 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
+import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.boostTextWeight
-import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.VarietyQuantityRow
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -118,7 +117,8 @@ fun VarietyQuantityScreen(
     wallpaperScreen: WallpaperScreen = WallpaperScreen.RECORDS,
     onRenameOrMergeVariety: (suspend (oldVariety: String, newVariety: String) -> Int)? = null,
     onSelectVarietyFilter: ((varietyName: String) -> Unit)? = null,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
@@ -130,16 +130,10 @@ fun VarietyQuantityScreen(
     val isAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || isAmoled
     val isMaterialLook = MaterialLookPreference.enabled
-    val materialBg = MaterialTheme.colorScheme.background
-    val pageBackgroundBrush = remember(isDark, isAmoled, paletteAccent, isMaterialLook, materialBg) {
-        if (isMaterialLook) {
-            SolidColor(materialBg)
-        } else {
-            getAppDimBackgroundBrush(paletteAccent, isDark = isDark, isAmoled = isAmoled)
-        }
-    }
+    val flatBgColor = settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+    val pageBackgroundBrush = remember(flatBgColor) { SolidColor(flatBgColor) }
     val wpActive = isWallpaperActiveFor(wallpaperScreen, isDark = isDark, isAmoled = isAmoled)
-    val paintBgColor = if (wpActive) Color.Transparent else if (isAmoled) Color.Black else materialBg
+    val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
     val primaryTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurface else if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
     val secondaryTextColor = if (isMaterialLook) MaterialTheme.colorScheme.onSurfaceVariant else if (isDarkOrAmoled) Color(0xFF94A3B8) else Color(0xFF475569)
     val emerald = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF059669)
@@ -148,10 +142,10 @@ fun VarietyQuantityScreen(
     val listState = rememberLazyListState()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
     val localHazeState = remember { HazeState() }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor, pageBackgroundBrush, wpActive, isAmoled) {
+    val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor, wpActive) {
         {
             if (!wpActive) {
-                if (isAmoled) drawRect(Color.Black) else drawRect(brush = pageBackgroundBrush)
+                drawRect(paintBgColor)
             }
             drawContent()
         }
@@ -198,9 +192,8 @@ fun VarietyQuantityScreen(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
-            .zIndex(12f)
             .background(paintBgColor)
             .iosSwipeBack(enabled = true, onBack = onBack)
             .clickable(
@@ -256,7 +249,7 @@ fun VarietyQuantityScreen(
                             start = 16.dp,
                             end = 16.dp,
                             top = rememberIosLargeTitleContentTopPadding(),
-                            bottom = navBarBottom + 110.dp
+                            bottom = navBarBottom + 24.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -773,6 +766,37 @@ fun VarietyQuantityScreen(
             }
         }
     }
+}
+
+/**
+ * Updates an in-memory variety breakdown list immediately after a bulk rename or merge
+ * succeeds in Room/Firestore so the standalone overlay reflects the change without closing.
+ */
+internal fun mergeVarietyRowsAfterRename(
+    rows: List<VarietyQuantityRow>,
+    oldName: String,
+    newName: String
+): List<VarietyQuantityRow> {
+    val cleanOld = oldName.trim()
+    val cleanNew = newName.trim()
+    if (cleanOld.isEmpty() || cleanNew.isEmpty()) return rows
+    val mergedByKey = linkedMapOf<String, VarietyQuantityRow>()
+    rows.forEach { row ->
+        val renamed = if (row.variety.trim().equals(cleanOld, ignoreCase = true)) cleanNew else row.variety
+        val key = renamed.trim().lowercase(Locale.ROOT)
+        val existing = mergedByKey[key]
+        if (existing == null) {
+            mergedByKey[key] = row.copy(variety = renamed)
+        } else {
+            mergedByKey[key] = existing.copy(
+                quantity = existing.quantity + row.quantity,
+                bookingCount = existing.bookingCount + row.bookingCount
+            )
+        }
+    }
+    return mergedByKey.values.sortedWith(
+        compareByDescending<VarietyQuantityRow> { it.quantity }.thenBy { it.variety }
+    )
 }
 
 @Composable

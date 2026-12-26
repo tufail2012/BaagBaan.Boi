@@ -449,6 +449,7 @@ fun GardenPlanningScreen(
     onManualSync: (() -> Unit)? = null,
     onNavigateToSettings: (() -> Unit)? = null,
     onOpenDetail: (GardenPlanningEntry) -> Unit = {},
+    onOpenVarietyQuantity: (com.example.ui.VarietyQuantityOverlayRequest) -> Unit = {},
     hazeState: HazeState? = null,
     backdrop: Backdrop? = null,
     contentBackdrop: LayerBackdrop? = null,
@@ -620,6 +621,7 @@ fun GardenPlanningScreen(
                                         viewModel.selectedTabIndex.value = 0
                                     },
                                     onOpenDetail = onOpenDetail,
+                                    onOpenVarietyQuantity = onOpenVarietyQuantity,
                                     customPaletteColor = gardenAccent,
                                     hazeState = effectiveHazeState,
                                     backdrop = backdrop,
@@ -3133,6 +3135,7 @@ fun GardenPlanningRecordsTab(
     onEdit: (GardenPlanningEntry) -> Unit,
     onAddNewEntry: () -> Unit = {},
     onOpenDetail: (GardenPlanningEntry) -> Unit = {},
+    onOpenVarietyQuantity: (com.example.ui.VarietyQuantityOverlayRequest) -> Unit = {},
     customPaletteColor: Color? = null,
     hazeState: HazeState? = null,
     backdrop: Backdrop? = null,
@@ -3407,7 +3410,6 @@ fun GardenPlanningRecordsTab(
     val totalKanalSubtitle = remember(totalKanal) {
         formatGardenTotalKanal(totalKanal)
     }
-    var showVarietyQuantity by rememberSaveable { mutableStateOf(false) }
     val varietyRows = remember(displayedEntries) { varietyQuantityRowsForGarden(displayedEntries) }
 
     lazyListState.rememberScrollHapticFeedback()
@@ -3918,7 +3920,34 @@ fun GardenPlanningRecordsTab(
                                     onTotalPaymentClick = { applyStatusChip("All Records") },
                                     onReceivedPaymentClick = { applyStatusChip("Fully Paid") },
                                     onPendingPaymentClick = { applyStatusChip("Pending") },
-                                    onTotalQuantityClick = { showVarietyQuantity = true },
+                                    onTotalQuantityClick = {
+                                        val entriesSnapshot = displayedEntries
+                                        val activeBookingCount = entriesSnapshot.count { !it.isCancelledBooking() }
+                                        onOpenVarietyQuantity(
+                                            com.example.ui.VarietyQuantityOverlayRequest(
+                                                bookTitle = "Plants by Variety",
+                                                rows = varietyRows,
+                                                totalQuantity = totalQuantity,
+                                                unitLabel = "Plants",
+                                                accentColor = paletteAccent,
+                                                isGardenPlanning = true,
+                                                totalBookings = activeBookingCount,
+                                                onSelectVariety = { varietyName ->
+                                                    selectedVarietyFilter = varietyName
+                                                },
+                                                onRenameVariety = { oldName, newName ->
+                                                    var updatedCount = 0
+                                                    entriesSnapshot.forEach { entry ->
+                                                        val updated = replaceVarietySpellingInGardenEntry(entry, oldName, newName)
+                                                        if (updated != null && viewModel.updateEntryAwait(updated)) {
+                                                            updatedCount++
+                                                        }
+                                                    }
+                                                    updatedCount
+                                                }
+                                            )
+                                        )
+                                    },
                                     onCollapseClick = { isSummaryCollapsed = true }
                                 )
                             }
@@ -4254,38 +4283,6 @@ fun GardenPlanningRecordsTab(
                     backdrop = fabEffectiveBackdrop,
                     hazeState = effectiveHazeState,
                     testTag = "garden_scroll_to_top_btn"
-                )
-            }
-
-            if (showVarietyQuantity) {
-                val activeBookingCount = remember(displayedEntries) {
-                    displayedEntries.count { !it.isCancelledBooking() }
-                }
-                VarietyQuantityScreen(
-                    title = "Plants by Variety",
-                    rows = varietyRows,
-                    totalQuantity = totalQuantity,
-                    unitLabel = "Plants",
-                    isDark = isDark,
-                    paletteAccent = paletteAccent,
-                    backdrop = backdrop,
-                    hazeState = effectiveHazeState,
-                    totalBookings = activeBookingCount,
-                    wallpaperScreen = WallpaperScreen.RECORDS,
-                    onRenameOrMergeVariety = { oldName, newName ->
-                        var updatedCount = 0
-                        displayedEntries.forEach { entry ->
-                            val updated = replaceVarietySpellingInGardenEntry(entry, oldName, newName)
-                            if (updated != null && viewModel.updateEntryAwait(updated)) {
-                                updatedCount++
-                            }
-                        }
-                        updatedCount
-                    },
-                    onSelectVarietyFilter = { varietyName ->
-                        selectedVarietyFilter = varietyName
-                    },
-                    onBack = { showVarietyQuantity = false }
                 )
             }
 

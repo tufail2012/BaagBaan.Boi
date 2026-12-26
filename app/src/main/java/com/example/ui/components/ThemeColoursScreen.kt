@@ -1098,7 +1098,8 @@ fun ThemeColoursContent(
             SettingsInsetDivider()
 
             // Row 6: Layout & Components
-            val layoutStyleSubtitle = "${DisplayPreferences.navIndicatorStyle.label} · " +
+            val layoutStyleSubtitle = "${DisplayPreferences.headerStyle.label} · " +
+                "${DisplayPreferences.navIndicatorStyle.label} · " +
                 "${DisplayPreferences.cardShadowLevel.label} · " +
                 DisplayPreferences.densityLevel.label
             Row(

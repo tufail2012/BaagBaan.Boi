@@ -114,6 +114,47 @@ fun AgriSegmentedControl(
     )
 }
 
+/**
+ * Multi-option Floating Pill Segmented Control (e.g. Auto | 60Hz | 90Hz | 120Hz).
+ * Powered by the exact [LiquidGlassSegmentedSwitcher] / [RealGlassPillBar] real refractive
+ * Liquid Glass sliding pill engine supporting both tap and pager-safe horizontal drag scrubbing.
+ */
+@Composable
+fun AgriSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onOptionSelected: (Int) -> Unit,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    backdrop: Backdrop? = null,
+    optionTestTags: List<String> = options.map { "segment_${it.lowercase().replace(' ', '_')}" },
+    barHeight: Dp = 46.dp,
+    fontSize: TextUnit = 13.sp,
+    softWrap: Boolean = false
+) {
+    if (options.isEmpty()) return
+    val items = options.mapIndexed { idx, title ->
+        SegmentedTabEntry(
+            title = title,
+            testTag = optionTestTags.getOrElse(idx) { "segment_$idx" }
+        )
+    }
+
+    LiquidGlassSegmentedSwitcher(
+        items = items,
+        selectedIndex = selectedIndex.coerceIn(0, items.lastIndex),
+        onItemSelected = onOptionSelected,
+        hazeState = hazeState,
+        accentColor = accentColor,
+        backdrop = backdrop,
+        barHeight = barHeight,
+        fontSize = fontSize,
+        softWrap = softWrap,
+        modifier = modifier
+    )
+}
+
 @Composable
 fun LiquidGlassSegmentedSwitcher(
     items: List<SegmentedTabEntry>,

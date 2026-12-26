@@ -77,6 +77,7 @@ import com.example.ui.theme.CardShadowLevel
 import com.example.ui.theme.DateDisplayFormat
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
+import com.example.ui.theme.HeaderStyle
 import com.example.ui.theme.InputFieldStyleOption
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
@@ -133,6 +134,7 @@ fun LayoutStyleSubPage(
 
     val navShowLabels = DisplayPreferences.navShowLabels
     val navIndicatorStyle = DisplayPreferences.navIndicatorStyle
+    val headerStyle = DisplayPreferences.headerStyle
     val cardShadowLevel = DisplayPreferences.cardShadowLevel
     val cardBorderEnabled = DisplayPreferences.cardBorderEnabled
     val densityLevel = DisplayPreferences.densityLevel
@@ -231,6 +233,52 @@ fun LayoutStyleSubPage(
                     subtitle = "Nav bar, cards, density, formats & backup",
                     isCollapsed = isLargeTitleCollapsed
                 )
+
+                // 0. Top Header
+                SettingsInsetGroup(
+                    title = "Top Header",
+                    isAmoled = isAmoled,
+                    isDark = isDark
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Header style",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                        val headerSegments = remember {
+                            listOf(
+                                Triple(HeaderStyle.SPLIT_ISLAND, "Split Island", "header_style_split_island"),
+                                Triple(HeaderStyle.FLOATING_PILL, "Floating Pill", "header_style_floating_pill")
+                            )
+                        }
+                        SegmentedLiquidGlassPill(
+                            segments = headerSegments,
+                            selectedIndex = headerSegments.indexOfFirst { it.first == headerStyle }.coerceAtLeast(0),
+                            onSelect = { style ->
+                                DisplayPreferences.setHeaderStyle(context, style)
+                            },
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            pageBackdrop = vendoredControlsBackdrop,
+                            containerTestTag = "header_style_pill"
+                        )
+                        Text(
+                            text = when (headerStyle) {
+                                HeaderStyle.SPLIT_ISLAND -> "Open bold title with a compact floating glass action island"
+                                HeaderStyle.FLOATING_PILL -> "Classic full-width floating capsule wrapping title and actions"
+                            },
+                            fontSize = 12.sp,
+                            color = secondaryTextColor
+                        )
+                    }
+                }
 
                 // 1. Navigation Bar
                 SettingsInsetGroup(
