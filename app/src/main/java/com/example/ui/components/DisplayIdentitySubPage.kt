@@ -76,6 +76,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -147,6 +148,7 @@ import com.example.ui.theme.CustomBackgroundPreference
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.HapticArea
+import com.example.ui.theme.HeaderStyle
 import com.example.ui.theme.IconPresetSettings
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
@@ -1143,6 +1145,80 @@ fun DisplayIdentitySubPage(
                                 }
                             }
                         }
+                    }
+
+                    SettingsInsetDivider()
+
+                    val headerStyle = DisplayPreferences.headerStyle
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .testTag("display_identity_header_style_card"),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF0A84FF)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ViewAgenda,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Header Style",
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = primaryTextColor
+                                )
+                                Text(
+                                    text = headerStyle.label,
+                                    fontSize = 12.5.sp,
+                                    color = secondaryTextColor
+                                )
+                            }
+                        }
+
+                        val headerSegments = remember {
+                            listOf(
+                                Triple(HeaderStyle.SPLIT_ISLAND, "Split Island", "display_identity_header_style_split_island"),
+                                Triple(HeaderStyle.FLOATING_PILL, "Floating Pill", "display_identity_header_style_floating_pill")
+                            )
+                        }
+                        SegmentedLiquidGlassPill(
+                            segments = headerSegments,
+                            selectedIndex = headerSegments.indexOfFirst { it.first == headerStyle }.coerceAtLeast(0),
+                            onSelect = { style ->
+                                DisplayPreferences.setHeaderStyle(context, style)
+                            },
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            pageBackdrop = vendoredControlsBackdrop,
+                            containerTestTag = "display_identity_header_style_pill"
+                        )
+
+                        Text(
+                            text = when (headerStyle) {
+                                HeaderStyle.SPLIT_ISLAND -> "Open bold title with a compact floating glass action island"
+                                HeaderStyle.FLOATING_PILL -> "Classic full-width floating capsule wrapping title and actions"
+                            },
+                            fontSize = 12.sp,
+                            color = secondaryTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     SettingsInsetDivider()

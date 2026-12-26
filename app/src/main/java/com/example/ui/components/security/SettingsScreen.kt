@@ -74,6 +74,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -142,6 +143,7 @@ import com.example.ui.components.isWallpaperActiveFor
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.components.rememberScrollUnderHeaderTopPadding
+import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
@@ -529,8 +531,11 @@ fun SettingsScreen(
         UnlockMethod.PASSWORD -> Icons.Default.Password
     }
 
+    val headerStyle = DisplayPreferences.headerStyle
+
     val allSearchEntries = remember(
         activeModeSummary,
+        headerStyle,
         isAppLockEnabled,
         currentMethodName,
         lockAfterDuration,
@@ -558,6 +563,17 @@ fun SettingsScreen(
                     icon = Icons.Default.Palette,
                     tileColor = Color(0xFF5856D6),
                     keywords = "theme color palette wallpaper blur dim background dark light amoled font display 120hz refresh tab icon material 3 liquid glass soft blur refractive style",
+                    onClick = onOpenThemeDialog
+                )
+            )
+            add(
+                SettingsSearchEntry(
+                    id = "header_style",
+                    title = "Header Style",
+                    subtitle = "${headerStyle.label} · Split Island / Floating Pill",
+                    icon = Icons.Default.ViewAgenda,
+                    tileColor = Color(0xFF0A84FF),
+                    keywords = "header top bar split island floating pill title capsule layout style appearance",
                     onClick = onOpenThemeDialog
                 )
             )

@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -115,8 +117,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 private val WHEEL_ITEM_HEIGHT = 72.dp
-private val WHEEL_HEIGHT = 360.dp
-private val WHEEL_VERTICAL_PADDING = (WHEEL_HEIGHT - WHEEL_ITEM_HEIGHT) / 2f
 
 internal fun AppPalette.displayTitle(): String =
     name.substringAfter(". ").ifBlank { name }
@@ -672,10 +672,11 @@ fun ColorPalettesSubPage(
                     }
                 }
 
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(WHEEL_HEIGHT)
+                        .weight(1f)
+                        .heightIn(min = 216.dp, max = 320.dp)
                         .pointerInput(wheelOptions) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
@@ -695,6 +696,8 @@ fun ColorPalettesSubPage(
                         .testTag("palette_wheel_container"),
                     contentAlignment = Alignment.Center
                 ) {
+                    val dynamicVerticalPadding = ((maxHeight - WHEEL_ITEM_HEIGHT) / 2f).coerceAtLeast(0.dp)
+                    val scrimHeight = (dynamicVerticalPadding * 0.65f).coerceIn(20.dp, 52.dp)
                     // Layer A — Resting / Settled capsule drawn BEHIND scrolling list (100% razor-sharp at rest).
                     WheelRestingCapsule(
                         shape = lensShape,
@@ -738,7 +741,7 @@ fun ColorPalettesSubPage(
                             state = listState,
                             flingBehavior = flingBehavior,
                             userScrollEnabled = false,
-                            contentPadding = PaddingValues(vertical = WHEEL_VERTICAL_PADDING),
+                            contentPadding = PaddingValues(vertical = dynamicVerticalPadding),
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("palette_wheel_list")
@@ -755,7 +758,7 @@ fun ColorPalettesSubPage(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(WHEEL_ITEM_HEIGHT)
-                                        .padding(horizontal = 18.dp)
+                                        .padding(horizontal = 20.dp, vertical = 4.dp)
                                         .graphicsLayer {
                                             val layout = listState.layoutInfo
                                             val info = layout.visibleItemsInfo.firstOrNull { it.index == index }
@@ -800,7 +803,8 @@ fun ColorPalettesSubPage(
                                             }
                                             Text(
                                                 text = option.title,
-                                                fontSize = if (isCentered) 16.sp else 15.sp,
+                                                fontSize = 15.5.sp,
+                                                lineHeight = 19.sp,
                                                 fontWeight = if (isCentered) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (isCentered) primaryTextColor else secondaryTextColor,
                                                 maxLines = 1,
@@ -810,6 +814,7 @@ fun ColorPalettesSubPage(
                                         Text(
                                             text = option.subtitle,
                                             fontSize = 11.sp,
+                                            lineHeight = 14.sp,
                                             letterSpacing = (-0.1).sp,
                                             color = secondaryTextColor.copy(alpha = if (isCentered) 0.90f else 0.70f),
                                             maxLines = 1,
@@ -851,27 +856,29 @@ fun ColorPalettesSubPage(
                         }
                     }
 
-                    // Soft top & bottom fade scrims into matte page background
-                    val topFadeScrim = remember(flatBgColor) {
-                        Brush.verticalGradient(colors = listOf(flatBgColor, Color.Transparent))
+                    // Soft top & bottom fade scrims into matte page background (skipped over custom wallpaper)
+                    if (!wpActive) {
+                        val topFadeScrim = remember(flatBgColor) {
+                            Brush.verticalGradient(colors = listOf(flatBgColor, Color.Transparent))
+                        }
+                        val bottomFadeScrim = remember(flatBgColor) {
+                            Brush.verticalGradient(colors = listOf(Color.Transparent, flatBgColor))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(scrimHeight)
+                                .align(Alignment.TopCenter)
+                                .background(topFadeScrim)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(scrimHeight)
+                                .align(Alignment.BottomCenter)
+                                .background(bottomFadeScrim)
+                        )
                     }
-                    val bottomFadeScrim = remember(flatBgColor) {
-                        Brush.verticalGradient(colors = listOf(Color.Transparent, flatBgColor))
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(64.dp)
-                            .align(Alignment.TopCenter)
-                            .background(topFadeScrim)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(64.dp)
-                            .align(Alignment.BottomCenter)
-                            .background(bottomFadeScrim)
-                    )
 
                     // Layer B — Active Optical Liquid Glass lens (pure refraction, zero blur, only while moving).
                     WheelActiveOpticalLens(
@@ -891,8 +898,6 @@ fun ColorPalettesSubPage(
                             .height(WHEEL_ITEM_HEIGHT)
                     )
                 }
-
-                Spacer(modifier = Modifier.weight(1f))
 
                 Text(
                     text = "Centered palette applies live across the entire app",
