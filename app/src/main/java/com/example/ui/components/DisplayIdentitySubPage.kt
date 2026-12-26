@@ -3,9 +3,11 @@ package com.example.ui.components
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,6 +23,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +38,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -112,6 +117,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -141,11 +147,13 @@ import com.example.ui.theme.AppIconOption
 import com.example.ui.theme.CustomBackgroundPreference
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.IconPresetSettings
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.RefreshRateMode
 import com.example.ui.theme.WallpaperScopePreferences
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.presetIconColor
@@ -272,6 +280,7 @@ fun DisplayIdentitySubPage(
     val tabListState = rememberLazyListState(initialFirstVisibleItemIndex = initialTabIdx)
     val tabFlingBehavior = rememberSnapFlingBehavior(lazyListState = tabListState)
     var centeredTabIndex by remember { mutableIntStateOf(initialTabIdx) }
+    var isTabWheelUnlocked by remember { mutableStateOf(false) }
 
     LaunchedEffect(tabListState) {
         snapshotFlow {
@@ -678,93 +687,198 @@ fun DisplayIdentitySubPage(
                     }
                 }
 
-                // 2. Default Open Tab — Compact Vertical Slide-Up/Down Real Liquid Glass Wheel
-                SettingsInsetGroup(
-                    title = "Default Open Tab",
-                    isAmoled = isAmoled,
-                    isDark = isDark
-                ) {
-                    val tabWheelBackdrop = rememberVendoredLayerBackdrop()
-                    val tabLensShape = remember { RoundedCornerShape(24.dp) }
-                    val tabLensProgress = rememberWheelLensProgress(isMoving = tabListState.isScrollInProgress)
-                    val tabItemHeightPx = with(density) { TAB_WHEEL_ITEM_HEIGHT.toPx() }
-
-                    Box(
+                // 2. Default Open Tab — Long-Press-to-Drag Locked Vertical Liquid Glass Wheel
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val tabHeaderColor = when {
+                        wpActive && (isDark || isAmoled) -> Color.White.copy(alpha = 0.86f)
+                        wpActive -> Color(0xFF0F172A).copy(alpha = 0.82f)
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    val captionColor by animateColorAsState(
+                        targetValue = if (isTabWheelUnlocked) currentAccentColor else tabHeaderColor.copy(alpha = 0.78f),
+                        animationSpec = tween(durationMillis = 160),
+                        label = "tab_wheel_lock_caption_color"
+                    )
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(TAB_WHEEL_HEIGHT)
-                            .testTag("default_open_tab_wheel_container"),
-                        contentAlignment = Alignment.Center
+                            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Layer A — Resting / Settled capsule drawn BEHIND scrolling tabs (100% razor-sharp at rest).
-                        WheelRestingCapsule(
-                            shape = tabLensShape,
-                            lensProgress = tabLensProgress,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            accentRimColor = currentAccentColor,
-                            glassActive = glassCardActive,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp)
-                                .height(TAB_WHEEL_ITEM_HEIGHT)
+                        Text(
+                            text = "Default Open Tab",
+                            fontSize = 13.sp,
+                            fontWeight = if (wpActive) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tabHeaderColor
                         )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.testTag("default_open_tab_lock_caption")
+                        ) {
+                            if (!isTabWheelUnlocked) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "Locked",
+                                    tint = captionColor,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                            Text(
+                                text = if (isTabWheelUnlocked) "Drag to select..." else "Hold & drag to change",
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isTabWheelUnlocked) FontWeight.SemiBold else FontWeight.Medium,
+                                color = captionColor
+                            )
+                        }
+                    }
+
+                    SettingsInsetGroup(
+                        title = null,
+                        isAmoled = isAmoled,
+                        isDark = isDark
+                    ) {
+                        val tabWheelBackdrop = rememberVendoredLayerBackdrop()
+                        val tabLensShape = remember { RoundedCornerShape(24.dp) }
+                        val tabLensProgress = rememberWheelLensProgress(
+                            isMoving = isTabWheelUnlocked || tabListState.isScrollInProgress
+                        )
+                        val tabItemHeightPx = with(density) { TAB_WHEEL_ITEM_HEIGHT.toPx() }
+                        val unlockedRimAlpha by animateFloatAsState(
+                            targetValue = if (isTabWheelUnlocked) 1f else 0f,
+                            animationSpec = tween(durationMillis = 180),
+                            label = "tab_wheel_unlocked_rim"
+                        )
+
+                        fun snapAndCommitTabWheel() {
+                            isTabWheelUnlocked = false
+                            val layout = tabListState.layoutInfo
+                            val visible = layout.visibleItemsInfo
+                            val nearestIndex = if (visible.isEmpty()) {
+                                centeredTabIndex
+                            } else {
+                                val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                                visible.minByOrNull { item ->
+                                    abs((item.offset + item.size / 2f) - viewportCenter)
+                                }?.index ?: centeredTabIndex
+                            }.coerceIn(0, (tabOptions.size - 1).coerceAtLeast(0))
+                            centeredTabIndex = nearestIndex
+                            coroutineScope.launch {
+                                tabListState.animateScrollToItem(nearestIndex)
+                            }
+                            customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                            tabOptions.getOrNull(nearestIndex)?.let { selectedTab ->
+                                DisplayPreferences.setDefaultOpenTab(context, selectedTab)
+                            }
+                        }
 
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .vendoredLayerBackdrop(tabWheelBackdrop)
+                                .fillMaxWidth()
+                                .height(TAB_WHEEL_HEIGHT)
+                                .pointerInput(tabOptions) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            isTabWheelUnlocked = true
+                                            customHaptics.play(Haptic.ToggleOn, HapticArea.CARDS_AND_GESTURES)
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            coroutineScope.launch {
+                                                tabListState.scrollBy(-dragAmount.y)
+                                            }
+                                        },
+                                        onDragEnd = { snapAndCommitTabWheel() },
+                                        onDragCancel = { snapAndCommitTabWheel() }
+                                    )
+                                }
+                                .testTag("default_open_tab_wheel_container"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            LazyColumn(
-                                state = tabListState,
-                                flingBehavior = tabFlingBehavior,
-                                contentPadding = PaddingValues(vertical = TAB_WHEEL_VERTICAL_PADDING),
+                            // Layer A — Resting / Settled capsule drawn BEHIND scrolling tabs (100% razor-sharp at rest).
+                            WheelRestingCapsule(
+                                shape = tabLensShape,
+                                lensProgress = tabLensProgress,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                accentRimColor = currentAccentColor,
+                                glassActive = glassCardActive,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp)
+                                    .height(TAB_WHEEL_ITEM_HEIGHT)
+                                    .then(
+                                        if (unlockedRimAlpha > 0.01f) {
+                                            Modifier
+                                                .shadow(
+                                                    elevation = (10f * unlockedRimAlpha).dp,
+                                                    shape = tabLensShape,
+                                                    clip = false,
+                                                    ambientColor = currentAccentColor.copy(alpha = 0.35f * unlockedRimAlpha),
+                                                    spotColor = currentAccentColor.copy(alpha = 0.45f * unlockedRimAlpha)
+                                                )
+                                                .border(
+                                                    width = 1.75.dp,
+                                                    color = currentAccentColor.copy(alpha = unlockedRimAlpha),
+                                                    shape = tabLensShape
+                                                )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                            )
+
+                            Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .testTag("default_open_tab_wheel_list")
+                                    .vendoredLayerBackdrop(tabWheelBackdrop)
                             ) {
-                                itemsIndexed(
-                                    items = tabOptions,
-                                    key = { _, tab -> tab }
-                                ) { index, tab ->
-                                    val isCentered by remember(index) {
-                                        derivedStateOf { centeredTabIndex == index }
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(TAB_WHEEL_ITEM_HEIGHT)
-                                            .padding(horizontal = 24.dp)
-                                            .graphicsLayer {
-                                                val layout = tabListState.layoutInfo
-                                                val info = layout.visibleItemsInfo.firstOrNull { it.index == index }
-                                                if (info != null && tabItemHeightPx > 0f) {
-                                                    val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-                                                    val itemCenter = info.offset + info.size / 2f
-                                                    val deltaSteps = (itemCenter - viewportCenter) / tabItemHeightPx
-                                                    val absSteps = abs(deltaSteps).coerceIn(0f, 1.8f)
-                                                    val t = absSteps / 1.8f
-                                                    val s = lerp(1.0f, 0.86f, t)
-                                                    scaleX = s
-                                                    scaleY = s
-                                                    alpha = lerp(1.0f, 0.42f, t)
-                                                    rotationX = (-deltaSteps * 8f).coerceIn(-15f, 15f)
-                                                    cameraDistance = 12f * density.density
+                                LazyColumn(
+                                    state = tabListState,
+                                    flingBehavior = tabFlingBehavior,
+                                    userScrollEnabled = false,
+                                    contentPadding = PaddingValues(vertical = TAB_WHEEL_VERTICAL_PADDING),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .testTag("default_open_tab_wheel_list")
+                                ) {
+                                    itemsIndexed(
+                                        items = tabOptions,
+                                        key = { _, tab -> tab }
+                                    ) { index, tab ->
+                                        val isCentered by remember(index) {
+                                            derivedStateOf { centeredTabIndex == index }
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(TAB_WHEEL_ITEM_HEIGHT)
+                                                .padding(horizontal = 24.dp)
+                                                .graphicsLayer {
+                                                    val layout = tabListState.layoutInfo
+                                                    val info = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                                                    if (info != null && tabItemHeightPx > 0f) {
+                                                        val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                                                        val itemCenter = info.offset + info.size / 2f
+                                                        val deltaSteps = (itemCenter - viewportCenter) / tabItemHeightPx
+                                                        val absSteps = abs(deltaSteps).coerceIn(0f, 1.8f)
+                                                        val t = absSteps / 1.8f
+                                                        val s = lerp(1.0f, 0.86f, t)
+                                                        scaleX = s
+                                                        scaleY = s
+                                                        alpha = lerp(1.0f, 0.42f, t)
+                                                        rotationX = (-deltaSteps * 8f).coerceIn(-15f, 15f)
+                                                        cameraDistance = 12f * density.density
+                                                    }
                                                 }
-                                            }
-                                            .clip(appMediumShape())
-                                            .clickable {
-                                                customHaptics.play(Haptic.Select)
-                                                coroutineScope.launch {
-                                                    tabListState.animateScrollToItem(index)
-                                                }
-                                            }
-                                            .testTag("default_open_tab_option_${tab.lowercase().replace(' ', '_')}"),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = tab,
+                                                .clip(appMediumShape())
+                                                .testTag("default_open_tab_option_${tab.lowercase().replace(' ', '_')}"),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = tab,
                                             fontSize = if (isCentered) 16.sp else 14.5.sp,
                                             fontWeight = if (isCentered) FontWeight.Bold else FontWeight.Medium,
                                             color = if (isCentered) primaryTextColor else secondaryTextColor,
@@ -816,6 +930,7 @@ fun DisplayIdentitySubPage(
                                 .padding(horizontal = 12.dp)
                                 .height(TAB_WHEEL_ITEM_HEIGHT)
                         )
+                        }
                     }
                 }
 
@@ -825,41 +940,172 @@ fun DisplayIdentitySubPage(
                     isAmoled = isAmoled,
                     isDark = isDark
                 ) {
-                    val maxHzLabel = if (DisplayPreferences.maxSupportedRefreshRateHz > 60f) {
-                        DisplayPreferences.maxSupportedRefreshRateHz.roundToInt()
-                    } else {
-                        120
-                    }
+                    val selectedRefreshMode = DisplayPreferences.refreshRateMode
                     val activeHzLabel = DisplayPreferences.activeRefreshRateHz.roundToInt()
-                    SettingsInsetRow(
-                        icon = Icons.Default.Speed,
-                        tileColor = Color(0xFF34C759),
-                        title = "High Refresh Rate (${maxHzLabel}Hz)",
-                        subtitle = if (DisplayPreferences.highRefreshRateEnabled) {
-                            "Active: ${activeHzLabel}Hz · Forcing smoothest mode"
-                        } else {
-                            "Active: ${activeHzLabel}Hz · Standard 60Hz / battery saver"
-                        },
-                        trailingContent = {
-                            GlassRefractToggle(
-                                checked = DisplayPreferences.highRefreshRateEnabled,
-                                onCheckedChange = { enabled ->
-                                    DisplayPreferences.setHighRefreshRateEnabled(context, enabled, activity)
-                                },
-                                modifier = Modifier.testTag("high_refresh_rate_switch"),
-                                description = "High Refresh Rate",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
-                            )
-                        },
-                        onClick = {
-                            DisplayPreferences.setHighRefreshRateEnabled(
-                                context,
-                                !DisplayPreferences.highRefreshRateEnabled,
-                                activity
-                            )
+                    val isCappedAt60 = (selectedRefreshMode == RefreshRateMode.HZ_120 ||
+                        selectedRefreshMode == RefreshRateMode.HZ_90) &&
+                        DisplayPreferences.activeRefreshRateHz <= 62f
+                    val pillTrackColor = if (isDark || isAmoled) {
+                        Color.White.copy(alpha = 0.08f)
+                    } else {
+                        Color.Black.copy(alpha = 0.055f)
+                    }
+                    val pillBorderColor = if (isDark || isAmoled) {
+                        Color.White.copy(alpha = 0.14f)
+                    } else {
+                        Color.Black.copy(alpha = 0.08f)
+                    }
+                    val onAccentColor = if (currentAccentColor.luminance() > 0.52f) Color(0xFF0F172A) else Color.White
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .testTag("refresh_rate_card"),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF34C759)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Speed,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Refresh Rate",
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = primaryTextColor
+                                )
+                                Text(
+                                    text = "Active: ${activeHzLabel}Hz • Mode: ${selectedRefreshMode.label}",
+                                    fontSize = 12.5.sp,
+                                    color = secondaryTextColor
+                                )
+                            }
                         }
-                    )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(pillTrackColor)
+                                .border(0.75.dp, pillBorderColor, RoundedCornerShape(14.dp))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RefreshRateMode.entries.forEach { mode ->
+                                val isSelected = selectedRefreshMode == mode
+                                val pillBg by animateColorAsState(
+                                    targetValue = if (isSelected) currentAccentColor else Color.Transparent,
+                                    animationSpec = tween(durationMillis = 160),
+                                    label = "refresh_rate_pill_bg_${mode.id}"
+                                )
+                                val pillTextColor by animateColorAsState(
+                                    targetValue = if (isSelected) onAccentColor else primaryTextColor.copy(alpha = 0.85f),
+                                    animationSpec = tween(durationMillis = 160),
+                                    label = "refresh_rate_pill_fg_${mode.id}"
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .heightIn(min = 38.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(pillBg)
+                                        .then(
+                                            if (isSelected && glassCardActive) {
+                                                Modifier.border(
+                                                    width = 0.85.dp,
+                                                    color = Color.White.copy(alpha = 0.35f),
+                                                    shape = RoundedCornerShape(11.dp)
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .clickable {
+                                            customHaptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                            DisplayPreferences.setRefreshRateMode(context, mode, activity)
+                                        }
+                                        .testTag("refresh_rate_option_${mode.id}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = pillTextColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        if (isCappedAt60) {
+                            val warningTint = if (isDark || isAmoled) Color(0xFFFFB74D) else Color(0xFFB45309)
+                            val warningBg = warningTint.copy(alpha = if (isDark || isAmoled) 0.14f else 0.10f)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(warningBg)
+                                    .border(0.75.dp, warningTint.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Phone display is capped at 60Hz (check Motion Smoothness / Power Saving)",
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    color = warningTint,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    onClick = {
+                                        customHaptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                        try {
+                                            context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+                                        } catch (_: Exception) {
+                                            Toast.makeText(context, "Could not open Display Settings", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = warningTint.copy(alpha = if (isDark || isAmoled) 0.24f else 0.18f),
+                                    border = BorderStroke(0.75.dp, warningTint.copy(alpha = 0.50f)),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("open_display_settings_chip")
+                                ) {
+                                    Text(
+                                        text = "Display Settings",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = warningTint,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     SettingsInsetDivider()
 

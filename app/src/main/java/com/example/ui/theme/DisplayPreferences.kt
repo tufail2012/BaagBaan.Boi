@@ -374,6 +374,22 @@ enum class ReceiptTemplateStyle(
     }
 }
 
+enum class RefreshRateMode(
+    val id: String,
+    val label: String,
+    val targetHz: Float
+) {
+    AUTO("auto", "Auto", 0f),
+    HZ_60("60", "60Hz", 60f),
+    HZ_90("90", "90Hz", 90f),
+    HZ_120("120", "120Hz", 120f);
+
+    companion object {
+        fun fromId(id: String?): RefreshRateMode =
+            entries.firstOrNull { it.id == id } ?: HZ_120
+    }
+}
+
 /**
  * Persisted display, typography, launcher icon, haptic, and startup preferences
  * for the Appearance studio.
@@ -382,6 +398,7 @@ object DisplayPreferences {
     private const val PREFS_NAME = "display_preferences"
     private const val KEY_DEFAULT_OPEN_TAB = "default_open_tab"
     private const val KEY_HIGH_REFRESH_RATE = "high_refresh_rate_enabled"
+    private const val KEY_REFRESH_RATE_MODE = "refresh_rate_mode"
     private const val KEY_SELECTED_APP_ICON = "selected_app_icon_id"
     private const val KEY_FONT_FAMILY = "selected_font_family_id"
     private const val KEY_FONT_SCALE = "font_scale_multiplier"
@@ -467,6 +484,9 @@ object DisplayPreferences {
         private set
 
     var highRefreshRateEnabled by mutableStateOf(true)
+        private set
+
+    var refreshRateMode by mutableStateOf(RefreshRateMode.HZ_120)
         private set
 
     var activeRefreshRateHz by mutableStateOf(60f)
@@ -611,6 +631,13 @@ object DisplayPreferences {
         val savedTab = prefs.getString(KEY_DEFAULT_OPEN_TAB, "Local Plants") ?: "Local Plants"
         defaultOpenTab = if (savedTab in DEFAULT_OPEN_TABS) savedTab else "Local Plants"
         highRefreshRateEnabled = prefs.getBoolean(KEY_HIGH_REFRESH_RATE, true)
+        val savedRefreshMode = prefs.getString(KEY_REFRESH_RATE_MODE, null)
+        refreshRateMode = if (savedRefreshMode != null) {
+            RefreshRateMode.fromId(savedRefreshMode)
+        } else {
+            if (highRefreshRateEnabled) RefreshRateMode.HZ_120 else RefreshRateMode.HZ_60
+        }
+        highRefreshRateEnabled = refreshRateMode != RefreshRateMode.HZ_60
         selectedAppIconId = AppIconOption.fromId(prefs.getString(KEY_SELECTED_APP_ICON, AppIconOption.CLASSIC.id)).id
         selectedFontFamily = AppFontFamilyOption.fromId(prefs.getString(KEY_FONT_FAMILY, AppFontFamilyOption.MODERN.id))
         fontScaleMultiplier = prefs.getFloat(KEY_FONT_SCALE, 1.0f).coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
@@ -731,12 +758,22 @@ object DisplayPreferences {
     }
 
     fun setHighRefreshRateEnabled(context: Context, enabled: Boolean, activity: Activity? = null) {
-        highRefreshRateEnabled = enabled
+        setRefreshRateMode(
+            context = context,
+            mode = if (enabled) RefreshRateMode.HZ_120 else RefreshRateMode.HZ_60,
+            activity = activity
+        )
+    }
+
+    fun setRefreshRateMode(context: Context, mode: RefreshRateMode, activity: Activity? = null) {
+        refreshRateMode = mode
+        highRefreshRateEnabled = mode != RefreshRateMode.HZ_60
         lastManualRefreshToggleAtMs = SystemClock.elapsedRealtime()
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean(KEY_HIGH_REFRESH_RATE, enabled)
+            .putString(KEY_REFRESH_RATE_MODE, mode.id)
+            .putBoolean(KEY_HIGH_REFRESH_RATE, highRefreshRateEnabled)
             .apply()
         activity?.let { applyRefreshRate(it) }
     }
@@ -1249,42 +1286,60 @@ object DisplayPreferences {
             val window = activity.window ?: return
             val display = resolveDisplay(activity) ?: return
             val currentMode = display.mode ?: return
-            val sameResModes = display.supportedModes.filter {
+            val allModes = display.supportedModes?.toList().orEmpty()
+            val candidateModes = allModes.filter {
                 it.physicalWidth == currentMode.physicalWidth &&
                     it.physicalHeight == currentMode.physicalHeight
-            }.ifEmpty { listOf(currentMode) }
+            }.ifEmpty { allModes.ifEmpty { listOf(currentMode) } }
 
-            val maxRate = sameResModes.maxOfOrNull { it.refreshRate } ?: currentMode.refreshRate
+            val maxRate = candidateModes.maxOfOrNull { it.refreshRate } ?: currentMode.refreshRate
             maxSupportedRefreshRateHz = maxRate.coerceAtLeast(60f)
 
             val lp = window.attributes
-            if (highRefreshRateEnabled) {
-                val targetMode = sameResModes.maxByOrNull { it.refreshRate } ?: currentMode
-                lp.preferredDisplayModeId = targetMode.modeId
-                lp.preferredRefreshRate = targetMode.refreshRate
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                    window.frameRateBoostOnTouchEnabled = true
-                }
-                activeRefreshRateHz = targetMode.refreshRate
-            } else {
-                val mode60 = sameResModes
-                    .filter { it.refreshRate in 58f..62f }
-                    .minByOrNull { abs(it.refreshRate - 60f) }
-                if (mode60 != null) {
-                    lp.preferredDisplayModeId = mode60.modeId
-                    lp.preferredRefreshRate = mode60.refreshRate
-                    activeRefreshRateHz = mode60.refreshRate
-                } else {
+            when (refreshRateMode) {
+                RefreshRateMode.AUTO -> {
                     lp.preferredDisplayModeId = 0
                     lp.preferredRefreshRate = 0f
-                    activeRefreshRateHz = currentMode.refreshRate
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        window.frameRateBoostOnTouchEnabled = true
+                    }
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                    window.frameRateBoostOnTouchEnabled = false
+                RefreshRateMode.HZ_60 -> {
+                    val targetMode = candidateModes.minByOrNull { abs(it.refreshRate - 60f) } ?: currentMode
+                    lp.preferredDisplayModeId = targetMode.modeId
+                    lp.preferredRefreshRate = 60f
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        window.frameRateBoostOnTouchEnabled = false
+                    }
+                }
+                RefreshRateMode.HZ_90 -> {
+                    val targetMode = candidateModes.minByOrNull { abs(it.refreshRate - 90f) }
+                        ?: candidateModes.filter { it.refreshRate <= 95f }.maxByOrNull { it.refreshRate }
+                        ?: currentMode
+                    lp.preferredDisplayModeId = targetMode.modeId
+                    lp.preferredRefreshRate = 90f
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        window.frameRateBoostOnTouchEnabled = true
+                    }
+                }
+                RefreshRateMode.HZ_120 -> {
+                    val targetMode = candidateModes.filter { it.refreshRate >= 115f }.maxByOrNull { it.refreshRate }
+                        ?: candidateModes.maxByOrNull { it.refreshRate }
+                        ?: currentMode
+                    lp.preferredDisplayModeId = targetMode.modeId
+                    lp.preferredRefreshRate = 120f
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        window.frameRateBoostOnTouchEnabled = true
+                    }
                 }
             }
 
             window.attributes = lp
+            // Read live hardware mode rate so OS-level caps (e.g., Samsung Power Saving / 60Hz Standard) show accurately.
+            val liveRate = resolveDisplay(activity)?.mode?.refreshRate ?: currentMode.refreshRate
+            if (liveRate > 0f) {
+                activeRefreshRateHz = liveRate
+            }
             // Trigger an immediate VSync frame so SurfaceFlinger applies the new mode on the next frame
             // instead of waiting for user touch/scroll.
             window.decorView.postInvalidateOnAnimation()
