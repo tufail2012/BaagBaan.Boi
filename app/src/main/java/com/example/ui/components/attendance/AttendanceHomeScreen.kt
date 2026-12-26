@@ -62,6 +62,7 @@ import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -69,6 +70,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -100,6 +102,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.data.AttendanceStatus
 import com.example.data.BusinessInfoRepository
 import com.example.data.Worker
@@ -113,6 +116,7 @@ import com.example.ui.animation.iosPressable
 import com.example.ui.components.AppDefaultWordKeyboardOptions
 import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.BrandedPullToRefreshBox
+import com.example.ui.components.FloatingLeafRefreshIndicator
 import com.example.ui.components.CountUpText
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
@@ -177,6 +181,7 @@ private data class AttendancePayrollSnapshot(
     val totalNetPayable: Double = 0.0
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttendanceHomeScreen(
     viewModel: AttendanceViewModel,
@@ -447,6 +452,7 @@ fun AttendanceHomeScreen(
         isDark = isDark,
         isAmoled = isAmoled
     )
+    val pullToRefreshState = rememberPullToRefreshState()
     Box(modifier = Modifier.fillMaxSize().background(if (attWallpaperActive) Color.Transparent else canvasBg)) {
         Box(
             modifier = Modifier
@@ -484,6 +490,8 @@ fun AttendanceHomeScreen(
                         }
                     }
                 },
+                state = pullToRefreshState,
+                showInternalIndicator = false,
                 modifier = Modifier.fillMaxSize()
             ) {
                 DisablePlatformOverscroll {
@@ -906,6 +914,14 @@ fun AttendanceHomeScreen(
             isAmoled = isAmoled,
             backButtonTestTag = "attendance_home_back_button",
             modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        FloatingLeafRefreshIndicator(
+            state = pullToRefreshState,
+            isRefreshing = isRefreshing,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(100f)
         )
 
         // Floating Bottom-Right Control Cluster: + Add Worker FAB stacked above bottom-expanding Search pill

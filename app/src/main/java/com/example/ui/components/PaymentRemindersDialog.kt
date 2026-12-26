@@ -75,6 +75,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +85,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -96,6 +98,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -332,6 +335,7 @@ private fun buildDuesSummaryShareText(
     return sb.toString().trim()
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PaymentRemindersDialog(
     onDismiss: () -> Unit,
@@ -727,6 +731,7 @@ fun PaymentRemindersDialog(
         }
     })
 
+    val pullToRefreshState = rememberPullToRefreshState()
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -771,6 +776,8 @@ fun PaymentRemindersDialog(
                         }
                     }
                 },
+                state = pullToRefreshState,
+                showInternalIndicator = false,
                 modifier = Modifier.fillMaxSize()
             ) {
                 DisablePlatformOverscroll {
@@ -1315,6 +1322,14 @@ fun PaymentRemindersDialog(
                 }
             }
         }
+
+        FloatingLeafRefreshIndicator(
+            state = pullToRefreshState,
+            isRefreshing = isRefreshing,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(100f)
+        )
     }
 
     // PDF Receipt Preview & Print Dialog

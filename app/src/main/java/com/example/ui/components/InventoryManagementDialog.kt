@@ -88,6 +88,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.ui.zIndex
 import java.util.Locale
 
 private val LocalInventoryBackdrop = staticCompositionLocalOf<Backdrop?> { null }
@@ -374,6 +376,7 @@ fun InventoryManagementDialog(
         }
     }
 
+    val pullToRefreshState = rememberPullToRefreshState()
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -422,6 +425,8 @@ fun InventoryManagementDialog(
                             }
                         }
                     },
+                    state = pullToRefreshState,
+                    showInternalIndicator = false,
                     modifier = Modifier.fillMaxSize()
                 ) {
                     DisablePlatformOverscroll {
@@ -685,6 +690,14 @@ fun InventoryManagementDialog(
                     )
                 }
             }
+        )
+
+        FloatingLeafRefreshIndicator(
+            state = pullToRefreshState,
+            isRefreshing = isRefreshing,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(100f)
         )
 
         // Bottom-right floating '+' Add Stock FAB stacked above expanding circular Search pill

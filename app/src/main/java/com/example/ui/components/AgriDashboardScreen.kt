@@ -31,9 +31,11 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.data.AppDatabase
 import com.example.ui.AppThemeMode
 import com.example.ui.CropViewModel
@@ -94,6 +97,7 @@ private val DASHBOARD_ISO_EN_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.wi
  * Signature floating capsule header, interactive time-range drag pill, 3-mode surface cards
  * (Liquid Glass / Material 3 Soft Blur / Pure Flat), live Corner Roundness, and memoized KPIs.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgriDashboardScreen(
     viewModel: CropViewModel,
@@ -273,6 +277,8 @@ fun AgriDashboardScreen(
         }
     }
 
+    val pullToRefreshState = rememberPullToRefreshState()
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -317,6 +323,8 @@ fun AgriDashboardScreen(
                         }
                     }
                 },
+                state = pullToRefreshState,
+                showInternalIndicator = false,
                 modifier = Modifier.fillMaxSize()
             ) {
                 DisablePlatformOverscroll {
@@ -601,6 +609,14 @@ fun AgriDashboardScreen(
                     )
                 }
             }
+        )
+
+        FloatingLeafRefreshIndicator(
+            state = pullToRefreshState,
+            isRefreshing = isRefreshing,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(100f)
         )
     }
 }

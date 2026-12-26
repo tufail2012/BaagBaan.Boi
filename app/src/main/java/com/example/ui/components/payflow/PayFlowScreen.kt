@@ -88,6 +88,7 @@ import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -96,6 +97,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -131,6 +133,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.data.BusinessInfoRepository
 import com.example.data.PAYFLOW_CATEGORIES
 import com.example.data.PayFlowParty
@@ -151,6 +154,7 @@ import com.example.ui.components.AgriSegmentedControl
 import com.example.ui.components.AppFormatter
 import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.BrandedPullToRefreshBox
+import com.example.ui.components.FloatingLeafRefreshIndicator
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
@@ -272,6 +276,7 @@ internal fun Modifier.payFlowFloatingHeaderSurface(
 internal fun formatPayFlowShortDate(millis: Long): String =
     PAYFLOW_DD_MMM_FMT.get()!!.format(Date(millis))
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PayFlowScreen(
     viewModel: PayFlowViewModel,
@@ -595,6 +600,7 @@ fun PayFlowScreen(
                 isDark = isDark,
                 isAmoled = isAmoled
             )
+            val payFlowPullToRefreshState = rememberPullToRefreshState()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -639,6 +645,8 @@ fun PayFlowScreen(
                     BrandedPullToRefreshBox(
                         isRefreshing = isSyncing,
                         onRefresh = { viewModel.refreshFromCloud() },
+                        state = payFlowPullToRefreshState,
+                        showInternalIndicator = false,
                         modifier = Modifier.fillMaxSize()
                     ) {
                         DisablePlatformOverscroll {
@@ -1108,6 +1116,14 @@ fun PayFlowScreen(
                             )
                         }
                     }
+                )
+
+                FloatingLeafRefreshIndicator(
+                    state = payFlowPullToRefreshState,
+                    isRefreshing = isSyncing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(100f)
                 )
 
                 // Bottom-Right Scroll-Collapsing Liquid Glass FAB (54.dp) & 52.dp Circular Liquid Glass Search Button

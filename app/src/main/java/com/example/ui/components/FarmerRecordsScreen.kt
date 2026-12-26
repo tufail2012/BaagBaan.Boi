@@ -77,6 +77,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -272,9 +273,9 @@ fun FarmerRecordsScreen(
     // Orchard Ledger UI Controls (persisted across tab recompositions / rotations)
     var isSummaryCollapsed by rememberSaveable { mutableStateOf(false) }
     var isCompactView by rememberSaveable { mutableStateOf(false) }
-    var sortOrderName by rememberSaveable { mutableStateOf(RecordsSortOrder.NEWEST.name) }
+    var sortOrderName by rememberSaveable { mutableStateOf(RecordsSortOrder.SERIAL_DESC.name) }
     val sortOrder = remember(sortOrderName) {
-        RecordsSortOrder.entries.firstOrNull { it.name == sortOrderName } ?: RecordsSortOrder.NEWEST
+        RecordsSortOrder.entries.firstOrNull { it.name == sortOrderName } ?: RecordsSortOrder.SERIAL_DESC
     }
     var dateRangeFilterName by rememberSaveable { mutableStateOf(RecordsDateRangeFilter.ALL_TIME.name) }
     val dateRangeFilter = remember(dateRangeFilterName) {
@@ -642,6 +643,12 @@ fun FarmerRecordsScreen(
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
 
+    val pullToRefreshState = rememberPullToRefreshState()
+    val hasParentRefreshOverlay = RegisterFloatingRefreshOverlay(
+        state = pullToRefreshState,
+        isRefreshing = isRefreshing
+    )
+
     BrandedPullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = {
@@ -656,6 +663,8 @@ fun FarmerRecordsScreen(
                 }
             }
         },
+        state = pullToRefreshState,
+        showInternalIndicator = false,
         modifier = modifier.fillMaxSize()
     ) {
         Box(
@@ -879,6 +888,7 @@ fun FarmerRecordsScreen(
                                             selectedVillage = null
                                             selectedVarietyFilter = null
                                             dateRangeFilterName = RecordsDateRangeFilter.ALL_TIME.name
+                                            sortOrderName = RecordsSortOrder.SERIAL_DESC.name
                                             selectStatusFilter("All Records")
                                             viewModel.setRecordsSearchQuery("")
                                         },
@@ -1296,6 +1306,16 @@ fun FarmerRecordsScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            if (!hasParentRefreshOverlay) {
+                FloatingLeafRefreshIndicator(
+                    state = pullToRefreshState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(100f)
+                )
             }
         }
     }

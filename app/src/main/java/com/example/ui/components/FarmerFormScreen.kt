@@ -272,7 +272,6 @@ fun FarmerFormScreen(
     var selectedContactNameForDialog by remember { mutableStateOf<String?>(null) }
     var expandedFieldKey by rememberSaveable { mutableStateOf<String?>(null) }
     val toggleField: (String) -> Unit = { key ->
-        haptics.play(Haptic.Tick, HapticArea.CARDS_AND_GESTURES)
         expandedFieldKey = if (expandedFieldKey == key) "" else key
     }
 
@@ -3149,7 +3148,6 @@ fun FarmerFormScreen(
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     onClick = {
-                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                         saplingAgeMenuExpanded = true
                                     },
                                     testTag = "sapling_age_dropdown"
@@ -3417,7 +3415,6 @@ fun FarmerFormScreen(
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 onClick = {
-                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     templateMenuExpanded = true
                                 },
                                 testTag = "select_template_dropdown"
@@ -3867,6 +3864,7 @@ fun FarmerFormScreen(
                             val phoneOptionShape = appInputShape()
                             Surface(
                                 onClick = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     val formatted = formatPhoneNumber(number)
                                     viewModel.contactNumber.value = formatted
                                     multiplePhoneNumbers = null
@@ -3912,7 +3910,12 @@ fun FarmerFormScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { multiplePhoneNumbers = null }) {
+                TextButton(
+                    onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                        multiplePhoneNumbers = null
+                    }
+                ) {
                     Text("Cancel", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             },
@@ -3975,7 +3978,10 @@ fun FarmerFormScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         IconButton(
-                            onClick = { showReceiptDialog = false },
+                            onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                showReceiptDialog = false
+                            },
                             modifier = Modifier.size(32.dp)
                         ) {
                             ThemedIcon(
@@ -4085,8 +4091,10 @@ fun FarmerFormScreen(
                     OutlinedButton(
                         onClick = {
                             if (generatedReceiptUri != null) {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                 showShareFormReceiptConfirmDialog = true
                             } else {
+                                haptics.play(Haptic.Error, HapticArea.SUCCESS_AND_ALERTS)
                                 Toast.makeText(context, "Failed to load receipt file", Toast.LENGTH_SHORT).show()
                             }
                         },
@@ -4141,7 +4149,12 @@ fun FarmerFormScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showWaFormConfirmDialog = false }) {
+                TextButton(
+                    onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                        showWaFormConfirmDialog = false
+                    }
+                ) {
                     Text("Cancel")
                 }
             }
@@ -4157,6 +4170,7 @@ fun FarmerFormScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                         showSmsFormConfirmDialog = false
                         var smsPhone = contactNumber.replace("[^0-9+]".toRegex(), "")
                         if (!smsPhone.startsWith("+") && !smsPhone.startsWith("91")) {
@@ -4192,7 +4206,12 @@ fun FarmerFormScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSmsFormConfirmDialog = false }) {
+                TextButton(
+                    onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                        showSmsFormConfirmDialog = false
+                    }
+                ) {
                     Text("Cancel")
                 }
             }
@@ -4217,6 +4236,7 @@ fun FarmerFormScreen(
                 confirmButton = {
                     TextButton(
                         onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                             showShareFormReceiptConfirmDialog = false
                             if (generatedReceiptUri != null) {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -4235,7 +4255,12 @@ fun FarmerFormScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showShareFormReceiptConfirmDialog = false }) {
+                    TextButton(
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            showShareFormReceiptConfirmDialog = false
+                        }
+                    ) {
                         Text("Cancel")
                     }
                 }
@@ -4281,7 +4306,12 @@ fun FarmerFormScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showWaFormReceiptConfirmDialog = false }) {
+                    TextButton(
+                        onClick = {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            showWaFormReceiptConfirmDialog = false
+                        }
+                    ) {
                         Text("Cancel")
                     }
                 }
@@ -4347,7 +4377,10 @@ fun FarmerFormScreen(
         pendingDuplicateMatch?.let { dup ->
             DuplicateBookingGuardDialog(
                 match = dup,
-                onCancel = { pendingDuplicateMatch = null },
+                onCancel = {
+                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                    pendingDuplicateMatch = null
+                },
                 onSaveAnyway = {
                     haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                     pendingDuplicateMatch = null
@@ -4452,6 +4485,7 @@ fun FarmerFormScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                         onManualDateSaved(manualDateText.trim())
                         showManualDateDialog = false
                     },
@@ -4463,7 +4497,10 @@ fun FarmerFormScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { showManualDateDialog = false },
+                    onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                        showManualDateDialog = false
+                    },
                     modifier = Modifier.testTag("manual_date_cancel_button")
                 ) {
                     Text("Cancel")
@@ -4491,6 +4528,7 @@ fun AppDatePickerDialog(
     onDateSelected: (String) -> Unit,
     onDismissRequest: () -> Unit
 ) {
+    val haptics = rememberHaptics()
     val calendar = remember { Calendar.getInstance() }
 
     val (initYear, initMonth, initDay) = remember(initialDateStr) {
@@ -4590,6 +4628,7 @@ fun AppDatePickerDialog(
                             // Pencil Icon right next to the selected date header
                             IconButton(
                                 onClick = {
+                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                     if (!isManualMode) {
                                         val formatted = String.format(Locale.getDefault(), "%02d/%02d/%04d", selectedDay, selectedMonth + 1, selectedYear)
                                         manualInputTFV = TextFieldValue(text = formatted, selection = TextRange(formatted.length))
@@ -4693,6 +4732,7 @@ fun AppDatePickerDialog(
                         ) {
                             IconButton(
                                 onClick = {
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                     val newCal = viewMonthCalendar.clone() as Calendar
                                     newCal.add(Calendar.MONTH, -1)
                                     viewMonthCalendar = newCal
@@ -4710,6 +4750,7 @@ fun AppDatePickerDialog(
 
                             IconButton(
                                 onClick = {
+                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                     val newCal = viewMonthCalendar.clone() as Calendar
                                     newCal.add(Calendar.MONTH, 1)
                                     viewMonthCalendar = newCal
@@ -4770,6 +4811,7 @@ fun AppDatePickerDialog(
                                                         shape = CircleShape,
                                                         rippleColor = if (isSelected) Color.White.copy(alpha = 0.4f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
                                                     ) {
+                                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                         selectedYear = viewYear
                                                         selectedMonth = viewMonth
                                                         selectedDay = thisDay
@@ -4801,7 +4843,10 @@ fun AppDatePickerDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(
-                            onClick = onDismissRequest,
+                            onClick = {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                onDismissRequest()
+                            },
                             modifier = Modifier.testTag("date_dialog_cancel_button")
                         ) {
                             Text("Cancel", color = Color.Gray)
@@ -4809,6 +4854,7 @@ fun AppDatePickerDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
                             onClick = {
+                                haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
                                 val result = if (isManualMode) {
                                     val parts = manualInputTFV.text.split("/")
                                     if (parts.size == 3) {

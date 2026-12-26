@@ -492,9 +492,9 @@ fun GroupedFieldAccordionRow(
                     indication = LocalIndication.current
                 ) {
                     if (isExpanded) {
-                        haptics.play(Haptic.ToggleOff)
+                        haptics.play(Haptic.ToggleOff, HapticArea.CARDS_AND_GESTURES)
                     } else {
-                        haptics.play(Haptic.ToggleOn)
+                        haptics.play(Haptic.ToggleOn, HapticArea.CARDS_AND_GESTURES)
                     }
                     onToggle()
                 }
@@ -2076,6 +2076,7 @@ fun InsetTextInputRow(
     belowRowContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
     val context = LocalContext.current
     val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
         IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
@@ -2179,7 +2180,12 @@ fun InsetTextInputRow(
                         cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onFocusChanged { isFocused = it.isFocused }
+                            .onFocusChanged { focusState ->
+                                if (!isFocused && focusState.isFocused) {
+                                    haptics.play(Haptic.Tick, HapticArea.TYPING_AND_INPUTS)
+                                }
+                                isFocused = focusState.isFocused
+                            }
                             .bringIntoViewOnFocus()
                             .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
                         decorationBox = { inner ->
@@ -2253,6 +2259,7 @@ fun InsetTextInputRow(
     belowRowContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
     val context = LocalContext.current
     val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
         IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
@@ -2344,6 +2351,9 @@ fun InsetTextInputRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { focusState ->
+                                if (!isFocused && focusState.isFocused) {
+                                    haptics.play(Haptic.Tick, HapticArea.TYPING_AND_INPUTS)
+                                }
                                 isFocused = focusState.isFocused
                                 onFocusChangedExtra?.invoke(focusState.isFocused)
                             }
@@ -3018,7 +3028,6 @@ fun VarietySaplingAgeSelectorRow(
             isDark = isDark,
             isAmoled = isAmoled,
             onClick = {
-                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                 menuExpanded = true
             },
             testTag = testTag

@@ -200,6 +200,7 @@ fun AgriCropMainScreen(
     val dashboardListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val settingsListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val contactsListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val floatingRefreshOverlay = remember { com.example.ui.components.FloatingRefreshOverlayState() }
 
     LaunchedEffect(Unit) {
         val startTab = com.example.ui.theme.DisplayPreferences.defaultOpenTab
@@ -1111,7 +1112,26 @@ fun AgriCropMainScreen(
                                     .zIndex(20f)
                             )
 
-                            CompositionLocalProvider(LocalDropdownGlassBackdrop provides profileMenuBackdrop) {
+                            if (floatingRefreshOverlay.entries.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .zIndex(100f)
+                                ) {
+                                    floatingRefreshOverlay.entries.forEach { entry ->
+                                        com.example.ui.components.FloatingLeafRefreshIndicator(
+                                            state = entry.state,
+                                            isRefreshing = entry.isRefreshing,
+                                            modifier = Modifier.align(Alignment.TopCenter)
+                                        )
+                                    }
+                                }
+                            }
+
+                            CompositionLocalProvider(
+                                LocalDropdownGlassBackdrop provides profileMenuBackdrop,
+                                com.example.ui.components.LocalFloatingRefreshOverlay provides floatingRefreshOverlay
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()

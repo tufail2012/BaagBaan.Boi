@@ -247,6 +247,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -3170,9 +3171,9 @@ fun GardenPlanningRecordsTab(
 
     // Ledger UI state
     var isSummaryCollapsed by rememberSaveable { mutableStateOf(false) }
-    var sortOrderName by rememberSaveable { mutableStateOf(RecordsSortOrder.NEWEST.name) }
+    var sortOrderName by rememberSaveable { mutableStateOf(RecordsSortOrder.SERIAL_DESC.name) }
     val sortOrder = remember(sortOrderName) {
-        RecordsSortOrder.entries.firstOrNull { it.name == sortOrderName } ?: RecordsSortOrder.NEWEST
+        RecordsSortOrder.entries.firstOrNull { it.name == sortOrderName } ?: RecordsSortOrder.SERIAL_DESC
     }
     var dateRangeFilterName by rememberSaveable { mutableStateOf(RecordsDateRangeFilter.ALL_TIME.name) }
     val dateRangeFilter = remember(dateRangeFilterName) {
@@ -3791,6 +3792,12 @@ fun GardenPlanningRecordsTab(
         }
     }
 
+    val pullToRefreshState = rememberPullToRefreshState()
+    val hasParentRefreshOverlay = RegisterFloatingRefreshOverlay(
+        state = pullToRefreshState,
+        isRefreshing = isRefreshing
+    )
+
     BrandedPullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = {
@@ -3805,6 +3812,8 @@ fun GardenPlanningRecordsTab(
                 }
             }
         },
+        state = pullToRefreshState,
+        showInternalIndicator = false,
         modifier = Modifier.fillMaxSize()
     ) {
         Box(
@@ -3964,6 +3973,7 @@ fun GardenPlanningRecordsTab(
                                         selectedVillage = null
                                         selectedVarietyFilter = null
                                         dateRangeFilterName = RecordsDateRangeFilter.ALL_TIME.name
+                                        sortOrderName = RecordsSortOrder.SERIAL_DESC.name
                                         applyStatusChip("All Records")
                                         viewModel.setSearchQuery("")
                                     },
@@ -4315,6 +4325,16 @@ fun GardenPlanningRecordsTab(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            if (!hasParentRefreshOverlay) {
+                FloatingLeafRefreshIndicator(
+                    state = pullToRefreshState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(100f)
+                )
             }
         }
     }
@@ -8092,7 +8112,9 @@ private fun GardenRecordSummaryCards(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Card 1: Total Payment
@@ -8104,7 +8126,9 @@ private fun GardenRecordSummaryCards(
                 isDark = isDark,
                 backdrop = backdrop,
                 hazeState = hazeState,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
 
             // Card 2: Received Payment
@@ -8116,12 +8140,16 @@ private fun GardenRecordSummaryCards(
                 isDark = isDark,
                 backdrop = backdrop,
                 hazeState = hazeState,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Card 3: Pending Payment
@@ -8133,7 +8161,9 @@ private fun GardenRecordSummaryCards(
                 isDark = isDark,
                 backdrop = backdrop,
                 hazeState = hazeState,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
 
             // Card 4: Total Quantity
@@ -8146,7 +8176,9 @@ private fun GardenRecordSummaryCards(
                 isDark = isDark,
                 backdrop = backdrop,
                 hazeState = hazeState,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
         }
     }
@@ -8167,6 +8199,7 @@ private fun GardenSummaryCardItem(
     val cardShape = appMediumShape()
     Box(
         modifier = modifier
+            .heightIn(min = 82.dp)
             .then(
                 if (backdrop != null && isGlassSupported()) {
                     Modifier.recordsLiquidGlass(
@@ -8181,12 +8214,13 @@ private fun GardenSummaryCardItem(
                         hazeState = hazeState
                     )
                 }
-            )
+            ),
+        contentAlignment = Alignment.CenterStart
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

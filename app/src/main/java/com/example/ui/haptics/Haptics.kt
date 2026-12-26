@@ -7,6 +7,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -101,6 +102,15 @@ class Haptics internal constructor(context: Context) {
 
     fun play(haptic: Haptic, area: HapticArea = defaultAreaFor(haptic)) {
         if (!HapticScopePreferences.isEnabled(area)) return
+        val nowMs = SystemClock.uptimeMillis()
+        synchronized(COOLDOWN_LOCK) {
+            val isWeakTrailing = haptic == Haptic.Tick || haptic == Haptic.Tap
+            if (isWeakTrailing && lastPlayedUptimeMs > 0L && (nowMs - lastPlayedUptimeMs) < DUPLICATE_COOLDOWN_MS) {
+                return
+            }
+            lastPlayedUptimeMs = nowMs
+            lastPlayedHaptic = haptic
+        }
         val soundPreset = resolveActiveSoundPreset()
         if (soundPreset != TouchSoundPreset.NONE) {
             TactileClickPlayer.of(app).play(
@@ -115,6 +125,15 @@ class Haptics internal constructor(context: Context) {
             strength = DisplayPreferences.hapticStrength,
             style = HapticScopePreferences.hapticStyle
         )
+    }
+
+    companion object {
+        private const val DUPLICATE_COOLDOWN_MS = 30L
+        private val COOLDOWN_LOCK = Any()
+        @Volatile
+        private var lastPlayedUptimeMs: Long = 0L
+        @Volatile
+        private var lastPlayedHaptic: Haptic? = null
     }
 
     /** Plays a single preview vibration at an explicit strength (ignoring cached toggle timing). */

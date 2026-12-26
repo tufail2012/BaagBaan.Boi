@@ -8,9 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -104,7 +107,9 @@ fun RecordsSummaryMetricCards(
     ) {
         // Row 1: Total Payment & Received Payment
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SummaryMetricCardItem(
@@ -118,7 +123,9 @@ fun RecordsSummaryMetricCards(
                 backdrop = backdrop,
                 testTag = "metric_card_total_payment",
                 onClick = onTotalPaymentClick,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
 
             SummaryMetricCardItem(
@@ -132,13 +139,17 @@ fun RecordsSummaryMetricCards(
                 backdrop = backdrop,
                 testTag = "metric_card_received_payment",
                 onClick = onReceivedPaymentClick,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
         }
 
         // Row 2: Pending Payment & Total Quantity
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SummaryMetricCardItem(
@@ -152,7 +163,9 @@ fun RecordsSummaryMetricCards(
                 backdrop = backdrop,
                 testTag = "metric_card_pending_payment",
                 onClick = onPendingPaymentClick,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
 
             val resolvedQuantitySubtitle = quantitySubtitle
@@ -169,7 +182,9 @@ fun RecordsSummaryMetricCards(
                 backdrop = backdrop,
                 testTag = "metric_card_total_quantity",
                 onClick = onTotalQuantityClick,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
         }
 
@@ -389,6 +404,7 @@ private fun SummaryMetricCardItem(
     val haptics = rememberHaptics()
     Box(
         modifier = modifier
+            .heightIn(min = 82.dp)
             .recordsCardSurface(
                 backdrop = backdrop,
                 shape = cardShape,
@@ -408,12 +424,13 @@ private fun SummaryMetricCardItem(
                     Modifier
                 }
             )
-            .testTag(testTag)
+            .testTag(testTag),
+        contentAlignment = Alignment.CenterStart
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

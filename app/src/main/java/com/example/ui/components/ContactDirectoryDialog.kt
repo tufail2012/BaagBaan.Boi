@@ -5,6 +5,8 @@ package com.example.ui.components
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.example.ui.components.BrandedPullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.ui.zIndex
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -855,6 +857,7 @@ fun ContactDirectoryDialog(
             isDark = isDark,
             isAmoled = contactsIsAmoled
         )
+        val pullToRefreshState = rememberPullToRefreshState()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -919,6 +922,8 @@ fun ContactDirectoryDialog(
                             }
                         }
                     },
+                    state = pullToRefreshState,
+                    showInternalIndicator = false,
                     modifier = Modifier.fillMaxSize()
                 ) {
                     DisablePlatformOverscroll {
@@ -1505,6 +1510,14 @@ fun ContactDirectoryDialog(
                     )
                 }
             }
+        )
+
+        FloatingLeafRefreshIndicator(
+            state = pullToRefreshState,
+            isRefreshing = isRefreshing,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(100f)
         )
 
         // Bottom-right vertical stack: + Add Contact FAB on top, expanding Search circle directly below it.
