@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.example.ui.animation.IosMotion
+import com.example.ui.animation.iosSwipeBack
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
@@ -116,6 +117,7 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -250,16 +252,37 @@ fun QrScannerDialog(
     val barcodeScanner = remember { BarcodeScanning.getClient() }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
 
+    fun dismissScannerGracefully() {
+        haptics.play(Haptic.Tap)
+        isScanningActive = false
+        isDisposed.set(true)
+        if (isFlashOn) {
+            runCatching { cameraControl?.enableTorch(false) }
+            isFlashOn = false
+        }
+        currentOnDismiss()
+    }
+
     DisposableEffect(Unit) {
         isDisposed.set(false)
         onDispose {
+            val provider = cameraProviderRef
+            val scanner = barcodeScanner
+            val executor = cameraExecutor
+            val control = cameraControl
             isDisposed.set(true)
-            runCatching { cameraControl?.enableTorch(false) }
-            runCatching { cameraProviderRef?.unbindAll() }
             cameraControl = null
             cameraProviderRef = null
-            runCatching { barcodeScanner.close() }
-            runCatching { cameraExecutor.shutdown() }
+            runCatching { control?.enableTorch(false) }
+            if (provider != null) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    runCatching { provider.unbindAll() }
+                }
+            }
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                runCatching { scanner.close() }
+                runCatching { executor.shutdownNow() }
+            }
         }
     }
 
@@ -337,7 +360,7 @@ fun QrScannerDialog(
         }
     }
 
-    BackHandler(onBack = { currentOnDismiss() })
+    BackHandler(onBack = { dismissScannerGracefully() })
 
     val scanBeamTransition = rememberInfiniteTransition(label = "QrScanBeamTransition")
     val scanBeamProgress by scanBeamTransition.animateFloat(
@@ -361,6 +384,7 @@ fun QrScannerDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .iosSwipeBack(onBack = { dismissScannerGracefully() })
             .background(Color(0xFF0A0C10))
             .testTag("qr_scanner_dialog")
     ) {
@@ -400,8 +424,12 @@ fun QrScannerDialog(
                             .build()
                             .also { analysis ->
                                 analysis.setAnalyzer(cameraExecutor) { imageProxy ->
+                                    if (isDisposed.get() || !isScanningActive) {
+                                        imageProxy.close()
+                                        return@setAnalyzer
+                                    }
                                     val mediaImage = imageProxy.image
-                                    if (mediaImage != null && isScanningActive && !isDisposed.get()) {
+                                    if (mediaImage != null) {
                                         val image = InputImage.fromMediaImage(
                                             mediaImage,
                                             imageProxy.imageInfo.rotationDegrees
@@ -972,10 +1000,7 @@ fun QrScannerDialog(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             IconButton(
-                onClick = {
-                    haptics.play(Haptic.Tap)
-                    currentOnDismiss()
-                },
+                onClick = { dismissScannerGracefully() },
                 modifier = Modifier.testTag("close_qr_scanner_button")
             ) {
                 Box(

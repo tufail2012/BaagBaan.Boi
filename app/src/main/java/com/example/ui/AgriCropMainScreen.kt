@@ -192,6 +192,7 @@ fun AgriCropMainScreen(
     var showInventoryDialog by remember { mutableStateOf(false) }
     val showInventoryFromVm by viewModel.showInventoryDialog.collectAsState()
     var showThemePreferencesDialog by remember { mutableStateOf(false) }
+    var showSetupWizardReplay by remember { mutableStateOf(false) }
     var showBusinessInfoDialog by remember { mutableStateOf(false) }
     var showQrScannerDialog by remember { mutableStateOf(false) }
     var isMessageTemplatesActive by remember { mutableStateOf(false) }
@@ -840,6 +841,7 @@ fun AgriCropMainScreen(
                     onSelectColorHex = { hex -> viewModel.setAccentColorHex(context, hex) },
                     onSelectPaletteId = { id -> viewModel.setSelectedPaletteId(context, id) },
                     onDismissRequest = { showThemePreferencesDialog = false },
+                    onOpenSetupWizard = { showSetupWizardReplay = true },
                     modifier = modifier
                 )
             }
@@ -1571,11 +1573,42 @@ fun AgriCropMainScreen(
             )
         }
 
+        // First-time Setup Wizard (shown right after login when not yet completed, or replayed from Appearance).
+        // Strictly placed BELOW AppLockScreen so App Lock is NEVER bypassed.
+        val isLockedNow = isAppLockEnabled && isAppLocked
+        val shouldShowSetupWizard = !isLoginActive && !isLockedNow && (
+            showSetupWizardReplay || !com.example.ui.theme.OnboardingPreferences.hasCompletedSetup
+        )
+        AnimatedVisibility(
+            visible = shouldShowSetupWizard,
+            enter = fadeIn(tween(240)),
+            exit = fadeOut(tween(220)),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(50f)
+        ) {
+            com.example.ui.components.AppSetupOnboardingScreen(
+                themeMode = themeMode,
+                pureBlackEnabled = pureBlackEnabled,
+                selectedPaletteId = selectedPaletteId,
+                onSelectThemeMode = { mode -> viewModel.setThemeMode(context, mode) },
+                onSetPureBlackEnabled = { enabled -> viewModel.setPureBlackEnabled(context, enabled) },
+                onSelectPaletteId = { id -> viewModel.setSelectedPaletteId(context, id) },
+                onComplete = {
+                    showSetupWizardReplay = false
+                },
+                isReplayFromSettings = showSetupWizardReplay,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
         // Production-ready App Lock authentication overlay when enabled and locked
-        if (isAppLockEnabled && isAppLocked) {
+        if (isLockedNow) {
             AppLockScreen(
                 appLockManager = effectiveAppLockManager,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(100f)
             )
         }
 

@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 class MainActivity : FragmentActivity() {
     companion object {
         var createCount: Int = 0
+        private var hasShownLaunchOverlayThisProcess: Boolean = false
     }
 
     private lateinit var appLockManager: AppLockManager
@@ -64,6 +65,7 @@ class MainActivity : FragmentActivity() {
         com.example.ui.theme.WallpaperScopePreferences.init(applicationContext)
         com.example.ui.theme.DisplayPreferences.init(applicationContext)
         com.example.ui.theme.HapticScopePreferences.init(applicationContext)
+        com.example.ui.theme.OnboardingPreferences.init(applicationContext)
         com.example.ui.theme.DisplayPreferences.applyRefreshRate(this)
         appLockManager.applySecureWindowFlag(this)
 
@@ -199,6 +201,15 @@ class MainActivity : FragmentActivity() {
                         isDark = effectiveIsDark,
                         isAmoled = effectiveIsAmoled
                     )
+                    var showLaunchOverlay by androidx.compose.runtime.remember {
+                        val shouldShow = !hasShownLaunchOverlayThisProcess &&
+                            !com.example.ui.animation.IosMotion.isReducedMotion(this@MainActivity) &&
+                            com.example.ui.theme.DisplayPreferences.animationsEnabled
+                        if (!shouldShow) {
+                            hasShownLaunchOverlayThisProcess = true
+                        }
+                        androidx.compose.runtime.mutableStateOf(shouldShow)
+                    }
                     Box(modifier = Modifier.fillMaxSize()) {
                         AgriCropMainScreen(
                             viewModel = cropViewModel,
@@ -212,6 +223,18 @@ class MainActivity : FragmentActivity() {
                             intensity = com.example.ui.theme.DisplayPreferences.ambientEffectIntensity,
                             isDark = effectiveIsDark
                         )
+                        if (showLaunchOverlay) {
+                            com.example.ui.components.BaagBaanLaunchOverlay(
+                                themeMode = themeMode,
+                                accentColor = accentColor,
+                                isDark = effectiveIsDark,
+                                isAmoled = effectiveIsAmoled,
+                                onFinished = {
+                                    hasShownLaunchOverlayThisProcess = true
+                                    showLaunchOverlay = false
+                                }
+                            )
+                        }
                     }
                 }
             }

@@ -243,6 +243,7 @@ fun ThemeColoursDialog(
     onSelectColorHex: (String) -> Unit,
     onSelectPaletteId: (String?) -> Unit = {},
     onDismissRequest: () -> Unit,
+    onOpenSetupWizard: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var activeSubPage by rememberSaveable { mutableStateOf(AppearanceSubPage.MAIN) }
@@ -521,6 +522,7 @@ fun ThemeColoursDialog(
                     onOpenProfiles = { activeSubPage = AppearanceSubPage.PROFILES },
                     onOpenReceiptStyle = { activeSubPage = AppearanceSubPage.RECEIPT_STYLE },
                     onOpenScreenEffects = { activeSubPage = AppearanceSubPage.SCREEN_EFFECTS },
+                    onOpenSetupWizard = onOpenSetupWizard,
                     isLargeTitleCollapsed = isLargeTitleCollapsed,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -578,6 +580,7 @@ fun ThemeColoursContent(
     onOpenProfiles: () -> Unit = {},
     onOpenReceiptStyle: () -> Unit = {},
     onOpenScreenEffects: () -> Unit = {},
+    onOpenSetupWizard: () -> Unit = {},
     isLargeTitleCollapsed: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -1337,6 +1340,22 @@ fun ThemeColoursContent(
                     modifier = Modifier.size(20.dp)
                 )
             }
+
+            SettingsInsetDivider()
+
+            // Row 10: Replay Setup Wizard
+            SettingsInsetRow(
+                icon = Icons.Default.AutoAwesome,
+                tileColor = currentAccentColor,
+                title = "Run Setup Wizard",
+                subtitle = "Theme, haptics, touch sound & permissions",
+                trailingValue = "",
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onOpenSetupWizard()
+                },
+                testTag = "run_setup_wizard_row"
+            )
         }
 
         // ============================================================
