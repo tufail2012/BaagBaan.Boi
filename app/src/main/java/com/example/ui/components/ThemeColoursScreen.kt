@@ -293,6 +293,8 @@ fun ThemeColoursDialog(
         }
     }
 
+    val themeScrollState = rememberScrollState()
+
     AnimatedContent(
         targetState = activeSubPage,
         transitionSpec = {
@@ -446,7 +448,6 @@ fun ThemeColoursDialog(
                 BackHandler(onBack = onDismissRequest)
 
                 val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
-                val themeScrollState = rememberScrollState()
                 val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(themeScrollState)
                 val themeHazeState = remember { HazeState() }
                 val flatBgColor = settingsPageBackgroundColor(isDark = isDark, isAmoled = isAmoled)

@@ -1011,6 +1011,27 @@ fun ItemizedVarietyTable(
                         fontWeight = FontWeight.Medium,
                         color = mutedColor
                     )
+                    if (line.saplingAge.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(NewEntryFieldAccordionColors.SaplingAge.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.12f))
+                                .border(
+                                    0.6.dp,
+                                    NewEntryFieldAccordionColors.SaplingAge.copy(alpha = if (isDarkOrAmoled) 0.40f else 0.26f),
+                                    RoundedCornerShape(6.dp)
+                                )
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "Age: ${line.saplingAge.trim()}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDarkOrAmoled) Color(0xFFE7D3B7) else Color(0xFF6B5335)
+                            )
+                        }
+                    }
                 }
 
                 Text(

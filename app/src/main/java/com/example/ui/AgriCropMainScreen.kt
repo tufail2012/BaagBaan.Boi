@@ -197,6 +197,9 @@ fun AgriCropMainScreen(
     var showQrScannerDialog by remember { mutableStateOf(false) }
     var isMessageTemplatesActive by remember { mutableStateOf(false) }
     var gardenEditNavTick by remember { mutableIntStateOf(0) }
+    val dashboardListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val settingsListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val contactsListState = androidx.compose.foundation.lazy.rememberLazyListState()
 
     LaunchedEffect(Unit) {
         val startTab = com.example.ui.theme.DisplayPreferences.defaultOpenTab
@@ -642,6 +645,7 @@ fun AgriCropMainScreen(
                     onNavigateToMessageTemplates = { isMessageTemplatesActive = true },
                     onBack = { isSettingsActive = false },
                     customPaletteColor = parsedPaletteColor,
+                    listState = settingsListState,
                     modifier = modifier
                 )
             }
@@ -732,6 +736,7 @@ fun AgriCropMainScreen(
                         isPayFlowActive = true
                     },
                     hazeState = hazeState,
+                    listState = dashboardListState,
                     modifier = modifier
                 )
             }
@@ -865,6 +870,7 @@ fun AgriCropMainScreen(
                 ContactDirectoryDialog(
                     onDismiss = { showContactDirectoryDialog = false },
                     customPaletteColor = parsedPaletteColor,
+                    listState = contactsListState,
                     modifier = modifier
                 )
             }

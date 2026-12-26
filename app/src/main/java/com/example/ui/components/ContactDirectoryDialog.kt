@@ -319,6 +319,7 @@ private data class ContactsCrmFilteredData(
 fun ContactDirectoryDialog(
     onDismiss: () -> Unit,
     customPaletteColor: Color? = null,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -823,7 +824,7 @@ fun ContactDirectoryDialog(
         }
     val contactsBackdrop = rememberLayerBackdrop(onDraw = contactsPaintBackdrop)
     val contactsOverlayBackdrop = rememberLayerBackdrop(onDraw = contactsPaintBackdrop)
-    val contactListState = rememberLazyListState()
+    val contactListState = listState
     contactListState.rememberScrollHapticFeedback()
     val isContactsCollapsed by rememberIsLargeTitleCollapsed(contactListState)
 

@@ -112,6 +112,7 @@ fun AgriDashboardScreen(
     onNavigateToQrCode: (() -> Unit)? = null,
     onNavigateToPayFlow: (() -> Unit)? = null,
     hazeState: HazeState? = null,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
     val fallbackHazeState = remember { HazeState() }
@@ -262,7 +263,6 @@ fun AgriDashboardScreen(
     val vendoredDashboardBackdrop = remember(dashboardBackdrop) { dashboardBackdrop.asVendoredBackdrop() }
     val dashboardHeaderBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
-    val listState = rememberLazyListState()
     val isHeaderScrolled by rememberIsLargeTitleCollapsed(listState)
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val headerShape = RoundedCornerShape(percent = 50)

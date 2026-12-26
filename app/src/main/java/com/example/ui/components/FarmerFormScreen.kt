@@ -1654,199 +1654,252 @@ fun FarmerFormScreen(
                             testTag = "field_accordion_varieties"
                         ) {
                         val orderAccent = NewEntryFieldAccordionColors.Variety
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        val varietyCardAccent = MaterialTheme.colorScheme.primary
+                        val isDarkOrAmoled = isDark || isAmoled
+                        val errorTint = if (isDarkOrAmoled) InsetDueDark else InsetDueLight
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = "${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = orderAccent
-                            )
-                            TextButton(
-                                onClick = {
-                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                    viewModel.clearVarietyLines()
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Switch to Single",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.error
+                                    text = "${varietyLines.size} ${if (varietyLines.size == 1) "Variety" else "Varieties"}",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = varietyCardAccent
                                 )
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(innerShape)
-                                .background(innerBg, innerShape)
-                                .border(1.dp, innerBorder, innerShape)
-                        ) {
-                            varietyLines.forEachIndexed { index, line ->
-                                if (index > 0) {
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
-                                }
-                                Row(
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 2.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .minimumInteractiveComponentSize()
+                                        .clip(CircleShape)
+                                        .background(errorTint.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.09f))
+                                        .border(
+                                            0.75.dp,
+                                            errorTint.copy(alpha = if (isDarkOrAmoled) 0.30f else 0.20f),
+                                            CircleShape
+                                        )
+                                        .clickable {
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                            viewModel.clearVarietyLines()
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
                                     Text(
-                                        text = "ITEM #${index + 1}",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.7.sp,
-                                        color = orderAccent
+                                        text = "Switch to Single",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = errorTint
                                     )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        val lineQty = if (line.quantity > 0) line.quantity else line.totalPlants
-                                        Text(
-                                            text = AppFormatter.formatMoneyWhole(lineQty * line.unitPrice),
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = insetPrimaryTextColor(isDark),
-                                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
-                                        )
-                                        if (varietyLines.size > 1) {
-                                            IconButton(
-                                                onClick = {
-                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                                    viewModel.removeVarietyLine(index)
-                                                }
-                                            ) {
-                                                ThemedIcon(
-                                                    imageVector = Icons.Default.DeleteOutline,
-                                                    contentDescription = "Remove Item",
-                                                    tint = MaterialTheme.colorScheme.error,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        } else {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
-                                    }
                                 }
+                            }
 
-                                InsetTextInputRow(
-                                    label = if (isImportedRootstocks) "Rootstock *" else "Variety Name *",
-                                    value = line.variety,
-                                    onValueChange = { newName ->
-                                        viewModel.updateVarietyLine(index, line.copy(variety = capitalizeWordsNaturally(newName)))
-                                    },
-                                    placeholder = if (isImportedRootstocks) "e.g. M9, MM106" else "e.g. Gala Apple",
-                                    icon = if (isImportedRootstocks) Icons.Default.Spa else Icons.Outlined.LocalFlorist,
-                                    accentColor = orderAccent,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    keyboardOptions = AppDefaultWordKeyboardOptions,
-                                    inputTestTag = "variety_line_name_${index}"
-                                )
+                            varietyLines.forEachIndexed { index, line ->
+                                val lineQty = if (line.quantity > 0) line.quantity else line.totalPlants
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(innerShape)
+                                        .background(innerBg, innerShape)
+                                        .border(1.dp, innerBorder, innerShape)
+                                ) {
+                                    VarietyLineHeaderBar(
+                                        index = index,
+                                        subtotal = lineQty * line.unitPrice,
+                                        accentColor = varietyCardAccent,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        showRemove = varietyLines.size > 1,
+                                        onRemove = { viewModel.removeVarietyLine(index) }
+                                    )
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
 
-                                if (!isImportedRootstocks) {
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
                                     InsetTextInputRow(
-                                        label = "Rootstock",
-                                        value = line.rootstock,
-                                        onValueChange = { newRoot ->
-                                            viewModel.updateVarietyLine(index, line.copy(rootstock = capitalizeWordsNaturally(newRoot)))
+                                        label = if (isImportedRootstocks) "Rootstock *" else "Variety Name *",
+                                        value = line.variety,
+                                        onValueChange = { newName ->
+                                            viewModel.updateVarietyLine(index, line.copy(variety = capitalizeWordsNaturally(newName)))
                                         },
-                                        placeholder = "e.g. M9, MM106",
-                                        icon = Icons.Default.Spa,
-                                        accentColor = NewEntryFieldAccordionColors.Rootstock,
+                                        placeholder = if (isImportedRootstocks) "e.g. M9, MM106" else "e.g. Gala Apple",
+                                        icon = if (isImportedRootstocks) Icons.Default.Spa else Icons.Outlined.LocalFlorist,
+                                        accentColor = orderAccent,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         keyboardOptions = AppDefaultWordKeyboardOptions,
-                                        inputTestTag = "variety_line_rootstock_${index}"
+                                        inputTestTag = "variety_line_name_${index}"
                                     )
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                    InsetTextInputRow(
-                                        label = "Feathers",
-                                        value = line.feathers,
-                                        onValueChange = { newF ->
-                                            viewModel.updateVarietyLine(index, line.copy(feathers = newF))
-                                        },
-                                        placeholder = "e.g. 3, 3F, 5A",
-                                        icon = Icons.Default.Nature,
-                                        accentColor = NewEntryFieldAccordionColors.Feathers,
-                                        isDark = isDark,
-                                        isAmoled = isAmoled,
-                                        keyboardOptions = KeyboardOptions(
-                                            keyboardType = KeyboardType.Text,
-                                            capitalization = KeyboardCapitalization.Characters
-                                        ),
-                                        inputTestTag = "variety_line_feathers_${index}"
-                                    )
+
+                                    if (!isImportedRootstocks) {
+                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                        InsetTextInputRow(
+                                            label = "Rootstock",
+                                            value = line.rootstock,
+                                            onValueChange = { newRoot ->
+                                                viewModel.updateVarietyLine(index, line.copy(rootstock = capitalizeWordsNaturally(newRoot)))
+                                            },
+                                            placeholder = "e.g. M9, MM106",
+                                            icon = Icons.Default.Spa,
+                                            accentColor = NewEntryFieldAccordionColors.Rootstock,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            keyboardOptions = AppDefaultWordKeyboardOptions,
+                                            inputTestTag = "variety_line_rootstock_${index}"
+                                        )
+                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                        VarietySaplingAgeSelectorRow(
+                                            value = line.saplingAge,
+                                            presets = saplingAgeOptions,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            testTag = "variety_line_sapling_age_${index}",
+                                            onValueSelected = { selectedAge ->
+                                                viewModel.updateVarietyLine(index, line.copy(saplingAge = selectedAge))
+                                            }
+                                        )
+                                        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+                                        InsetTextInputRow(
+                                            label = "Feathers",
+                                            value = line.feathers,
+                                            onValueChange = { newF ->
+                                                viewModel.updateVarietyLine(index, line.copy(feathers = newF))
+                                            },
+                                            placeholder = "e.g. 3, 3F, 5A",
+                                            icon = Icons.Default.Nature,
+                                            accentColor = NewEntryFieldAccordionColors.Feathers,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            keyboardOptions = KeyboardOptions(
+                                                keyboardType = KeyboardType.Text,
+                                                capitalization = KeyboardCapitalization.Characters
+                                            ),
+                                            inputTestTag = "variety_line_feathers_${index}"
+                                        )
+                                    }
+
+                                    val lineQtyText = if (line.quantity == 0) "" else line.quantity.toString()
+                                    val linePriceText = if (line.unitPrice == 0.0) "" else (if (line.unitPrice % 1.0 == 0.0) line.unitPrice.toInt().toString() else line.unitPrice.toString())
+                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(IntrinsicSize.Min),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CompactInsetNumericCell(
+                                            label = "QUANTITY *",
+                                            value = lineQtyText,
+                                            onValueChange = { newQ ->
+                                                val q = newQ.filter { it.isDigit() }.toIntOrNull() ?: 0
+                                                viewModel.updateVarietyLine(
+                                                    index,
+                                                    line.copy(
+                                                        quantity = q,
+                                                        totalPlants = q,
+                                                        totalPlantsStr = if (q > 0) q.toString() else ""
+                                                    )
+                                                )
+                                            },
+                                            placeholder = "0",
+                                            accentColor = NewEntryFieldAccordionColors.Quantity,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            inputTestTag = "variety_line_qty_${index}",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .width(1.dp)
+                                                .background(insetDividerColor(isDark = isDark, isAmoled = isAmoled))
+                                        )
+                                        CompactInsetNumericCell(
+                                            label = "RATE / UNIT *",
+                                            value = linePriceText,
+                                            onValueChange = { newP ->
+                                                val p = newP.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
+                                                viewModel.updateVarietyLine(
+                                                    index,
+                                                    line.copy(
+                                                        unitPrice = p,
+                                                        unitPriceStr = if (p > 0.0) p.toString() else ""
+                                                    )
+                                                )
+                                            },
+                                            placeholder = "0",
+                                            unitPrefix = "₹",
+                                            accentColor = NewEntryFieldAccordionColors.Rate,
+                                            isDark = isDark,
+                                            isAmoled = isAmoled,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            inputTestTag = "variety_line_price_${index}",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
+                            }
 
-                                val lineQtyText = if (line.quantity == 0) "" else line.quantity.toString()
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                InsetNumericValueRow(
-                                    label = "Quantity *",
-                                    value = lineQtyText,
-                                    onValueChange = { newQ ->
-                                        val q = newQ.filter { it.isDigit() }.toIntOrNull() ?: 0
-                                        viewModel.updateVarietyLine(
-                                            index,
-                                            line.copy(
-                                                quantity = q,
-                                                totalPlants = q,
-                                                totalPlantsStr = if (q > 0) q.toString() else ""
-                                            )
-                                        )
-                                    },
-                                    placeholder = "0",
-                                    icon = Icons.Default.FormatListNumbered,
-                                    accentColor = NewEntryFieldAccordionColors.Quantity,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    inputTestTag = "variety_line_qty_${index}"
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(varietyCardAccent.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f))
+                                    .border(
+                                        0.75.dp,
+                                        varietyCardAccent.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.18f),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${varietyLines.size} ${if (varietyLines.size == 1) "variety" else "varieties"} • $totalMultiQty units",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = insetPrimaryTextColor(isDark),
+                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
                                 )
-
-                                val linePriceText = if (line.unitPrice == 0.0) "" else (if (line.unitPrice % 1.0 == 0.0) line.unitPrice.toInt().toString() else line.unitPrice.toString())
-                                InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
-                                InsetNumericValueRow(
-                                    label = "Rate / Unit *",
-                                    value = linePriceText,
-                                    onValueChange = { newP ->
-                                        val p = newP.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
-                                        viewModel.updateVarietyLine(
-                                            index,
-                                            line.copy(
-                                                unitPrice = p,
-                                                unitPriceStr = if (p > 0.0) p.toString() else ""
-                                            )
-                                        )
-                                    },
-                                    unitPrefix = "₹",
-                                    placeholder = "0",
-                                    icon = Icons.Default.CurrencyRupee,
-                                    accentColor = NewEntryFieldAccordionColors.Rate,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    inputTestTag = "variety_line_price_${index}"
+                                Text(
+                                    text = AppFormatter.formatMoneyWhole(totalPayment),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = varietyCardAccent,
+                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
                                 )
                             }
 
-                            InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
+                                    .clip(innerShape)
+                                    .background(varietyCardAccent.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f), innerShape)
+                                    .border(
+                                        1.dp,
+                                        varietyCardAccent.copy(alpha = if (isDarkOrAmoled) 0.32f else 0.22f),
+                                        innerShape
+                                    )
                                     .clickable {
                                         haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                        viewModel.addVarietyLine()
+                                        val lastAge = varietyLines.lastOrNull()?.saplingAge?.trim()
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?: com.example.util.resolveCropSaplingAge(serviceType, healthStage)
+                                        viewModel.addVarietyLine(
+                                            VarietyLine(
+                                                variety = "",
+                                                rootstock = "",
+                                                feathers = "",
+                                                saplingAge = if (isImportedRootstocks) "" else lastAge,
+                                                quantity = 0,
+                                                unitPrice = 0.0
+                                            )
+                                        )
                                     }
                                     .padding(horizontal = 14.dp, vertical = 10.dp)
                                     .testTag("add_another_variety_button"),
@@ -1856,7 +1909,7 @@ fun FarmerFormScreen(
                                 ThemedIcon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = null,
-                                    tint = orderAccent,
+                                    tint = varietyCardAccent,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -1864,7 +1917,7 @@ fun FarmerFormScreen(
                                     text = "Add Another Variety",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = orderAccent
+                                    color = varietyCardAccent
                                 )
                             }
                         }

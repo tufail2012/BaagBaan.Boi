@@ -157,11 +157,13 @@ class GardenPlanningViewModel(
             val currentVar = plantVariety.value.ifBlank { "" }
             val currentRs = rootStock.value
             val currentF = feathers.value
+            val currentAge = saplingAge.value.trim()
             listOf(
                 VarietyLine(
                     variety = currentVar,
                     rootstock = currentRs,
                     feathers = currentF,
+                    saplingAge = currentAge,
                     kanalArea = currentArea,
                     plantsPerKanal = currentDensity,
                     totalPlants = currentQty,
@@ -172,6 +174,7 @@ class GardenPlanningViewModel(
                     variety = "",
                     rootstock = currentRs,
                     feathers = "",
+                    saplingAge = currentAge,
                     kanalArea = 0.0,
                     plantsPerKanal = currentDensity,
                     totalPlants = 0,
@@ -195,7 +198,19 @@ class GardenPlanningViewModel(
         disableMultiVariety()
     }
 
-    fun addVarietyLine(line: VarietyLine = VarietyLine("", rootstock = rootStock.value, feathers = "", kanalArea = 0.0, plantsPerKanal = plantsPerKanal.value.toIntOrNull() ?: 0, totalPlants = 0, unitPrice = costPerPlant.value.toDoubleOrNull() ?: 0.0, quantity = 0)) {
+    fun addVarietyLine(
+        line: VarietyLine = VarietyLine(
+            variety = "",
+            rootstock = rootStock.value,
+            feathers = "",
+            saplingAge = saplingAge.value.trim(),
+            kanalArea = 0.0,
+            plantsPerKanal = plantsPerKanal.value.toIntOrNull() ?: 0,
+            totalPlants = 0,
+            unitPrice = costPerPlant.value.toDoubleOrNull() ?: 0.0,
+            quantity = 0
+        )
+    ) {
         val updated = varietyLines.value + line
         varietyLines.value = updated
         isMultiVarietyEnabled.value = true
@@ -480,6 +495,12 @@ class GardenPlanningViewModel(
         } else {
             feathers.value.trim()
         }
+        val primarySaplingAge = if (isMulti) {
+            val nonBlank = vLines.map { it.saplingAge.trim() }.filter { it.isNotBlank() }.distinct()
+            if (nonBlank.isNotEmpty()) nonBlank.joinToString(", ") else saplingAge.value.trim()
+        } else {
+            saplingAge.value.trim()
+        }
 
         val sn = serialNumber.value.ifBlank { generateNextSerialNumber("GP-01", allEntries.value) }
         val editingId = editingEntryId.value
@@ -499,7 +520,7 @@ class GardenPlanningViewModel(
             plantVariety = primaryVariety,
             rootStock = primaryRootstock,
             feathers = primaryFeathers,
-            saplingAge = saplingAge.value.trim(),
+            saplingAge = primarySaplingAge,
             plantOrigin = plantOrigin.value.trim(),
             totalCost = calcTotalCost,
             amountPaid = paid,

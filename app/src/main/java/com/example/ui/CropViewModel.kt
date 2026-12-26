@@ -448,9 +448,10 @@ class CropViewModel(
             val currentVar = (if (isImportedRootstocks) scionVariety.value else plantVariety.value).ifBlank { "" }
             val currentRs = rootstock.value
             val currentF = feathers.value
+            val currentSaplingAge = com.example.util.resolveCropSaplingAge(serviceType.value, healthStage.value)
             listOf(
-                VarietyLine(variety = currentVar, quantity = currentQty, unitPrice = currentPrice, rootstock = currentRs, feathers = currentF),
-                VarietyLine(variety = "", quantity = 0, unitPrice = currentPrice, rootstock = currentRs, feathers = "")
+                VarietyLine(variety = currentVar, rootstock = currentRs, feathers = currentF, saplingAge = currentSaplingAge, quantity = currentQty, unitPrice = currentPrice),
+                VarietyLine(variety = "", rootstock = currentRs, feathers = "", saplingAge = currentSaplingAge, quantity = 0, unitPrice = currentPrice)
             )
         }
         tabMultiVarietyEnabled[key] = true
@@ -498,7 +499,16 @@ class CropViewModel(
     val graftingCharges = MutableStateFlow("")
     val notes = MutableStateFlow("")
 
-    fun addVarietyLine(line: VarietyLine = VarietyLine("", 0, 0.0, "", "")) {
+    fun addVarietyLine(
+        line: VarietyLine = VarietyLine(
+            variety = "",
+            rootstock = "",
+            feathers = "",
+            saplingAge = com.example.util.resolveCropSaplingAge(serviceType.value, healthStage.value),
+            quantity = 0,
+            unitPrice = 0.0
+        )
+    ) {
         val key = getCurrentTabKey()
         val updated = varietyLines.value + line
         varietyLines.value = updated
@@ -1132,6 +1142,19 @@ class CropViewModel(
                 else -> feathers.value.trim()
             }
 
+            val isPlantSaplingService = serviceType.value.equals("Local Plants", ignoreCase = true) ||
+                serviceType.value.equals("Imported", ignoreCase = true) ||
+                serviceType.value.equals("Imported Plants", ignoreCase = true)
+            val finalHealthStage = if (isMultiVariety && isPlantSaplingService) {
+                vLines.map { it.saplingAge.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .joinToString(", ")
+                    .ifBlank { healthStage.value.trim() }
+            } else {
+                healthStage.value.trim()
+            }
+
             val finalQuantity = if (isMultiVariety) {
                 vLines.sumOf { if (it.quantity > 0) it.quantity else it.totalPlants }
             } else {
@@ -1164,7 +1187,7 @@ class CropViewModel(
                 quantity = finalQuantity,
                 landAreaAcres = finalUnitPrice,
                 soilType = soilType.value,
-                healthStage = healthStage.value,
+                healthStage = finalHealthStage,
                 location = location.value.trim(),
                 notes = formattedNotes,
                 amountPaid = amountPaid.value.toDoubleOrNull() ?: 0.0,

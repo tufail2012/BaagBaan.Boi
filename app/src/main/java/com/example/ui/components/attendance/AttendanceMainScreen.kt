@@ -87,6 +87,7 @@ fun AttendanceMainScreen(
 
     val context = LocalContext.current
     val isReducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
+    val attendanceHomeListState = androidx.compose.foundation.lazy.rememberLazyListState()
 
     Box(modifier = modifier.fillMaxSize()) {
         AnimatedContent(
@@ -118,6 +119,7 @@ fun AttendanceMainScreen(
                 AttendanceViewScreen.HOME -> {
                     AttendanceHomeScreen(
                         viewModel = viewModel,
+                        listState = attendanceHomeListState,
                         onNavigateBack = onNavigateBackToMain,
                         onOpenDailyMarking = {
                             currentScreen = AttendanceViewScreen.DAILY_MARKING

@@ -39,6 +39,7 @@ data class VarietyLine(
     val variety: String = "",
     val rootstock: String = "",
     val feathers: String = "",
+    val saplingAge: String = "",
     val kanalArea: Double = 0.0,
     val plantsPerKanal: Int = 0,
     val totalPlants: Int = 0,
@@ -82,6 +83,7 @@ fun parseVarietyLines(json: String): List<VarietyLine> {
             val variety = obj.optString("variety", "")
             val rootstock = obj.optString("rootstock", "")
             val feathers = obj.optString("feathers", "")
+            val saplingAge = obj.optString("saplingAge", "")
             val kanalArea = obj.optDouble("kanalArea", 0.0)
             val plantsPerKanal = obj.optInt("plantsPerKanal", 0)
             val rawQty = obj.optInt("quantity", 0)
@@ -95,6 +97,7 @@ fun parseVarietyLines(json: String): List<VarietyLine> {
                         variety = variety,
                         rootstock = rootstock,
                         feathers = feathers,
+                        saplingAge = saplingAge,
                         kanalArea = effectiveKanalArea,
                         plantsPerKanal = plantsPerKanal,
                         totalPlants = effectivePlants,
@@ -121,6 +124,7 @@ fun formatVarietyLinesJson(lines: List<VarietyLine>): String {
         obj.put("variety", line.variety)
         obj.put("rootstock", line.rootstock)
         obj.put("feathers", line.feathers)
+        if (line.saplingAge.isNotBlank()) obj.put("saplingAge", line.saplingAge)
         obj.put("kanalArea", line.kanalArea)
         obj.put("plantsPerKanal", line.plantsPerKanal)
         obj.put("totalPlants", plantCount)

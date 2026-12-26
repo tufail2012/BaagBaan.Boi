@@ -291,8 +291,8 @@ fun FarmerRecordsScreen(
 
     listState.rememberScrollHapticFeedback()
 
-    // Scroll to top on search query or filter/tab switches
-    LaunchedEffect(
+    // Scroll to top only when user actively changes search query or filter/tab values (never on initial composition / back navigation)
+    val filterScrollKey = remember(
         searchQuery,
         selectedService,
         selectedPruningSubTab,
@@ -305,7 +305,26 @@ fun FarmerRecordsScreen(
         selectedVillage,
         selectedVarietyFilter
     ) {
-        listState.scrollToItem(0)
+        listOf(
+            searchQuery,
+            selectedService,
+            selectedPruningSubTab,
+            selectedRootstockSubTab,
+            selectedGenevaOption,
+            selectedPaymentFilter,
+            extraStatusChip,
+            selectedRootstockFilter,
+            dateRangeFilter.name,
+            selectedVillage,
+            selectedVarietyFilter
+        ).joinToString("|") { it?.toString().orEmpty() }
+    }
+    var lastAppliedFilterKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(filterScrollKey) {
+        if (lastAppliedFilterKey != null && lastAppliedFilterKey != filterScrollKey) {
+            listState.scrollToItem(0)
+        }
+        lastAppliedFilterKey = filterScrollKey
     }
 
     // Clear stale multi-select IDs when switching book/sub-tab

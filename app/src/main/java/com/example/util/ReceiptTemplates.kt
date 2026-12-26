@@ -197,6 +197,7 @@ private fun formatVarietyLabel(line: VarietyLine): String = buildString {
     append(line.variety.ifBlank { "Plant Sapling" })
     if (line.rootstock.isNotBlank()) append(" (${line.rootstock})")
     if (line.feathers.isNotBlank()) append(" [${line.feathers}]")
+    if (line.saplingAge.isNotBlank()) append(" • ${line.saplingAge.trim()}")
 }
 
 private fun loadNurseryStamp(context: Context?, sizePx: Int): Bitmap? {
@@ -912,6 +913,7 @@ internal fun generateMinimalStudioReceiptBitmap(
             val subSpec = buildList {
                 if (line.rootstock.isNotBlank()) add(line.rootstock)
                 if (line.feathers.isNotBlank()) add(line.feathers)
+                if (line.saplingAge.isNotBlank()) add(line.saplingAge.trim())
             }.joinToString(" · ").ifBlank { "Nursery Grade" }
             paint.color = muted
             paint.textSize = 16f

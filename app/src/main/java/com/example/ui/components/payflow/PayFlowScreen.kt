@@ -377,6 +377,7 @@ fun PayFlowScreen(
     val pfReduceMotion = remember(pfContext) {
         IosMotion.isReducedMotion(pfContext) || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled
     }
+    val listState = rememberLazyListState()
     AnimatedContent(
         targetState = selectedSummary != null,
         transitionSpec = {
@@ -543,7 +544,6 @@ fun PayFlowScreen(
             val headerHazeState = remember { HazeState() }
             val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
             val ambientBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-            val listState = rememberLazyListState()
             val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
             val shareSummaryText = {

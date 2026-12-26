@@ -1488,113 +1488,135 @@ fun GardenPlanningFormTab(
                                     onToggle = { expandedFieldKey = if (expandedFieldKey == "variety") "" else "variety" },
                                     testTag = "garden_row_multi_variety"
                                 ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Layers,
-                                            contentDescription = null,
-                                            tint = orderAccent,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = "Booking Varieties (${varietyLines.size})",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
-                                            color = orderAccent
-                                        )
-                                    }
-                                    Text(
-                                        text = "Switch to Single",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .clip(CircleShape)
-                                            .clickable { viewModel.clearVarietyLines() }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-
+                                val varietyHaptics = rememberHaptics()
+                                val varietyCardAccent = MaterialTheme.colorScheme.primary
+                                val isDarkOrAmoled = isDark || isAmoled
+                                val errorTint = if (isDarkOrAmoled) InsetDueDark else InsetDueLight
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(innerShape)
-                                        .background(innerBg, innerShape)
-                                        .border(1.dp, innerBorder, innerShape)
+                                        .testTag("garden_multi_variety_section"),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Column(
+                                    Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 12.dp)
-                                            .testTag("garden_multi_variety_section"),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                            .padding(horizontal = 2.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        varietyLines.forEachIndexed { index, line ->
-                                            GardenPlanningVarietyLineCard(
-                                                index = index,
-                                                line = line,
-                                                totalLinesCount = varietyLines.size,
-                                                isDark = isDark,
-                                                textFieldShape = textFieldShape,
-                                                onUpdate = { updatedLine ->
-                                                    viewModel.updateVarietyLine(index, updatedLine)
-                                                },
-                                                onRemove = {
-                                                    viewModel.removeVarietyLine(index)
-                                                },
-                                                backdrop = backdrop
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            ThemedIcon(
+                                                imageVector = Icons.Default.Layers,
+                                                contentDescription = null,
+                                                tint = varietyCardAccent,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = "Booking Varieties (${varietyLines.size})",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                color = varietyCardAccent
                                             )
                                         }
-
-                                        if (varietyLines.isNotEmpty()) {
-                                            val totalMultiPrice = calculateTotalAmountMultiVariety(varietyLines)
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(orderAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.08f))
-                                                    .padding(horizontal = 12.dp, vertical = 9.dp)
-                                                    .testTag("garden_multi_variety_pricing_card"),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "${varietyLines.size} varieties • $totalMultiPlants plants",
-                                                    fontSize = 12.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = insetPrimaryTextColor(isDark)
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(CircleShape)
+                                                .background(errorTint.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.09f))
+                                                .border(
+                                                    0.75.dp,
+                                                    errorTint.copy(alpha = if (isDarkOrAmoled) 0.30f else 0.20f),
+                                                    CircleShape
                                                 )
-                                                Text(
-                                                    text = AppFormatter.formatMoneyWhole(totalMultiPrice),
-                                                    fontSize = 13.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = orderAccent,
-                                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
-                                                )
-                                            }
+                                                .clickable {
+                                                    varietyHaptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                    viewModel.clearVarietyLines()
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = "Switch to Single",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = errorTint
+                                            )
                                         }
                                     }
 
-                                    InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+                                    varietyLines.forEachIndexed { index, line ->
+                                        GardenPlanningVarietyLineCard(
+                                            index = index,
+                                            line = line,
+                                            totalLinesCount = varietyLines.size,
+                                            isDark = isDark,
+                                            textFieldShape = textFieldShape,
+                                            onUpdate = { updatedLine ->
+                                                viewModel.updateVarietyLine(index, updatedLine)
+                                            },
+                                            onRemove = {
+                                                viewModel.removeVarietyLine(index)
+                                            },
+                                            backdrop = backdrop
+                                        )
+                                    }
+
+                                    if (varietyLines.isNotEmpty()) {
+                                        val totalMultiPrice = calculateTotalAmountMultiVariety(varietyLines)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(varietyCardAccent.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.08f))
+                                                .border(
+                                                    0.75.dp,
+                                                    varietyCardAccent.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.18f),
+                                                    RoundedCornerShape(12.dp)
+                                                )
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                                .testTag("garden_multi_variety_pricing_card"),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "${varietyLines.size} ${if (varietyLines.size == 1) "variety" else "varieties"} • $totalMultiPlants plants",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = insetPrimaryTextColor(isDark),
+                                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
+                                            )
+                                            Text(
+                                                text = AppFormatter.formatMoneyWhole(totalMultiPrice),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = varietyCardAccent,
+                                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
+                                            )
+                                        }
+                                    }
 
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 50.dp)
+                                            .heightIn(min = 48.dp)
+                                            .clip(innerShape)
+                                            .background(varietyCardAccent.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f), innerShape)
+                                            .border(
+                                                1.dp,
+                                                varietyCardAccent.copy(alpha = if (isDarkOrAmoled) 0.32f else 0.22f),
+                                                innerShape
+                                            )
                                             .clickable {
+                                                varietyHaptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                                 val defaultPrice = varietyLines.lastOrNull()?.unitPrice
                                                     ?: viewModel.costPerPlant.value.toDoubleOrNull() ?: 0.0
                                                 val defaultRs = varietyLines.lastOrNull()?.rootstock ?: viewModel.rootStock.value
+                                                val defaultAge = varietyLines.lastOrNull()?.saplingAge?.trim()
+                                                    ?.takeIf { it.isNotBlank() }
+                                                    ?: viewModel.saplingAge.value.trim()
                                                 val defaultDensity = varietyLines.lastOrNull()?.plantsPerKanal
                                                     ?: viewModel.plantsPerKanal.value.toIntOrNull() ?: 0
                                                 viewModel.addVarietyLine(
@@ -1602,6 +1624,7 @@ fun GardenPlanningFormTab(
                                                         variety = "",
                                                         rootstock = defaultRs,
                                                         feathers = "",
+                                                        saplingAge = defaultAge,
                                                         kanalArea = 0.0,
                                                         plantsPerKanal = defaultDensity,
                                                         totalPlants = 0,
@@ -1618,7 +1641,7 @@ fun GardenPlanningFormTab(
                                         ThemedIcon(
                                             imageVector = Icons.Default.Add,
                                             contentDescription = null,
-                                            tint = orderAccent,
+                                            tint = varietyCardAccent,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -1626,7 +1649,7 @@ fun GardenPlanningFormTab(
                                             text = "Add Another Variety",
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = orderAccent
+                                            color = varietyCardAccent
                                         )
                                     }
                                 }
@@ -3333,11 +3356,36 @@ fun GardenPlanningRecordsTab(
         selectedIds = emptySet()
     }
 
-    // Scroll to top when search/filter/sort changes
-    LaunchedEffect(searchQuery, selectedPaymentFilter, selectedRootstockFilter, extraStatusChip, sortOrder, dateRangeFilter, selectedVillage, selectedVarietyFilter) {
-        if (lazyListState.canScrollBackward) {
-            lazyListState.scrollToItem(0)
+    // Scroll to top only when user actively changes search/filter/sort values (never on initial composition / back navigation)
+    val filterScrollKey = remember(
+        searchQuery,
+        selectedPaymentFilter,
+        selectedRootstockFilter,
+        extraStatusChip,
+        sortOrder,
+        dateRangeFilter,
+        selectedVillage,
+        selectedVarietyFilter
+    ) {
+        listOf(
+            searchQuery,
+            selectedPaymentFilter,
+            selectedRootstockFilter,
+            extraStatusChip,
+            sortOrder.name,
+            dateRangeFilter.name,
+            selectedVillage,
+            selectedVarietyFilter
+        ).joinToString("|") { it?.toString().orEmpty() }
+    }
+    var lastAppliedFilterKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(filterScrollKey) {
+        if (lastAppliedFilterKey != null && lastAppliedFilterKey != filterScrollKey) {
+            if (lazyListState.canScrollBackward) {
+                lazyListState.scrollToItem(0)
+            }
         }
+        lastAppliedFilterKey = filterScrollKey
     }
 
     // Dynamic Computation of 4 Summary Metrics across displayed garden planning records
@@ -8207,330 +8255,158 @@ fun GardenPlanningVarietyLineCard(
     backdrop: Backdrop? = null
 ) {
     var lastEdited by remember { mutableStateOf(LastEditedField.NONE) }
-    val cardShape = appMediumShape()
-    val effectiveHaze = LocalAppGlassHazeState.current
     val isAmoled = isAppInAmoledMode()
-    val kineticAccent = com.example.ui.theme.LocalAppPalette.current.getPrimary(isDark = isDark, isAmoled = isAmoled)
-    val kineticTextColor = matteStudioPrimaryText(isDark)
+    val cardShape = remember { RoundedCornerShape(14.dp) }
+    val cardBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+    val cardBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
+    val paletteAccent = MaterialTheme.colorScheme.primary
+    val effectiveLinePlants = if (line.totalPlants > 0) line.totalPlants else line.quantity
+    val saplingAgeOptions = remember {
+        listOf("1 Year", "2 Years", "3 Years", "4 Years", "Grafted / Budded")
+    }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(
-                if (isDark) Color(0xFF1B1D22).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.60f),
-                cardShape
-            )
-            .border(
-                width = 0.7.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (!isDark) 0.40f else 0.20f),
-                        Color.White.copy(alpha = if (!isDark) 0.15f else 0.08f)
-                    ),
-                    start = Offset.Zero,
-                    end = Offset.Infinite
-                ),
-                shape = cardShape
-            )
+            .background(cardBg, cardShape)
+            .border(1.dp, cardBorder, cardShape)
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        VarietyLineHeaderBar(
+            index = index,
+            subtotal = effectiveLinePlants * line.unitPrice,
+            accentColor = paletteAccent,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            showRemove = totalLinesCount > 1,
+            onRemove = onRemove
+        )
+        InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+
+        // 1. Variety Name *
+        InsetTextInputRow(
+            label = "Variety Name *",
+            value = line.variety,
+            onValueChange = { newVar ->
+                onUpdate(line.copy(variety = capitalizeWordsNaturally(newVar)))
+            },
+            placeholder = "e.g. Gala, Red Delicious, Fuji",
+            icon = Icons.Outlined.LocalFlorist,
+            accentColor = NewEntryFieldAccordionColors.Variety,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            keyboardOptions = AppDefaultWordKeyboardOptions,
+            inputTestTag = "garden_variety_line_name_${index}"
+        )
+
+        // 2. Rootstock
+        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+        InsetTextInputRow(
+            label = "Rootstock",
+            value = line.rootstock,
+            onValueChange = { newRs ->
+                onUpdate(line.copy(rootstock = capitalizeWordsNaturally(newRs)))
+            },
+            placeholder = "e.g. M9, MM106",
+            icon = Icons.Default.Spa,
+            accentColor = NewEntryFieldAccordionColors.Rootstock,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            keyboardOptions = AppDefaultWordKeyboardOptions,
+            inputTestTag = "garden_variety_line_rootstock_${index}"
+        )
+
+        // 3. Sapling Age
+        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+        VarietySaplingAgeSelectorRow(
+            value = line.saplingAge,
+            presets = saplingAgeOptions,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            testTag = "garden_variety_line_sapling_age_${index}",
+            onValueSelected = { selectedAge ->
+                onUpdate(line.copy(saplingAge = selectedAge))
+            }
+        )
+
+        // 4. Feathers
+        InsetRowDivider(isDark = isDark, isAmoled = isAmoled)
+        InsetTextInputRow(
+            label = "Feathers",
+            value = line.feathers,
+            onValueChange = { newF ->
+                onUpdate(line.copy(feathers = newF))
+            },
+            placeholder = "e.g. 3, 3F, 5A, 2-3",
+            icon = Icons.Default.Nature,
+            accentColor = NewEntryFieldAccordionColors.Feathers,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Text,
+                capitalization = KeyboardCapitalization.Characters
+            ),
+            inputTestTag = "garden_variety_line_feathers_${index}"
+        )
+
+        // 5A. Compact 2-Column Row: Kanal Area & Plants / Kanal (Bidirectional Auto-Sync)
+        InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Item #${index + 1}",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                if (totalLinesCount > 1) {
-                    IconButton(
-                        onClick = onRemove,
-                        modifier = Modifier.size(24.dp)
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Remove Variety Line",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
-                        )
+            CompactInsetNumericCell(
+                label = "KANAL AREA *",
+                value = line.kanalAreaStr,
+                onValueChange = { newArea ->
+                    lastEdited = LastEditedField.AREA
+                    val area = newArea.toDoubleOrNull()
+                    val density = line.plantsPerKanalStr.toDoubleOrNull()
+                    val newTotalPlantsStr = if (newArea.isBlank()) {
+                        ""
+                    } else if (density == null || density <= 0) {
+                        "—"
+                    } else if (area != null) {
+                        val calcPlants = Math.round(area * density).toInt()
+                        if (calcPlants > 0) calcPlants.toString() else "0"
+                    } else {
+                        "—"
                     }
-                }
-            }
-
-            // Variety Name
-            StudioIconInputRow(
-                icon = Icons.Outlined.LocalFlorist,
-                keystrokeTick = line.variety.length,
-                isDark = isDark,
-                isAmoled = isAmoled
-            ) {
-                OutlinedTextField(
-                    value = line.variety,
-                    onValueChange = { newVar ->
-                        onUpdate(line.copy(variety = capitalizeWordsNaturally(newVar)))
-                    },
-                    label = { Text("Variety Name *") },
-                    placeholder = { Text("e.g. Gala, Red Delicious, Fuji") },
-                    shape = textFieldShape,
-                    singleLine = true,
-                    keyboardOptions = AppDefaultWordKeyboardOptions,
-                    visualTransformation = rememberKineticTypingTransformation(
-                        text = line.variety,
-                        accentColor = kineticAccent,
-                        baseTextColor = kineticTextColor
-                    ),
-                    leadingIcon = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .fieldGlass()
-                        .kineticKeystrokePulse(textLength = line.variety.length, accentColor = kineticAccent, shape = textFieldShape)
-                        .bringIntoViewOnFocus()
-                        .testTag("garden_variety_line_name_${index}"),
-                    colors = elevatedInputFieldColors(isDark = isDark)
-                )
-            }
-
-            // Rootstock (Full-Width)
-            StudioIconInputRow(
-                icon = Icons.Default.Spa,
-                isCompact = false,
-                keystrokeTick = line.rootstock.length,
-                isDark = isDark,
-                isAmoled = isAmoled
-            ) {
-                OutlinedTextField(
-                    value = line.rootstock,
-                    onValueChange = { newRs ->
-                        onUpdate(line.copy(rootstock = capitalizeWordsNaturally(newRs)))
-                    },
-                    label = { Text("Rootstock", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("e.g. M9, MM106", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                    shape = textFieldShape,
-                    singleLine = true,
-                    keyboardOptions = AppDefaultWordKeyboardOptions,
-                    visualTransformation = rememberKineticTypingTransformation(
-                        text = line.rootstock,
-                        accentColor = kineticAccent,
-                        baseTextColor = kineticTextColor
-                    ),
-                    leadingIcon = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .fieldGlass()
-                        .kineticKeystrokePulse(textLength = line.rootstock.length, accentColor = kineticAccent, shape = textFieldShape)
-                        .bringIntoViewOnFocus()
-                        .testTag("garden_variety_line_rootstock_${index}"),
-                    colors = elevatedInputFieldColors(isDark = isDark)
-                )
-            }
-
-            // Feathers (Full-Width)
-            StudioIconInputRow(
-                icon = Icons.Default.Nature,
-                isCompact = false,
-                keystrokeTick = line.feathers.length,
-                isDark = isDark,
-                isAmoled = isAmoled
-            ) {
-                OutlinedTextField(
-                    value = line.feathers,
-                    onValueChange = { newF ->
-                        onUpdate(line.copy(feathers = newF))
-                    },
-                    label = { Text("Feathers", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("e.g. 3, 3F, 5A, 2-3", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                    shape = textFieldShape,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Text,
-                        capitalization = KeyboardCapitalization.Characters
-                    ),
-                    visualTransformation = rememberKineticTypingTransformation(
-                        text = line.feathers,
-                        accentColor = kineticAccent,
-                        baseTextColor = kineticTextColor
-                    ),
-                    leadingIcon = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .fieldGlass()
-                        .kineticKeystrokePulse(textLength = line.feathers.length, accentColor = kineticAccent, shape = textFieldShape)
-                        .bringIntoViewOnFocus()
-                        .testTag("garden_variety_line_feathers_${index}"),
-                    colors = elevatedInputFieldColors(isDark = isDark)
-                )
-            }
-
-            // Kanal Area (Full-Width, Bidirectional Calculation)
-            StudioIconInputRow(
-                icon = Icons.Default.Straighten,
-                isCompact = false,
-                keystrokeTick = line.kanalAreaStr.length,
-                isDark = isDark,
-                isAmoled = isAmoled
-            ) {
-                OutlinedTextField(
-                    value = line.kanalAreaStr,
-                    onValueChange = { newArea ->
-                        lastEdited = LastEditedField.AREA
-                        val area = newArea.toDoubleOrNull()
-                        val density = line.plantsPerKanalStr.toDoubleOrNull()
-                        val newTotalPlantsStr = if (newArea.isBlank()) {
-                            ""
-                        } else if (density == null || density <= 0) {
-                            "—"
-                        } else if (area != null) {
-                            val calcPlants = Math.round(area * density).toInt()
-                            if (calcPlants > 0) calcPlants.toString() else "0"
-                        } else {
-                            "—"
-                        }
-                        val calcPlantsInt = newTotalPlantsStr.toIntOrNull() ?: 0
-                        onUpdate(
-                            line.copy(
-                                kanalArea = area ?: 0.0,
-                                kanalAreaStr = newArea,
-                                totalPlants = calcPlantsInt,
-                                totalPlantsStr = newTotalPlantsStr,
-                                quantity = calcPlantsInt
-                            )
+                    val calcPlantsInt = newTotalPlantsStr.toIntOrNull() ?: 0
+                    onUpdate(
+                        line.copy(
+                            kanalArea = area ?: 0.0,
+                            kanalAreaStr = newArea,
+                            totalPlants = calcPlantsInt,
+                            totalPlantsStr = newTotalPlantsStr,
+                            quantity = calcPlantsInt
                         )
-                    },
-                    label = { Text("Kanal Area *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("e.g. 1.2") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    visualTransformation = rememberKineticTypingTransformation(
-                        text = line.kanalAreaStr,
-                        accentColor = kineticAccent,
-                        baseTextColor = kineticTextColor
-                    ),
-                    shape = textFieldShape,
-                    singleLine = true,
-                    leadingIcon = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .fieldGlass()
-                        .kineticKeystrokePulse(textLength = line.kanalAreaStr.length, accentColor = kineticAccent, shape = textFieldShape)
-                        .bringIntoViewOnFocus()
-                        .testTag("garden_variety_line_kanal_area_${index}"),
-                    colors = elevatedInputFieldColors(isDark = isDark)
-                )
-            }
-
-            // Plants/Kanal (Full-Width, Bidirectional Calculation)
-            StudioIconInputRow(
-                icon = Icons.Default.GridView,
-                isCompact = false,
-                keystrokeTick = line.plantsPerKanalStr.length,
+                    )
+                },
+                placeholder = "e.g. 1.2",
+                accentColor = NewEntryFieldAccordionColors.Area,
                 isDark = isDark,
-                isAmoled = isAmoled
-            ) {
-                OutlinedTextField(
-                    value = line.plantsPerKanalStr,
-                    onValueChange = { newDensityStr ->
-                        val density = newDensityStr.toDoubleOrNull()
-                        if (lastEdited == LastEditedField.TOTAL_PLANTS) {
-                            val plants = line.totalPlantsStr.toDoubleOrNull()
-                            val newAreaStr = if (line.totalPlantsStr.isBlank()) {
-                                ""
-                            } else if (density == null || density <= 0) {
-                                "—"
-                            } else if (plants != null) {
-                                val calcArea = plants / density
-                                if (calcArea % 1.0 == 0.0) {
-                                    calcArea.toInt().toString()
-                                } else {
-                                    String.format(java.util.Locale.US, "%.2f", calcArea)
-                                }
-                            } else {
-                                "—"
-                            }
-                            val calcAreaDouble = newAreaStr.toDoubleOrNull() ?: 0.0
-                            val totalP = line.totalPlantsStr.toIntOrNull() ?: line.totalPlants
-                            onUpdate(
-                                line.copy(
-                                    plantsPerKanal = density?.toInt() ?: 0,
-                                    plantsPerKanalStr = newDensityStr,
-                                    kanalArea = calcAreaDouble,
-                                    kanalAreaStr = newAreaStr,
-                                    totalPlants = totalP,
-                                    quantity = totalP
-                                )
-                            )
-                        } else {
-                            val area = line.kanalAreaStr.toDoubleOrNull()
-                            val newTotalPlantsStr = if (line.kanalAreaStr.isBlank()) {
-                                ""
-                            } else if (density == null || density <= 0) {
-                                "—"
-                            } else if (area != null) {
-                                val calcPlants = Math.round(area * density).toInt()
-                                if (calcPlants > 0) calcPlants.toString() else "0"
-                            } else {
-                                "—"
-                            }
-                            val calcPlantsInt = newTotalPlantsStr.toIntOrNull() ?: 0
-                            val currentAreaVal = line.kanalAreaStr.toDoubleOrNull() ?: line.kanalArea
-                            onUpdate(
-                                line.copy(
-                                    plantsPerKanal = density?.toInt() ?: 0,
-                                    plantsPerKanalStr = newDensityStr,
-                                    totalPlants = calcPlantsInt,
-                                    totalPlantsStr = newTotalPlantsStr,
-                                    quantity = calcPlantsInt,
-                                    kanalArea = currentAreaVal
-                                )
-                            )
-                        }
-                    },
-                    label = { Text("Plants / Kanal *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("e.g. 100") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    visualTransformation = rememberKineticTypingTransformation(
-                        text = line.plantsPerKanalStr,
-                        accentColor = kineticAccent,
-                        baseTextColor = kineticTextColor
-                    ),
-                    shape = textFieldShape,
-                    singleLine = true,
-                    leadingIcon = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .fieldGlass()
-                        .kineticKeystrokePulse(textLength = line.plantsPerKanalStr.length, accentColor = kineticAccent, shape = textFieldShape)
-                        .bringIntoViewOnFocus()
-                        .testTag("garden_variety_line_plants_per_kanal_${index}"),
-                    colors = elevatedInputFieldColors(isDark = isDark)
-                )
-            }
-
-            // Total Plants (Full-Width, Bidirectional Calculation)
-            StudioIconInputRow(
-                icon = Icons.Default.Park,
-                isCompact = false,
-                keystrokeTick = line.totalPlantsStr.length,
-                isDark = isDark,
-                isAmoled = isAmoled
-            ) {
-                OutlinedTextField(
-                    value = line.totalPlantsStr,
-                    onValueChange = { newPlantsStr ->
-                        lastEdited = LastEditedField.TOTAL_PLANTS
-                        val plants = newPlantsStr.toDoubleOrNull()
-                        val density = line.plantsPerKanalStr.toDoubleOrNull()
-                        val newAreaStr = if (newPlantsStr.isBlank()) {
+                isAmoled = isAmoled,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                inputTestTag = "garden_variety_line_kanal_area_${index}",
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(1.dp)
+                    .background(insetDividerColor(isDark = isDark, isAmoled = isAmoled))
+            )
+            CompactInsetNumericCell(
+                label = "PLANTS / KANAL *",
+                value = line.plantsPerKanalStr,
+                onValueChange = { newDensityStr ->
+                    val density = newDensityStr.toDoubleOrNull()
+                    if (lastEdited == LastEditedField.TOTAL_PLANTS) {
+                        val plants = line.totalPlantsStr.toDoubleOrNull()
+                        val newAreaStr = if (line.totalPlantsStr.isBlank()) {
                             ""
                         } else if (density == null || density <= 0) {
                             "—"
@@ -8544,89 +8420,125 @@ fun GardenPlanningVarietyLineCard(
                         } else {
                             "—"
                         }
-                        val calcPlantsInt = newPlantsStr.toIntOrNull() ?: 0
                         val calcAreaDouble = newAreaStr.toDoubleOrNull() ?: 0.0
+                        val totalP = line.totalPlantsStr.toIntOrNull() ?: line.totalPlants
                         onUpdate(
                             line.copy(
-                                totalPlants = calcPlantsInt,
-                                totalPlantsStr = newPlantsStr,
-                                quantity = calcPlantsInt,
+                                plantsPerKanal = density?.toInt() ?: 0,
+                                plantsPerKanalStr = newDensityStr,
                                 kanalArea = calcAreaDouble,
-                                kanalAreaStr = newAreaStr
+                                kanalAreaStr = newAreaStr,
+                                totalPlants = totalP,
+                                quantity = totalP
                             )
                         )
-                    },
-                    label = { Text("Total Plants *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("e.g. 120") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    visualTransformation = rememberKineticTypingTransformation(
-                        text = line.totalPlantsStr,
-                        accentColor = kineticAccent,
-                        baseTextColor = kineticTextColor
-                    ),
-                    shape = textFieldShape,
-                    singleLine = true,
-                    leadingIcon = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .fieldGlass()
-                        .kineticKeystrokePulse(textLength = line.totalPlantsStr.length, accentColor = kineticAccent, shape = textFieldShape)
-                        .bringIntoViewOnFocus()
-                        .testTag("garden_variety_line_total_plants_${index}"),
-                    colors = elevatedInputFieldColors(isDark = isDark)
-                )
-            }
-
-            // Unit Price per Plant Field (Full-Width)
-            StudioIconInputRow(
-                icon = Icons.Default.CurrencyRupee,
-                isCompact = false,
-                keystrokeTick = line.unitPriceStr.length,
+                    } else {
+                        val area = line.kanalAreaStr.toDoubleOrNull()
+                        val newTotalPlantsStr = if (line.kanalAreaStr.isBlank()) {
+                            ""
+                        } else if (density == null || density <= 0) {
+                            "—"
+                        } else if (area != null) {
+                            val calcPlants = Math.round(area * density).toInt()
+                            if (calcPlants > 0) calcPlants.toString() else "0"
+                        } else {
+                            "—"
+                        }
+                        val calcPlantsInt = newTotalPlantsStr.toIntOrNull() ?: 0
+                        val currentAreaVal = line.kanalAreaStr.toDoubleOrNull() ?: line.kanalArea
+                        onUpdate(
+                            line.copy(
+                                plantsPerKanal = density?.toInt() ?: 0,
+                                plantsPerKanalStr = newDensityStr,
+                                totalPlants = calcPlantsInt,
+                                totalPlantsStr = newTotalPlantsStr,
+                                quantity = calcPlantsInt,
+                                kanalArea = currentAreaVal
+                            )
+                        )
+                    }
+                },
+                placeholder = "e.g. 100",
+                accentColor = NewEntryFieldAccordionColors.Density,
                 isDark = isDark,
-                isAmoled = isAmoled
-            ) {
-                OutlinedTextField(
-                    value = line.unitPriceStr,
-                    onValueChange = { newPStr ->
-                        val p = newPStr.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
-                        onUpdate(line.copy(unitPrice = p, unitPriceStr = newPStr))
-                    },
-                    label = { Text("Unit Price per Plant *", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("e.g. 150") },
-                    shape = textFieldShape,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    visualTransformation = rememberKineticTypingTransformation(
-                        text = line.unitPriceStr,
-                        accentColor = kineticAccent,
-                        baseTextColor = kineticTextColor
-                    ),
-                    leadingIcon = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .fieldGlass()
-                        .kineticKeystrokePulse(textLength = line.unitPriceStr.length, accentColor = kineticAccent, shape = textFieldShape)
-                        .bringIntoViewOnFocus()
-                        .testTag("garden_variety_line_price_${index}"),
-                    colors = elevatedInputFieldColors(isDark = isDark)
-                )
-            }
+                isAmoled = isAmoled,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                inputTestTag = "garden_variety_line_plants_per_kanal_${index}",
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-            // Subtotal
-            val effectiveLinePlants = if (line.totalPlants > 0) line.totalPlants else line.quantity
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                Text(
-                    text = "Subtotal: ₹${(effectiveLinePlants * line.unitPrice).toInt()}",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+        // 5B. Compact 2-Column Row: Total Plants & Cost / Plant
+        InsetRowDivider(isDark = isDark, isAmoled = isAmoled, startInset = 14.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CompactInsetNumericCell(
+                label = "TOTAL PLANTS *",
+                value = line.totalPlantsStr,
+                onValueChange = { newPlantsStr ->
+                    lastEdited = LastEditedField.TOTAL_PLANTS
+                    val plants = newPlantsStr.toDoubleOrNull()
+                    val density = line.plantsPerKanalStr.toDoubleOrNull()
+                    val newAreaStr = if (newPlantsStr.isBlank()) {
+                        ""
+                    } else if (density == null || density <= 0) {
+                        "—"
+                    } else if (plants != null) {
+                        val calcArea = plants / density
+                        if (calcArea % 1.0 == 0.0) {
+                            calcArea.toInt().toString()
+                        } else {
+                            String.format(java.util.Locale.US, "%.2f", calcArea)
+                        }
+                    } else {
+                        "—"
+                    }
+                    val calcPlantsInt = newPlantsStr.toIntOrNull() ?: 0
+                    val calcAreaDouble = newAreaStr.toDoubleOrNull() ?: 0.0
+                    onUpdate(
+                        line.copy(
+                            totalPlants = calcPlantsInt,
+                            totalPlantsStr = newPlantsStr,
+                            quantity = calcPlantsInt,
+                            kanalArea = calcAreaDouble,
+                            kanalAreaStr = newAreaStr
+                        )
+                    )
+                },
+                placeholder = "e.g. 120",
+                accentColor = NewEntryFieldAccordionColors.Quantity,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                inputTestTag = "garden_variety_line_total_plants_${index}",
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(1.dp)
+                    .background(insetDividerColor(isDark = isDark, isAmoled = isAmoled))
+            )
+            CompactInsetNumericCell(
+                label = "COST / PLANT *",
+                value = line.unitPriceStr,
+                onValueChange = { newPStr ->
+                    val p = newPStr.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
+                    onUpdate(line.copy(unitPrice = p, unitPriceStr = newPStr))
+                },
+                placeholder = "e.g. 150",
+                unitPrefix = "₹",
+                accentColor = NewEntryFieldAccordionColors.Rate,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                inputTestTag = "garden_variety_line_price_${index}",
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

@@ -520,6 +520,7 @@ object ReceiptGenerator {
                     append(line.variety.ifBlank { "Plant Sapling" })
                     if (line.rootstock.isNotBlank()) append(" (${line.rootstock})")
                     if (line.feathers.isNotBlank()) append(" [${line.feathers}]")
+                    if (line.saplingAge.isNotBlank()) append(" • ${line.saplingAge.trim()}")
                 }
 
                 paint.color = textDark

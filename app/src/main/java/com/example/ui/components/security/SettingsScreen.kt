@@ -183,6 +183,7 @@ fun SettingsScreen(
     onNavigateToMessageTemplates: () -> Unit = {},
     onBack: () -> Unit,
     customPaletteColor: Color? = null,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -715,7 +716,7 @@ fun SettingsScreen(
     val wpActive = isWallpaperActiveFor(WallpaperScreen.SETTINGS, isDark = isDark, isAmoled = isAmoled)
     val paintBgColor = if (wpActive) Color.Transparent else pageBgColor
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val settingsListState = rememberLazyListState()
+    val settingsListState = listState
     val settingsHazeState = remember { HazeState() }
     val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {

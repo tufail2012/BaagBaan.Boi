@@ -209,7 +209,8 @@ fun AttendanceHomeScreen(
     currentUserPhotoUrl: String? = null,
     onLogout: () -> Unit = {},
     onManualSync: (() -> Unit)? = null,
-    onNavigateToSettings: (() -> Unit)? = null
+    onNavigateToSettings: (() -> Unit)? = null,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState()
 ) {
     val activeWorkers by viewModel.activeWorkers.collectAsState()
     val selectedMonthYear by viewModel.selectedMonthYear.collectAsState()
@@ -361,7 +362,7 @@ fun AttendanceHomeScreen(
     }
 
     val hazeState = remember { HazeState() }
-    val attendanceHomeListState = rememberLazyListState()
+    val attendanceHomeListState = listState
     attendanceHomeListState.rememberScrollHapticFeedback()
     val animatedWorkerIds = remember { mutableSetOf<Any>() }
 

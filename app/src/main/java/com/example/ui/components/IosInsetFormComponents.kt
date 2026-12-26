@@ -52,6 +52,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
@@ -92,10 +94,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -110,6 +115,7 @@ import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.CustomBackgroundPreference
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.FontVisibilityLevel
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -123,8 +129,8 @@ import com.kyant.backdrop.Backdrop
 
 private val InsetEmeraldDark = Color(0xFF34D399)
 private val InsetEmeraldLight = Color(0xFF047857)
-private val InsetDueDark = Color(0xFFF87171)
-private val InsetDueLight = Color(0xFFB91C1C)
+internal val InsetDueDark = Color(0xFFF87171)
+internal val InsetDueLight = Color(0xFFB91C1C)
 
 /**
  * Pure Aurora Mist base canvas color (zero custom wallpaper, locked 120Hz).
@@ -2902,3 +2908,303 @@ private fun SummaryColumn(
         )
     }
 }
+
+/**
+ * Compact header bar rendered inside each single-layer iOS inset variety card.
+ */
+@Composable
+fun VarietyLineHeaderBar(
+    index: Int,
+    subtotal: Double,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    showRemove: Boolean,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberHaptics()
+    val isDarkOrAmoled = isDark || isAmoled
+    val errorTint = if (isDarkOrAmoled) InsetDueDark else InsetDueLight
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = if (showRemove) 8.dp else 14.dp, top = 10.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(accentColor.copy(alpha = if (isDarkOrAmoled) 0.20f else 0.12f))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = "Variety ${index + 1}",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.2.sp,
+                color = accentColor
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = AppFormatter.formatMoneyWhole(subtotal),
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = insetPrimaryTextColor(isDark),
+                style = TextStyle(fontFeatureSettings = "tnum")
+            )
+            if (showRemove) {
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(30.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(errorTint.copy(alpha = if (isDarkOrAmoled) 0.18f else 0.10f))
+                        .clickable {
+                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                            onRemove()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemedIcon(
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Remove Variety ${index + 1}",
+                        tint = errorTint,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Native iOS inset selector row for per-variety Sapling Age with preset MorphPopupMenu + custom entry dialog.
+ */
+@Composable
+fun VarietySaplingAgeSelectorRow(
+    value: String,
+    presets: List<String>,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    testTag: String,
+    onValueSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberHaptics()
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showCustomDialog by remember { mutableStateOf(false) }
+    var customAgeText by remember(value) { mutableStateOf(value) }
+    var anchorBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val recoil = rememberMorphTriggerRecoilController(intensity = 0.40f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { anchorBounds = it.boundsInWindow() }
+            .morphMenuTriggerRecoil(controller = recoil)
+    ) {
+        InsetSelectorRow(
+            label = "Sapling Age",
+            value = value,
+            placeholder = "Select Age",
+            icon = Icons.Default.HourglassTop,
+            accentColor = NewEntryFieldAccordionColors.SaplingAge,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            onClick = {
+                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                menuExpanded = true
+            },
+            testTag = testTag
+        )
+        MorphPopupMenu(
+            expanded = menuExpanded,
+            anchorBounds = anchorBounds,
+            onDismissRequest = { menuExpanded = false },
+            triggerRecoil = recoil
+        ) {
+            presets.forEach { age ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = age,
+                            fontWeight = if (value.equals(age, ignoreCase = true)) FontWeight.Bold else FontWeight.Normal,
+                            color = if (value.equals(age, ignoreCase = true)) NewEntryFieldAccordionColors.SaplingAge else MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    onClick = {
+                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                        onValueSelected(age)
+                        menuExpanded = false
+                    }
+                )
+            }
+            androidx.compose.material3.DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "Custom…",
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    customAgeText = value
+                    showCustomDialog = true
+                }
+            )
+            if (value.isNotBlank()) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = "Clear",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    onClick = {
+                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                        onValueSelected("")
+                        menuExpanded = false
+                    }
+                )
+            }
+        }
+    }
+
+    if (showCustomDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCustomDialog = false },
+            title = { Text("Custom Sapling Age", fontWeight = FontWeight.Bold) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = customAgeText,
+                    onValueChange = { customAgeText = it },
+                    label = { Text("Sapling Age") },
+                    placeholder = { Text("e.g. 1.5 Years, Knip Tree") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                        onValueSelected(customAgeText.trim())
+                        showCustomDialog = false
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { showCustomDialog = false }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+/**
+ * Compact single-cell numeric input designed for crisp 2-column side-by-side rows inside iOS inset variety cards.
+ */
+@Composable
+fun CompactInsetNumericCell(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    modifier: Modifier = Modifier,
+    unitPrefix: String = "",
+    keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    inputTestTag: String? = null
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val focusBgAlpha by animateFloatAsState(
+        targetValue = if (isFocused) 0.06f else 0f,
+        animationSpec = tween(160),
+        label = "CompactInsetNumFocus"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (isFocused) accentColor else insetSecondaryTextColor(isDark),
+        animationSpec = tween(150),
+        label = "CompactInsetLabelColor"
+    )
+    Column(
+        modifier = modifier
+            .drawBehind {
+                if (focusBgAlpha > 0.002f) {
+                    drawRect(accentColor.copy(alpha = focusBgAlpha))
+                }
+            }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (unitPrefix.isNotEmpty()) {
+                Text(
+                    text = unitPrefix,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (value.isNotBlank()) insetPrimaryTextColor(isDark) else insetSecondaryTextColor(isDark),
+                    modifier = Modifier.padding(end = 2.dp)
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                keyboardOptions = keyboardOptions,
+                textStyle = TextStyle(
+                    color = insetPrimaryTextColor(isDark),
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                cursorBrush = SolidColor(accentColor),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .bringIntoViewOnFocus()
+                    .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
+                decorationBox = { innerTextField ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = insetSecondaryTextColor(isDark).copy(alpha = 0.65f),
+                                maxLines = 1
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
+            )
+        }
+    }
+}
+
