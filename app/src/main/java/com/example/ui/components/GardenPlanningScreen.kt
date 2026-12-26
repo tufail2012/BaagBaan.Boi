@@ -1148,6 +1148,9 @@ fun GardenPlanningFormTab(
     }
     LaunchedEffect(editingEntryId) {
         expandedFieldKey = null
+        if (editingEntryId != null) {
+            lazyListState.scrollToItem(0)
+        }
     }
 
     Box(
@@ -2647,6 +2650,7 @@ fun GardenPlanningFormTab(
                                                         expectedDelivery = saved.expectedDelivery.ifBlank { "TBD" },
                                                         plantOrigin = saved.plantOrigin.ifBlank { "Local Plants" },
                                                         feathers = saved.feathers,
+                                                        saplingAge = saved.saplingAge.trim(),
                                                         rootstock = saved.rootStock,
                                                         recordType = "gardenplanning",
                                                         recordId = saved.id,
@@ -2837,6 +2841,7 @@ fun GardenPlanningFormTab(
                                             expectedDelivery = expectedDelivery,
                                             plantOrigin = plantOrigin.ifBlank { "Local Plants" },
                                             feathers = feathers,
+                                            saplingAge = saplingAge.trim(),
                                             rootstock = rootStock,
                                             recordType = "gardenplanning",
                                             totalKanalArea = area,
@@ -3058,6 +3063,7 @@ fun GardenPlanningFormTab(
                                     expectedDelivery = saved.expectedDelivery.ifBlank { "TBD" },
                                     plantOrigin = saved.plantOrigin.ifBlank { "Local Plants" },
                                     feathers = saved.feathers,
+                                    saplingAge = saved.saplingAge.trim(),
                                     rootstock = saved.rootStock,
                                     recordType = "gardenplanning",
                                     recordId = saved.id,
@@ -6219,8 +6225,7 @@ private fun GardenPlanningRecordCard(
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f))
                                 .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
-                                .waterDropRipple(shape = CircleShape)
-                                .iosPressable {
+                                .clickable {
                                     haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     showMoreMenu = true
                                 }
@@ -6598,6 +6603,7 @@ fun GardenBookingRecordDetailDialog(
             expectedDelivery = currentEntry.expectedDelivery.ifBlank { "Not set" },
             plantOrigin = currentEntry.plantOrigin.ifBlank { "Local Plants" },
             feathers = currentEntry.feathers,
+            saplingAge = currentEntry.saplingAge.trim(),
             rootstock = currentEntry.rootStock,
             recordType = "gardenplanning",
             recordId = currentEntry.id,
@@ -7119,7 +7125,6 @@ fun GardenBookingRecordDetailDialog(
                         }
                     },
                     onEditClick = {
-                        onDismiss()
                         onEdit(currentEntry)
                     },
                     onReceiptPdfClick = openReceiptPreview,
@@ -7798,6 +7803,7 @@ fun GardenBookingRecordDetailDialog(
                                     expectedDelivery = currentEntry.expectedDelivery.ifBlank { "Not set" },
                                     plantOrigin = currentEntry.plantOrigin.ifBlank { "Local Plants" },
                                     feathers = currentEntry.feathers,
+                                    saplingAge = currentEntry.saplingAge.trim(),
                                     rootstock = currentEntry.rootStock,
                                     recordType = "gardenplanning",
                                     recordId = currentEntry.id,

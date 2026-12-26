@@ -1109,6 +1109,7 @@ fun FarmerFormScreen(
                 expectedDelivery = if (expectedDelivery.isBlank()) "TBD" else expectedDelivery,
                 rootstock = actualRootstockVal,
                 feathers = feathers.trim(),
+                saplingAge = com.example.util.resolveCropSaplingAge(selectedService, healthStage),
                 rootDiameter = actualDiamVal,
                 scionVariety = actualScionVal,
                 recordType = "croprecord",
@@ -3505,6 +3506,7 @@ fun FarmerFormScreen(
                                             expectedDelivery = saved.expectedDelivery.ifBlank { "TBD" },
                                             rootstock = saved.rootstock,
                                             feathers = saved.feathers,
+                                            saplingAge = com.example.util.resolveCropSaplingAge(saved.serviceType, saved.healthStage),
                                             recordType = "croprecord",
                                             recordId = saved.id,
                                             varietyLinesJson = saved.varietyLinesJson
@@ -4330,6 +4332,7 @@ fun FarmerFormScreen(
                                     expectedDelivery = saved.expectedDelivery.ifBlank { "TBD" },
                                     rootstock = saved.rootstock,
                                     feathers = saved.feathers,
+                                    saplingAge = com.example.util.resolveCropSaplingAge(saved.serviceType, saved.healthStage),
                                     recordType = "croprecord",
                                     recordId = saved.id,
                                     varietyLinesJson = saved.varietyLinesJson

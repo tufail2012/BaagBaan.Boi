@@ -546,6 +546,7 @@ fun BookingRecordDetailDialog(
             expectedDelivery = record.expectedDelivery.ifBlank { "Not set" },
             rootstock = actualRs,
             feathers = record.feathers,
+            saplingAge = com.example.util.resolveCropSaplingAge(record.serviceType, record.healthStage),
             rootDiameter = actualDiam,
             scionVariety = actualScion,
             recordType = "croprecord",
@@ -1365,6 +1366,7 @@ fun BookingRecordDetailDialog(
             notes = record.notes,
             varietyLinesJson = record.varietyLinesJson,
             expectedDelivery = record.expectedDelivery,
+            saplingAge = com.example.util.resolveCropSaplingAge(record.serviceType, record.healthStage),
             onDismiss = { showWhatsAppConfirm = false }
         )
     }

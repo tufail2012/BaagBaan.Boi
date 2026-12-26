@@ -126,6 +126,7 @@ private val SAMPLE_PREVIEW_RECEIPT = ReceiptData(
     expectedDelivery = "2027-02-15",
     rootstock = "M9-T337",
     feathers = "5 branches",
+    saplingAge = "2 Years",
     recordType = "croprecord",
     recordId = 85L,
     costPerPlant = 500.0

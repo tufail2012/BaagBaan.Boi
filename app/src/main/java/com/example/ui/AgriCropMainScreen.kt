@@ -196,6 +196,7 @@ fun AgriCropMainScreen(
     var showBusinessInfoDialog by remember { mutableStateOf(false) }
     var showQrScannerDialog by remember { mutableStateOf(false) }
     var isMessageTemplatesActive by remember { mutableStateOf(false) }
+    var gardenEditNavTick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         val startTab = com.example.ui.theme.DisplayPreferences.defaultOpenTab
@@ -933,14 +934,18 @@ fun AgriCropMainScreen(
                     }
                 }
 
-                // Synchronize pager when tab is selected from outside (e.g. dashboard, search)
-                LaunchedEffect(selectedService) {
+                // Synchronize pager when tab is selected from outside (e.g. dashboard, search, edit)
+                LaunchedEffect(selectedService, gardenEditNavTick) {
                     val targetIndex = mainTabs.indexOfFirst { it.equals(selectedService, ignoreCase = true) }
                     if (targetIndex >= 0 &&
-                        targetIndex != pagerState.currentPage &&
-                        targetIndex != pagerState.targetPage &&
-                        targetIndex != animatingNavTargetPage
+                        (gardenEditNavTick > 0 && selectedService.equals("Garden Planning", ignoreCase = true) && pagerState.currentPage != targetIndex ||
+                            (targetIndex != pagerState.currentPage &&
+                                targetIndex != pagerState.targetPage &&
+                                targetIndex != animatingNavTargetPage))
                     ) {
+                        navAnimationJob?.cancel()
+                        navAnimationJob = null
+                        animatingNavTargetPage = -1
                         pagerState.scrollToPage(targetIndex)
                     }
                 }
@@ -1539,9 +1544,11 @@ fun AgriCropMainScreen(
         val onDismissGardenDetail = remember(viewModel) { { viewModel.dismissGardenEntryDetail() } }
         val onEditGardenDetail = remember(viewModel, gardenPlanningViewModel) {
             { edited: com.example.data.GardenPlanningEntry ->
-                viewModel.dismissGardenEntryDetail()
                 gardenPlanningViewModel.loadEntryForEdit(edited)
+                gardenPlanningViewModel.selectedTabIndex.value = 0
                 viewModel.selectServiceCategory("Garden Planning")
+                gardenEditNavTick++
+                viewModel.dismissGardenEntryDetail()
                 isSettingsActive = false
                 isAccountSettingsActive = false
                 isDashboardActive = false

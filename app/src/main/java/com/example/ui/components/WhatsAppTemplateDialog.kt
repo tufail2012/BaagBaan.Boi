@@ -111,6 +111,7 @@ fun WhatsAppTemplateDialog(
     notes: String = "",
     varietyLinesJson: String = "",
     expectedDelivery: String = "",
+    saplingAge: String = "",
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -168,6 +169,7 @@ fun WhatsAppTemplateDialog(
                 rootstock = actualRs,
                 rootDiameter = actualDiam,
                 scionVariety = actualScion,
+                saplingAge = saplingAge.trim(),
                 varietyLinesJson = varietyLinesJson
             )
             val bmp = ReceiptGenerator.generateReceiptBitmap(rData, context)

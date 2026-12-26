@@ -380,7 +380,13 @@ class GardenPlanningViewModel(
         } else {
             varietyLines.value = emptyList()
             isMultiVarietyEnabled.value = false
-            totalPlants.value = if (entry.totalKanalArea > 0 && entry.plantsPerKanal > 0) Math.round(entry.totalKanalArea * entry.plantsPerKanal).toInt().toString() else ""
+            totalPlants.value = when {
+                entry.totalKanalArea > 0 && entry.plantsPerKanal > 0 ->
+                    Math.round(entry.totalKanalArea * entry.plantsPerKanal).toInt().toString()
+                entry.costPerPlant > 0 && entry.totalCost > 0 ->
+                    Math.round(entry.totalCost / entry.costPerPlant).toInt().toString()
+                else -> ""
+            }
         }
         costPerPlant.value = if (entry.costPerPlant > 0) entry.costPerPlant.toString() else ""
         plantVariety.value = entry.plantVariety
@@ -396,6 +402,7 @@ class GardenPlanningViewModel(
         bookingDate.value = entry.bookingDate.ifBlank { dateFormatter.format(Date()) }
         expectedDelivery.value = entry.expectedDelivery.ifBlank { dateFormatter.format(Date()) }
         notes.value = entry.notes
+        selectedTabIndex.value = 0
     }
 
     fun prefillRepeatEntry(entry: GardenPlanningEntry) {

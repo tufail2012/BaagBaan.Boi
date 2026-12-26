@@ -81,6 +81,7 @@ data class ReceiptData(
     val expectedDelivery: String,
     val rootstock: String = "",
     val feathers: String = "",
+    val saplingAge: String = "",
     val rootDiameter: String = "",
     val scionVariety: String = "",
     val plantOrigin: String = "",
@@ -93,6 +94,13 @@ data class ReceiptData(
     val receivedDate: String = "",
     val isCancelled: Boolean = false
 )
+
+fun resolveCropSaplingAge(serviceType: String, healthStage: String): String {
+    val isPlantService = serviceType.equals("Local Plants", ignoreCase = true) ||
+        serviceType.equals("Imported", ignoreCase = true) ||
+        serviceType.equals("Imported Plants", ignoreCase = true)
+    return if (isPlantService) healthStage.trim() else ""
+}
 
 object ReceiptGenerator {
 
@@ -118,9 +126,121 @@ object ReceiptGenerator {
         info: BusinessInfo
     ): Bitmap {
         val parsedLines = com.example.data.parseVarietyLines(data.varietyLinesJson)
+        val isGardenPlanning = data.serviceCategory.equals("Garden Planning", ignoreCase = true) ||
+                data.recordType.equals("gardenplanning", ignoreCase = true) ||
+                data.serviceCategory.contains("Garden", ignoreCase = true)
+        val isRootstock = data.serviceCategory.equals("Rootstocks", ignoreCase = true) ||
+                data.serviceCategory.contains("Rootstock", ignoreCase = true) ||
+                data.serviceCategory.equals("Imported Rootstocks", ignoreCase = true) ||
+                data.serviceCategory.equals("Imported Rootstock", ignoreCase = true)
+
+        val orderDetailsItems = if (parsedLines.isNotEmpty()) {
+            emptyList()
+        } else if (isGardenPlanning) {
+            val list = mutableListOf<Pair<String, String>>()
+            list.add("Service Category" to "Garden Planning")
+            if (data.plantOrigin.isNotBlank()) {
+                list.add("Plant Origin" to data.plantOrigin)
+            }
+            val itemVariety = if (data.rootstock.isNotBlank()) {
+                val baseVariety = data.plantVariety.ifBlank { "Apple Plants" }
+                if (baseVariety.contains(data.rootstock) || baseVariety.contains("/")) {
+                    baseVariety
+                } else {
+                    "$baseVariety / ${data.rootstock}"
+                }
+            } else {
+                data.plantVariety.ifBlank { "Apple Plants" }
+            }
+            list.add("Item / Variety" to itemVariety)
+            if (data.feathers.isNotBlank()) {
+                list.add("Feathers" to if (data.feathers.all { it.isDigit() }) "${data.feathers} branches" else data.feathers)
+            }
+            if (data.saplingAge.isNotBlank()) {
+                list.add("Sapling Age" to data.saplingAge.trim())
+            }
+            val kanalAreaStr = if (data.totalKanalArea > 0.0) {
+                val areaFormatted = if (data.totalKanalArea % 1.0 == 0.0) "${data.totalKanalArea.toInt()}" else "${data.totalKanalArea}"
+                "$areaFormatted Kanals"
+            } else {
+                "N/A"
+            }
+            list.add("Kanal Area" to kanalAreaStr)
+
+            val cleanQty = data.quantity.replace("Plants", "", ignoreCase = true).trim()
+            val qtyRateStr = if (data.costPerPlant > 0.0) {
+                val rateFormatted = if (data.costPerPlant % 1.0 == 0.0) "${data.costPerPlant}" else "${data.costPerPlant}"
+                "$cleanQty Plants @ ₹$rateFormatted"
+            } else {
+                "$cleanQty Plants"
+            }
+            list.add("Quantity / Units" to qtyRateStr)
+            list.add("Expected Delivery" to AppFormatter.formatDisplayDateString(data.expectedDelivery).ifBlank { "To be scheduled" })
+            list
+        } else if (isRootstock) {
+            val actualRootstock = data.rootstock.ifBlank { "M9-T337" }
+            val rawDiam = data.rootDiameter.ifBlank { "9 to 12 mm" }
+            val formattedDiam = if (rawDiam.lowercase().contains("mm")) rawDiam else "$rawDiam mm"
+            val actualScion = data.scionVariety.ifBlank { data.plantVariety }
+            val qtyStr = if (data.quantity.lowercase().endsWith("plants") || data.quantity.lowercase().endsWith("rootstocks")) {
+                data.quantity
+            } else {
+                "${data.quantity} Rootstocks"
+            }
+
+            val list = mutableListOf(
+                "Service Category" to data.serviceCategory.ifBlank { "Imported Rootstocks" },
+                "Rootstock" to actualRootstock,
+                "Root Diameter (mm)" to formattedDiam
+            )
+            if (actualScion.isNotBlank()) {
+                list.add("Scion Variety" to actualScion)
+            }
+            list.add("Quantity / Units" to qtyStr)
+            list.add("Expected Delivery" to AppFormatter.formatDisplayDateString(data.expectedDelivery).ifBlank { "To be scheduled" })
+            list
+        } else {
+            val list = mutableListOf<Pair<String, String>>()
+            list.add("Service Category" to data.serviceCategory.ifBlank { "N/A" })
+            if (data.plantOrigin.isNotBlank()) {
+                list.add("Plant Origin" to data.plantOrigin)
+            }
+            val itemVariety = if (data.rootstock.isNotBlank()) {
+                val baseVariety = data.plantVariety.ifBlank { data.serviceCategory }
+                if (baseVariety.contains(data.rootstock) || baseVariety.contains("/")) {
+                    baseVariety
+                } else {
+                    "$baseVariety / ${data.rootstock}"
+                }
+            } else {
+                data.plantVariety.ifBlank { data.serviceCategory }
+            }
+            list.add("Item / Variety" to itemVariety)
+            if (data.feathers.isNotBlank()) {
+                list.add("Feathers" to if (data.feathers.all { it.isDigit() }) "${data.feathers} branches" else data.feathers)
+            }
+            if (data.saplingAge.isNotBlank()) {
+                list.add("Sapling Age" to data.saplingAge.trim())
+            }
+            list.add("Quantity / Units" to "${data.quantity} Plants")
+            list.add("Expected Delivery" to AppFormatter.formatDisplayDateString(data.expectedDelivery).ifBlank { "To be scheduled" })
+            list
+        }
+
+        val paymentCount = 4 +
+                (if (info.accountNumber.isNotBlank()) 1 else 0) +
+                (if (info.ifscCode.isNotBlank()) 1 else 0) +
+                (if (info.accountHolderName.isNotBlank()) 1 else 0)
+        val section1H = 52f + 38f + (6 * 44f) + 20f
+        val section2H = if (parsedLines.isNotEmpty()) {
+            70f + 32f + (parsedLines.size * 36f) + 45f + 20f + 20f
+        } else {
+            52f + 38f + (orderDetailsItems.size * 44f) + 20f
+        }
+        val section3H = 52f + 38f + (paymentCount * 44f) + 20f
         val extraHeight = if (parsedLines.size > 1) ((parsedLines.size - 1) * 55) else 0
         val width = 1080
-        val height = 1720 + extraHeight
+        val height = maxOf(1720 + extraHeight, (435f + section1H + section2H + section3H + 400f).toInt())
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
@@ -451,100 +571,6 @@ object ReceiptGenerator {
 
             currentY = startY + cardHeight + 20f
         } else {
-            val isGardenPlanning = data.serviceCategory.equals("Garden Planning", ignoreCase = true) ||
-                    data.recordType.equals("gardenplanning", ignoreCase = true) ||
-                    data.serviceCategory.contains("Garden", ignoreCase = true)
-
-            val isRootstock = data.serviceCategory.equals("Rootstocks", ignoreCase = true) ||
-                    data.serviceCategory.contains("Rootstock", ignoreCase = true) ||
-                    data.serviceCategory.equals("Imported Rootstocks", ignoreCase = true) ||
-                    data.serviceCategory.equals("Imported Rootstock", ignoreCase = true)
-
-            val orderDetailsItems = if (isGardenPlanning) {
-                val list = mutableListOf<Pair<String, String>>()
-                list.add("Service Category" to "Garden Planning")
-                if (data.plantOrigin.isNotBlank()) {
-                    list.add("Plant Origin" to data.plantOrigin)
-                }
-                val itemVariety = if (data.rootstock.isNotBlank()) {
-                    val baseVariety = data.plantVariety.ifBlank { "Apple Plants" }
-                    if (baseVariety.contains(data.rootstock) || baseVariety.contains("/")) {
-                        baseVariety
-                    } else {
-                        "$baseVariety / ${data.rootstock}"
-                    }
-                } else {
-                    data.plantVariety.ifBlank { "Apple Plants" }
-                }
-                list.add("Item / Variety" to itemVariety)
-                if (data.feathers.isNotBlank()) {
-                    list.add("Feathers" to if (data.feathers.all { it.isDigit() }) "${data.feathers} branches" else data.feathers)
-                }
-                val kanalAreaStr = if (data.totalKanalArea > 0.0) {
-                    val areaFormatted = if (data.totalKanalArea % 1.0 == 0.0) "${data.totalKanalArea.toInt()}" else "${data.totalKanalArea}"
-                    "$areaFormatted Kanals"
-                } else {
-                    "N/A"
-                }
-                list.add("Kanal Area" to kanalAreaStr)
-
-                val cleanQty = data.quantity.replace("Plants", "", ignoreCase = true).trim()
-                val qtyRateStr = if (data.costPerPlant > 0.0) {
-                    val rateFormatted = if (data.costPerPlant % 1.0 == 0.0) "${data.costPerPlant}" else "${data.costPerPlant}"
-                    "$cleanQty Plants @ ₹$rateFormatted"
-                } else {
-                    "$cleanQty Plants"
-                }
-                list.add("Quantity / Units" to qtyRateStr)
-                list.add("Expected Delivery" to AppFormatter.formatDisplayDateString(data.expectedDelivery).ifBlank { "To be scheduled" })
-                list
-            } else if (isRootstock) {
-                val actualRootstock = data.rootstock.ifBlank { "M9-T337" }
-                val rawDiam = data.rootDiameter.ifBlank { "9 to 12 mm" }
-                val formattedDiam = if (rawDiam.lowercase().contains("mm")) rawDiam else "$rawDiam mm"
-                val actualScion = data.scionVariety.ifBlank { data.plantVariety }
-                val qtyStr = if (data.quantity.lowercase().endsWith("plants") || data.quantity.lowercase().endsWith("rootstocks")) {
-                    data.quantity
-                } else {
-                    "${data.quantity} Rootstocks"
-                }
-
-                val list = mutableListOf(
-                    "Service Category" to data.serviceCategory.ifBlank { "Imported Rootstocks" },
-                    "Rootstock" to actualRootstock,
-                    "Root Diameter (mm)" to formattedDiam
-                )
-                if (actualScion.isNotBlank()) {
-                    list.add("Scion Variety" to actualScion)
-                }
-                list.add("Quantity / Units" to qtyStr)
-                list.add("Expected Delivery" to AppFormatter.formatDisplayDateString(data.expectedDelivery).ifBlank { "To be scheduled" })
-                list
-            } else {
-                val list = mutableListOf<Pair<String, String>>()
-                list.add("Service Category" to data.serviceCategory.ifBlank { "N/A" })
-                if (data.plantOrigin.isNotBlank()) {
-                    list.add("Plant Origin" to data.plantOrigin)
-                }
-                val itemVariety = if (data.rootstock.isNotBlank()) {
-                    val baseVariety = data.plantVariety.ifBlank { data.serviceCategory }
-                    if (baseVariety.contains(data.rootstock) || baseVariety.contains("/")) {
-                        baseVariety
-                    } else {
-                        "$baseVariety / ${data.rootstock}"
-                    }
-                } else {
-                    data.plantVariety.ifBlank { data.serviceCategory }
-                }
-                list.add("Item / Variety" to itemVariety)
-                if (data.feathers.isNotBlank()) {
-                    list.add("Feathers" to if (data.feathers.all { it.isDigit() }) "${data.feathers} branches" else data.feathers)
-                }
-                list.add("Quantity / Units" to "${data.quantity} Plants")
-                list.add("Expected Delivery" to AppFormatter.formatDisplayDateString(data.expectedDelivery).ifBlank { "To be scheduled" })
-                list
-            }
-
             drawSectionCard(
                 title = "🌱 ORDER & SERVICE DETAILS",
                 items = orderDetailsItems

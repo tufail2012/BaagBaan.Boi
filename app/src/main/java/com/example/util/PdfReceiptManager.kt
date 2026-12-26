@@ -102,6 +102,9 @@ object PdfReceiptManager {
             paymentStatus = paymentStatus,
             expectedDelivery = expectedDelivery,
             rootstock = rootstock,
+            saplingAge = gardenMatch?.saplingAge?.trim()?.takeIf { it.isNotBlank() }
+                ?: cropMatch?.let { resolveCropSaplingAge(it.serviceType, it.healthStage) }
+                ?: "",
             plantOrigin = gardenMatch?.plantOrigin ?: "",
             recordType = item.source,
             recordId = item.id,

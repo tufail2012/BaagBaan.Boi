@@ -134,6 +134,9 @@ private fun buildOrderSpecs(data: ReceiptData): List<Pair<String, String>> {
             if (data.feathers.isNotBlank()) {
                 add("Feathers" to if (data.feathers.all { it.isDigit() }) "${data.feathers} branches" else data.feathers)
             }
+            if (data.saplingAge.isNotBlank()) {
+                add("Sapling Age" to data.saplingAge.trim())
+            }
             if (data.totalKanalArea > 0.0) {
                 val area = if (data.totalKanalArea % 1.0 == 0.0) "${data.totalKanalArea.toInt()}" else "${data.totalKanalArea}"
                 add("Kanal Area" to "$area Kanals")
@@ -173,6 +176,9 @@ private fun buildOrderSpecs(data: ReceiptData): List<Pair<String, String>> {
             add("Item / Variety" to itemVariety)
             if (data.feathers.isNotBlank()) {
                 add("Feathers" to if (data.feathers.all { it.isDigit() }) "${data.feathers} branches" else data.feathers)
+            }
+            if (data.saplingAge.isNotBlank()) {
+                add("Sapling Age" to data.saplingAge.trim())
             }
             val cleanQty = data.quantity.replace("Plants", "", ignoreCase = true).trim()
             val qtyStr = if (data.costPerPlant > 0.0) {
