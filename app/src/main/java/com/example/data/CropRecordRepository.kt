@@ -87,16 +87,20 @@ class CropRecordRepository(
     }
 
     suspend fun delete(record: CropRecord) {
+        deleteReturningBinId(record)
+    }
+
+    suspend fun deleteReturningBinId(record: CropRecord): Long? {
         dao.deleteRecord(record)
         firestoreSyncManager.deleteCropRecord(record.id)
         syncFarmerContactOnDelete(record)
-        
+
         if (inventoryDao != null) {
             InventoryStockManager.applyBookingDelete(inventoryDao, firestoreSyncManager, record, context)
         }
         com.example.widget.PendingPaymentsWidgetUpdater.triggerUpdate()
 
-        if (recycleBinDao != null) {
+        return if (recycleBinDao != null) {
             val jsonPayload = RecycleBinConverter.cropRecordToJson(record)
             val binItem = RecycleBinEntity(
                 itemType = "BOOKING",
@@ -107,7 +111,25 @@ class CropRecordRepository(
             )
             val insertedId = recycleBinDao.insert(binItem)
             firestoreSyncManager.saveRecycleBinItem(binItem.copy(id = insertedId))
+            insertedId
+        } else {
+            null
         }
+    }
+
+    suspend fun restoreDeleted(record: CropRecord, binId: Long?) {
+        val restoredId = dao.insertRecord(record)
+        val recordToSync = if (record.id == 0L) record.copy(id = restoredId) else record
+        firestoreSyncManager.saveCropRecord(recordToSync)
+        syncFarmerContactOnSave(recordToSync)
+        if (inventoryDao != null) {
+            InventoryStockManager.applyBookingSave(inventoryDao, firestoreSyncManager, recordToSync, context)
+        }
+        if (binId != null && binId > 0L && recycleBinDao != null) {
+            recycleBinDao.deleteById(binId)
+            firestoreSyncManager.deleteRecycleBinItem(binId)
+        }
+        com.example.widget.PendingPaymentsWidgetUpdater.triggerUpdate()
     }
 
     private suspend fun findContact(phone: String, name: String): FarmerContact? {

@@ -927,6 +927,32 @@ class CropViewModel(
         recalculatePaymentStatus()
     }
 
+    fun prefillRepeatBooking(record: CropRecord) {
+        resetForm()
+        farmerName.value = record.farmerName
+        farmerAddress.value = record.farmerAddress
+        val rawPhone = record.contactNumber
+        contactNumber.value = if (rawPhone.isBlank()) {
+            "+91 "
+        } else if (!rawPhone.startsWith("+91")) {
+            var digits = rawPhone.replace("[^0-9]".toRegex(), "")
+            if (digits.startsWith("91") && digits.length > 10) {
+                digits = digits.substring(digits.length - 10)
+            }
+            if (digits.length > 10) {
+                digits = digits.takeLast(10)
+            }
+            if (digits.isNotEmpty()) "+91 $digits" else "+91 "
+        } else {
+            rawPhone
+        }
+        serviceType.value = record.serviceType
+        plantVariety.value = record.plantVariety
+        rootstock.value = record.rootstock
+        feathers.value = record.feathers
+        recalculatePaymentStatus()
+    }
+
     fun loadRecordForEditing(record: CropRecord) {
         editingRecordId.value = record.id
         editingOldRecord = record
@@ -1188,6 +1214,25 @@ class CropViewModel(
             } catch (e: Exception) {
                 _userMessage.value = e.message ?: "Failed to delete record"
             }
+        }
+    }
+
+    suspend fun deleteRecordReturningBinId(record: CropRecord): Long? {
+        return try {
+            repository.deleteReturningBinId(record)
+        } catch (e: Exception) {
+            _userMessage.value = e.message ?: "Failed to delete record"
+            null
+        }
+    }
+
+    suspend fun restoreDeletedRecord(record: CropRecord, binId: Long?): Boolean {
+        return try {
+            repository.restoreDeleted(record, binId)
+            true
+        } catch (e: Exception) {
+            _userMessage.value = e.message ?: "Failed to restore booking"
+            false
         }
     }
 

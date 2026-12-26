@@ -117,6 +117,7 @@ fun VarietyQuantityScreen(
     totalBookings: Int? = null,
     wallpaperScreen: WallpaperScreen = WallpaperScreen.RECORDS,
     onRenameOrMergeVariety: (suspend (oldVariety: String, newVariety: String) -> Int)? = null,
+    onSelectVarietyFilter: ((varietyName: String) -> Unit)? = null,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -508,7 +509,8 @@ fun VarietyQuantityScreen(
                         } else {
                             itemsIndexed(
                                 items = indexedFilteredRows,
-                                key = { idx, (rank, row) -> "var_${rank}_${row.variety}_$idx" }
+                                key = { idx, (rank, row) -> "var_${rank}_${row.variety}_$idx" },
+                                contentType = { _, _ -> "variety_row" }
                             ) { displayIndex, (rank, row) ->
                                 val ratio = if (totalQuantity > 0) {
                                     (row.quantity.toFloat() / totalQuantity.toFloat()).coerceIn(0f, 1f)
@@ -529,6 +531,17 @@ fun VarietyQuantityScreen(
                                     tintStrength = 0f,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .then(
+                                            if (onSelectVarietyFilter != null) {
+                                                Modifier.clickable {
+                                                    haptics.play(Haptic.Select, HapticArea.CARDS_AND_GESTURES)
+                                                    onSelectVarietyFilter(row.variety)
+                                                    onBack()
+                                                }
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                         .testTag("variety_quantity_row_$displayIndex")
                                 ) {
                                     Column(

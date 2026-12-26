@@ -161,10 +161,13 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Grass
 import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PictureAsPdf
@@ -175,6 +178,7 @@ import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewHeadline
+import com.example.util.WhatsAppHelper
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
@@ -202,6 +206,11 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.TextButton
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appDialogShape
@@ -3138,13 +3147,18 @@ fun GardenPlanningRecordsTab(
     }
     var isCompactView by rememberSaveable { mutableStateOf(false) }
     var extraStatusChip by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedVillage by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedVarietyFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val undoSnackbarHostState = remember { SnackbarHostState() }
 
     // Selection, Export & Quick Pay state
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var quickPayEntry by remember { mutableStateOf<GardenPlanningEntry?>(null) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
     var showBulkMarkPaidDialog by remember { mutableStateOf(false) }
+    var showBulkMarkReceivedDialog by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
+    var showVillageDispatchSheet by remember { mutableStateOf(false) }
     var isExporting by remember { mutableStateOf(false) }
     var isRecordsSearchExpanded by remember { mutableStateOf(false) }
 
@@ -3168,19 +3182,39 @@ fun GardenPlanningRecordsTab(
             matchesQuery && matchesRootstockFilter(entry, selectedRootstockFilter)
         }
     }
-    val statusCounts = remember(gardenBaseEntries) {
-        computeGardenStatusCounts(gardenBaseEntries)
+    val availableVillages = remember(gardenBaseEntries) {
+        gardenBaseEntries
+            .mapNotNull { entry -> entry.farmerAddress.trim().takeIf { it.isNotBlank() } }
+            .groupBy { it.lowercase(Locale.ROOT) }
+            .map { (_, items) -> items.first() to items.size }
+            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.lowercase(Locale.ROOT) })
     }
-    val quickStatusCounts = remember(gardenBaseEntries, dateRangeFilter) {
+    LaunchedEffect(availableVillages, selectedVillage) {
+        val cur = selectedVillage
+        if (!cur.isNullOrBlank() && availableVillages.none { it.first.equals(cur, ignoreCase = true) }) {
+            selectedVillage = null
+        }
+    }
+    val villageFilteredBase = remember(gardenBaseEntries, selectedVillage) {
+        val target = selectedVillage?.trim()
+        if (target.isNullOrBlank()) gardenBaseEntries
+        else gardenBaseEntries.filter { it.farmerAddress.trim().equals(target, ignoreCase = true) }
+    }
+    val statusCounts = remember(villageFilteredBase) {
+        computeGardenStatusCounts(villageFilteredBase)
+    }
+    val quickStatusCounts = remember(villageFilteredBase, dateRangeFilter) {
         val dateFiltered = if (dateRangeFilter == RecordsDateRangeFilter.ALL_TIME) {
-            gardenBaseEntries
+            villageFilteredBase
         } else {
-            gardenBaseEntries.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
+            villageFilteredBase.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
         }
         var pendingDue = 0
         var partial = 0
         var paid = 0
         var received = 0
+        var notReceived = 0
+        var deliveryDue = 0
         var trellis = 0
         var cancelled = 0
         for (entry in dateFiltered) {
@@ -3190,7 +3224,11 @@ fun GardenPlanningRecordsTab(
                 continue
             }
             if (entry.trellisCompleted) trellis++
-            if (gardenStatusKey(entry) == "Received") received++
+            val isRec = gardenStatusKey(entry) == "Received"
+            if (isRec) received++ else notReceived++
+            if (computeDeliveryUrgency(entry.expectedDelivery, isCancelled = false, isReceived = isRec) != DeliveryUrgency.NONE) {
+                deliveryDue++
+            }
             val due = (entry.totalCost - entry.amountPaid).coerceAtLeast(0.0)
             when (classifyQuickPayStatus(isCancelled = false, paidAmount = entry.amountPaid, dueAmount = due)) {
                 RecordsQuickPayStatusFilter.PENDING_DUE -> pendingDue++
@@ -3205,40 +3243,63 @@ fun GardenPlanningRecordsTab(
             partial = partial,
             paid = paid,
             received = received,
+            notReceived = notReceived,
+            deliveryDue = deliveryDue,
             trellisCompleted = trellis,
             cancelled = cancelled
         )
     }
 
-    // Apply date range + client-side status chip + exact-first ranking + sort order
-    val displayedEntries = remember(entries, gardenBaseEntries, extraStatusChip, activeStatusChip, searchQuery, sortOrder, dateRangeFilter) {
-        val sourceList = if (activeStatusChip == "Pending" || activeStatusChip == "Advance Paid" || activeStatusChip == "Fully Paid") {
-            gardenBaseEntries
+    // Apply village + variety + date range + client-side status chip + exact-first ranking + sort order
+    val displayedEntries = remember(entries, villageFilteredBase, extraStatusChip, activeStatusChip, searchQuery, sortOrder, dateRangeFilter, selectedVillage, selectedVarietyFilter) {
+        val targetVillage = selectedVillage?.trim()
+        val sourceList = if (
+            activeStatusChip == "Pending" ||
+            activeStatusChip == "Advance Paid" ||
+            activeStatusChip == "Fully Paid" ||
+            extraStatusChip == "Not Received" ||
+            extraStatusChip == "Delivery Due"
+        ) {
+            villageFilteredBase
         } else {
-            entries
+            if (targetVillage.isNullOrBlank()) entries
+            else entries.filter { it.farmerAddress.trim().equals(targetVillage, ignoreCase = true) }
         }
         val dateFiltered = if (dateRangeFilter == RecordsDateRangeFilter.ALL_TIME) {
             sourceList
         } else {
             sourceList.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
         }
+        val varietyFiltered = if (selectedVarietyFilter.isNullOrBlank()) {
+            dateFiltered
+        } else {
+            dateFiltered.filter { matchesVarietyFilter(it.plantVariety, it.varietyLinesJson, selectedVarietyFilter) }
+        }
         val statusFiltered = when {
-            extraStatusChip == "Received" -> dateFiltered.filter { gardenStatusKey(it) == "Received" }
-            extraStatusChip == "Cancelled" -> dateFiltered.filter { gardenStatusKey(it) == "Cancelled" }
-            extraStatusChip == "Trellis Comp." -> dateFiltered.filter { it.trellisCompleted }
-            activeStatusChip == "Pending" -> dateFiltered.filter { e ->
+            extraStatusChip == "Received" -> varietyFiltered.filter { gardenStatusKey(it) == "Received" }
+            extraStatusChip == "Not Received" -> varietyFiltered.filter { e ->
+                val sk = gardenStatusKey(e)
+                sk != "Cancelled" && sk != "Received"
+            }
+            extraStatusChip == "Delivery Due" -> varietyFiltered.filter { e ->
+                val sk = gardenStatusKey(e)
+                computeDeliveryUrgency(e.expectedDelivery, sk == "Cancelled", sk == "Received") != DeliveryUrgency.NONE
+            }
+            extraStatusChip == "Cancelled" -> varietyFiltered.filter { gardenStatusKey(it) == "Cancelled" }
+            extraStatusChip == "Trellis Comp." -> varietyFiltered.filter { it.trellisCompleted }
+            activeStatusChip == "Pending" -> varietyFiltered.filter { e ->
                 !e.paymentStatus.equals("Cancelled", ignoreCase = true) &&
                     (e.totalCost - e.amountPaid) > 0.01 && e.amountPaid <= 0.01
             }
-            activeStatusChip == "Advance Paid" -> dateFiltered.filter { e ->
+            activeStatusChip == "Advance Paid" -> varietyFiltered.filter { e ->
                 !e.paymentStatus.equals("Cancelled", ignoreCase = true) &&
                     (e.totalCost - e.amountPaid) > 0.01 && e.amountPaid > 0.01
             }
-            activeStatusChip == "Fully Paid" -> dateFiltered.filter { e ->
+            activeStatusChip == "Fully Paid" -> varietyFiltered.filter { e ->
                 !e.paymentStatus.equals("Cancelled", ignoreCase = true) &&
                     (e.totalCost - e.amountPaid) <= 0.01
             }
-            else -> dateFiltered
+            else -> varietyFiltered
         }
         rankAndSortGardenEntries(
             entries = statusFiltered,
@@ -3263,7 +3324,7 @@ fun GardenPlanningRecordsTab(
     }
 
     // Scroll to top when search/filter/sort changes
-    LaunchedEffect(searchQuery, selectedPaymentFilter, selectedRootstockFilter, extraStatusChip, sortOrder, dateRangeFilter) {
+    LaunchedEffect(searchQuery, selectedPaymentFilter, selectedRootstockFilter, extraStatusChip, sortOrder, dateRangeFilter, selectedVillage, selectedVarietyFilter) {
         if (lazyListState.canScrollBackward) {
             lazyListState.scrollToItem(0)
         }
@@ -3313,9 +3374,28 @@ fun GardenPlanningRecordsTab(
             farmerName = entry.farmerName,
             identifier = entry.serialNumber,
             onConfirm = {
-                viewModel.deleteEntry(entry)
-                selectedIds = selectedIds - entry.id
                 entryToDelete = null
+                selectedIds = selectedIds - entry.id
+                val deletedSerial = entry.serialNumber.ifBlank { "GP" }
+                scope.launch {
+                    val binId = viewModel.deleteEntryReturningBinId(entry)
+                    undoSnackbarHostState.currentSnackbarData?.dismiss()
+                    val result = kotlinx.coroutines.withTimeoutOrNull(4000L) {
+                        undoSnackbarHostState.showSnackbar(
+                            message = "Booking #$deletedSerial deleted",
+                            actionLabel = "UNDO",
+                            duration = SnackbarDuration.Indefinite
+                        )
+                    }
+                    if (result == SnackbarResult.ActionPerformed) {
+                        val restored = viewModel.restoreDeletedEntry(entry, binId)
+                        if (restored) {
+                            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        }
+                    } else {
+                        undoSnackbarHostState.currentSnackbarData?.dismiss()
+                    }
+                }
             },
             onDismiss = { entryToDelete = null }
         )
@@ -3432,6 +3512,92 @@ fun GardenPlanningRecordsTab(
                         isExporting = false
                         showExportSheet = false
                     }
+                }
+            },
+            onOpenVillageDispatch = {
+                showExportSheet = false
+                showVillageDispatchSheet = true
+            }
+        )
+    }
+
+    if (showVillageDispatchSheet) {
+        val dispatchRecords = remember(gardenBaseEntries) {
+            gardenBaseEntries.map { gardenEntryToDispatchCropRecord(it) }
+        }
+        VillageDispatchFilterSheet(
+            records = dispatchRecords,
+            bookTitle = "Garden Planning Recording Book",
+            isDark = isDark,
+            isAmoled = isAmoled,
+            accentColor = paletteAccent,
+            onDismiss = { showVillageDispatchSheet = false }
+        )
+    }
+
+    if (showBulkMarkReceivedDialog && selectedIds.isNotEmpty()) {
+        val eligibleToReceive = remember(displayedEntries, selectedIds) {
+            displayedEntries.filter { e ->
+                e.id in selectedIds &&
+                    gardenStatusKey(e) != "Cancelled" &&
+                    gardenStatusKey(e) != "Received"
+            }
+        }
+        MorphAlertDialog(
+            onDismissRequest = { showBulkMarkReceivedDialog = false },
+            icon = {
+                ThemedIcon(
+                    imageVector = Icons.Rounded.Inventory2,
+                    contentDescription = null,
+                    tint = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+                )
+            },
+            title = {
+                Text(
+                    text = "Mark ${eligibleToReceive.size} booking${if (eligibleToReceive.size == 1) "" else "s"} as Received?",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Selected bookings will be updated to Received status.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkMarkReceivedDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showBulkMarkReceivedDialog = false
+                        selectedIds = emptySet()
+                        scope.launch(Dispatchers.IO) {
+                            eligibleToReceive.forEach { entry ->
+                                viewModel.updateEntrySync(
+                                    entry.copy(paymentStatus = "Received")
+                                )
+                            }
+                            withContext(Dispatchers.Main) {
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                Toast.makeText(
+                                    context,
+                                    "Marked ${eligibleToReceive.size} booking${if (eligibleToReceive.size == 1) "" else "s"} Received",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    },
+                    enabled = eligibleToReceive.isNotEmpty(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDark || isAmoled) Color(0xFF059669) else Color(0xFF047857),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(percent = 50)
+                ) {
+                    Text("Mark Received", fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -3658,6 +3824,7 @@ fun GardenPlanningRecordsTab(
                                     pendingPayment = pendingPayment,
                                     totalQuantity = totalQuantity,
                                     quantityLabel = "Plants",
+                                    receivedPayment = receivedPayment,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     accentColor = paletteAccent,
@@ -3683,11 +3850,12 @@ fun GardenPlanningRecordsTab(
                                     onTotalPaymentClick = { applyStatusChip("All Records") },
                                     onReceivedPaymentClick = { applyStatusChip("Fully Paid") },
                                     onPendingPaymentClick = { applyStatusChip("Pending") },
-                                    onTotalQuantityClick = { showVarietyQuantity = true }
+                                    onTotalQuantityClick = { showVarietyQuantity = true },
+                                    onCollapseClick = { isSummaryCollapsed = true }
                                 )
                             }
 
-                            // Smart iOS 27 Payment Status Pills + Date Range + Sort + Density Strip
+                            // Smart iOS 27 Payment Status Pills + Village + Date Range + Sort + Density Strip
                             RecordsSmartFilterStrip(
                                 activeStatusKey = activeStatusChip,
                                 counts = quickStatusCounts,
@@ -3702,8 +3870,51 @@ fun GardenPlanningRecordsTab(
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 includeTrellisChip = true,
+                                availableVillages = availableVillages,
+                                selectedVillage = selectedVillage,
+                                onSelectVillage = { selectedVillage = it },
                                 testTagPrefix = "garden"
                             )
+
+                            val activeChips = buildList {
+                                selectedVillage?.takeIf { it.isNotBlank() }?.let { v ->
+                                    add(ActiveFilterChipItem("village", v) { selectedVillage = null })
+                                }
+                                selectedVarietyFilter?.takeIf { it.isNotBlank() }?.let { variety ->
+                                    add(ActiveFilterChipItem("variety", "Variety: $variety") { selectedVarietyFilter = null })
+                                }
+                                if (dateRangeFilter != RecordsDateRangeFilter.ALL_TIME) {
+                                    add(ActiveFilterChipItem("date", dateRangeFilter.label) {
+                                        dateRangeFilterName = RecordsDateRangeFilter.ALL_TIME.name
+                                    })
+                                }
+                                if (activeStatusChip != "All Records") {
+                                    add(ActiveFilterChipItem("status", activeStatusChip) { applyStatusChip("All Records") })
+                                }
+                                if (searchQuery.isNotBlank()) {
+                                    add(ActiveFilterChipItem("search", "\"${searchQuery.trim()}\"") {
+                                        viewModel.setSearchQuery("")
+                                    })
+                                }
+                            }
+                            if (activeChips.isNotEmpty()) {
+                                ActiveFilterSummaryStrip(
+                                    chips = activeChips,
+                                    resultCount = displayedEntries.size,
+                                    onClearAll = {
+                                        selectedVillage = null
+                                        selectedVarietyFilter = null
+                                        dateRangeFilterName = RecordsDateRangeFilter.ALL_TIME.name
+                                        applyStatusChip("All Records")
+                                        viewModel.setSearchQuery("")
+                                    },
+                                    accentColor = paletteAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    backdrop = backdrop,
+                                    testTagPrefix = "garden"
+                                )
+                            }
                         }
                     }
 
@@ -3787,16 +3998,39 @@ fun GardenPlanningRecordsTab(
                                         paletteAccent = paletteAccent
                                     )
                                 } else {
+                                    val toggleEntryReceived: () -> Unit = {
+                                        val isCurrentlyRec = gardenStatusKey(entry) == "Received"
+                                        val nextStatus = when {
+                                            !isCurrentlyRec -> "Received"
+                                            (entry.totalCost - entry.amountPaid) <= 0.01 -> "Fully Paid"
+                                            entry.amountPaid > 0.01 -> "Advance Paid"
+                                            else -> "Pending"
+                                        }
+                                        viewModel.updateEntrySync(entry.copy(paymentStatus = nextStatus))
+                                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                        Toast.makeText(
+                                            context,
+                                            if (!isCurrentlyRec) "Marked Received" else "Unmarked Received",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
                                     SwipeableGardenPlanningItem(
                                         entry = entry,
-                                        onDelete = { entryToDelete = entry },
+                                        onQuickPay = { quickPayEntry = entry },
+                                        onToggleReceived = toggleEntryReceived,
                                         context = context
                                     ) {
                                         GardenPlanningRecordCard(
                                             entry = entry,
                                             currencyFormat = currencyFormat,
                                             onViewDetails = { onOpenDetail(entry) },
+                                            onToggleReceived = toggleEntryReceived,
                                             onEdit = { onEdit(entry) },
+                                            onRepeatBooking = {
+                                                viewModel.prefillRepeatEntry(entry)
+                                                viewModel.selectedTabIndex.value = 0
+                                                haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                            },
                                             onDelete = { entryToDelete = entry },
                                             onQuickPay = { quickPayEntry = entry },
                                             onToggleSelect = { toggleSelectEntry(entry.id) },
@@ -3865,6 +4099,7 @@ fun GardenPlanningRecordsTab(
                         }
                     },
                     onMarkPaidSelected = { showBulkMarkPaidDialog = true },
+                    onMarkReceivedSelected = { showBulkMarkReceivedDialog = true },
                     onExportPdfSelected = {
                         val toExport = selectedEntries.toList()
                         scope.launch {
@@ -3978,8 +4213,49 @@ fun GardenPlanningRecordsTab(
                         }
                         updatedCount
                     },
+                    onSelectVarietyFilter = { varietyName ->
+                        selectedVarietyFilter = varietyName
+                    },
                     onBack = { showVarietyQuantity = false }
                 )
+            }
+
+            // Floating 4-second Undo Delete Snackbar
+            SnackbarHost(
+                hostState = undoSnackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = if (inSelectionMode) 172.dp else 104.dp)
+                    .zIndex(20f)
+            ) { data ->
+                Snackbar(
+                    modifier = Modifier.testTag("garden_undo_delete_snackbar"),
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = if (isDark || isAmoled) Color(0xFF1F2937) else Color(0xFF0F172A),
+                    contentColor = Color.White,
+                    action = {
+                        data.visuals.actionLabel?.let { label ->
+                            TextButton(
+                                onClick = { data.performAction() },
+                                modifier = Modifier.testTag("garden_undo_delete_button")
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = Color(0xFF34D399),
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    Text(
+                        text = data.visuals.message,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -3989,20 +4265,47 @@ fun GardenPlanningRecordsTab(
 @Composable
 private fun SwipeableGardenPlanningItem(
     entry: GardenPlanningEntry,
-    onDelete: () -> Unit,
+    onQuickPay: () -> Unit = {},
+    onToggleReceived: () -> Unit = {},
     context: Context,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    var showWhatsAppDialog by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    val statusKey = remember(entry.paymentStatus, entry.totalCost, entry.amountPaid) { gardenStatusKey(entry) }
+    val isCancelled = statusKey == "Cancelled"
+    val isReceived = statusKey == "Received"
+    val remBalance = remember(entry.totalCost, entry.amountPaid, isCancelled) {
+        if (isCancelled) 0.0 else maxOf(0.0, entry.totalCost - entry.amountPaid)
+    }
+    val swipeRightIsPay = !isCancelled && remBalance > 0.01
+    val swipeRightLabel = if (swipeRightIsPay) "+₹ Pay" else if (!isCancelled && !isReceived) "Mark Received" else "Received ✓"
 
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
             when (dismissValue) {
                 SwipeToDismissBoxValue.StartToEnd -> {
-                    // Swipe right -> Send via WhatsApp
+                    haptics.play(Haptic.Select, HapticArea.CARDS_AND_GESTURES)
+                    if (swipeRightIsPay) {
+                        onQuickPay()
+                    } else if (!isCancelled && !isReceived) {
+                        onToggleReceived()
+                    }
+                    false
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    haptics.play(Haptic.Select, HapticArea.CARDS_AND_GESTURES)
                     if (entry.contactNumber.isNotBlank()) {
-                        showWhatsAppDialog = true
+                        val msg = buildDirectWhatsAppReminderMessage(
+                            farmerName = entry.farmerName,
+                            serialNumber = entry.serialNumber,
+                            totalAmount = entry.totalCost,
+                            amountPaid = entry.amountPaid,
+                            dueAmount = remBalance,
+                            varietySummary = entry.plantVariety,
+                            expectedDelivery = entry.expectedDelivery
+                        )
+                        WhatsAppHelper.openWhatsAppChat(context, entry.contactNumber, msg)
                     } else {
                         Toast.makeText(
                             context,
@@ -4012,11 +4315,6 @@ private fun SwipeableGardenPlanningItem(
                     }
                     false
                 }
-                SwipeToDismissBoxValue.EndToStart -> {
-                    // Swipe left -> Delete
-                    onDelete()
-                    false
-                }
                 else -> false
             }
         }
@@ -4024,7 +4322,7 @@ private fun SwipeableGardenPlanningItem(
 
     SwipeToDismissBox(
         state = dismissState,
-        enableDismissFromStartToEnd = true,
+        enableDismissFromStartToEnd = !isCancelled && (swipeRightIsPay || !isReceived),
         enableDismissFromEndToStart = true,
         modifier = modifier,
         backgroundContent = {
@@ -4033,16 +4331,16 @@ private fun SwipeableGardenPlanningItem(
                 val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
                 val trayShape = appCardShape()
                 val alignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
-                val icon = if (isStartToEnd) Icons.Default.Chat else Icons.Default.DeleteOutline
-                val text = if (isStartToEnd) "WhatsApp" else "Delete"
+                val icon = if (isStartToEnd) Icons.Rounded.CheckCircle else Icons.Default.Chat
+                val text = if (isStartToEnd) swipeRightLabel else "WhatsApp"
 
                 val isDark = isAppInDarkMode()
 
                 val trayBrush = if (isStartToEnd) {
                     Brush.horizontalGradient(
                         listOf(
-                            Color(0xFF16A34A).copy(alpha = if (isDark) 0.35f else 0.25f),
-                            Color(0xFF16A34A).copy(alpha = if (isDark) 0.20f else 0.14f),
+                            Color(0xFF059669).copy(alpha = if (isDark) 0.42f else 0.30f),
+                            Color(0xFF059669).copy(alpha = if (isDark) 0.22f else 0.14f),
                             Color.Transparent
                         )
                     )
@@ -4050,8 +4348,8 @@ private fun SwipeableGardenPlanningItem(
                     Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color(0xFFDC2626).copy(alpha = if (isDark) 0.20f else 0.14f),
-                            Color(0xFFDC2626).copy(alpha = if (isDark) 0.35f else 0.25f)
+                            Color(0xFF16A34A).copy(alpha = if (isDark) 0.22f else 0.14f),
+                            Color(0xFF16A34A).copy(alpha = if (isDark) 0.42f else 0.30f)
                         )
                     )
                 }
@@ -4059,7 +4357,7 @@ private fun SwipeableGardenPlanningItem(
                 val trayBorderBrush = Brush.verticalGradient(
                     listOf(
                         Color.White.copy(alpha = 0.45f),
-                        (if (isStartToEnd) Color(0xFF86EFAC) else Color(0xFFFECDD3)).copy(alpha = 0.30f),
+                        (if (isStartToEnd) Color(0xFF6EE7B7) else Color(0xFF86EFAC)).copy(alpha = 0.32f),
                         Color.White.copy(alpha = 0.20f)
                     )
                 )
@@ -4085,9 +4383,9 @@ private fun SwipeableGardenPlanningItem(
                         if (isStartToEnd) {
                             ThemedIcon(
                                 imageVector = icon,
-                                contentDescription = "Swipe to Send WhatsApp",
+                                contentDescription = swipeRightLabel,
                                 tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                             Text(
                                 text = text,
@@ -4104,9 +4402,9 @@ private fun SwipeableGardenPlanningItem(
                             )
                             ThemedIcon(
                                 imageVector = icon,
-                                contentDescription = "Swipe to Delete",
+                                contentDescription = "Swipe to Send WhatsApp Reminder",
                                 tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -4117,43 +4415,6 @@ private fun SwipeableGardenPlanningItem(
             content()
         }
     )
-
-    if (showWhatsAppDialog) {
-        val totalCost = entry.totalCost
-        val amountPaid = entry.amountPaid
-        val remBalance = if (entry.remainingBalance > 0) entry.remainingBalance else maxOf(0.0, totalCost - amountPaid)
-
-        val parsedLines = remember(entry.id, entry.varietyLinesJson) {
-            if (entry.varietyLinesJson.isNotBlank()) parseVarietyLines(entry.varietyLinesJson) else emptyList()
-        }
-        val isMultiVariety = parsedLines.isNotEmpty()
-        val aggregateKanalArea = remember(parsedLines, entry.totalKanalArea) {
-            if (parsedLines.isNotEmpty()) parsedLines.sumOf { it.kanalArea } else entry.totalKanalArea
-        }
-        val aggregateTotalPlants = remember(parsedLines, entry.totalKanalArea, entry.plantsPerKanal) {
-            if (parsedLines.isNotEmpty()) parsedLines.sumOf { it.effectiveQuantity } else (entry.totalKanalArea * entry.plantsPerKanal).toInt()
-        }
-        val totalPlantsCalculated = aggregateTotalPlants
-
-        WhatsAppTemplateDialog(
-            farmerName = entry.farmerName.ifBlank { "Farmer" },
-            contactNumber = entry.contactNumber,
-            serviceType = "Garden Planning",
-            amountPaid = amountPaid,
-            totalAmount = totalCost,
-            remainingBalance = remBalance,
-            paymentStatus = entry.paymentStatus,
-            serialNumber = if (entry.serialNumber.isBlank()) "N/A" else entry.serialNumber,
-            plantVariety = entry.plantVariety,
-            scionVariety = "",
-            rootstock = entry.rootStock,
-            quantity = if (totalPlantsCalculated > 0) "$totalPlantsCalculated" else "1",
-            notes = entry.notes,
-            varietyLinesJson = entry.varietyLinesJson,
-            expectedDelivery = entry.expectedDelivery,
-            onDismiss = { showWhatsAppDialog = false }
-        )
-    }
 }
 
 private data class GardenStatusCounts(
@@ -4961,6 +5222,7 @@ private fun FloatingGardenMultiSelectBar(
     totalVisibleCount: Int,
     onSelectAllOrClear: () -> Unit,
     onMarkPaidSelected: () -> Unit,
+    onMarkReceivedSelected: () -> Unit = {},
     onExportPdfSelected: () -> Unit,
     onShareSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
@@ -5108,6 +5370,46 @@ private fun FloatingGardenMultiSelectBar(
                     }
                 }
 
+                val hasUnreceived = remember(selectedEntries) {
+                    selectedEntries.any {
+                        val sk = gardenStatusKey(it)
+                        sk != "Cancelled" && sk != "Received"
+                    }
+                }
+                val cyan = if (isDark || isAmoled) Color(0xFF22D3EE) else Color(0xFF0891B2)
+                Surface(
+                    onClick = onMarkReceivedSelected,
+                    enabled = hasUnreceived,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = cyan.copy(alpha = if (hasUnreceived) 0.16f else 0.07f),
+                    border = BorderStroke(0.75.dp, cyan.copy(alpha = if (hasUnreceived) 0.45f else 0.2f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("garden_multi_select_mark_received_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Inventory2,
+                            contentDescription = "Mark selected received",
+                            tint = if (hasUnreceived) cyan else cyan.copy(alpha = 0.5f),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Received",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (hasUnreceived) cyan else cyan.copy(alpha = 0.5f),
+                            maxLines = 1
+                        )
+                    }
+                }
+
                 Surface(
                     onClick = onExportPdfSelected,
                     shape = RoundedCornerShape(percent = 50),
@@ -5181,7 +5483,9 @@ private fun GardenPlanningRecordCard(
     entry: GardenPlanningEntry,
     currencyFormat: NumberFormat,
     onViewDetails: () -> Unit,
+    onToggleReceived: () -> Unit = {},
     onEdit: () -> Unit,
+    onRepeatBooking: () -> Unit = {},
     onDelete: () -> Unit,
     onQuickPay: () -> Unit = {},
     onToggleSelect: () -> Unit = {},
@@ -5203,6 +5507,9 @@ private fun GardenPlanningRecordCard(
     val isAmoled = isAppInAmoledMode()
     val cardShape = appCardShape()
     val isDarkOrAmoled = isDark || isAmoled
+    var showMoreMenu by remember { mutableStateOf(false) }
+    var moreAnchorBounds by remember { mutableStateOf<Rect?>(null) }
+    val moreRecoil = rememberMorphTriggerRecoilController()
     val statusLabel = remember(entry) {
         gardenStatusKey(entry)
     }
@@ -5210,6 +5517,7 @@ private fun GardenPlanningRecordCard(
         gardenStatusColor(entry, isDark)
     }
     val isCancelled = statusLabel == "Cancelled"
+    val isReceived = statusLabel == "Received"
     val totalAmount = entry.totalCost
     val remBalance = remember(totalAmount, entry.amountPaid, isCancelled) {
         if (isCancelled) 0.0 else maxOf(0.0, totalAmount - entry.amountPaid)
@@ -5375,20 +5683,63 @@ private fun GardenPlanningRecordCard(
                 }
 
                 val badgeShape = appSmallShape()
-                Box(
-                    modifier = Modifier
-                        .clip(badgeShape)
-                        .background(statusAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.13f), shape = badgeShape)
-                        .border(BorderStroke(0.75.dp, statusAccent.copy(alpha = 0.40f)), shape = badgeShape)
-                        .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                val deliveryUrgency = remember(entry.id, entry.expectedDelivery, isCancelled, isReceived) {
+                    computeDeliveryUrgency(entry.expectedDelivery, isCancelled, isReceived)
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = entry.paymentStatus.ifBlank { statusLabel },
-                        color = statusAccent,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
+                    if (deliveryUrgency == DeliveryUrgency.OVERDUE) {
+                        Box(
+                            modifier = Modifier
+                                .clip(badgeShape)
+                                .background(red.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f), shape = badgeShape)
+                                .border(BorderStroke(0.75.dp, red.copy(alpha = 0.44f)), shape = badgeShape)
+                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                .testTag("garden_delivery_overdue_${entry.id}")
+                        ) {
+                            Text(
+                                text = "Delivery Overdue",
+                                color = red,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    } else if (deliveryUrgency == DeliveryUrgency.SOON) {
+                        Box(
+                            modifier = Modifier
+                                .clip(badgeShape)
+                                .background(paletteAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.11f), shape = badgeShape)
+                                .border(BorderStroke(0.75.dp, paletteAccent.copy(alpha = 0.36f)), shape = badgeShape)
+                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                .testTag("garden_delivery_soon_${entry.id}")
+                        ) {
+                            Text(
+                                text = "Delivering Soon",
+                                color = paletteAccent,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(badgeShape)
+                            .background(statusAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.13f), shape = badgeShape)
+                            .border(BorderStroke(0.75.dp, statusAccent.copy(alpha = 0.40f)), shape = badgeShape)
+                            .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                    ) {
+                        Text(
+                            text = entry.paymentStatus.ifBlank { statusLabel },
+                            color = statusAccent,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
@@ -5475,20 +5826,25 @@ private fun GardenPlanningRecordCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (entry.contactNumber.isNotBlank()) {
+                        val callTint = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF16A34A)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier
                                 .weight(1f, fill = false)
+                                .clip(appSmallShape())
                                 .clickable {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entry.contactNumber}"))
                                     try { context.startActivity(dialIntent) } catch (_: Exception) {}
                                 }
+                                .padding(vertical = 2.dp)
+                                .testTag("garden_call_phone_${entry.id}")
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Default.Call,
                                 contentDescription = "Call farmer",
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = callTint,
                                 modifier = Modifier.size(14.dp)
                             )
                             HighlightedText(
@@ -5496,7 +5852,7 @@ private fun GardenPlanningRecordCard(
                                 query = searchQuery,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = callTint,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 isDark = isDark
@@ -5698,173 +6054,264 @@ private fun GardenPlanningRecordCard(
                     }
                 }
 
-                if (!isCancelled) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(
-                                if (isDark || isAmoled) Color.White.copy(alpha = 0.12f)
-                                else Color.Black.copy(alpha = 0.08f)
-                            )
-                    ) {
+                    if (!isCancelled) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(animatedPaidRatio)
+                                .fillMaxWidth()
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(percent = 50))
-                                .background(emerald)
-                        )
+                                .background(
+                                    if (isDark || isAmoled) Color.White.copy(alpha = 0.12f)
+                                    else Color.Black.copy(alpha = 0.08f)
+                                )
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(animatedPaidRatio)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(emerald)
+                            )
+                        }
+                        if (remBalance > 0.01 && entry.amountPaid > 0.01) {
+                            val lastPaymentHint = remember(entry.id, entry.installmentHistoryJson, entry.amountPaid, entry.bookingDate) {
+                                formatLastPaymentHint(entry.installmentHistoryJson, entry.amountPaid, entry.bookingDate)
+                            }
+                            if (!lastPaymentHint.isNullOrBlank()) {
+                                Text(
+                                    text = lastPaymentHint,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("garden_last_payment_hint_${entry.id}")
+                                )
+                            }
+                        }
                     }
                 }
-            }
 
-            // Bottom Action Dock: WhatsApp, +₹ Pay (when due > 0), Details, Edit, Delete
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 1. WhatsApp
-                Box(
+                // Clean 4-Action Card Dock: WhatsApp, +₹ Pay (when due > 0), Details, More (⋯)
+                Row(
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF16A34A).copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
-                        .border(0.75.dp, Color(0xFF16A34A).copy(alpha = 0.36f), CircleShape)
-                        .clickable {
-                            val cleanPhone = entry.contactNumber.replace("[^0-9]".toRegex(), "")
-                            val msg = com.example.data.MessageTemplateRepository.renderTemplate(
-                                templateId = "garden_booking_note",
-                                data = mapOf(
-                                    "farmerName" to entry.farmerName.ifBlank { "Farmer" },
-                                    "serialNumber" to entry.serialNumber,
-                                    "totalCost" to AppFormatter.formatMoney(entry.totalCost),
-                                    "paymentStatus" to entry.paymentStatus
-                                )
-                            )
-                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                data = Uri.parse("https://api.whatsapp.com/send?phone=$cleanPhone&text=${Uri.encode(msg)}")
-                            }
-                            try {
-                                context.startActivity(intent)
-                            } catch (_: Exception) {
-                                Toast.makeText(context, "WhatsApp not installed", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Chat,
-                        contentDescription = "WhatsApp",
-                        tint = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF16A34A),
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-
-                // 2. 1-Tap Quick Receive Payment (+₹ Pay)
-                if (!isCancelled && remBalance > 0.01) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    // 1. Direct 1-Tap WhatsApp Reminder
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
-                            .border(0.75.dp, emerald.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF16A34A).copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
+                            .border(0.75.dp, Color(0xFF16A34A).copy(alpha = 0.36f), CircleShape)
                             .clickable {
                                 haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                onQuickPay()
+                                if (entry.contactNumber.isNotBlank()) {
+                                    val summary = if (parsedLines.isNotEmpty()) {
+                                        parsedLines.take(2).joinToString(", ") {
+                                            it.variety.trim().ifBlank { it.rootstock.trim() }.ifBlank { "Item" }
+                                        }
+                                    } else entry.plantVariety
+                                    val msg = buildDirectWhatsAppReminderMessage(
+                                        farmerName = entry.farmerName,
+                                        serialNumber = entry.serialNumber,
+                                        totalAmount = totalAmount,
+                                        amountPaid = entry.amountPaid,
+                                        dueAmount = remBalance,
+                                        varietySummary = summary,
+                                        expectedDelivery = entry.expectedDelivery
+                                    )
+                                    WhatsAppHelper.openWhatsAppChat(context, entry.contactNumber, msg)
+                                } else {
+                                    Toast.makeText(context, "No contact number available", Toast.LENGTH_SHORT).show()
+                                }
                             }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .testTag("garden_quick_pay_${entry.id}")
+                            .testTag("garden_whatsapp_${entry.id}"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "+₹ Pay",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = emerald,
-                            maxLines = 1
+                        ThemedIcon(
+                            imageVector = Icons.Default.Chat,
+                            contentDescription = "Send WhatsApp Reminder",
+                            tint = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF16A34A),
+                            modifier = Modifier.size(16.dp)
                         )
                     }
-                }
 
-                // 3. View Details pill
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(paletteAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.10f))
-                        .border(0.75.dp, paletteAccent.copy(alpha = 0.34f), RoundedCornerShape(percent = 50))
-                        .clickable {
-                            haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
-                            onViewDetails()
+                    // 2. 1-Tap Quick Receive Payment (+₹ Pay)
+                    if (!isCancelled && remBalance > 0.01) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
+                                .border(0.75.dp, emerald.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    onQuickPay()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("garden_quick_pay_${entry.id}")
+                        ) {
+                            Text(
+                                text = "+₹ Pay",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = emerald,
+                                maxLines = 1
+                            )
                         }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "Details",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = paletteAccent,
-                        maxLines = 1
-                    )
-                    ThemedIcon(
-                        imageVector = Icons.AutoMirrored.Default.KeyboardArrowRight,
-                        contentDescription = "View Details",
-                        tint = paletteAccent,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
+                    }
 
-                // 4. Edit
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f))
-                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
-                        .clickable {
-                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                            onEdit()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit Record",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+                    // 3. View Details pill
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(paletteAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.10f))
+                            .border(0.75.dp, paletteAccent.copy(alpha = 0.34f), RoundedCornerShape(percent = 50))
+                            .clickable {
+                                haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                onViewDetails()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "Details",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = paletteAccent,
+                            maxLines = 1
+                        )
+                        ThemedIcon(
+                            imageVector = Icons.AutoMirrored.Default.KeyboardArrowRight,
+                            contentDescription = "View Details",
+                            tint = paletteAccent,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
 
-                // 5. Delete
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFDC2626).copy(alpha = if (isDark || isAmoled) 0.22f else 0.10f))
-                        .border(0.75.dp, Color(0xFFDC2626).copy(alpha = 0.32f), CircleShape)
-                        .clickable {
-                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                            onDelete()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Delete Record",
-                        tint = red,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    // 4. More (⋯) Liquid Glass MorphPopupMenu
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .morphMenuTriggerRecoil(moreRecoil)
+                                .onGloballyPositioned { coords ->
+                                    val pos = coords.localToWindow(Offset.Zero)
+                                    val sz = coords.size
+                                    moreAnchorBounds = Rect(pos.x, pos.y, pos.x + sz.width, pos.y + sz.height)
+                                }
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f))
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
+                                .clickable {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    showMoreMenu = true
+                                }
+                                .testTag("garden_more_menu_${entry.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.MoreHoriz,
+                                contentDescription = "More actions",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        MorphPopupMenu(
+                            expanded = showMoreMenu,
+                            anchorBounds = moreAnchorBounds ?: Rect.Zero,
+                            onDismissRequest = { showMoreMenu = false },
+                            width = 200.dp,
+                            triggerRecoil = moreRecoil
+                        ) {
+                            if (!isCancelled) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (isReceived) "Unmark Received" else "Mark Received",
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = emerald,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        onToggleReceived()
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Edit Booking", fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = null,
+                                        tint = paletteAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    onEdit()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Repeat Booking", fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.ContentCopy,
+                                        contentDescription = null,
+                                        tint = paletteAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onRepeatBooking()
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Delete",
+                                        fontWeight = FontWeight.Bold,
+                                        color = red
+                                    )
+                                },
+                                leadingIcon = {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = red,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    onDelete()
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
     }
-}
 
 @Composable
 private fun DetailRowItem(

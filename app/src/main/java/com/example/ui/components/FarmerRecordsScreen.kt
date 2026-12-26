@@ -64,15 +64,27 @@ import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Undo
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -145,6 +157,7 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
 import com.example.util.MapHelper
 import com.example.util.RootstockFilter
+import com.example.util.WhatsAppHelper
 import com.example.util.countedQuantity
 import com.example.util.isCancelledBooking
 import com.example.util.rememberScrollHapticFeedback
@@ -250,6 +263,8 @@ fun FarmerRecordsScreen(
     var isExporting by remember { mutableStateOf(false) }
     var isRecordsSearchExpanded by remember { mutableStateOf(false) }
     var selectedVillage by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedVarietyFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val undoSnackbarHostState = remember { SnackbarHostState() }
 
     // Orchard Ledger UI Controls (persisted across tab recompositions / rotations)
     var isSummaryCollapsed by rememberSaveable { mutableStateOf(false) }
@@ -284,7 +299,8 @@ fun FarmerRecordsScreen(
         extraStatusChip,
         selectedRootstockFilter,
         dateRangeFilter,
-        selectedVillage
+        selectedVillage,
+        selectedVarietyFilter
     ) {
         listState.scrollToItem(0)
     }
@@ -415,6 +431,7 @@ fun FarmerRecordsScreen(
         var paid = 0
         var received = 0
         var notReceived = 0
+        var deliveryDue = 0
         var cancelled = 0
         for (rec in dateFiltered) {
             val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
@@ -423,6 +440,8 @@ fun FarmerRecordsScreen(
                 continue
             }
             if (rec.isReceived) received++ else notReceived++
+            val urgency = computeDeliveryUrgency(rec.expectedDelivery, isCancelled = false, isReceived = rec.isReceived)
+            if (urgency != DeliveryUrgency.NONE) deliveryDue++
             val due = rec.calculateRemainingBalance().coerceAtLeast(0.0)
             when (classifyQuickPayStatus(isCancelled = false, paidAmount = rec.amountPaid, dueAmount = due)) {
                 RecordsQuickPayStatusFilter.PENDING_DUE -> pendingDue++
@@ -438,6 +457,7 @@ fun FarmerRecordsScreen(
             paid = paid,
             received = received,
             notReceived = notReceived,
+            deliveryDue = deliveryDue,
             cancelled = cancelled
         )
     }
@@ -449,14 +469,15 @@ fun FarmerRecordsScreen(
         else -> "All Records"
     }
 
-    // Apply village filter + date range + exact status chip refinement + exact-first in-book ranking + client-side sort
-    val displayedRecords = remember(records, villageFilteredBase, extraStatusChip, searchQuery, sortOrder, dateRangeFilter, selectedVillage) {
+    // Apply village filter + variety filter + date range + exact status chip refinement + exact-first in-book ranking + client-side sort
+    val displayedRecords = remember(records, villageFilteredBase, extraStatusChip, searchQuery, sortOrder, dateRangeFilter, selectedVillage, selectedVarietyFilter) {
         val targetVillage = selectedVillage?.trim()
         val sourceList = if (
             extraStatusChip == "Pending" ||
             extraStatusChip == "Advance Paid" ||
             extraStatusChip == "Fully Paid" ||
-            extraStatusChip == "Not Received"
+            extraStatusChip == "Not Received" ||
+            extraStatusChip == "Delivery Due"
         ) {
             villageFilteredBase
         } else {
@@ -468,29 +489,38 @@ fun FarmerRecordsScreen(
         } else {
             sourceList.filter { matchesRecordsDateRange(it.bookingDate, it.timestamp, dateRangeFilter) }
         }
+        val varietyFiltered = if (selectedVarietyFilter.isNullOrBlank()) {
+            dateFiltered
+        } else {
+            dateFiltered.filter { matchesVarietyFilter(it.plantVariety, it.varietyLinesJson, selectedVarietyFilter) }
+        }
         val chipFiltered = when (extraStatusChip) {
-            "Pending" -> dateFiltered.filter { rec ->
+            "Pending" -> varietyFiltered.filter { rec ->
                 val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
                 !isCanc && rec.calculateRemainingBalance() > 0.01 && rec.amountPaid <= 0.01
             }
-            "Advance Paid" -> dateFiltered.filter { rec ->
+            "Advance Paid" -> varietyFiltered.filter { rec ->
                 val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
                 !isCanc && rec.calculateRemainingBalance() > 0.01 && rec.amountPaid > 0.01
             }
-            "Fully Paid" -> dateFiltered.filter { rec ->
+            "Fully Paid" -> varietyFiltered.filter { rec ->
                 val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
                 !isCanc && rec.calculateRemainingBalance() <= 0.01
             }
-            "Received" -> dateFiltered.filter { rec ->
+            "Delivery Due" -> varietyFiltered.filter { rec ->
+                val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
+                computeDeliveryUrgency(rec.expectedDelivery, isCanc, rec.isReceived) != DeliveryUrgency.NONE
+            }
+            "Received" -> varietyFiltered.filter { rec ->
                 val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
                 !isCanc && rec.isReceived
             }
-            "Not Received" -> dateFiltered.filter { rec ->
+            "Not Received" -> varietyFiltered.filter { rec ->
                 val isCanc = rec.isCancelled || rec.paymentStatus.equals("Cancelled", ignoreCase = true)
                 !isCanc && !rec.isReceived
             }
-            "Cancelled" -> dateFiltered.filter { it.isCancelled || it.paymentStatus.equals("Cancelled", ignoreCase = true) }
-            else -> dateFiltered
+            "Cancelled" -> varietyFiltered.filter { it.isCancelled || it.paymentStatus.equals("Cancelled", ignoreCase = true) }
+            else -> varietyFiltered
         }
         rankAndSortBookRecords(chipFiltered, searchQuery, sortOrder)
     }
@@ -732,6 +762,7 @@ fun FarmerRecordsScreen(
                                             pendingPayment = pendingPayment,
                                             totalQuantity = totalQuantity,
                                             quantityLabel = quantityUnitLabel,
+                                            receivedPayment = receivedPayment,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             accentColor = paletteColor,
@@ -768,7 +799,8 @@ fun FarmerRecordsScreen(
                                                 haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                                 selectStatusFilter("Pending")
                                             },
-                                            onTotalQuantityClick = { showVarietyQuantity = true }
+                                            onTotalQuantityClick = { showVarietyQuantity = true },
+                                            onCollapseClick = { isSummaryCollapsed = true }
                                         )
                                     }
                                 }
@@ -792,6 +824,47 @@ fun FarmerRecordsScreen(
                                     selectedVillage = selectedVillage,
                                     onSelectVillage = { selectedVillage = it }
                                 )
+
+                                // Active Filter Summary Strip
+                                val activeChips = buildList {
+                                    selectedVillage?.takeIf { it.isNotBlank() }?.let { v ->
+                                        add(ActiveFilterChipItem("village", v) { selectedVillage = null })
+                                    }
+                                    selectedVarietyFilter?.takeIf { it.isNotBlank() }?.let { variety ->
+                                        add(ActiveFilterChipItem("variety", "Variety: $variety") { selectedVarietyFilter = null })
+                                    }
+                                    if (dateRangeFilter != RecordsDateRangeFilter.ALL_TIME) {
+                                        add(ActiveFilterChipItem("date", dateRangeFilter.label) {
+                                            dateRangeFilterName = RecordsDateRangeFilter.ALL_TIME.name
+                                        })
+                                    }
+                                    if (activeChipKey != "All Records") {
+                                        add(ActiveFilterChipItem("status", activeChipKey) { selectStatusFilter("All Records") })
+                                    }
+                                    if (searchQuery.isNotBlank()) {
+                                        add(ActiveFilterChipItem("search", "\"${searchQuery.trim()}\"") {
+                                            viewModel.setRecordsSearchQuery("")
+                                        })
+                                    }
+                                }
+                                if (activeChips.isNotEmpty()) {
+                                    ActiveFilterSummaryStrip(
+                                        chips = activeChips,
+                                        resultCount = displayedRecords.size,
+                                        onClearAll = {
+                                            selectedVillage = null
+                                            selectedVarietyFilter = null
+                                            dateRangeFilterName = RecordsDateRangeFilter.ALL_TIME.name
+                                            selectStatusFilter("All Records")
+                                            viewModel.setRecordsSearchQuery("")
+                                        },
+                                        accentColor = paletteColor,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        backdrop = recordsBackdrop,
+                                        testTagPrefix = "records"
+                                    )
+                                }
                             }
                         }
 
@@ -888,7 +961,34 @@ fun FarmerRecordsScreen(
                                     } else {
                                         SwipeableRecordItem(
                                             record = record,
-                                            onDelete = { recordToDelete = record }
+                                            onQuickPay = { quickPayRecord = record },
+                                            onToggleReceived = {
+                                                val nextReceived = !record.isReceived
+                                                val nextStatus = when {
+                                                    nextReceived -> "Received"
+                                                    record.calculateRemainingBalance() <= 0.01 -> "Fully Paid"
+                                                    record.amountPaid > 0.01 -> "Advance Paid"
+                                                    else -> "Pending"
+                                                }
+                                                val nextDate = if (nextReceived) recordsFormatIsoUtc(Date()) else ""
+                                                coroutineScope.launch(Dispatchers.IO) {
+                                                    viewModel.updateRecordSync(
+                                                        record.copy(
+                                                            isReceived = nextReceived,
+                                                            receivedDate = nextDate,
+                                                            paymentStatus = nextStatus
+                                                        )
+                                                    )
+                                                    withContext(Dispatchers.Main) {
+                                                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                                        Toast.makeText(
+                                                            context,
+                                                            if (nextReceived) "Marked Received" else "Unmarked Received",
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    }
+                                                }
+                                            }
                                         ) {
                                             FarmerRecordCard(
                                                 record = record,
@@ -899,13 +999,46 @@ fun FarmerRecordsScreen(
                                                 onQuickPay = { quickPayRecord = record },
                                                 onCallFarmer = {
                                                     if (record.contactNumber.isNotBlank()) {
+                                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                                         val intent = Intent(Intent.ACTION_DIAL).apply {
                                                             data = Uri.parse("tel:${record.contactNumber}")
                                                         }
                                                         context.startActivity(intent)
                                                     }
                                                 },
+                                                onToggleReceived = {
+                                                    val nextReceived = !record.isReceived
+                                                    val nextStatus = when {
+                                                        nextReceived -> "Received"
+                                                        record.calculateRemainingBalance() <= 0.01 -> "Fully Paid"
+                                                        record.amountPaid > 0.01 -> "Advance Paid"
+                                                        else -> "Pending"
+                                                    }
+                                                    val nextDate = if (nextReceived) recordsFormatIsoUtc(Date()) else ""
+                                                    coroutineScope.launch(Dispatchers.IO) {
+                                                        viewModel.updateRecordSync(
+                                                            record.copy(
+                                                                isReceived = nextReceived,
+                                                                receivedDate = nextDate,
+                                                                paymentStatus = nextStatus
+                                                            )
+                                                        )
+                                                        withContext(Dispatchers.Main) {
+                                                            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                                            Toast.makeText(
+                                                                context,
+                                                                if (nextReceived) "Marked Received" else "Unmarked Received",
+                                                                Toast.LENGTH_SHORT
+                                                            ).show()
+                                                        }
+                                                    }
+                                                },
                                                 onEdit = { viewModel.loadRecordForEditing(record) },
+                                                onRepeatBooking = {
+                                                    viewModel.prefillRepeatBooking(record)
+                                                    viewModel.setViewMode(0)
+                                                    haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                                },
                                                 onDelete = { recordToDelete = record },
                                                 onOpenDetail = { viewModel.openCropRecordDetail(record) },
                                                 backdrop = recordsBackdrop,
@@ -1096,21 +1229,81 @@ fun FarmerRecordsScreen(
                         }
                         updatedCount
                     },
+                    onSelectVarietyFilter = { varietyName ->
+                        selectedVarietyFilter = varietyName
+                    },
                     onBack = { showVarietyQuantity = false }
                 )
+            }
+
+            // Floating 4-second Undo Delete Snackbar
+            SnackbarHost(
+                hostState = undoSnackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = if (inSelectionMode) 172.dp else 104.dp)
+                    .zIndex(20f)
+            ) { data ->
+                Snackbar(
+                    modifier = Modifier.testTag("records_undo_delete_snackbar"),
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = if (isDark || isAmoled) Color(0xFF1F2937) else Color(0xFF0F172A),
+                    contentColor = Color.White,
+                    action = {
+                        data.visuals.actionLabel?.let { label ->
+                            TextButton(
+                                onClick = { data.performAction() },
+                                modifier = Modifier.testTag("records_undo_delete_button")
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = Color(0xFF34D399),
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    Text(
+                        text = data.visuals.message,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
 
-    // Single Record Delete Dialog
+    // Single Record Delete Dialog (with 4-second Undo Snackbar)
     recordToDelete?.let { rec ->
         DeleteBookingConfirmationDialog(
             title = "Delete this booking?",
             farmerName = rec.farmerName,
             identifier = if (rec.serialNumber.isNotBlank()) rec.serialNumber else rec.serviceType,
             onConfirm = {
-                viewModel.deleteRecord(rec)
                 recordToDelete = null
+                val deletedSerial = rec.serialNumber.ifBlank { rec.serviceType }
+                coroutineScope.launch {
+                    val binId = viewModel.deleteRecordReturningBinId(rec)
+                    undoSnackbarHostState.currentSnackbarData?.dismiss()
+                    val result = kotlinx.coroutines.withTimeoutOrNull(4000L) {
+                        undoSnackbarHostState.showSnackbar(
+                            message = "Booking #$deletedSerial deleted",
+                            actionLabel = "UNDO",
+                            duration = SnackbarDuration.Indefinite
+                        )
+                    }
+                    if (result == SnackbarResult.ActionPerformed) {
+                        val restored = viewModel.restoreDeletedRecord(rec, binId)
+                        if (restored) {
+                            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        }
+                    } else {
+                        undoSnackbarHostState.currentSnackbarData?.dismiss()
+                    }
+                }
             },
             onDismiss = { recordToDelete = null }
         )
@@ -1529,7 +1722,9 @@ private fun FarmerRecordCard(
     onToggleSelect: () -> Unit = {},
     onQuickPay: () -> Unit = {},
     onCallFarmer: () -> Unit,
+    onToggleReceived: () -> Unit = {},
     onEdit: () -> Unit,
+    onRepeatBooking: () -> Unit = {},
     onDelete: () -> Unit,
     onOpenDetail: () -> Unit,
     backdrop: Backdrop? = null,
@@ -1539,7 +1734,9 @@ private fun FarmerRecordCard(
     val haptics = rememberHaptics()
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    var showCardWhatsAppConfirm by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    var moreAnchorBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val moreRecoil = rememberMorphTriggerRecoilController()
 
     val groupingPref = DisplayPreferences.numberGrouping
     val isDarkOrAmoled = isDark || isAmoled
@@ -1756,6 +1953,9 @@ private fun FarmerRecordCard(
                             else -> red
                         }
                     }
+                    val deliveryUrgency = remember(record.id, record.expectedDelivery, isCancelled, record.isReceived) {
+                        computeDeliveryUrgency(record.expectedDelivery, isCancelled, record.isReceived)
+                    }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -1773,6 +1973,40 @@ private fun FarmerRecordCard(
                                     text = "✓ Received",
                                     color = emerald,
                                     fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        } else if (deliveryUrgency == DeliveryUrgency.OVERDUE) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(badgeShape)
+                                    .background(red.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f), shape = badgeShape)
+                                    .border(BorderStroke(0.75.dp, red.copy(alpha = 0.44f)), shape = badgeShape)
+                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    .testTag("record_delivery_overdue_${record.id}")
+                            ) {
+                                Text(
+                                    text = "Delivery Overdue",
+                                    color = red,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        } else if (deliveryUrgency == DeliveryUrgency.SOON) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(badgeShape)
+                                    .background(paletteColor.copy(alpha = if (isDark || isAmoled) 0.20f else 0.11f), shape = badgeShape)
+                                    .border(BorderStroke(0.75.dp, paletteColor.copy(alpha = 0.36f)), shape = badgeShape)
+                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    .testTag("record_delivery_soon_${record.id}")
+                            ) {
+                                Text(
+                                    text = "Delivering Soon",
+                                    color = paletteColor,
+                                    fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
@@ -1935,15 +2169,20 @@ private fun FarmerRecordCard(
                 }
 
                 if (record.contactNumber.isNotBlank()) {
+                    val callTint = if (isDarkOrAmoled) Color(0xFF4ADE80) else Color(0xFF16A34A)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        modifier = Modifier.clickable { onCallFarmer() }
+                        modifier = Modifier
+                            .clip(appSmallShape())
+                            .clickable { onCallFarmer() }
+                            .padding(vertical = 2.dp)
+                            .testTag("record_call_phone_${record.id}")
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Call,
                             contentDescription = "Call farmer",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = callTint,
                             modifier = Modifier.size(14.dp)
                         )
                         HighlightedText(
@@ -1951,7 +2190,7 @@ private fun FarmerRecordCard(
                             query = searchQuery,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = callTint,
                             maxLines = 1,
                             isDark = isDark
                         )
@@ -2122,10 +2361,26 @@ private fun FarmerRecordCard(
                                     .background(emerald)
                             )
                         }
+                        if (remBalance > 0.01 && record.amountPaid > 0.01) {
+                            val lastPaymentHint = remember(record.id, record.paymentHistoryJson, record.amountPaid, record.bookingDate) {
+                                formatLastPaymentHint(record.paymentHistoryJson, record.amountPaid, record.bookingDate)
+                            }
+                            if (!lastPaymentHint.isNullOrBlank()) {
+                                Text(
+                                    text = lastPaymentHint,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("record_last_payment_hint_${record.id}")
+                                )
+                            }
+                        }
                     }
                 }
 
-                // Bottom Action Dock: WhatsApp, +₹ Pay (when due > 0), View Details, Edit, Delete
+                // Clean 4-Action Card Dock: WhatsApp, +₹ Pay (when due > 0), Details, More (⋯)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2133,7 +2388,7 @@ private fun FarmerRecordCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // 1. WhatsApp
+                    // 1. Direct 1-Tap WhatsApp Reminder
                     Box(
                         modifier = Modifier
                             .size(34.dp)
@@ -2141,17 +2396,33 @@ private fun FarmerRecordCard(
                             .background(Color(0xFF16A34A).copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
                             .border(0.75.dp, Color(0xFF16A34A).copy(alpha = 0.36f), CircleShape)
                             .iosPressable {
+                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                 if (record.contactNumber.isNotBlank()) {
-                                    showCardWhatsAppConfirm = true
+                                    val summary = if (parsedVarietyLines.isNotEmpty()) {
+                                        parsedVarietyLines.take(2).joinToString(", ") {
+                                            it.variety.trim().ifBlank { it.rootstock.trim() }.ifBlank { "Item" }
+                                        }
+                                    } else record.plantVariety
+                                    val msg = buildDirectWhatsAppReminderMessage(
+                                        farmerName = record.farmerName,
+                                        serialNumber = record.serialNumber,
+                                        totalAmount = totalAmount,
+                                        amountPaid = record.amountPaid,
+                                        dueAmount = remBalance,
+                                        varietySummary = summary,
+                                        expectedDelivery = record.expectedDelivery
+                                    )
+                                    WhatsAppHelper.openWhatsAppChat(context, record.contactNumber, msg)
                                 } else {
                                     Toast.makeText(context, "No contact number available", Toast.LENGTH_SHORT).show()
                                 }
-                            },
+                            }
+                            .testTag("record_whatsapp_${record.id}"),
                         contentAlignment = Alignment.Center
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Chat,
-                            contentDescription = "WhatsApp",
+                            contentDescription = "Send WhatsApp Reminder",
                             tint = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF16A34A),
                             modifier = Modifier.size(16.dp)
                         )
@@ -2212,75 +2483,123 @@ private fun FarmerRecordCard(
                         )
                     }
 
-                    // 4. Edit
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f))
-                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
-                            .iosPressable {
-                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                onEdit()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "Edit Record",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-
-                    // 5. Delete
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFDC2626).copy(alpha = if (isDark || isAmoled) 0.22f else 0.10f))
-                            .border(0.75.dp, Color(0xFFDC2626).copy(alpha = 0.32f), CircleShape)
-                            .iosPressable {
-                                haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                onDelete()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ThemedIcon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Delete Record",
-                            tint = red,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    // 4. More (⋯) Liquid Glass MorphPopupMenu
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .morphMenuTriggerRecoil(moreRecoil)
+                                .onGloballyPositioned { coords ->
+                                    val pos = coords.localToWindow(Offset.Zero)
+                                    val sz = coords.size
+                                    moreAnchorBounds = androidx.compose.ui.geometry.Rect(
+                                        pos.x, pos.y, pos.x + sz.width, pos.y + sz.height
+                                    )
+                                }
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f))
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
+                                .iosPressable {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    showMoreMenu = true
+                                }
+                                .testTag("record_more_menu_${record.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Rounded.MoreHoriz,
+                                contentDescription = "More actions",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        MorphPopupMenu(
+                            expanded = showMoreMenu,
+                            anchorBounds = moreAnchorBounds ?: androidx.compose.ui.geometry.Rect.Zero,
+                            onDismissRequest = { showMoreMenu = false },
+                            width = 200.dp,
+                            triggerRecoil = moreRecoil
+                        ) {
+                            if (!isCancelled) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (record.isReceived) "Unmark Received" else "Mark Received",
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = emerald,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        onToggleReceived()
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Edit Booking", fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = null,
+                                        tint = paletteColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    onEdit()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Repeat Booking", fontWeight = FontWeight.SemiBold) },
+                                leadingIcon = {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.ContentCopy,
+                                        contentDescription = null,
+                                        tint = paletteColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onRepeatBooking()
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Delete",
+                                        fontWeight = FontWeight.Bold,
+                                        color = red
+                                    )
+                                },
+                                leadingIcon = {
+                                    ThemedIcon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = red,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    onDelete()
+                                }
+                            )
+                        }
                     }
                 }
             }
-    }
-
-    if (showCardWhatsAppConfirm) {
-        val extScion = Regex("Scion:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
-        val extDiameter = Regex("Root Diameter:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
-        val extRootstock = if (record.rootstock.isNotBlank()) record.rootstock else (Regex("Rootstock:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: "")
-
-        WhatsAppTemplateDialog(
-            farmerName = record.farmerName.ifBlank { "Farmer" },
-            contactNumber = record.contactNumber,
-            serviceType = record.serviceType,
-            amountPaid = record.amountPaid,
-            totalAmount = totalAmount,
-            remainingBalance = remBalance,
-            paymentStatus = statusLabel,
-            serialNumber = if (record.serialNumber.isBlank()) "N/A" else record.serialNumber,
-            plantVariety = record.plantVariety,
-            scionVariety = extScion.ifBlank { record.plantVariety.ifBlank { "" } },
-            rootstock = extRootstock,
-            rootDiameter = extDiameter,
-            quantity = "${record.quantity}",
-            notes = record.notes,
-            varietyLinesJson = record.varietyLinesJson,
-            expectedDelivery = record.expectedDelivery,
-            onDismiss = { showCardWhatsAppConfirm = false }
-        )
     }
 }
 
@@ -2288,19 +2607,46 @@ private fun FarmerRecordCard(
 @Composable
 fun SwipeableRecordItem(
     record: CropRecord,
-    onDelete: () -> Unit,
+    onQuickPay: () -> Unit = {},
+    onToggleReceived: () -> Unit = {},
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    var showWhatsAppDialog by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    val isCancelled = record.isCancelled || record.paymentStatus.equals("Cancelled", ignoreCase = true)
+    val remBalance = remember(record.id, record.quantity, record.varietyLinesJson, record.serviceType, record.notes, record.landAreaAcres, record.amountPaid, isCancelled) {
+        if (isCancelled) 0.0 else record.calculateRemainingBalance()
+    }
+    val swipeRightIsPay = !isCancelled && remBalance > 0.01
+    val swipeRightLabel = if (swipeRightIsPay) "+₹ Pay" else if (!isCancelled && !record.isReceived) "Mark Received" else "Received ✓"
 
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
             when (dismissValue) {
                 SwipeToDismissBoxValue.StartToEnd -> {
+                    haptics.play(Haptic.Select, HapticArea.CARDS_AND_GESTURES)
+                    if (swipeRightIsPay) {
+                        onQuickPay()
+                    } else if (!isCancelled && !record.isReceived) {
+                        onToggleReceived()
+                    }
+                    false
+                }
+                SwipeToDismissBoxValue.EndToStart -> {
+                    haptics.play(Haptic.Select, HapticArea.CARDS_AND_GESTURES)
                     if (record.contactNumber.isNotBlank()) {
-                        showWhatsAppDialog = true
+                        val totalAmt = record.calculateTotalAmountMultiVariety()
+                        val msg = buildDirectWhatsAppReminderMessage(
+                            farmerName = record.farmerName,
+                            serialNumber = record.serialNumber,
+                            totalAmount = totalAmt,
+                            amountPaid = record.amountPaid,
+                            dueAmount = remBalance,
+                            varietySummary = record.plantVariety,
+                            expectedDelivery = record.expectedDelivery
+                        )
+                        WhatsAppHelper.openWhatsAppChat(context, record.contactNumber, msg)
                     } else {
                         Toast.makeText(
                             context,
@@ -2310,10 +2656,6 @@ fun SwipeableRecordItem(
                     }
                     false
                 }
-                SwipeToDismissBoxValue.EndToStart -> {
-                    onDelete()
-                    false
-                }
                 else -> false
             }
         }
@@ -2321,7 +2663,7 @@ fun SwipeableRecordItem(
 
     SwipeToDismissBox(
         state = dismissState,
-        enableDismissFromStartToEnd = true,
+        enableDismissFromStartToEnd = !isCancelled && (swipeRightIsPay || !record.isReceived),
         enableDismissFromEndToStart = true,
         modifier = modifier,
         backgroundContent = {
@@ -2329,16 +2671,16 @@ fun SwipeableRecordItem(
             if (direction != SwipeToDismissBoxValue.Settled) {
                 val isStartToEnd = direction == SwipeToDismissBoxValue.StartToEnd
                 val alignment = if (isStartToEnd) Alignment.CenterStart else Alignment.CenterEnd
-                val icon = if (isStartToEnd) Icons.Default.Chat else Icons.Default.DeleteOutline
-                val text = if (isStartToEnd) "WhatsApp" else "Delete"
+                val icon = if (isStartToEnd) Icons.Rounded.CheckCircle else Icons.Default.Chat
+                val text = if (isStartToEnd) swipeRightLabel else "WhatsApp"
                 val trayShape = appCardShape()
                 val isDark = isAppInDarkMode()
 
                 val trayBrush = if (isStartToEnd) {
                     Brush.horizontalGradient(
                         listOf(
-                            Color(0xFF16A34A).copy(alpha = if (isDark) 0.35f else 0.25f),
-                            Color(0xFF16A34A).copy(alpha = if (isDark) 0.20f else 0.14f),
+                            Color(0xFF059669).copy(alpha = if (isDark) 0.42f else 0.30f),
+                            Color(0xFF059669).copy(alpha = if (isDark) 0.22f else 0.14f),
                             Color.Transparent
                         )
                     )
@@ -2346,8 +2688,8 @@ fun SwipeableRecordItem(
                     Brush.horizontalGradient(
                         listOf(
                             Color.Transparent,
-                            Color(0xFFDC2626).copy(alpha = if (isDark) 0.20f else 0.14f),
-                            Color(0xFFDC2626).copy(alpha = if (isDark) 0.35f else 0.25f)
+                            Color(0xFF16A34A).copy(alpha = if (isDark) 0.22f else 0.14f),
+                            Color(0xFF16A34A).copy(alpha = if (isDark) 0.42f else 0.30f)
                         )
                     )
                 }
@@ -2355,13 +2697,13 @@ fun SwipeableRecordItem(
                     if (isStartToEnd) {
                         listOf(
                             Color.White.copy(alpha = 0.35f),
-                            Color(0xFF86EFAC).copy(alpha = 0.30f),
+                            Color(0xFF6EE7B7).copy(alpha = 0.32f),
                             Color.Transparent
                         )
                     } else {
                         listOf(
                             Color.Transparent,
-                            Color(0xFFFECDD3).copy(alpha = 0.30f),
+                            Color(0xFF86EFAC).copy(alpha = 0.32f),
                             Color.White.copy(alpha = 0.35f)
                         )
                     }
@@ -2389,9 +2731,9 @@ fun SwipeableRecordItem(
                         if (isStartToEnd) {
                             ThemedIcon(
                                 imageVector = icon,
-                                contentDescription = "Swipe to Send WhatsApp",
+                                contentDescription = swipeRightLabel,
                                 tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                             Text(
                                 text = text,
@@ -2408,9 +2750,9 @@ fun SwipeableRecordItem(
                             )
                             ThemedIcon(
                                 imageVector = icon,
-                                contentDescription = "Swipe to Delete",
+                                contentDescription = "Swipe to Send WhatsApp Reminder",
                                 tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -2419,33 +2761,4 @@ fun SwipeableRecordItem(
         },
         content = { content() }
     )
-
-    if (showWhatsAppDialog) {
-        val totalAmount = record.calculateTotalAmountMultiVariety()
-        val remBalance = record.calculateRemainingBalance()
-        val statusLabel = recordStatusKey(record)
-        val extScion = Regex("Scion:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
-        val extDiameter = Regex("Root Diameter:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: ""
-        val extRootstock = if (record.rootstock.isNotBlank()) record.rootstock else (Regex("Rootstock:\\s*([^|\\]\n]+)").find(record.notes)?.groupValues?.get(1)?.trim() ?: "")
-
-        WhatsAppTemplateDialog(
-            farmerName = record.farmerName.ifBlank { "Farmer" },
-            contactNumber = record.contactNumber,
-            serviceType = record.serviceType,
-            amountPaid = record.amountPaid,
-            totalAmount = totalAmount,
-            remainingBalance = remBalance,
-            paymentStatus = statusLabel,
-            serialNumber = if (record.serialNumber.isBlank()) "N/A" else record.serialNumber,
-            plantVariety = record.plantVariety,
-            scionVariety = extScion.ifBlank { record.plantVariety.ifBlank { "" } },
-            rootstock = extRootstock,
-            rootDiameter = extDiameter,
-            quantity = "${record.quantity}",
-            notes = record.notes,
-            varietyLinesJson = record.varietyLinesJson,
-            expectedDelivery = record.expectedDelivery,
-            onDismiss = { showWhatsAppDialog = false }
-        )
-    }
 }

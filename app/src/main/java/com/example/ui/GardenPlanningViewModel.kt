@@ -398,6 +398,19 @@ class GardenPlanningViewModel(
         notes.value = entry.notes
     }
 
+    fun prefillRepeatEntry(entry: GardenPlanningEntry) {
+        clearForm()
+        farmerName.value = entry.farmerName
+        farmerAddress.value = entry.farmerAddress
+        contactNumber.value = entry.contactNumber
+        plantVariety.value = entry.plantVariety
+        rootStock.value = entry.rootStock
+        feathers.value = entry.feathers
+        saplingAge.value = entry.saplingAge.ifBlank { "1 Year" }
+        plantOrigin.value = entry.plantOrigin.ifBlank { "Local Plants" }
+        resetSerialNumber()
+    }
+
     fun clearForm() {
         editingEntryId.value = null
         isMultiVarietyEnabled.value = false
@@ -556,6 +569,25 @@ class GardenPlanningViewModel(
             } catch (e: Exception) {
                 userMessage.value = "Error deleting entry: ${e.message}"
             }
+        }
+    }
+
+    suspend fun deleteEntryReturningBinId(entry: GardenPlanningEntry): Long? {
+        return try {
+            repository.deleteReturningBinId(entry)
+        } catch (e: Exception) {
+            userMessage.value = "Error deleting entry: ${e.message}"
+            null
+        }
+    }
+
+    suspend fun restoreDeletedEntry(entry: GardenPlanningEntry, binId: Long?): Boolean {
+        return try {
+            repository.restoreDeleted(entry, binId)
+            true
+        } catch (e: Exception) {
+            userMessage.value = "Error restoring entry: ${e.message}"
+            false
         }
     }
 

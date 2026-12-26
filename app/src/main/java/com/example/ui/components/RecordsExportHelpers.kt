@@ -137,6 +137,7 @@ internal data class RecordsQuickStatusCounts(
     val paid: Int = 0,
     val received: Int = 0,
     val notReceived: Int = 0,
+    val deliveryDue: Int = 0,
     val trellisCompleted: Int = 0,
     val cancelled: Int = 0
 )
@@ -154,28 +155,183 @@ internal fun classifyQuickPayStatus(
     }
 }
 
-private fun parseBookingDateMillis(bookingDate: String, fallbackTimestamp: Long): Long {
+private val cachedDateParsers: List<ThreadLocal<SimpleDateFormat>> = listOf(
+    "yyyy-MM-dd",
+    "dd/MM/yyyy",
+    "d/M/yyyy",
+    "dd-MM-yyyy",
+    "d MMM yyyy",
+    "dd MMM yyyy"
+).map { pattern ->
+    ThreadLocal.withInitial {
+        SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }
+    }
+}
+
+private val cachedShortDayMonthFormatter: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("d MMM", Locale.US)
+}
+
+internal fun parseBookingDateMillis(bookingDate: String, fallbackTimestamp: Long): Long {
     val trimmed = bookingDate.trim()
     if (trimmed.isNotEmpty()) {
-        val patterns = arrayOf(
-            "yyyy-MM-dd",
-            "dd/MM/yyyy",
-            "d/M/yyyy",
-            "dd-MM-yyyy",
-            "d MMM yyyy",
-            "dd MMM yyyy"
-        )
-        for (pattern in patterns) {
+        for (tl in cachedDateParsers) {
             try {
-                val sdf = SimpleDateFormat(pattern, Locale.US)
-                sdf.isLenient = false
-                val parsed = sdf.parse(trimmed)
+                val parsed = tl.get()?.parse(trimmed)
                 if (parsed != null) return parsed.time
             } catch (_: Exception) {
             }
         }
     }
     return fallbackTimestamp
+}
+
+internal enum class DeliveryUrgency { NONE, SOON, OVERDUE }
+
+internal fun computeDeliveryUrgency(
+    expectedDelivery: String,
+    isCancelled: Boolean,
+    isReceived: Boolean,
+    nowMillis: Long = System.currentTimeMillis()
+): DeliveryUrgency {
+    if (isCancelled || isReceived || expectedDelivery.isBlank()) return DeliveryUrgency.NONE
+    val deliveryMs = parseBookingDateMillis(expectedDelivery, -1L)
+    if (deliveryMs <= 0L) return DeliveryUrgency.NONE
+
+    val startOfToday = Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    val endOfSoonWindow = startOfToday + (8L * 24L * 60L * 60L * 1000L) - 1L
+    return when {
+        deliveryMs < startOfToday -> DeliveryUrgency.OVERDUE
+        deliveryMs <= endOfSoonWindow -> DeliveryUrgency.SOON
+        else -> DeliveryUrgency.NONE
+    }
+}
+
+internal fun matchesVarietyFilter(
+    plantVariety: String,
+    varietyLinesJson: String,
+    targetVariety: String?
+): Boolean {
+    val target = targetVariety?.trim().orEmpty()
+    if (target.isEmpty()) return true
+    if (plantVariety.trim().equals(target, ignoreCase = true)) return true
+    if (varietyLinesJson.isNotBlank()) {
+        val lines = parseVarietyLines(varietyLinesJson)
+        if (lines.any { it.variety.trim().equals(target, ignoreCase = true) }) return true
+    }
+    return false
+}
+
+internal fun formatLastPaymentHint(
+    paymentHistoryJson: String,
+    amountPaid: Double,
+    bookingDate: String
+): String? {
+    if (amountPaid <= 0.01) return null
+    val parsed = if (paymentHistoryJson.isNotBlank()) {
+        try {
+            val arr = org.json.JSONArray(paymentHistoryJson)
+            val count = arr.length()
+            if (count > 0) {
+                var latestDateRaw = ""
+                var latestMillis = -1L
+                for (i in 0 until count) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val d = obj.optString("date", "").ifBlank { obj.optString("timestamp", "") }
+                    val ms = if (d.all { it.isDigit() } && d.length >= 10) {
+                        d.toLongOrNull() ?: -1L
+                    } else {
+                        parseBookingDateMillis(d, -1L)
+                    }
+                    if (ms >= latestMillis && d.isNotBlank()) {
+                        latestMillis = ms
+                        latestDateRaw = d
+                    }
+                }
+                val dateLabel = if (latestMillis > 0L) {
+                    cachedShortDayMonthFormatter.get()?.format(Date(latestMillis)) ?: ""
+                } else {
+                    latestDateRaw.take(10)
+                }
+                val word = if (count == 1) "payment" else "payments"
+                if (dateLabel.isNotBlank()) "$count $word • Last: $dateLabel" else "$count $word"
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    } else null
+
+    if (parsed != null) return parsed
+    val fallbackMs = parseBookingDateMillis(bookingDate, -1L)
+    return if (fallbackMs > 0L) {
+        val dateLabel = cachedShortDayMonthFormatter.get()?.format(Date(fallbackMs)) ?: ""
+        if (dateLabel.isNotBlank()) "1 payment • Last: $dateLabel" else "Advance recorded"
+    } else null
+}
+
+internal fun buildDirectWhatsAppReminderMessage(
+    farmerName: String,
+    serialNumber: String,
+    totalAmount: Double,
+    amountPaid: Double,
+    dueAmount: Double,
+    varietySummary: String,
+    expectedDelivery: String = ""
+): String = buildString {
+    val cleanName = farmerName.trim().ifBlank { "Farmer" }
+    append("Asalamualaikum $cleanName ji, ")
+    append("this is a gentle reminder for your booking")
+    if (serialNumber.isNotBlank()) append(" #$serialNumber")
+    if (varietySummary.isNotBlank()) append(" ($varietySummary)")
+    append(". Total: ${AppFormatter.formatMoneyWhole(totalAmount)}, Paid: ${AppFormatter.formatMoneyWhole(amountPaid)}")
+    if (dueAmount > 0.01) {
+        append(", Pending Balance: ${AppFormatter.formatMoneyWhole(dueAmount)}.")
+    } else {
+        append(". Payment status: Settled.")
+    }
+    if (expectedDelivery.isNotBlank()) {
+        append(" Expected Delivery: ${AppFormatter.formatDisplayDateString(expectedDelivery)}.")
+    }
+    append(" JazakAllah.")
+}
+
+internal fun gardenEntryToDispatchCropRecord(entry: com.example.data.GardenPlanningEntry): CropRecord {
+    val totalPlants = if (entry.varietyLinesJson.isNotBlank()) {
+        val lines = parseVarietyLines(entry.varietyLinesJson)
+        if (lines.isNotEmpty()) lines.sumOf { it.effectiveQuantity } else Math.round(entry.totalKanalArea * entry.plantsPerKanal).toInt()
+    } else {
+        Math.round(entry.totalKanalArea * entry.plantsPerKanal).toInt()
+    }
+    val isCancelled = entry.paymentStatus.equals("Cancelled", ignoreCase = true)
+    val isReceived = entry.paymentStatus.equals("Received", ignoreCase = true)
+    return CropRecord(
+        id = entry.id,
+        serialNumber = entry.serialNumber,
+        farmerName = entry.farmerName,
+        farmerAddress = entry.farmerAddress,
+        contactNumber = entry.contactNumber,
+        serviceType = "Garden Planning",
+        plantVariety = entry.plantVariety,
+        rootstock = entry.rootStock,
+        feathers = entry.feathers,
+        quantity = totalPlants,
+        landAreaAcres = entry.totalKanalArea,
+        notes = entry.notes,
+        amountPaid = entry.amountPaid,
+        paymentStatus = entry.paymentStatus,
+        bookingDate = entry.bookingDate,
+        expectedDelivery = entry.expectedDelivery,
+        varietyLinesJson = entry.varietyLinesJson,
+        isCancelled = isCancelled,
+        isReceived = isReceived
+    )
 }
 
 internal fun matchesRecordsDateRange(
@@ -956,6 +1112,9 @@ internal fun RecordsSmartFilterStrip(
             add(Triple("Pending", "Pending Due (${counts.pendingDue})", red))
             add(Triple("Advance Paid", "Partial (${counts.partial})", amber))
             add(Triple("Fully Paid", "Paid (${counts.paid})", emerald))
+            if (counts.deliveryDue > 0 || activeStatusKey == "Delivery Due") {
+                add(Triple("Delivery Due", "Delivery Due (${counts.deliveryDue})", amber))
+            }
             if (counts.notReceived > 0 || activeStatusKey == "Not Received") {
                 add(Triple("Not Received", "Not Received (${counts.notReceived})", if (isDark || isAmoled) Color(0xFFFB923C) else Color(0xFFEA580C)))
             }
@@ -1959,3 +2118,122 @@ internal fun VillageDispatchFilterSheet(
     }
 }
 
+internal data class ActiveFilterChipItem(
+    val key: String,
+    val label: String,
+    val onRemove: () -> Unit
+)
+
+@Composable
+internal fun ActiveFilterSummaryStrip(
+    chips: List<ActiveFilterChipItem>,
+    resultCount: Int,
+    onClearAll: () -> Unit,
+    accentColor: Color,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    backdrop: com.kyant.backdrop.Backdrop? = null,
+    testTagPrefix: String = "records",
+    modifier: Modifier = Modifier
+) {
+    if (chips.isEmpty()) return
+    val haptics = rememberHaptics()
+    val stripShape = RoundedCornerShape(14.dp)
+    val summaryText = remember(chips, resultCount) {
+        val names = chips.joinToString(" • ") { it.label }
+        "Filtered: $names ($resultCount)"
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .recordsCardSurface(
+                backdrop = backdrop,
+                shape = stripShape,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                activeBorderColor = accentColor.copy(alpha = 0.35f),
+                activeBorderWidthDp = 0.85f
+            )
+            .padding(horizontal = 10.dp, vertical = 7.dp)
+            .testTag("${testTagPrefix}_active_filter_strip"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = summaryText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = CircleShape,
+                color = accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f),
+                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.38f)),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable {
+                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                        onClearAll()
+                    }
+                    .testTag("${testTagPrefix}_clear_all_filters")
+            ) {
+                Text(
+                    text = "× Clear All",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accentColor,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+        }
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items(chips, key = { "${testTagPrefix}_af_${it.key}" }) { chip ->
+                Surface(
+                    shape = CircleShape,
+                    color = accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.10f),
+                    border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.32f)),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                            chip.onRemove()
+                        }
+                        .testTag("${testTagPrefix}_active_chip_${chip.key}")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = chip.label,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Remove ${chip.label} filter",
+                            tint = accentColor,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

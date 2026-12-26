@@ -49,11 +49,15 @@ class GardenPlanningRepository(
     }
 
     suspend fun delete(entry: GardenPlanningEntry) {
+        deleteReturningBinId(entry)
+    }
+
+    suspend fun deleteReturningBinId(entry: GardenPlanningEntry): Long? {
         dao.deleteEntry(entry)
         firestoreSyncManager.deleteGardenPlanningEntry(entry.id)
         com.example.widget.PendingPaymentsWidgetUpdater.triggerUpdate()
 
-        if (recycleBinDao != null) {
+        return if (recycleBinDao != null) {
             val jsonPayload = RecycleBinConverter.gardenPlanningToJson(entry)
             val binItem = RecycleBinEntity(
                 itemType = "GARDEN_PLANNING",
@@ -64,7 +68,22 @@ class GardenPlanningRepository(
             )
             val insertedId = recycleBinDao.insert(binItem)
             firestoreSyncManager.saveRecycleBinItem(binItem.copy(id = insertedId))
+            insertedId
+        } else {
+            null
         }
+    }
+
+    suspend fun restoreDeleted(entry: GardenPlanningEntry, binId: Long?) {
+        val restoredId = dao.insertEntry(entry)
+        val entryToSync = if (entry.id == 0L) entry.copy(id = restoredId) else entry
+        firestoreSyncManager.saveGardenPlanningEntry(entryToSync)
+        syncFarmerContactOnSave(entryToSync)
+        if (binId != null && binId > 0L && recycleBinDao != null) {
+            recycleBinDao.deleteById(binId)
+            firestoreSyncManager.deleteRecycleBinItem(binId)
+        }
+        com.example.widget.PendingPaymentsWidgetUpdater.triggerUpdate()
     }
 
     private suspend fun findContact(phone: String, name: String): FarmerContact? {

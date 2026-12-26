@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Inventory2
@@ -72,6 +73,7 @@ fun RecordsSummaryMetricCards(
     onReceivedPaymentClick: (() -> Unit)? = null,
     onPendingPaymentClick: (() -> Unit)? = null,
     onTotalQuantityClick: (() -> Unit)? = null,
+    onCollapseClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isAmoled = isAppInAmoledMode()
@@ -194,22 +196,55 @@ fun RecordsSummaryMetricCards(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = percentLabel,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = emeraldFill,
-                        maxLines = 1
-                    )
-                    if (paidCount != null && advanceCount != null && pendingCount != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
-                            text = "$paidCount Paid · $advanceCount Adv · $pendingCount Due",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = percentLabel,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = emeraldFill,
+                            maxLines = 1
                         )
+                        if (paidCount != null && advanceCount != null && pendingCount != null) {
+                            Text(
+                                text = "· $paidCount Paid · $advanceCount Adv · $pendingCount Due",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (onCollapseClick != null) {
+                        val haptics = rememberHaptics()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    haptics.play(Haptic.Tap)
+                                    onCollapseClick()
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .testTag("collapse_records_summary_button")
+                        ) {
+                            Text(
+                                text = "Compact",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                            ThemedIcon(
+                                imageVector = Icons.Default.ExpandLess,
+                                contentDescription = "Collapse summary",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
                 Box(
@@ -241,6 +276,7 @@ fun CompactRecordsSummaryBar(
     pendingPayment: Double,
     totalQuantity: Int,
     quantityLabel: String = "Plants",
+    receivedPayment: Double? = null,
     isDark: Boolean,
     isAmoled: Boolean = isAppInAmoledMode(),
     accentColor: Color = MaterialTheme.colorScheme.primary,
@@ -254,6 +290,10 @@ fun CompactRecordsSummaryBar(
     } else {
         if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
     }
+    val collectedPct = if (totalPayment > 0.01) {
+        val paid = receivedPayment ?: (totalPayment - pendingPayment).coerceAtLeast(0.0)
+        ((paid / totalPayment) * 100.0).roundToInt().coerceIn(0, 100)
+    } else 0
 
     val haptics = rememberHaptics()
     Row(
@@ -275,35 +315,16 @@ fun CompactRecordsSummaryBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        CompactMetricItem(
-            label = "Total",
-            value = AppFormatter.formatMoneyWhole(totalPayment),
-            valueColor = accentColor,
+        val dueLabel = if (pendingPayment > 0.01) AppFormatter.formatMoneyWhole(pendingPayment) else "₹0"
+        val unitLabel = quantityLabel.lowercase(java.util.Locale.ROOT)
+        Text(
+            text = "Due $dueLabel  •  ${AppFormatter.formatNumber(totalQuantity)} $unitLabel  •  $collectedPct%",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (pendingPayment > 0.01) pendingColor else accentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
-        )
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(22.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-        )
-        CompactMetricItem(
-            label = "Due",
-            value = if (pendingPayment > 0.01) AppFormatter.formatMoneyWhole(pendingPayment) else "₹0",
-            valueColor = pendingColor,
-            modifier = Modifier.weight(1f)
-        )
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(22.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-        )
-        CompactMetricItem(
-            label = quantityLabel,
-            value = AppFormatter.formatNumber(totalQuantity),
-            valueColor = if (isDark || isAmoled) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
-            modifier = Modifier.weight(0.85f)
         )
         ThemedIcon(
             imageVector = Icons.Default.ExpandMore,
