@@ -1,7 +1,7 @@
 package com.example.ui.animation
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -28,12 +29,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 
+private val WaterDropRippleEasing = CubicBezierEasing(0.16f, 0.88f, 0.24f, 1.0f)
+
 /**
- * Passive liquid water-drop tap ripple clipped to [shape].
+ * Passive dual-ring liquid water-drop tap ripple clipped to [shape].
  *
  * Uses [PointerEventPass.Initial] with `requireUnconsumed = false` so it NEVER interferes
- * with clicks, long-presses, or vertical/horizontal scrolling. Draws an expanding circular
- * liquid droplet ring plus a soft radial sheen over 400ms (FastOutSlowInEasing), fading to 0f.
+ * with clicks, long-presses, or vertical/horizontal scrolling. Draws 3 crisp layered liquid
+ * elements over 540ms ([WaterDropRippleEasing]):
+ *  1) Luminous radial water bloom at the tap origin.
+ *  2) Primary expanding droplet ring blending [color] with a specular white highlight.
+ *  3) Secondary trailing concentric ripple ring starting at progress > 0.16f.
  * Skips completely when reduced motion is enabled or app animations are turned off.
  */
 @Composable
@@ -71,8 +77,8 @@ fun Modifier.waterDropRipple(
                     progressAnim.animateTo(
                         targetValue = 1f,
                         animationSpec = tween(
-                            durationMillis = 400,
-                            easing = FastOutSlowInEasing
+                            durationMillis = 540,
+                            easing = WaterDropRippleEasing
                         )
                     )
                 }
@@ -85,33 +91,52 @@ fun Modifier.waterDropRipple(
             val origin = originState.value
             if (progress < 0.999f && origin != Offset.Unspecified) {
                 val fade = (1f - progress).coerceIn(0f, 1f)
-                val maxRadius = hypot(size.width.toDouble(), size.height.toDouble()).toFloat() * 0.72f
-                val currentRadius = (12.dp.toPx() + maxRadius * progress).coerceAtLeast(1f)
-                val ringWidth = (1.6.dp.toPx() + 2.4.dp.toPx() * fade)
+                val maxRadius = hypot(size.width.toDouble(), size.height.toDouble()).toFloat() * 0.92f
+                val startRadius = 10.dp.toPx()
+                val currentRadius = (startRadius + maxRadius * progress).coerceAtLeast(1f)
 
-                // Soft liquid radial sheen expanding from tap origin
+                // 1) Luminous radial water bloom at tap origin
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.Transparent,
-                            resolvedColor.copy(alpha = 0.14f * fade),
-                            Color.White.copy(alpha = 0.18f * fade),
+                            Color.White.copy(alpha = 0.20f * fade),
+                            resolvedColor.copy(alpha = 0.24f * fade),
                             Color.Transparent
                         ),
                         center = origin,
-                        radius = currentRadius * 1.05f
+                        radius = currentRadius * 1.08f
                     ),
-                    radius = currentRadius * 1.05f,
+                    radius = currentRadius * 1.08f,
                     center = origin
                 )
 
-                // Crisp expanding droplet ring
+                // 2) Primary expanding droplet ring (4.0.dp -> 1.0.dp) with white specular blend
+                val primaryStroke = 1.0.dp.toPx() + 3.0.dp.toPx() * fade
+                val primaryRingColor = lerp(
+                    resolvedColor.copy(alpha = 0.62f * fade),
+                    Color.White.copy(alpha = 0.45f * fade),
+                    0.32f
+                )
                 drawCircle(
-                    color = resolvedColor.copy(alpha = 0.34f * fade),
+                    color = primaryRingColor,
                     radius = currentRadius,
                     center = origin,
-                    style = Stroke(width = ringWidth)
+                    style = Stroke(width = primaryStroke)
                 )
+
+                // 3) Secondary trailing concentric ripple ring starting at progress > 0.16f
+                if (progress > 0.16f) {
+                    val p2 = ((progress - 0.16f) / 0.84f).coerceIn(0f, 1f)
+                    val fade2 = 1f - p2
+                    val secondaryRadius = (startRadius * 0.8f + maxRadius * 0.86f * p2).coerceAtLeast(1f)
+                    val secondaryStroke = 0.6.dp.toPx() + 1.6.dp.toPx() * fade2
+                    drawCircle(
+                        color = resolvedColor.copy(alpha = 0.40f * fade2),
+                        radius = secondaryRadius,
+                        center = origin,
+                        style = Stroke(width = secondaryStroke)
+                    )
+                }
             }
         }
 }

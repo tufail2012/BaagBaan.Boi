@@ -1,13 +1,15 @@
 package com.example.ui.animation
 
 import android.content.Context
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -16,31 +18,32 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.DisplayPreferences
-import com.example.ui.theme.MaterialLookPreference
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -148,8 +151,8 @@ object IosMotion {
     fun navFadeSpec(): SpringSpec<Float> = NavFade
 
     fun tabPagerSpring(): SpringSpec<Float> = spring(
-        dampingRatio = 0.96f,
-        stiffness = scaledStiffness(420f)
+        dampingRatio = 0.74f,
+        stiffness = scaledStiffness(340f)
     )
 
     val SheetSpring
@@ -190,15 +193,15 @@ object IosMotion {
 
     val IosElasticTapSpring: SpringSpec<Float>
         get() = spring(
-            dampingRatio = 0.56f,
-            stiffness = scaledStiffness(Spring.StiffnessMedium),
+            dampingRatio = 0.42f,
+            stiffness = scaledStiffness(380f),
             visibilityThreshold = 0.0005f
         )
 
     val IosCascadeSpring: SpringSpec<Float>
         get() = spring(
-            dampingRatio = 0.74f,
-            stiffness = scaledStiffness(340f),
+            dampingRatio = 0.52f,
+            stiffness = scaledStiffness(260f),
             visibilityThreshold = 0.0005f
         )
 
@@ -298,10 +301,95 @@ object IosMotion {
     }
 }
 
+private const val ELASTIC_TAP_MIN_IMPULSE_MS = 65L
+
+private class ElasticTapImpulseState(
+    val scaleX: Animatable<Float, AnimationVector1D>,
+    val scaleY: Animatable<Float, AnimationVector1D>,
+    private val scope: CoroutineScope
+) {
+    private var activeJob: Job? = null
+    private var pressedAtMs: Long = 0L
+    private var isHolding: Boolean = false
+
+    fun onPressDown(targetScaleX: Float, targetScaleY: Float) {
+        if (isHolding) return
+        isHolding = true
+        pressedAtMs = SystemClock.uptimeMillis()
+        activeJob?.cancel()
+        activeJob = scope.launch {
+            val pressSpec = tween<Float>(
+                durationMillis = ELASTIC_TAP_MIN_IMPULSE_MS.toInt(),
+                easing = FastOutSlowInEasing
+            )
+            launch { scaleX.animateTo(targetScaleX, pressSpec) }
+            launch { scaleY.animateTo(targetScaleY, pressSpec) }
+        }
+    }
+
+    fun onRelease(targetScaleX: Float, targetScaleY: Float) {
+        if (!isHolding && scaleX.value == 1f && scaleY.value == 1f) return
+        val elapsed = (SystemClock.uptimeMillis() - pressedAtMs).coerceAtLeast(0L)
+        val remainingMs = if (pressedAtMs > 0L) {
+            (ELASTIC_TAP_MIN_IMPULSE_MS - elapsed).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        isHolding = false
+        pressedAtMs = 0L
+        activeJob?.cancel()
+        val releaseSpec = IosMotion.IosElasticTapSpring
+        activeJob = scope.launch {
+            if (remainingMs > 0L) {
+                val finishPressSpec = tween<Float>(
+                    durationMillis = remainingMs.toInt(),
+                    easing = FastOutSlowInEasing
+                )
+                val xJob = launch { scaleX.animateTo(targetScaleX, finishPressSpec) }
+                val yJob = launch { scaleY.animateTo(targetScaleY, finishPressSpec) }
+                xJob.join()
+                yJob.join()
+            }
+            launch { scaleX.animateTo(1f, releaseSpec) }
+            launch { scaleY.animateTo(1f, releaseSpec) }
+        }
+    }
+
+    fun cancelAndReset() {
+        isHolding = false
+        pressedAtMs = 0L
+        activeJob?.cancel()
+        activeJob = null
+    }
+}
+
+@Composable
+private fun rememberElasticTapImpulseState(): ElasticTapImpulseState {
+    val scope = rememberCoroutineScope()
+    val state = remember(scope) {
+        ElasticTapImpulseState(
+            scaleX = Animatable(1f),
+            scaleY = Animatable(1f),
+            scope = scope
+        )
+    }
+    DisposableEffect(state) {
+        onDispose { state.cancelAndReset() }
+    }
+    return state
+}
+
+private fun elasticTargetScales(scaleDown: Float): Pair<Float, Float> {
+    val pressFactor = ((1f - scaleDown) / 0.04f).coerceIn(0.6f, 1.5f)
+    val pressedScaleX = 1f + 0.06f * pressFactor
+    val pressedScaleY = 1f - 0.095f * pressFactor
+    return pressedScaleX to pressedScaleY
+}
+
 /**
- * iOS-style organic squash-and-stretch pressable modifier.
- * Pressed: scaleX = 1.028f, scaleY = 0.948f (scaled gently if a custom [scaleDown] is passed).
- * Released: rebounds smoothly to (1.0f, 1.0f) via [IosMotion.IosElasticTapSpring].
+ * iOS-style organic squash-and-stretch pressable modifier with guaranteed minimum 65ms impulse.
+ * Pressed: scaleX = 1.06f, scaleY = 0.905f (scaled proportionally if custom [scaleDown] is passed).
+ * Released: rebounds smoothly to (1.0f, 1.0f) via [IosMotion.IosElasticTapSpring] (dampingRatio = 0.42f).
  * Strictly GPU-side inside `graphicsLayer` with zero relayout and `indication = null`.
  */
 @Composable
@@ -315,24 +403,26 @@ fun Modifier.iosPressable(
     val reducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
     val skipMotion = reducedMotion || !DisplayPreferences.animationsEnabled
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressFactor = ((1f - scaleDown) / 0.04f).coerceIn(0.6f, 1.5f)
-    val pressedScaleX = 1f + 0.028f * pressFactor
-    val pressedScaleY = 1f - 0.052f * pressFactor
-    val activePress = !skipMotion && enabled && isPressed
-    val scaleXAnim by animateFloatAsState(
-        targetValue = if (activePress) pressedScaleX else 1f,
-        animationSpec = IosMotion.IosElasticTapSpring,
-        label = "iosPressableScaleX"
-    )
-    val scaleYAnim by animateFloatAsState(
-        targetValue = if (activePress) pressedScaleY else 1f,
-        animationSpec = IosMotion.IosElasticTapSpring,
-        label = "iosPressableScaleY"
-    )
+    val (pressedScaleX, pressedScaleY) = elasticTargetScales(scaleDown)
+    val impulse = rememberElasticTapImpulseState()
+
+    LaunchedEffect(isPressed, enabled, skipMotion) {
+        if (skipMotion || !enabled) {
+            impulse.cancelAndReset()
+            impulse.scaleX.snapTo(1f)
+            impulse.scaleY.snapTo(1f)
+        } else if (isPressed) {
+            impulse.onPressDown(pressedScaleX, pressedScaleY)
+        } else {
+            impulse.onRelease(pressedScaleX, pressedScaleY)
+        }
+    }
+
     return this
         .graphicsLayer {
-            scaleX = scaleXAnim
-            scaleY = scaleYAnim
+            scaleX = impulse.scaleX.value
+            scaleY = impulse.scaleY.value
+            transformOrigin = TransformOrigin.Center
         }
         .clickable(
             interactionSource = interactionSource,
@@ -357,7 +447,8 @@ fun Modifier.iosPressable(
 )
 
 /**
- * Organic squash-and-stretch press feedback for components managing their own [InteractionSource].
+ * Organic squash-and-stretch press feedback for components managing their own [InteractionSource],
+ * with a guaranteed 65ms minimum impulse so even rapid 30-50ms taps visibly squash and spring back.
  */
 @Composable
 fun Modifier.iosPressScale(
@@ -369,23 +460,25 @@ fun Modifier.iosPressScale(
     val reducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
     val skipMotion = reducedMotion || !DisplayPreferences.animationsEnabled
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressFactor = ((1f - scaleDown) / 0.04f).coerceIn(0.6f, 1.5f)
-    val pressedScaleX = 1f + 0.028f * pressFactor
-    val pressedScaleY = 1f - 0.052f * pressFactor
-    val activePress = !skipMotion && enabled && isPressed
-    val scaleXAnim by animateFloatAsState(
-        targetValue = if (activePress) pressedScaleX else 1f,
-        animationSpec = IosMotion.IosElasticTapSpring,
-        label = "iosPressScaleX"
-    )
-    val scaleYAnim by animateFloatAsState(
-        targetValue = if (activePress) pressedScaleY else 1f,
-        animationSpec = IosMotion.IosElasticTapSpring,
-        label = "iosPressScaleY"
-    )
+    val (pressedScaleX, pressedScaleY) = elasticTargetScales(scaleDown)
+    val impulse = rememberElasticTapImpulseState()
+
+    LaunchedEffect(isPressed, enabled, skipMotion) {
+        if (skipMotion || !enabled) {
+            impulse.cancelAndReset()
+            impulse.scaleX.snapTo(1f)
+            impulse.scaleY.snapTo(1f)
+        } else if (isPressed) {
+            impulse.onPressDown(pressedScaleX, pressedScaleY)
+        } else {
+            impulse.onRelease(pressedScaleX, pressedScaleY)
+        }
+    }
+
     return this.graphicsLayer {
-        scaleX = scaleXAnim
-        scaleY = scaleYAnim
+        scaleX = impulse.scaleX.value
+        scaleY = impulse.scaleY.value
+        transformOrigin = TransformOrigin.Center
     }
 }
 
@@ -393,7 +486,8 @@ fun Modifier.iosPressScale(
  * Passive, zero-interference organic squash-and-stretch press feedback for any interactive
  * card, pill, row, or FAB that does not expose its own [InteractionSource].
  * Uses `PointerEventPass.Initial` without consuming pointer events so scrolling and clicks
- * work identically.
+ * work identically, and triggers the impulse directly so even fast 30-50ms taps show the
+ * full elastic squash-and-rebound.
  */
 @Composable
 fun Modifier.iosPressScale(
@@ -404,28 +498,17 @@ fun Modifier.iosPressScale(
     val reducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
     if (!enabled || reducedMotion || !DisplayPreferences.animationsEnabled) return this
 
-    val isPressedState = remember { mutableStateOf(false) }
-    val currentEnabled by rememberUpdatedState(enabled)
-    val pressFactor = ((1f - scaleDown) / 0.04f).coerceIn(0.6f, 1.5f)
-    val pressedScaleX = 1f + 0.028f * pressFactor
-    val pressedScaleY = 1f - 0.052f * pressFactor
-    val activePress = currentEnabled && isPressedState.value
-    val scaleXAnim by animateFloatAsState(
-        targetValue = if (activePress) pressedScaleX else 1f,
-        animationSpec = IosMotion.IosElasticTapSpring,
-        label = "iosPassivePressScaleX"
-    )
-    val scaleYAnim by animateFloatAsState(
-        targetValue = if (activePress) pressedScaleY else 1f,
-        animationSpec = IosMotion.IosElasticTapSpring,
-        label = "iosPassivePressScaleY"
-    )
+    val (pressedScaleX, pressedScaleY) = elasticTargetScales(scaleDown)
+    val currentTargetX by rememberUpdatedState(pressedScaleX)
+    val currentTargetY by rememberUpdatedState(pressedScaleY)
+    val impulse = rememberElasticTapImpulseState()
+
     return this
         .pointerInput(enabled) {
             val slop = viewConfiguration.touchSlop
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                isPressedState.value = true
+                impulse.onPressDown(currentTargetX, currentTargetY)
                 val pointerId = down.id
                 val startPos = down.position
                 try {
@@ -442,21 +525,23 @@ fun Modifier.iosPressScale(
                         }
                     }
                 } finally {
-                    isPressedState.value = false
+                    impulse.onRelease(currentTargetX, currentTargetY)
                 }
             }
         }
         .graphicsLayer {
-            scaleX = scaleXAnim
-            scaleY = scaleYAnim
+            scaleX = impulse.scaleX.value
+            scaleY = impulse.scaleY.value
+            transformOrigin = TransformOrigin.Center
         }
 }
 
 /**
  * Top-down iOS gravity cascade list entrance animation:
- * Drops from -22.dp -> 0.dp with subtle squash settle (scaleX 0.96 -> 1, scaleY 0.93 -> 1)
- * using [IosMotion.IosCascadeSpring] and fast 200ms alpha fade.
- * Stagger is capped to index 0..7 at 28ms per step so below-the-fold items never lag.
+ * Drops from -46.dp -> 0.dp with noticeable squash settle (scaleX 0.91 -> 1, scaleY 0.85 -> 1)
+ * using [IosMotion.IosCascadeSpring] (dampingRatio = 0.52f) and a 240ms alpha fade.
+ * Starts after an initial 55ms settle delay + capped 45ms per-step stagger (index 0..8)
+ * so the cascade plays visibly after screen transitions open.
  * Preserves [animatedKeys] guard keyed by `(key ?: index)` so scrolling never replays.
  */
 @Composable
@@ -475,23 +560,21 @@ fun Modifier.iosListEntrance(
     }
     if (alreadyAnimated) return this
 
-    val cappedIndex = index.coerceIn(0, 7)
+    val cappedIndex = index.coerceIn(0, 8)
     val density = LocalDensity.current
-    val startOffsetPx = with(density) { (-22).dp.toPx() }
+    val startOffsetPx = with(density) { (-46).dp.toPx() }
     val alphaAnim = remember(itemKey) { Animatable(0f) }
     val progressAnim = remember(itemKey) { Animatable(0f) }
 
     LaunchedEffect(itemKey) {
-        val delayMillis = cappedIndex * 28L
-        if (delayMillis > 0L) {
-            delay(delayMillis)
-        }
+        val delayMillis = 55L + cappedIndex * 45L
+        delay(delayMillis)
         animatedKeys?.add(itemKey)
         val cascadeSpring = IosMotion.IosCascadeSpring
         launch {
             alphaAnim.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
             )
         }
         launch {
@@ -506,7 +589,8 @@ fun Modifier.iosListEntrance(
         val p = progressAnim.value
         alpha = alphaAnim.value
         translationY = startOffsetPx * (1f - p)
-        scaleX = 0.96f + 0.04f * p
-        scaleY = 0.93f + 0.07f * p
+        scaleX = 0.91f + 0.09f * p
+        scaleY = 0.85f + 0.15f * p
+        transformOrigin = TransformOrigin.Center
     }
 }

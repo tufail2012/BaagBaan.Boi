@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -263,7 +264,7 @@ fun Modifier.iosSwipeBack(
         }
 }
 
-private const val RUBBER_BAND_COEFFICIENT = 0.38f
+private const val RUBBER_BAND_COEFFICIENT = 0.55f
 
 private fun applyRubberBand(rawPull: Float, maxPull: Float): Float {
     if (maxPull <= 0f || rawPull == 0f) return 0f
@@ -318,8 +319,8 @@ fun Modifier.iosElasticOverscroll(
 
     if (!enabled || skipMotion) return this
 
-    val maxPullPx = with(density) { 72.dp.toPx() }
-    val maxBouncePx = with(density) { 24.dp.toPx() }
+    val maxPullPx = with(density) { 148.dp.toPx() }
+    val maxBouncePx = with(density) { 42.dp.toPx() }
     val visualOffsetState = remember { mutableFloatStateOf(0f) }
     val rawPullHolder = remember { floatArrayOf(0f) }
     val pullHapticFired = remember { booleanArrayOf(false) }
@@ -362,8 +363,8 @@ fun Modifier.iosElasticOverscroll(
                         initialValue = start,
                         targetValue = 0f,
                         animationSpec = spring(
-                            dampingRatio = 0.86f,
-                            stiffness = IosMotion.scaledStiffness(360f)
+                            dampingRatio = 0.64f,
+                            stiffness = IosMotion.scaledStiffness(250f)
                         )
                     ) { value, _ ->
                         visualOffsetState.floatValue = value
@@ -401,8 +402,8 @@ fun Modifier.iosElasticOverscroll(
                         initialValue = visualOffsetState.floatValue,
                         targetValue = 0f,
                         animationSpec = spring(
-                            dampingRatio = 0.86f,
-                            stiffness = IosMotion.scaledStiffness(360f)
+                            dampingRatio = 0.64f,
+                            stiffness = IosMotion.scaledStiffness(250f)
                         )
                     ) { value, _ ->
                         visualOffsetState.floatValue = value
@@ -486,7 +487,11 @@ fun Modifier.iosElasticOverscroll(
     return this
         .nestedScroll(connection)
         .graphicsLayer {
-            translationY = visualOffsetState.floatValue
+            val visualOffset = visualOffsetState.floatValue
+            val pullRatio = (abs(visualOffset) / maxPullPx).coerceIn(0f, 1f)
+            translationY = visualOffset
+            scaleY = 1f + pullRatio * 0.032f
+            transformOrigin = if (visualOffset >= 0f) TransformOrigin(0.5f, 0f) else TransformOrigin(0.5f, 1f)
         }
 }
 
