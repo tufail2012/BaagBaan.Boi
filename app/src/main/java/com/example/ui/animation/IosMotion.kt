@@ -30,6 +30,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -355,6 +357,18 @@ private class ElasticTapImpulseState(
         }
     }
 
+    fun isCurrentlyHolding(): Boolean = isHolding
+
+    fun cancelAndSnapToRest() {
+        isHolding = false
+        pressedAtMs = 0L
+        activeJob?.cancel()
+        activeJob = scope.launch {
+            scaleX.snapTo(1f)
+            scaleY.snapTo(1f)
+        }
+    }
+
     fun cancelAndReset() {
         isHolding = false
         pressedAtMs = 0L
@@ -501,31 +515,51 @@ fun Modifier.iosPressScale(
     val (pressedScaleX, pressedScaleY) = elasticTargetScales(scaleDown)
     val currentTargetX by rememberUpdatedState(pressedScaleX)
     val currentTargetY by rememberUpdatedState(pressedScaleY)
+    val scope = rememberCoroutineScope()
     val impulse = rememberElasticTapImpulseState()
 
     return this
         .pointerInput(enabled) {
-            val slop = viewConfiguration.touchSlop
+            val slop = viewConfiguration.touchSlop * 1.1f
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                impulse.onPressDown(currentTargetX, currentTargetY)
                 val pointerId = down.id
                 val startPos = down.position
+                var cancelledByScroll = false
+                var liftedCleanly = false
+                val pendingPressJob = scope.launch {
+                    delay(35L)
+                    impulse.onPressDown(currentTargetX, currentTargetY)
+                }
                 try {
                     while (true) {
                         val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                        if (!change.pressed) break
+                        if (!change.pressed) {
+                            liftedCleanly = !cancelledByScroll
+                            break
+                        }
                         val moved = hypot(
                             (change.position.x - startPos.x).toDouble(),
                             (change.position.y - startPos.y).toDouble()
                         ).toFloat()
-                        if (moved > slop * 1.4f) {
+                        if (moved > slop) {
+                            cancelledByScroll = true
+                            pendingPressJob.cancel()
+                            impulse.cancelAndSnapToRest()
                             break
                         }
                     }
                 } finally {
-                    impulse.onRelease(currentTargetX, currentTargetY)
+                    pendingPressJob.cancel()
+                    if (liftedCleanly) {
+                        if (!impulse.isCurrentlyHolding()) {
+                            impulse.onPressDown(currentTargetX, currentTargetY)
+                        }
+                        impulse.onRelease(currentTargetX, currentTargetY)
+                    } else if (!cancelledByScroll) {
+                        impulse.cancelAndSnapToRest()
+                    }
                 }
             }
         }
@@ -552,15 +586,16 @@ fun Modifier.iosListEntrance(
 ): Modifier {
     val context = LocalContext.current
     val reducedMotion = remember(context) { IosMotion.isReducedMotion(context) }
-    if (reducedMotion || !DisplayPreferences.animationsEnabled) return this
+    if (index > 7 || reducedMotion || !DisplayPreferences.animationsEnabled) return this
 
     val itemKey = key ?: index
-    val alreadyAnimated = remember(itemKey) {
+    val hasPlayed = rememberSaveable(key = "ios_ent_$itemKey") { mutableStateOf(false) }
+    val alreadyAnimated = hasPlayed.value || remember(itemKey) {
         animatedKeys?.contains(itemKey) == true
     }
     if (alreadyAnimated) return this
 
-    val cappedIndex = index.coerceIn(0, 8)
+    val cappedIndex = index.coerceIn(0, 7)
     val density = LocalDensity.current
     val startOffsetPx = with(density) { (-46).dp.toPx() }
     val alphaAnim = remember(itemKey) { Animatable(0f) }
@@ -569,6 +604,7 @@ fun Modifier.iosListEntrance(
     LaunchedEffect(itemKey) {
         val delayMillis = 55L + cappedIndex * 45L
         delay(delayMillis)
+        hasPlayed.value = true
         animatedKeys?.add(itemKey)
         val cascadeSpring = IosMotion.IosCascadeSpring
         launch {

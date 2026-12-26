@@ -1,6 +1,7 @@
 package com.example.ui.animation
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -22,7 +23,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -264,7 +264,7 @@ fun Modifier.iosSwipeBack(
         }
 }
 
-private const val RUBBER_BAND_COEFFICIENT = 0.55f
+private const val RUBBER_BAND_COEFFICIENT = 0.45f
 
 private fun applyRubberBand(rawPull: Float, maxPull: Float): Float {
     if (maxPull <= 0f || rawPull == 0f) return 0f
@@ -319,7 +319,7 @@ fun Modifier.iosElasticOverscroll(
 
     if (!enabled || skipMotion) return this
 
-    val maxPullPx = with(density) { 148.dp.toPx() }
+    val maxPullPx = with(density) { 96.dp.toPx() }
     val maxBouncePx = with(density) { 42.dp.toPx() }
     val visualOffsetState = remember { mutableFloatStateOf(0f) }
     val rawPullHolder = remember { floatArrayOf(0f) }
@@ -363,8 +363,9 @@ fun Modifier.iosElasticOverscroll(
                         initialValue = start,
                         targetValue = 0f,
                         animationSpec = spring(
-                            dampingRatio = 0.64f,
-                            stiffness = IosMotion.scaledStiffness(250f)
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = IosMotion.scaledStiffness(380f),
+                            visibilityThreshold = 0.5f
                         )
                     ) { value, _ ->
                         visualOffsetState.floatValue = value
@@ -402,8 +403,9 @@ fun Modifier.iosElasticOverscroll(
                         initialValue = visualOffsetState.floatValue,
                         targetValue = 0f,
                         animationSpec = spring(
-                            dampingRatio = 0.64f,
-                            stiffness = IosMotion.scaledStiffness(250f)
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = IosMotion.scaledStiffness(380f),
+                            visibilityThreshold = 0.5f
                         )
                     ) { value, _ ->
                         visualOffsetState.floatValue = value
@@ -460,12 +462,26 @@ fun Modifier.iosElasticOverscroll(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (abs(rawPullHolder[0]) > 0.5f || abs(visualOffsetState.floatValue) > 0.5f) {
+                val visual = visualOffsetState.floatValue
+                val raw = rawPullHolder[0]
+                if (abs(raw) <= 4f && abs(visual) <= 4f) {
+                    reboundJob[0]?.cancel()
+                    reboundJob[0] = null
                     rawPullHolder[0] = 0f
-                    launchReboundToZero()
-                    return Velocity(0f, available.y)
+                    visualOffsetState.floatValue = 0f
+                    return Velocity.Zero
                 }
-                return Velocity.Zero
+                val effectiveOffset = if (abs(visual) > 4f) visual else raw
+                val flingingBackIntoList =
+                    (effectiveOffset > 4f && available.y < 0f) ||
+                        (effectiveOffset < -4f && available.y > 0f)
+                rawPullHolder[0] = 0f
+                launchReboundToZero()
+                return if (flingingBackIntoList) {
+                    Velocity.Zero
+                } else {
+                    Velocity(0f, available.y)
+                }
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
@@ -488,10 +504,7 @@ fun Modifier.iosElasticOverscroll(
         .nestedScroll(connection)
         .graphicsLayer {
             val visualOffset = visualOffsetState.floatValue
-            val pullRatio = (abs(visualOffset) / maxPullPx).coerceIn(0f, 1f)
-            translationY = visualOffset
-            scaleY = 1f + pullRatio * 0.032f
-            transformOrigin = if (visualOffset >= 0f) TransformOrigin(0.5f, 0f) else TransformOrigin(0.5f, 1f)
+            translationY = if (abs(visualOffset) <= 0.1f) 0f else visualOffset
         }
 }
 

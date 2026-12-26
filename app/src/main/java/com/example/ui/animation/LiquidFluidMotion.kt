@@ -65,24 +65,49 @@ fun Modifier.waterDropRipple(
     return this
         .clip(shape)
         .pointerInput(Unit) {
+            val maxTapSlop = viewConfiguration.touchSlop * 1.15f
             awaitEachGesture {
                 val down = awaitFirstDown(
                     requireUnconsumed = false,
                     pass = PointerEventPass.Initial
                 )
-                originState.value = down.position
-                activeJob[0]?.cancel()
-                val job = scope.launch {
-                    progressAnim.snapTo(0f)
-                    progressAnim.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(
-                            durationMillis = 540,
-                            easing = WaterDropRippleEasing
-                        )
-                    )
+                val pointerId = down.id
+                val startPos = down.position
+                var cancelledByDrag = false
+                var liftedCleanly = false
+
+                while (true) {
+                    val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                    if (!change.pressed) {
+                        liftedCleanly = !cancelledByDrag
+                        break
+                    }
+                    val moved = hypot(
+                        (change.position.x - startPos.x).toDouble(),
+                        (change.position.y - startPos.y).toDouble()
+                    ).toFloat()
+                    if (moved > maxTapSlop) {
+                        cancelledByDrag = true
+                        break
+                    }
                 }
-                activeJob[0] = job
+
+                if (liftedCleanly) {
+                    originState.value = startPos
+                    activeJob[0]?.cancel()
+                    val job = scope.launch {
+                        progressAnim.snapTo(0f)
+                        progressAnim.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = 540,
+                                easing = WaterDropRippleEasing
+                            )
+                        )
+                    }
+                    activeJob[0] = job
+                }
             }
         }
         .drawWithContent {
