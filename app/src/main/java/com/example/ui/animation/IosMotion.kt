@@ -153,8 +153,8 @@ object IosMotion {
     fun navFadeSpec(): SpringSpec<Float> = NavFade
 
     fun tabPagerSpring(): SpringSpec<Float> = spring(
-        dampingRatio = 0.74f,
-        stiffness = scaledStiffness(340f)
+        dampingRatio = 0.92f,
+        stiffness = scaledStiffness(620f)
     )
 
     val SheetSpring

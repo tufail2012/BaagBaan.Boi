@@ -69,6 +69,7 @@ import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.waterDropRipple
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.util.rememberScrollHapticFeedback
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
@@ -123,6 +124,7 @@ fun AgriDashboardScreen(
     val effectiveHazeState = hazeState ?: fallbackHazeState
     val haptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
+    listState.rememberScrollHapticFeedback()
 
     val isDark = isAppInDarkMode()
     val themeMode by viewModel.themeMode.collectAsState()

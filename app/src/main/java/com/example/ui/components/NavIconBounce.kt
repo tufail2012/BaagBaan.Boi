@@ -44,8 +44,8 @@ fun rememberSelectionBounce(isSelected: Boolean): Animatable<Float, AnimationVec
             popScale.snapTo(1f)
             return@LaunchedEffect
         }
-        popScale.animateTo(0.90f, tween(durationMillis = 45))
-        popScale.animateTo(1f, spring(dampingRatio = 0.52f, stiffness = 520f))
+        popScale.animateTo(0.93f, tween(durationMillis = 30))
+        popScale.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 700f))
     }
     return popScale
 }

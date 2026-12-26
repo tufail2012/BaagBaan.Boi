@@ -268,18 +268,18 @@ class GlassPillMotion(
     }
 
     private companion object {
-        // iOS 27 Liquid Glass droplet glide: stiffness = 340, dampingRatio ≈ 0.66
-        const val TRAVEL_STIFFNESS = 340.0
-        const val TRAVEL_DAMPING = 24.5
-        const val LIFT_STIFFNESS = 310.0
-        const val LIFT_DAMPING_X = 18.5
-        const val LIFT_DAMPING_Y = 21.5
+        // Feather-light iOS Liquid Glass droplet glide: stiffness = 680, dampingRatio ≈ 0.80
+        const val TRAVEL_STIFFNESS = 680.0
+        const val TRAVEL_DAMPING = 42.0
+        const val LIFT_STIFFNESS = 620.0
+        const val LIFT_DAMPING_X = 36.0
+        const val LIFT_DAMPING_Y = 38.0
         const val MATERIAL_STIFFNESS = 1000.0
         const val MATERIAL_DAMPING = 63.3
         const val HANDOVER_START = 0.84
-        const val HANDOVER_TAU = 0.075
-        const val GLASS_RETURN_TAU = 0.04
-        const val FOLLOW_TAU = 0.05
+        const val HANDOVER_TAU = 0.045
+        const val GLASS_RETURN_TAU = 0.025
+        const val FOLLOW_TAU = 0.022
         const val SIGN_TAU = 0.25
 
         fun springStep(

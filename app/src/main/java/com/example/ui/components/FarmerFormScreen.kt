@@ -267,6 +267,7 @@ fun FarmerFormScreen(
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val coroutineScope = rememberCoroutineScope()
+    lazyListState.rememberScrollHapticFeedback(offsetStepPx = 120)
 
     var multiplePhoneNumbers by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var selectedContactNameForDialog by remember { mutableStateOf<String?>(null) }

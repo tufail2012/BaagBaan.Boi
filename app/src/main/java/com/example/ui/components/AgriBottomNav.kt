@@ -85,7 +85,7 @@ data class AgriNavItem(
 
 // Same numbers as the reference design (FloatingBottomBar / GlassNavBar / FloatingTabBar defaults).
 private val PILL_INSET = 6.dp
-private val TAB_VERTICAL_PADDING = 9.dp
+private val TAB_VERTICAL_PADDING = 7.dp
 private val TAB_ICON_LABEL_GAP = 2.dp
 private val TAB_SPACING = 0.dp
 private val BAR_GUTTER = 16.dp
@@ -285,13 +285,6 @@ fun AgriBottomNav(
         CompositionLocalProvider(LocalNavGlassExport provides barGlass) {
             Box(
                 modifier = Modifier
-                    .graphicsLayer {
-                        if (!skipMotion) {
-                            val m = motion.material
-                            scaleX = 1f + 0.018f * m
-                            scaleY = 1f + 0.024f * m
-                        }
-                    }
                     .clip(pillShape)
                     .then(
                         if (isMaterialLook) {

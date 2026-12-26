@@ -186,6 +186,7 @@ import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.WhatsAppHelper
+import com.example.util.rememberScrollHapticFeedback
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -383,6 +384,7 @@ fun PayFlowScreen(
         IosMotion.isReducedMotion(pfContext) || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled
     }
     val listState = rememberLazyListState()
+    listState.rememberScrollHapticFeedback()
     AnimatedContent(
         targetState = selectedSummary != null,
         transitionSpec = {

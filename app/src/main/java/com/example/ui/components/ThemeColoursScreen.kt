@@ -105,6 +105,7 @@ import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
+import com.example.util.rememberScrollHapticFeedback
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -294,6 +295,7 @@ fun ThemeColoursDialog(
     }
 
     val themeScrollState = rememberScrollState()
+    themeScrollState.rememberScrollHapticFeedback()
 
     AnimatedContent(
         targetState = activeSubPage,

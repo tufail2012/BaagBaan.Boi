@@ -128,6 +128,7 @@ import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.GlassRefractToggle
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.LocalAppGlassHazeState
+import com.example.util.rememberScrollHapticFeedback
 import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
@@ -717,6 +718,7 @@ fun SettingsScreen(
     val paintBgColor = if (wpActive) Color.Transparent else pageBgColor
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val settingsListState = listState
+    settingsListState.rememberScrollHapticFeedback()
     val settingsHazeState = remember { HazeState() }
     val paintBackdrop: ContentDrawScope.() -> Unit = remember(paintBgColor) {
         {

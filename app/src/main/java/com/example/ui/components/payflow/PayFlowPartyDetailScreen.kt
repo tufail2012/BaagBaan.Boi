@@ -143,6 +143,7 @@ import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.util.WhatsAppHelper
+import com.example.util.rememberScrollHapticFeedback
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -360,6 +361,7 @@ fun PayFlowPartyDetailScreen(
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val ambientBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val listState = rememberLazyListState()
+    listState.rememberScrollHapticFeedback()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
     val openCall: () -> Unit = {
