@@ -3,6 +3,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosPressScale
+import com.example.ui.animation.waterDropRipple
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.CornerBasedShape
 import dev.chrisbanes.haze.hazeEffect
@@ -3569,7 +3571,8 @@ fun FarmerFormScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
-                            .pressScale(saveButtonInteractionSource)
+                            .iosPressScale(saveButtonInteractionSource)
+                            .waterDropRipple(color = Color.White.copy(alpha = 0.28f), shape = CircleShape)
                             .testTag("save_booking_entry_button"),
                         interactionSource = saveButtonInteractionSource,
                         shape = CircleShape,
@@ -5303,6 +5306,8 @@ private fun FormSectionGlassCard (
                 hazeState = hazeState,
                 isDark = isDark
             )
+            .iosPressScale(scaleDown = 0.992f)
+            .waterDropRipple(shape = shape)
     ) {
         val sectionFieldSpec = FieldGlassSpec(backdrop, hazeState, isDark)
         CompositionLocalProvider(

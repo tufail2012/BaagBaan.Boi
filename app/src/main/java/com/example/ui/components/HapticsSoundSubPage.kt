@@ -74,6 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.components.security.SettingsInsetDivider
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.components.security.LocalSettingsGlassBackdrop
@@ -251,11 +253,13 @@ fun HapticsSoundSubPage(
                 LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
                 LocalSettingsGlassBackdrop provides vendoredControlsBackdrop
             ) {
+            DisablePlatformOverscroll {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 640.dp)
                     .align(Alignment.TopCenter)
+                    .iosElasticOverscroll()
                     .verticalScroll(scrollState)
                     .padding(
                         start = 16.dp,
@@ -694,6 +698,7 @@ fun HapticsSoundSubPage(
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
+            }
             }
             }
         }

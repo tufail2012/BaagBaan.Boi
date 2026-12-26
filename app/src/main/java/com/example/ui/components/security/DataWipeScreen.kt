@@ -99,6 +99,7 @@ import com.example.security.UnlockMethod
 import com.example.ui.AppThemeMode
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosSwipeBack
 import com.example.ui.components.GlassRefractToggle
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
@@ -439,6 +440,7 @@ fun DataWipeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .iosSwipeBack(enabled = !isWiping, onBack = onBack)
             .background(paintBgColor)
     ) {
         // Strictly closed sibling background Box for optical Liquid Glass cards.

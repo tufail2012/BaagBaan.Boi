@@ -83,6 +83,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -234,10 +236,12 @@ fun LiquidGlassSettingsScreen(
                 LocalWallpaperScreen provides WallpaperScreen.APPEARANCE,
                 LocalSettingsGlassBackdrop provides pageBackdrop
             ) {
+            DisablePlatformOverscroll {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 720.dp)
+                    .iosElasticOverscroll()
                     .verticalScroll(scrollState)
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(top = largeTitleTopPadding, start = 16.dp, end = 16.dp),
@@ -955,6 +959,7 @@ fun LiquidGlassSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
+            }
             }
             }
         }

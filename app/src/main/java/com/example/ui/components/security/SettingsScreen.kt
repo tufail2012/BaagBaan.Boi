@@ -43,6 +43,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosSheetUpwardRubberBand
 import com.example.ui.components.GlassToggle
 import androidx.compose.foundation.shape.CircleShape
@@ -793,7 +794,8 @@ fun SettingsScreen(
                     IosLargeTitleBlock(
                         title = "Settings",
                         isCollapsed = isHeaderScrolled,
-                        titleTestTag = "settings_large_title"
+                        titleTestTag = "settings_large_title",
+                        modifier = Modifier.iosListEntrance(index = 0, key = "settings_title")
                     )
                 }
 
@@ -879,7 +881,8 @@ fun SettingsScreen(
                         SettingsInsetGroup(
                             title = "Appearance",
                             isAmoled = isAmoled,
-                            isDark = isDark
+                            isDark = isDark,
+                            modifier = Modifier.iosListEntrance(index = 1, key = "settings_appearance")
                         ) {
                             SettingsInsetRow(
                                 icon = Icons.Default.Palette,
@@ -899,7 +902,8 @@ fun SettingsScreen(
                         SettingsInsetGroup(
                             title = "Business",
                             isAmoled = isAmoled,
-                            isDark = isDark
+                            isDark = isDark,
+                            modifier = Modifier.iosListEntrance(index = 2, key = "settings_business")
                         ) {
                             SettingsInsetRow(
                                 icon = Icons.Default.Storefront,
@@ -928,7 +932,8 @@ fun SettingsScreen(
                         SettingsInsetGroup(
                             title = "Privacy & Security",
                             isAmoled = isAmoled,
-                            isDark = isDark
+                            isDark = isDark,
+                            modifier = Modifier.iosListEntrance(index = 3, key = "settings_security")
                         ) {
                             SettingsInsetRow(
                                 icon = if (isAppLockEnabled) Icons.Default.Lock else Icons.Default.LockOpen,

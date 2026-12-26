@@ -73,6 +73,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.iosSwipeBack
 import com.example.ui.components.pressScale
@@ -943,7 +944,8 @@ fun ContactDirectoryDialog(
                             IosLargeTitleBlock(
                                 title = "Contacts",
                                 subtitle = subtitleText,
-                                isCollapsed = isContactsCollapsed
+                                isCollapsed = isContactsCollapsed,
+                                modifier = Modifier.iosListEntrance(index = 0, key = "contacts_title")
                             )
                         }
 
@@ -952,6 +954,7 @@ fun ContactDirectoryDialog(
                             LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .iosListEntrance(index = 1, key = "contacts_filters")
                                     .padding(bottom = 2.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically

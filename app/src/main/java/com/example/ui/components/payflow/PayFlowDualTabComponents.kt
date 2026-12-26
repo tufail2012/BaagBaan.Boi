@@ -89,7 +89,9 @@ import com.example.data.PayFlowParty
 import com.example.data.PayFlowPartySummary
 import com.example.data.PayFlowTransaction
 import com.example.ui.animation.RollingCurrencyText
+import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
+import com.example.ui.animation.waterDropRipple
 import com.example.ui.components.AppFormatter
 import com.example.ui.components.LiquidGlassSegmentedSwitcher
 import com.example.ui.components.SegmentedTabEntry
@@ -309,6 +311,8 @@ internal fun PaymentsTabHeroCard(
                 isAmoled = isAmoled,
                 tintAccent = blueSlate.copy(alpha = 0.72f)
             )
+            .iosPressScale(scaleDown = 0.985f)
+            .waterDropRipple(shape = RoundedCornerShape(28.dp))
             .testTag("payflow_payments_hero_card")
     ) {
         Column(
@@ -635,6 +639,7 @@ internal fun PaymentPersonThreadCard(
                 isAmoled = isAmoled,
                 elevateSpecular = false
             )
+            .waterDropRipple(shape = RoundedCornerShape(22.dp))
             .iosPressable(onClick = onClick)
             .testTag("payment_thread_card_${thread.party.id}")
     ) {
@@ -836,6 +841,8 @@ internal fun UdhaarTabHeroCard(
                 isAmoled = isAmoled,
                 tintAccent = if (isAllSettled) Color.Transparent else amber
             )
+            .iosPressScale(scaleDown = 0.985f)
+            .waterDropRipple(shape = RoundedCornerShape(28.dp))
             .testTag("payflow_udhaar_hero_card")
     ) {
         Column(
@@ -1063,6 +1070,7 @@ internal fun UdhaarPartyCard(
                 isAmoled = isAmoled,
                 elevateSpecular = false
             )
+            .waterDropRipple(shape = RoundedCornerShape(22.dp))
             .iosPressable(onClick = onClick)
             .testTag("udhaar_party_card_${summary.party.id}")
     ) {

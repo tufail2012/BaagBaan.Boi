@@ -29,7 +29,7 @@ fun Modifier.pageOpenRise(
     val context = LocalContext.current
     val density = LocalDensity.current
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
-    val risePx = with(density) { 16.dp.toPx() }
+    val risePx = with(density) { (-12).dp.toPx() }
     val offsetY = remember { Animatable(0f) }
 
     LaunchedEffect(navTick) {
@@ -43,7 +43,7 @@ fun Modifier.pageOpenRise(
         snapshotFlow { pagerState.settledPage == page && !pagerState.isScrollInProgress }
             .filter { it }
             .first()
-        offsetY.animateTo(0f, IosMotion.EnterSpring)
+        offsetY.animateTo(0f, IosMotion.IosCascadeSpring)
     }
 
     return this.graphicsLayer { translationY = offsetY.value }

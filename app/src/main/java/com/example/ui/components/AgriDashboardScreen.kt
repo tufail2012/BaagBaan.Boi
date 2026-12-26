@@ -63,6 +63,11 @@ import com.example.ui.AppThemeMode
 import com.example.ui.CropViewModel
 import com.example.ui.GardenPlanningViewModel
 import com.example.ui.UserDashboardViewModel
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosListEntrance
+import com.example.ui.animation.iosPressScale
+import com.example.ui.animation.waterDropRipple
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
@@ -322,11 +327,13 @@ fun AgriDashboardScreen(
                 },
                 modifier = Modifier.fillMaxSize()
             ) {
+                DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .navigationBarsPadding(),
+                        .navigationBarsPadding()
+                        .iosElasticOverscroll(allowTopPull = false),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -341,7 +348,8 @@ fun AgriDashboardScreen(
                             title = "Dashboard",
                             subtitle = "$greeting · ${AppFormatter.formatNumber(snapshot.totalRecordsCount)} bookings · ${selectedTimeRange.label}",
                             isCollapsed = isHeaderScrolled,
-                            titleTestTag = "dashboard_large_title"
+                            titleTestTag = "dashboard_large_title",
+                            modifier = Modifier.iosListEntrance(index = 0, key = "dash_title")
                         )
                     }
 
@@ -354,7 +362,8 @@ fun AgriDashboardScreen(
                             isDark = isDark,
                             isAmoled = isAmoled,
                             pageBackdrop = vendoredDashboardBackdrop,
-                            containerTestTag = "dashboard_time_range_pill"
+                            containerTestTag = "dashboard_time_range_pill",
+                            modifier = Modifier.iosListEntrance(index = 1, key = "dash_range")
                         )
                     }
 
@@ -377,89 +386,121 @@ fun AgriDashboardScreen(
 
                     // 1. Hero Financial & Collection Health Card
                     item(key = "hero_financial", contentType = "hero_financial") {
-                        HeroFinancialHealthCard(
-                            snapshot = snapshot,
-                            backdrop = dashboardBackdrop,
-                            accentColor = dashboardAccent,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onTapPendingDues = { onNavigateToPaymentReminders?.invoke() }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .iosListEntrance(index = 2, key = "dash_hero")
+                                .iosPressScale(scaleDown = 0.98f)
+                                .waterDropRipple(shape = appCardShape())
+                        ) {
+                            HeroFinancialHealthCard(
+                                snapshot = snapshot,
+                                backdrop = dashboardBackdrop,
+                                accentColor = dashboardAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onTapPendingDues = { onNavigateToPaymentReminders?.invoke() }
+                            )
+                        }
                     }
 
                     // 1b. PayFlow Cash & Udhaar Snapshot Card
                     item(key = "payflow_udhaar_snapshot", contentType = "payflow_snapshot") {
-                        PayFlowUdhaarSnapshotCard(
-                            snapshot = payFlowSnapshot,
-                            backdrop = dashboardBackdrop,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onOpenPayFlow = { onNavigateToPayFlow?.invoke() }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .iosListEntrance(index = 3, key = "dash_payflow")
+                                .iosPressScale(scaleDown = 0.98f)
+                                .waterDropRipple(shape = appCardShape())
+                        ) {
+                            PayFlowUdhaarSnapshotCard(
+                                snapshot = payFlowSnapshot,
+                                backdrop = dashboardBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onOpenPayFlow = { onNavigateToPayFlow?.invoke() }
+                            )
+                        }
                     }
 
                     // 2. Interactive Service Performance Chart Card
                     item(key = "service_chart", contentType = "service_chart") {
-                        ServicePerformanceChartCard(
-                            summaries = snapshot.serviceSummaries,
-                            selectedMetric = selectedChartMetric,
-                            onSelectMetric = { selectedChartMetric = it },
-                            selectedServiceName = selectedServiceName,
-                            onSelectService = { clicked ->
-                                selectedServiceName = if (selectedServiceName == clicked) null else clicked
-                            },
-                            onOpenService = { service -> onNavigateToCategory?.invoke(service) },
-                            backdrop = dashboardBackdrop,
-                            accentColor = dashboardAccent,
-                            isDark = isDark,
-                            isAmoled = isAmoled
-                        )
+                        Box(modifier = Modifier.iosListEntrance(index = 4, key = "dash_chart")) {
+                            ServicePerformanceChartCard(
+                                summaries = snapshot.serviceSummaries,
+                                selectedMetric = selectedChartMetric,
+                                onSelectMetric = { selectedChartMetric = it },
+                                selectedServiceName = selectedServiceName,
+                                onSelectService = { clicked ->
+                                    selectedServiceName = if (selectedServiceName == clicked) null else clicked
+                                },
+                                onOpenService = { service -> onNavigateToCategory?.invoke(service) },
+                                backdrop = dashboardBackdrop,
+                                accentColor = dashboardAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled
+                            )
+                        }
                     }
 
                     // 3. Quick Command Hub (2×4 Tactile Action Grid + 1-tap P&L Report PDF)
                     item(key = "quick_command_hub", contentType = "quick_command_hub") {
-                        QuickCommandHubCard(
-                            pendingPaymentsCount = snapshot.pendingBookingsCount,
-                            hasLowStock = lowStockCount > 0 || outOfStockCount > 0,
-                            onOpenPayments = { onNavigateToPaymentReminders?.invoke() },
-                            onOpenInventory = { onNavigateToInventory?.invoke() },
-                            onOpenAttendance = { onNavigateToAttendance?.invoke() },
-                            onOpenSeasonal = { onNavigateToSeasonalReminders?.invoke() },
-                            onOpenContacts = { onNavigateToContactDirectory?.invoke() },
-                            onOpenQrScan = { onNavigateToQrCode?.invoke() },
-                            onOpenGardenPlan = { onNavigateToCalendar?.invoke() ?: onNavigateToCategory?.invoke("Garden Planning") },
-                            onOpenNewEntry = { onNavigateToCategory?.invoke("Local Plants") },
-                            backdrop = dashboardBackdrop,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onExportPnlPdf = triggerPnlPdfExport,
-                            isExportingPnlPdf = isExportingPnlPdf
-                        )
+                        Box(modifier = Modifier.iosListEntrance(index = 5, key = "dash_hub")) {
+                            QuickCommandHubCard(
+                                pendingPaymentsCount = snapshot.pendingBookingsCount,
+                                hasLowStock = lowStockCount > 0 || outOfStockCount > 0,
+                                onOpenPayments = { onNavigateToPaymentReminders?.invoke() },
+                                onOpenInventory = { onNavigateToInventory?.invoke() },
+                                onOpenAttendance = { onNavigateToAttendance?.invoke() },
+                                onOpenSeasonal = { onNavigateToSeasonalReminders?.invoke() },
+                                onOpenContacts = { onNavigateToContactDirectory?.invoke() },
+                                onOpenQrScan = { onNavigateToQrCode?.invoke() },
+                                onOpenGardenPlan = { onNavigateToCalendar?.invoke() ?: onNavigateToCategory?.invoke("Garden Planning") },
+                                onOpenNewEntry = { onNavigateToCategory?.invoke("Local Plants") },
+                                backdrop = dashboardBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onExportPnlPdf = triggerPnlPdfExport,
+                                isExportingPnlPdf = isExportingPnlPdf
+                            )
+                        }
                     }
 
                     // 3b. Delivery Readiness & Fulfillment Tracker Card
                     item(key = "delivery_readiness", contentType = "delivery_readiness") {
-                        DeliveryReadinessCard(
-                            snapshot = snapshot,
-                            accent = dashboardAccent,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            backdrop = dashboardBackdrop,
-                            onOpenRecords = { onNavigateToCategory?.invoke("Local Plants") }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .iosListEntrance(index = 6, key = "dash_delivery")
+                                .iosPressScale(scaleDown = 0.985f)
+                                .waterDropRipple(shape = appCardShape())
+                        ) {
+                            DeliveryReadinessCard(
+                                snapshot = snapshot,
+                                accent = dashboardAccent,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                backdrop = dashboardBackdrop,
+                                onOpenRecords = { onNavigateToCategory?.invoke("Local Plants") }
+                            )
+                        }
                     }
 
                     // 4. Garden Planning & Trellis Progress Card
                     item(key = "garden_progress", contentType = "garden_progress") {
-                        GardenPlanningProgressCard(
-                            gardenSitesCount = snapshot.gardenSitesCount,
-                            totalKanalArea = snapshot.totalKanalArea,
-                            trellisDoneCount = snapshot.trellisDoneCount,
-                            backdrop = dashboardBackdrop,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onOpenGardenPlanning = { onNavigateToCategory?.invoke("Garden Planning") }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .iosListEntrance(index = 7, key = "dash_garden")
+                                .iosPressScale(scaleDown = 0.985f)
+                                .waterDropRipple(shape = appCardShape())
+                        ) {
+                            GardenPlanningProgressCard(
+                                gardenSitesCount = snapshot.gardenSitesCount,
+                                totalKanalArea = snapshot.totalKanalArea,
+                                trellisDoneCount = snapshot.trellisDoneCount,
+                                backdrop = dashboardBackdrop,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onOpenGardenPlanning = { onNavigateToCategory?.invoke("Garden Planning") }
+                            )
+                        }
                     }
 
                     // 5. Top Pending Dues — Quick Follow-Up Card
@@ -509,6 +550,7 @@ fun AgriDashboardScreen(
                     item(key = "bottom_spacer", contentType = "spacer") {
                         Spacer(modifier = Modifier.height(12.dp))
                     }
+                }
                 }
             }
         }

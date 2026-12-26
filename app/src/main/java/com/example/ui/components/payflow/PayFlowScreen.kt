@@ -142,8 +142,11 @@ import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.IosMotion
 import com.example.ui.animation.RollingCurrencyText
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosListEntrance
+import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.iosSwipeBack
+import com.example.ui.animation.waterDropRipple
 import com.example.ui.components.AgriSegmentedControl
 import com.example.ui.components.AppFormatter
 import com.example.ui.components.BottomEdgeProgressiveScrim
@@ -660,13 +663,17 @@ fun PayFlowScreen(
                                         title = "PayFlow",
                                         subtitle = if (activeTab == 0) "Paid Out • Non-Returnable" else "Money To Receive • Recoverable",
                                         isCollapsed = isLargeTitleCollapsed,
-                                        titleTestTag = "payflow_large_title"
+                                        titleTestTag = "payflow_large_title",
+                                        modifier = Modifier.iosListEntrance(index = 0, key = "payflow_title")
                                     )
                                 }
 
                                 // Top 2-Tab System Switcher (100% isolated Payments vs Receivables)
                                 item(key = "payflow_dual_tab_switcher") {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Column(
+                                        modifier = Modifier.iosListEntrance(index = 1, key = "payflow_tabs"),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
                                         AgriSegmentedControl(
                                             selectedMode = activeTab,
                                             onModeSelected = { next ->
@@ -701,39 +708,44 @@ fun PayFlowScreen(
                                 if (activeTab == 0) {
                                     // ==================== TAB 0: PAYMENTS (PAID ONLY) ====================
                                     item(key = "payments_hero_card") {
-                                        PaymentsTabHeroCard(
-                                            selectedPeriod = paymentsPeriod,
-                                            onPeriodSelect = { next ->
-                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                                paymentsPeriod = next
-                                            },
-                                            totalPaidOut = periodPaidTotal,
-                                            paymentCount = periodPaidTransactions.size,
-                                            modeTotals = periodModeTotals,
-                                            backdrop = ambientBackdrop,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            blueSlate = accentColor,
-                                            hazeState = headerHazeState
-                                        )
+                                        Box(modifier = Modifier.iosListEntrance(index = 2, key = "payments_hero")) {
+                                            PaymentsTabHeroCard(
+                                                selectedPeriod = paymentsPeriod,
+                                                onPeriodSelect = { next ->
+                                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                                    paymentsPeriod = next
+                                                },
+                                                totalPaidOut = periodPaidTotal,
+                                                paymentCount = periodPaidTransactions.size,
+                                                modeTotals = periodModeTotals,
+                                                backdrop = ambientBackdrop,
+                                                isDark = isDark,
+                                                isAmoled = isAmoled,
+                                                blueSlate = accentColor,
+                                                hazeState = headerHazeState
+                                            )
+                                        }
                                     }
 
                                     if (periodPaidTransactions.isNotEmpty()) {
                                         item(key = "payments_spending_breakdown") {
-                                            PaymentsSpendingBreakdownCard(
-                                                categories = periodCategoryBreakdown,
-                                                modeTotals = periodModeTotals,
-                                                grandTotal = periodPaidTotal,
-                                                backdrop = ambientBackdrop,
-                                                isDark = isDark,
-                                                isAmoled = isAmoled,
-                                                themeAccent = accentColor
-                                            )
+                                            Box(modifier = Modifier.iosListEntrance(index = 3, key = "payments_breakdown")) {
+                                                PaymentsSpendingBreakdownCard(
+                                                    categories = periodCategoryBreakdown,
+                                                    modeTotals = periodModeTotals,
+                                                    grandTotal = periodPaidTotal,
+                                                    backdrop = ambientBackdrop,
+                                                    isDark = isDark,
+                                                    isAmoled = isAmoled,
+                                                    themeAccent = accentColor
+                                                )
+                                            }
                                         }
                                     }
 
                                     item(key = "payments_category_chips") {
                                         LazyRow(
+                                            modifier = Modifier.iosListEntrance(index = 4, key = "payments_chips"),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -753,6 +765,7 @@ fun PayFlowScreen(
                                                             isDark = isDark,
                                                             isAmoled = isAmoled
                                                         )
+                                                        .waterDropRipple(shape = RoundedCornerShape(percent = 50))
                                                         .iosPressable {
                                                             haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                             paymentsCategory = cat
@@ -860,52 +873,57 @@ fun PayFlowScreen(
                                 } else {
                                     // ==================== TAB 1: RECEIVABLES (GAVE & GOT ONLY) ====================
                                     item(key = "udhaar_hero_card") {
-                                        UdhaarTabHeroCard(
-                                            totalWapasLena = receivablesDisplayToReceive,
-                                            totalUdhaarDiya = receivablesDisplayLent,
-                                            totalWapasMila = receivablesDisplayRecovered,
-                                            pendingCount = udhaarCounts.first,
-                                            settledCount = udhaarCounts.second,
-                                            backdrop = ambientBackdrop,
-                                            isDark = isDark,
-                                            isAmoled = isAmoled,
-                                            emerald = emerald,
-                                            amber = amber,
-                                            selectedPeriod = receivablesPeriod,
-                                            onPeriodSelect = { next ->
-                                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                                receivablesPeriod = next
-                                            },
-                                            accentColor = accentColor,
-                                            hazeState = headerHazeState
-                                        )
-                                    }
-
-                                    if (udhaarSummaries.isNotEmpty()) {
-                                        item(key = "receivables_recovery_progress") {
-                                            ReceivablesRecoveryProgressCard(
-                                                totalLent = receivablesDisplayLent,
-                                                totalRecovered = receivablesDisplayRecovered,
+                                        Box(modifier = Modifier.iosListEntrance(index = 2, key = "udhaar_hero")) {
+                                            UdhaarTabHeroCard(
+                                                totalWapasLena = receivablesDisplayToReceive,
+                                                totalUdhaarDiya = receivablesDisplayLent,
+                                                totalWapasMila = receivablesDisplayRecovered,
                                                 pendingCount = udhaarCounts.first,
                                                 settledCount = udhaarCounts.second,
-                                                oldestPending = oldestPendingReceivable,
                                                 backdrop = ambientBackdrop,
                                                 isDark = isDark,
                                                 isAmoled = isAmoled,
                                                 emerald = emerald,
-                                                rose = rose,
-                                                themeAccent = accentColor,
-                                                onOldestPendingClick = { targetSummary ->
-                                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
-                                                    selectedDetailMode = PayFlowLedgerMode.RECEIVABLES
-                                                    selectedPartyId = targetSummary.party.id
-                                                }
+                                                amber = amber,
+                                                selectedPeriod = receivablesPeriod,
+                                                onPeriodSelect = { next ->
+                                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                                    receivablesPeriod = next
+                                                },
+                                                accentColor = accentColor,
+                                                hazeState = headerHazeState
                                             )
+                                        }
+                                    }
+
+                                    if (udhaarSummaries.isNotEmpty()) {
+                                        item(key = "receivables_recovery_progress") {
+                                            Box(modifier = Modifier.iosListEntrance(index = 3, key = "udhaar_progress")) {
+                                                ReceivablesRecoveryProgressCard(
+                                                    totalLent = receivablesDisplayLent,
+                                                    totalRecovered = receivablesDisplayRecovered,
+                                                    pendingCount = udhaarCounts.first,
+                                                    settledCount = udhaarCounts.second,
+                                                    oldestPending = oldestPendingReceivable,
+                                                    backdrop = ambientBackdrop,
+                                                    isDark = isDark,
+                                                    isAmoled = isAmoled,
+                                                    emerald = emerald,
+                                                    rose = rose,
+                                                    themeAccent = accentColor,
+                                                    onOldestPendingClick = { targetSummary ->
+                                                        haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                                        selectedDetailMode = PayFlowLedgerMode.RECEIVABLES
+                                                        selectedPartyId = targetSummary.party.id
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
 
                                     item(key = "udhaar_filter_chips") {
                                         LazyRow(
+                                            modifier = Modifier.iosListEntrance(index = 4, key = "udhaar_chips"),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -930,6 +948,7 @@ fun PayFlowScreen(
                                                             isDark = isDark,
                                                             isAmoled = isAmoled
                                                         )
+                                                        .waterDropRipple(shape = RoundedCornerShape(percent = 50))
                                                         .iosPressable {
                                                             haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                             udhaarStatusFilter = filter
@@ -1167,10 +1186,11 @@ fun PayFlowScreen(
                     }
                     Row(
                         modifier = Modifier
-                            .pressScale(fabInteraction)
+                            .iosPressScale(fabInteraction)
                             .then(fabWidthMod)
                             .clip(fabPillShape)
                             .then(unifiedControlSurface(fabPillShape))
+                            .waterDropRipple(color = fabAccent, shape = fabPillShape)
                             .border(0.9.dp, fabAccent.copy(alpha = 0.45f), fabPillShape)
                             .clickable(
                                 interactionSource = fabInteraction,
@@ -2702,6 +2722,7 @@ private fun PayFlowPartyCard(
                 isAmoled = isAmoled,
                 elevateSpecular = false
             )
+            .waterDropRipple(shape = RoundedCornerShape(20.dp))
             .iosPressable(onClick = onClick)
             .testTag("payflow_party_card_${summary.party.id}")
     ) {

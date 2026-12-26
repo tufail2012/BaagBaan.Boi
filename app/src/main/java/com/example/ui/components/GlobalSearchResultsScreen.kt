@@ -73,6 +73,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.rememberCoroutineScope
+import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.iosElasticOverscroll
 import com.example.data.AppDatabase
 import com.example.data.GlobalSearchResult
 import com.example.ui.CropViewModel
@@ -375,12 +377,14 @@ fun GlobalSearchResultsScreen(
                     )
                 }
             }
+            DisablePlatformOverscroll {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .navigationBarsPadding()
-                    .imePadding(),
+                    .imePadding()
+                    .iosElasticOverscroll(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -969,6 +973,7 @@ fun GlobalSearchResultsScreen(
                 item(key = "bottom_spacer") {
                     Spacer(modifier = Modifier.height(12.dp))
                 }
+            }
             }
         }
 

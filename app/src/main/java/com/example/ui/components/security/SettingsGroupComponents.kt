@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
@@ -44,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.animation.iosPressScale
+import com.example.ui.animation.waterDropRipple
 import com.example.ui.components.asKyantBackdrop
 import com.example.ui.components.isGlassSupported
 import com.example.ui.components.material3SoftBlurSurface
@@ -298,12 +301,6 @@ fun SettingsInsetRow(
 ) {
     val haptics = com.example.ui.haptics.rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.985f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "SettingsRowPress"
-    )
     val titleColor = if (isDestructive) {
         Color(0xFFFF3B30)
     } else {
@@ -315,13 +312,19 @@ fun SettingsInsetRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 54.dp * densityScale)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
+            .iosPressScale(
+                interactionSource = interactionSource,
+                scaleDown = 0.978f,
+                enabled = onClick != null
+            )
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(
+                    Modifier
+                        .waterDropRipple(
+                            color = if (isDestructive) Color(0xFFFF3B30) else MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .clickable(
                         interactionSource = interactionSource,
                         indication = androidx.compose.material3.ripple(),
                         onClick = {

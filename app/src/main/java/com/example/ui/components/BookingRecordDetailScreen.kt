@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosSwipeBack
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -630,12 +631,14 @@ fun BookingRecordDetailDialog(
                                 if (record.isCancelled) append(" • CANCELLED")
                                 else if (record.isReceived) append(" • RECEIVED")
                             },
-                            isCollapsed = isLargeTitleCollapsed
+                            isCollapsed = isLargeTitleCollapsed,
+                            modifier = Modifier.iosListEntrance(index = 0, key = "detail_title")
                         )
                     }
 
                     // 1. Apple Wallet-Style Booking Hero Pass Card
                     item(key = "wallet_hero_pass", contentType = "wallet_hero_pass") {
+                        Box(modifier = Modifier.iosListEntrance(index = 1, key = "detail_hero")) {
                         WalletBookingHeroPassCard(
                             serviceCategory = record.serviceType.ifBlank { "Local Plants" },
                             serialNumber = record.serialNumber,
@@ -660,6 +663,7 @@ fun BookingRecordDetailDialog(
                             onQuickPayClick = { showQuickPayDialog = true },
                             onCopyClick = copySummaryAction
                         )
+                        }
                     }
 
                     // 2. Visual Order Journey Stepper Card + 1-tap toggle Delivery/Received pill

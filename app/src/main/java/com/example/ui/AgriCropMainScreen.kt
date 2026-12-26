@@ -1142,6 +1142,10 @@ fun AgriCropMainScreen(
                                             IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled || !DisplayPreferences.pageAnimationsEnabled
                                         }
                                         val isFullScreenOverlayOpen = isPayFlowActive || selectedDetailCropRecord != null || selectedDetailGardenEntry != null
+                                        val isAnyMajorModalOpen = isFullScreenOverlayOpen ||
+                                            showBackupRestoreDialog ||
+                                            showRecycleBinDialog ||
+                                            showNotificationCenter
                                         val overlayParallaxShift by animateFloatAsState(
                                             targetValue = if (isFullScreenOverlayOpen) 1f else 0f,
                                             animationSpec = if (overlayReducedMotion) snap() else spring(
@@ -1149,6 +1153,16 @@ fun AgriCropMainScreen(
                                                 stiffness = 322f
                                             ),
                                             label = "MainOverlayParallax"
+                                        )
+                                        val modalDepthScale by animateFloatAsState(
+                                            targetValue = if (isAnyMajorModalOpen && !overlayReducedMotion) 0.965f else 1f,
+                                            animationSpec = if (overlayReducedMotion) snap() else IosMotion.IosInteractiveSpring,
+                                            label = "MainModalDepthScale"
+                                        )
+                                        val modalDepthAlpha by animateFloatAsState(
+                                            targetValue = if (isAnyMajorModalOpen && !overlayReducedMotion) 0.92f else 1f,
+                                            animationSpec = if (overlayReducedMotion) snap() else IosMotion.IosInteractiveSpring,
+                                            label = "MainModalDepthAlpha"
                                         )
                                         val onGardenSelectThemeMode = remember(viewModel, context) {
                                             { mode: AppThemeMode -> viewModel.setThemeMode(context, mode) }
@@ -1198,10 +1212,23 @@ fun AgriCropMainScreen(
                                             state = pagerState,
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .graphicsLayer {
-                                                    alpha = pagerAlpha.value
-                                                    translationX = -overlayParallaxShift * (size.width * 0.08f)
-                                                },
+                                                .then(
+                                                    if (
+                                                        pagerAlpha.value != 1f ||
+                                                        overlayParallaxShift != 0f ||
+                                                        modalDepthScale != 1f ||
+                                                        modalDepthAlpha != 1f
+                                                    ) {
+                                                        Modifier.graphicsLayer {
+                                                            alpha = pagerAlpha.value * modalDepthAlpha
+                                                            scaleX = modalDepthScale
+                                                            scaleY = modalDepthScale
+                                                            translationX = -overlayParallaxShift * (size.width * 0.08f)
+                                                        }
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                ),
                                             beyondViewportPageCount = 0,
                                             key = { page -> mainTabs.getOrElse(page) { "$page" } }
                                         ) { page ->

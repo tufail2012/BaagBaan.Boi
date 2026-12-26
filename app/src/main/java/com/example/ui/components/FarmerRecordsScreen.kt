@@ -143,7 +143,10 @@ import com.example.data.isPaymentCleared
 import com.example.data.parseVarietyLines
 import com.example.ui.CropViewModel
 import com.example.ui.animation.IosMotion
+import com.example.ui.animation.iosListEntrance
+import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
+import com.example.ui.animation.waterDropRipple
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
@@ -704,7 +707,9 @@ fun FarmerRecordsScreen(
                     // Unified Controls Header
                     item(key = "records_header_controls", contentType = "header_controls") {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .iosListEntrance(index = 0, key = "records_header_controls"),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             RecordingBookHeader(
@@ -1818,6 +1823,8 @@ private fun FarmerRecordCard(
                 activeBorderColor = if (isSelected) paletteColor else null,
                 activeBorderWidthDp = 1.8f
             )
+            .iosPressScale(scaleDown = 0.978f)
+            .waterDropRipple(shape = cardShape)
             .clip(cardShape)
             .combinedClickable(
                 onClick = {
@@ -2395,6 +2402,7 @@ private fun FarmerRecordCard(
                             .clip(CircleShape)
                             .background(Color(0xFF16A34A).copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
                             .border(0.75.dp, Color(0xFF16A34A).copy(alpha = 0.36f), CircleShape)
+                            .waterDropRipple(color = Color(0xFF16A34A), shape = CircleShape)
                             .iosPressable {
                                 haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                 if (record.contactNumber.isNotBlank()) {
@@ -2437,6 +2445,7 @@ private fun FarmerRecordCard(
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
                                 .border(0.75.dp, emerald.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
+                                .waterDropRipple(color = emerald, shape = RoundedCornerShape(percent = 50))
                                 .iosPressable {
                                     haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     onQuickPay()
@@ -2462,6 +2471,7 @@ private fun FarmerRecordCard(
                             .clip(RoundedCornerShape(percent = 50))
                             .background(paletteColor.copy(alpha = if (isDark || isAmoled) 0.20f else 0.10f))
                             .border(0.75.dp, paletteColor.copy(alpha = 0.34f), RoundedCornerShape(percent = 50))
+                            .waterDropRipple(color = paletteColor, shape = RoundedCornerShape(percent = 50))
                             .iosPressable {
                                 haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
                                 onOpenDetail()
@@ -2499,6 +2509,7 @@ private fun FarmerRecordCard(
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f))
                                 .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
+                                .waterDropRipple(shape = CircleShape)
                                 .iosPressable {
                                     haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     showMoreMenu = true

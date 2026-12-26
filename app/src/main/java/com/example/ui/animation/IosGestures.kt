@@ -29,8 +29,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
@@ -59,6 +61,8 @@ fun Modifier.iosSwipeBack(
 ): Modifier {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val currentHaptic by rememberUpdatedState(haptic)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val scope = rememberCoroutineScope()
     val currentOnBack by rememberUpdatedState(onBack)
@@ -105,6 +109,7 @@ fun Modifier.iosSwipeBack(
 
                 val pointerId = down.id
                 var dragging = false
+                var thresholdHapticFired = false
                 val startOffset = dragOffsetState.floatValue.coerceAtLeast(0f)
                 val velocityTracker = VelocityTracker()
 
@@ -113,6 +118,7 @@ fun Modifier.iosSwipeBack(
                     val change = event.changes.firstOrNull { it.id == pointerId } ?: break
 
                     if (!change.pressed) {
+                        thresholdHapticFired = false
                         if (dragging) {
                             val currentOffset = dragOffsetState.floatValue.coerceAtLeast(0f)
                             val progress = (currentOffset / width).coerceIn(0f, 1f)
@@ -127,6 +133,7 @@ fun Modifier.iosSwipeBack(
                                         animate(
                                             initialValue = currentOffset,
                                             targetValue = width,
+                                            initialVelocity = vx.coerceAtLeast(0f),
                                             animationSpec = spring(
                                                 dampingRatio = 1.0f,
                                                 stiffness = IosMotion.scaledStiffness(340f)
@@ -140,6 +147,7 @@ fun Modifier.iosSwipeBack(
                                         animate(
                                             initialValue = currentOffset,
                                             targetValue = 0f,
+                                            initialVelocity = vx.coerceAtMost(0f),
                                             animationSpec = spring(
                                                 dampingRatio = 0.92f,
                                                 stiffness = IosMotion.scaledStiffness(380f)
@@ -197,6 +205,13 @@ fun Modifier.iosSwipeBack(
                         }
                     } else {
                         val nextOffset = (startOffset + dx).coerceIn(0f, width)
+                        val progress = (nextOffset / width).coerceIn(0f, 1f)
+                        if (!thresholdHapticFired && progress >= 0.35f) {
+                            thresholdHapticFired = true
+                            currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        } else if (thresholdHapticFired && progress < 0.30f) {
+                            thresholdHapticFired = false
+                        }
                         velocityTracker.addPosition(change.uptimeMillis, change.position)
                         dragOffsetState.floatValue = nextOffset
                         change.consume()
@@ -222,7 +237,7 @@ fun Modifier.iosSwipeBack(
                 )
                 // Crisp soft leading-edge drop shadow lifting the foreground screen.
                 val shadowW = 18.dp.toPx()
-                val shadowAlpha = 0.24f * remaining
+                val shadowAlpha = 0.22f * remaining
                 if (isRtl) {
                     drawRect(
                         brush = Brush.horizontalGradient(
@@ -295,6 +310,8 @@ fun Modifier.iosElasticOverscroll(
 ): Modifier {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val currentHaptic by rememberUpdatedState(haptic)
     val scope = rememberCoroutineScope()
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
     val skipMotion = reduceMotion || !DisplayPreferences.animationsEnabled
@@ -305,6 +322,7 @@ fun Modifier.iosElasticOverscroll(
     val maxBouncePx = with(density) { 24.dp.toPx() }
     val visualOffsetState = remember { mutableFloatStateOf(0f) }
     val rawPullHolder = remember { floatArrayOf(0f) }
+    val pullHapticFired = remember { booleanArrayOf(false) }
     val reboundJob = remember { arrayOfNulls<Job>(1) }
 
     DisposableEffect(Unit) {
@@ -344,13 +362,14 @@ fun Modifier.iosElasticOverscroll(
                         initialValue = start,
                         targetValue = 0f,
                         animationSpec = spring(
-                            dampingRatio = 0.90f,
+                            dampingRatio = 0.86f,
                             stiffness = IosMotion.scaledStiffness(360f)
                         )
                     ) { value, _ ->
                         visualOffsetState.floatValue = value
                     }
                     visualOffsetState.floatValue = 0f
+                    pullHapticFired[0] = false
                 } finally {
                     if (reboundJob[0] === job) reboundJob[0] = null
                 }
@@ -382,13 +401,14 @@ fun Modifier.iosElasticOverscroll(
                         initialValue = visualOffsetState.floatValue,
                         targetValue = 0f,
                         animationSpec = spring(
-                            dampingRatio = 0.90f,
+                            dampingRatio = 0.86f,
                             stiffness = IosMotion.scaledStiffness(360f)
                         )
                     ) { value, _ ->
                         visualOffsetState.floatValue = value
                     }
                     visualOffsetState.floatValue = 0f
+                    pullHapticFired[0] = false
                 } finally {
                     if (reboundJob[0] === job) reboundJob[0] = null
                 }
@@ -427,7 +447,14 @@ fun Modifier.iosElasticOverscroll(
 
                 val nextRaw = (rawPullHolder[0] + available.y).coerceIn(-maxPullPx * 6f, maxPullPx * 6f)
                 rawPullHolder[0] = nextRaw
-                visualOffsetState.floatValue = applyRubberBand(nextRaw, maxPullPx)
+                val visual = applyRubberBand(nextRaw, maxPullPx)
+                visualOffsetState.floatValue = visual
+                if (!pullHapticFired[0] && abs(visual) >= maxPullPx * 0.60f) {
+                    pullHapticFired[0] = true
+                    currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                } else if (pullHapticFired[0] && abs(visual) <= 0.5f) {
+                    pullHapticFired[0] = false
+                }
                 return Offset(0f, available.y)
             }
 

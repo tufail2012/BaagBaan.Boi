@@ -107,6 +107,7 @@ import com.example.ui.AttendanceViewModel
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.IosMotion
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.components.AppDefaultWordKeyboardOptions
@@ -502,12 +503,14 @@ fun AttendanceHomeScreen(
                             IosLargeTitleBlock(
                                 title = "Worker Attendance",
                                 subtitle = "$monthDisplayName • $totalWorkers active",
-                                isCollapsed = isLargeTitleCollapsed
+                                isCollapsed = isLargeTitleCollapsed,
+                                modifier = Modifier.iosListEntrance(index = 0, key = "att_title")
                             )
                         }
 
                         // 1. Flagship 28.dp Workforce & Payroll Hero Card
                         item(key = "workforce_hero_card") {
+                            Box(modifier = Modifier.iosListEntrance(index = 1, key = "att_hero")) {
                             WorkforcePayrollHeroCard(
                                 monthDisplayName = monthDisplayName,
                                 isCurrentMonth = isCurrentMonth,
@@ -547,6 +550,7 @@ fun AttendanceHomeScreen(
                                 onExportPdf = exportPayrollPdf,
                                 onExportMatrixPdf = exportMatrixPdf
                             )
+                            }
                         }
 
                         // 2. Smart Filter Chips with live counts + Sort cycle

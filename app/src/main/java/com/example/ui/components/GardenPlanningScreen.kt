@@ -35,7 +35,11 @@ import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.SpringMorphFab
 import com.example.ui.animation.expressiveExpand
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.iosListEntrance
+import com.example.ui.animation.iosPressScale
+import com.example.ui.animation.iosPressable
 import com.example.ui.animation.iosSwipeBack
+import com.example.ui.animation.waterDropRipple
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -3777,6 +3781,7 @@ fun GardenPlanningRecordsTab(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .iosListEntrance(index = 0, key = "garden_records_header_controls")
                                 .animateContentSize(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -5563,6 +5568,8 @@ private fun GardenPlanningRecordCard(
                 activeBorderColor = if (isSelected) paletteAccent else null,
                 activeBorderWidthDp = 1.8f
             )
+            .iosPressScale(scaleDown = 0.978f)
+            .waterDropRipple(shape = cardShape)
             .clip(cardShape)
             .combinedClickable(
                 onClick = {
@@ -6107,7 +6114,8 @@ private fun GardenPlanningRecordCard(
                             .clip(CircleShape)
                             .background(Color(0xFF16A34A).copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
                             .border(0.75.dp, Color(0xFF16A34A).copy(alpha = 0.36f), CircleShape)
-                            .clickable {
+                            .waterDropRipple(color = Color(0xFF16A34A), shape = CircleShape)
+                            .iosPressable {
                                 haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                 if (entry.contactNumber.isNotBlank()) {
                                     val summary = if (parsedLines.isNotEmpty()) {
@@ -6149,7 +6157,8 @@ private fun GardenPlanningRecordCard(
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
                                 .border(0.75.dp, emerald.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
-                                .clickable {
+                                .waterDropRipple(color = emerald, shape = RoundedCornerShape(percent = 50))
+                                .iosPressable {
                                     haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     onQuickPay()
                                 }
@@ -6174,7 +6183,8 @@ private fun GardenPlanningRecordCard(
                             .clip(RoundedCornerShape(percent = 50))
                             .background(paletteAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.10f))
                             .border(0.75.dp, paletteAccent.copy(alpha = 0.34f), RoundedCornerShape(percent = 50))
-                            .clickable {
+                            .waterDropRipple(color = paletteAccent, shape = RoundedCornerShape(percent = 50))
+                            .iosPressable {
                                 haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
                                 onViewDetails()
                             }
@@ -6209,7 +6219,8 @@ private fun GardenPlanningRecordCard(
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f))
                                 .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), CircleShape)
-                                .clickable {
+                                .waterDropRipple(shape = CircleShape)
+                                .iosPressable {
                                     haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
                                     showMoreMenu = true
                                 }
