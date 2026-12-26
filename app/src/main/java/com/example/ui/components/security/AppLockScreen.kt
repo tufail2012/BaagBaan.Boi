@@ -50,8 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -195,11 +193,7 @@ fun AppLockScreen(
     val isAmoled = isAppInAmoledMode()
     val accentColor = MaterialTheme.colorScheme.primary
 
-    val pageBg = when {
-        isAmoled -> Color(0xFF000000)
-        isDark -> Color(0xFF0B0E13)
-        else -> Color(0xFFF4F5F8)
-    }
+    val pageBg = if (isDark || isAmoled) Color.Black else Color(0xFFF2F2F7)
     val primaryText = if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     val secondaryText = if (isDark || isAmoled) Color(0xFF94A3B8) else Color(0xFF64748B)
     val emblemBg = if (isDark || isAmoled) Color.White.copy(alpha = 0.10f) else accentColor.copy(alpha = 0.10f)
@@ -334,31 +328,6 @@ fun AppLockScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(pageBg)
-                        .drawBehind {
-                            val glowCenter = Offset(size.width * 0.5f, size.height * 0.22f)
-                            val glowRadius = size.minDimension * 0.62f
-                            val glowAlpha = if (isAmoled) 0.16f else if (isDark) 0.22f else 0.14f
-                            val glowColor = if (!errorMessage.isNullOrBlank()) LockErrorRed else accentColor
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(glowColor.copy(alpha = glowAlpha), Color.Transparent),
-                                    center = glowCenter,
-                                    radius = glowRadius
-                                ),
-                                center = glowCenter,
-                                radius = glowRadius
-                            )
-                            val lowCenter = Offset(size.width * 0.78f, size.height * 0.80f)
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(LockPurple.copy(alpha = if (isAmoled) 0.10f else if (isDark) 0.14f else 0.08f), Color.Transparent),
-                                    center = lowCenter,
-                                    radius = size.minDimension * 0.55f
-                                ),
-                                center = lowCenter,
-                                radius = size.minDimension * 0.55f
-                            )
-                        }
                 )
             }
         }

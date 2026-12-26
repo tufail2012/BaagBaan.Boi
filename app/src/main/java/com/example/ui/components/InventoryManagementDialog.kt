@@ -311,16 +311,16 @@ fun InventoryManagementDialog(
     val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     val inventoryAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary
-    val materialInvBg = if (inventoryIsAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val materialInvBg = if (isDark || inventoryIsAmoled) Color.Black else Color(0xFFF2F2F7)
 
     val inventoryBgBrush = remember(isDark, inventoryIsAmoled, inventoryAccent, isMaterialLookInv, materialInvBg) {
         if (isMaterialLookInv) SolidColor(materialInvBg)
-        else getAppDimBackgroundBrush(inventoryAccent, isDark = isDark)
+        else getAppDimBackgroundBrush(inventoryAccent, isDark = isDark, isAmoled = inventoryIsAmoled)
     }
 
     val wpActive = isWallpaperActiveFor(WallpaperScreen.INVENTORY, isDark = isDark, isAmoled = inventoryIsAmoled)
     val inventoryHazeState = remember { HazeState() }
-    val inventoryWindowBackground = if (wpActive) Color.Transparent else if (inventoryIsAmoled) Color.Black else MaterialTheme.colorScheme.surface
+    val inventoryWindowBackground = if (wpActive) Color.Transparent else materialInvBg
     val inventoryPaintBackdrop: ContentDrawScope.() -> Unit =
         remember(inventoryWindowBackground) {
             {

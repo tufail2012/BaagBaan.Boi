@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -47,9 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.platform.LocalContext
@@ -255,11 +251,7 @@ fun AgriDashboardScreen(
     val greeting = remember { timeOfDayGreeting() }
 
     // Backdrop pipeline (strictly non-cyclic: background sibling -> dashboardBackdrop; parent -> dashboardHeaderBackdrop)
-    val baseBgColor = when {
-        isAmoled -> Color.Black
-        isDark -> MaterialTheme.colorScheme.background
-        else -> MaterialTheme.colorScheme.background
-    }
+    val baseBgColor = if (isDark || isAmoled) Color.Black else Color(0xFFF2F2F7)
     val paintBackdrop: ContentDrawScope.() -> Unit = remember(baseBgColor) {
         {
             drawRect(baseBgColor)
@@ -614,8 +606,9 @@ fun AgriDashboardScreen(
 }
 
 /**
- * Calm, atmospheric background canvas behind the cards so Liquid Glass & M3 Soft Blur
- * refract subtle organic depth without visual noise. Pure matte black in AMOLED Flat mode.
+ * Clean flat default Dashboard background matching SettingsScreen:
+ * Color.Black in Dark/AMOLED modes and Color(0xFFF2F2F7) in Light mode.
+ * Preserves custom wallpaper rendering when enabled for Dashboard.
  */
 @Composable
 private fun DashboardAtmosphereCanvas(
@@ -639,71 +632,11 @@ private fun DashboardAtmosphereCanvas(
         )
         return
     }
-    val showBlooms = LiquidGlassPreference.enabled || MaterialLookPreference.enabled
-    if (!showBlooms) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(baseBgColor)
-        )
-        return
-    }
-
-    val primaryAlpha = if (isAmoled) 0.14f else if (isDark) 0.18f else 0.13f
-    val secondaryAlpha = if (isAmoled) 0.10f else if (isDark) 0.14f else 0.10f
-    val emerald = Color(0xFF10B981)
-    val teal = Color(0xFF0EA5E9)
-
-    val auroraColors = remember {
-        listOf(
-            Color(0xFFD97736), // Warm Copper
-            Color(0xFFF59E0B), // Orchard Amber
-            Color(0xFF1E3A5F)  // Midnight Slate
-        )
-    }
-    Box(modifier = Modifier.fillMaxSize()) {
-        Spacer(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(baseBgColor)
-                .drawWithCache {
-                    val w = size.width
-                    val h = size.height
-                    val c1 = Offset(w * 0.88f, h * 0.10f)
-                    val r1 = (w * 0.78f).coerceAtLeast(1f)
-                    val b1 = Brush.radialGradient(
-                        colors = listOf(accentColor.copy(alpha = primaryAlpha), Color.Transparent),
-                        center = c1,
-                        radius = r1
-                    )
-                    val c2 = Offset(w * 0.12f, h * 0.38f)
-                    val r2 = (w * 0.72f).coerceAtLeast(1f)
-                    val b2 = Brush.radialGradient(
-                        colors = listOf(emerald.copy(alpha = secondaryAlpha), Color.Transparent),
-                        center = c2,
-                        radius = r2
-                    )
-                    val c3 = Offset(w * 0.84f, h * 0.76f)
-                    val r3 = (w * 0.74f).coerceAtLeast(1f)
-                    val b3 = Brush.radialGradient(
-                        colors = listOf(teal.copy(alpha = secondaryAlpha), Color.Transparent),
-                        center = c3,
-                        radius = r3
-                    )
-                    onDrawBehind {
-                        drawCircle(brush = b1, center = c1, radius = r1)
-                        drawCircle(brush = b2, center = c2, radius = r2)
-                        drawCircle(brush = b3, center = c3, radius = r3)
-                    }
-                }
-        )
-        if (!isAmoled) {
-            com.example.ui.animation.MeshAuroraBackdrop(
-                intensity = 0.18f,
-                colors = auroraColors
-            )
-        }
-    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(baseBgColor)
+    )
 }
 
 /**

@@ -16,7 +16,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,7 +71,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -463,36 +461,6 @@ fun LoginScreen(
                         .fillMaxSize()
                         .background(fallbackBrush)
                 )
-                // Soft ambient radial depth orbs for Liquid Glass refraction when no wallpaper is active
-                if (!isAmoledLogin) {
-                    val secondaryAccent = MaterialTheme.colorScheme.tertiary
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    accentColor.copy(alpha = if (isDarkLogin) 0.22f else 0.14f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width * 0.18f, size.height * 0.18f),
-                                radius = size.minDimension * 0.72f
-                            ),
-                            center = Offset(size.width * 0.18f, size.height * 0.18f),
-                            radius = size.minDimension * 0.72f
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    secondaryAccent.copy(alpha = if (isDarkLogin) 0.16f else 0.11f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width * 0.85f, size.height * 0.78f),
-                                radius = size.minDimension * 0.68f
-                            ),
-                            center = Offset(size.width * 0.85f, size.height * 0.78f),
-                            radius = size.minDimension * 0.68f
-                        )
-                    }
-                }
             }
         }
 

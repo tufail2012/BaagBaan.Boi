@@ -23,15 +23,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.LocalAppPalette
-import com.example.ui.theme.getDynamicPaletteBackgroundBrush
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -49,10 +45,12 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 val LocalAppGlassHazeState = compositionLocalOf<HazeState?> { null }
 
 /**
- * High-performance, dynamic patterned liquid background responsive to the active Color Palette.
- * Draws a dim multi-color palette gradient, flowing organic wave ribbons, ambient color pools,
- * and a delicate micro-dot matrix pattern matching the design reference screenshot.
+ * Clean flat default page background matching SettingsScreen:
+ * Color.Black in Dark/AMOLED modes and Color(0xFFF2F2F7) in Light mode.
+ * Keeps a lightweight [hazeSource] background layer so existing Haze and
+ * Liquid Glass surfaces continue to sample cleanly with zero Canvas overdraw.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun DynamicPatternedLiquidBackground(
     modifier: Modifier = Modifier,
@@ -62,151 +60,20 @@ fun DynamicPatternedLiquidBackground(
 ) {
     val fallbackHazeState = remember { HazeState() }
     val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current ?: fallbackHazeState
-    val palette = LocalAppPalette.current
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-
-    val bgBrush = remember(palette, isDark, isAmoled) {
-        getDynamicPaletteBackgroundBrush(palette, isDark = isDark, isAmoled = isAmoled)
-    }
-
-    val bloomColors = remember(palette, isDark, isAmoled) {
-        if (palette.isTwoColor) {
-            val p = if (isDark || isAmoled) Color(0xFF3F3F46) else Color(0xFFCBD5E1)
-            val s = if (isDark || isAmoled) Color(0xFF27272A) else Color(0xFFE2E8F0)
-            val t = if (isDark || isAmoled) Color(0xFF52525B) else Color(0xFF94A3B8)
-            listOf(p, s, t)
-        } else {
-            val baseP = palette.getPrimary(isDark, isAmoled)
-            val baseS = palette.getSecondary(isDark, isAmoled)
-            val baseT = palette.getTertiary(isDark, isAmoled)
-
-            fun toSoftBloom(c: Color): Color {
-                val r = (c.red * 255f).toInt().coerceIn(0, 255)
-                val g = (c.green * 255f).toInt().coerceIn(0, 255)
-                val b = (c.blue * 255f).toInt().coerceIn(0, 255)
-                val hsv = FloatArray(3)
-                android.graphics.Color.RGBToHSV(r, g, b, hsv)
-                val sat = if (isAmoled) 0.50f else if (isDark) 0.44f else 0.28f
-                val value = if (isAmoled) 0.85f else if (isDark) 0.78f else 0.95f
-                return Color(android.graphics.Color.HSVToColor(floatArrayOf(hsv[0], sat, value)))
-            }
-            listOf(toSoftBloom(baseP), toSoftBloom(baseS), toSoftBloom(baseT))
-        }
-    }
-
-    val primaryBloom = bloomColors[0]
-    val secondaryBloom = bloomColors[1]
-    val tertiaryBloom = bloomColors[2]
-
-    val primaryAlpha = if (isAmoled) 0.12f else if (isDark) 0.16f else 0.20f
-    val bloomAlpha = if (isAmoled) 0.10f else if (isDark) 0.14f else 0.16f
+    val solidBg = if (isDark || isAmoled) Color.Black else Color(0xFFF2F2F7)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(bgBrush)
+            .background(solidBg)
     ) {
-        androidx.compose.foundation.Canvas(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(state = effectiveHazeState)
-        ) {
-            val w = size.width
-            val h = size.height
-            val yShift = -scrollOffset * 0.25f
-
-            // 1. Organic Radial Blooms derived from the active Palette
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(primaryBloom.copy(alpha = primaryAlpha), Color.Transparent),
-                    center = Offset(w * 0.85f, h * 0.12f + yShift),
-                    radius = w * 0.85f
-                ),
-                center = Offset(w * 0.85f, h * 0.12f + yShift),
-                radius = w * 0.85f
-            )
-
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(secondaryBloom.copy(alpha = bloomAlpha), Color.Transparent),
-                    center = Offset(w * 0.10f, h * 0.35f + yShift),
-                    radius = w * 0.75f
-                ),
-                center = Offset(w * 0.10f, h * 0.35f + yShift),
-                radius = w * 0.75f
-            )
-
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(tertiaryBloom.copy(alpha = bloomAlpha * 0.90f), Color.Transparent),
-                    center = Offset(w * 0.90f, h * 0.65f + yShift),
-                    radius = w * 0.75f
-                ),
-                center = Offset(w * 0.90f, h * 0.65f + yShift),
-                radius = w * 0.75f
-            )
-
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(primaryBloom.copy(alpha = bloomAlpha * 0.80f), Color.Transparent),
-                    center = Offset(w * 0.15f, h * 0.88f + yShift),
-                    radius = w * 0.70f
-                ),
-                center = Offset(w * 0.15f, h * 0.88f + yShift),
-                radius = w * 0.70f
-            )
-
-            // 2. Flowing subtle organic wave ribbons
-            val waveAlpha = if (isAmoled) 0.04f else if (isDark) 0.06f else 0.07f
-            val waveStroke = Stroke(width = 1.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-
-            val path1 = Path().apply {
-                moveTo(-w * 0.2f, h * 0.22f + yShift)
-                cubicTo(
-                    w * 0.3f, h * 0.18f + yShift,
-                    w * 0.6f, h * 0.30f + yShift,
-                    w * 1.2f, h * 0.24f + yShift
-                )
-            }
-            drawPath(path1, color = primaryBloom.copy(alpha = waveAlpha), style = waveStroke)
-
-            val path2 = Path().apply {
-                moveTo(-w * 0.1f, h * 0.48f + yShift)
-                cubicTo(
-                    w * 0.35f, h * 0.56f + yShift,
-                    w * 0.70f, h * 0.42f + yShift,
-                    w * 1.2f, h * 0.52f + yShift
-                )
-            }
-            drawPath(path2, color = secondaryBloom.copy(alpha = waveAlpha * 0.9f), style = waveStroke)
-
-            val path3 = Path().apply {
-                moveTo(-w * 0.2f, h * 0.78f + yShift)
-                cubicTo(
-                    w * 0.4f, h * 0.72f + yShift,
-                    w * 0.65f, h * 0.84f + yShift,
-                    w * 1.15f, h * 0.76f + yShift
-                )
-            }
-            drawPath(path3, color = tertiaryBloom.copy(alpha = waveAlpha * 0.85f), style = waveStroke)
-
-            // 3. Stippled delicate micro-dot matrix pattern in lower section (matching screenshot footer)
-            val dotSpacing = 16.dp.toPx()
-            val dotRadius = 1.2.dp.toPx()
-            val dotColor = primaryBloom.copy(alpha = if (isAmoled) 0.05f else if (isDark) 0.07f else 0.08f)
-            val startX = w * 0.55f
-            val startY = h * 0.82f + yShift
-            var curX = startX
-            while (curX < w) {
-                var curY = startY
-                while (curY < h) {
-                    drawCircle(color = dotColor, radius = dotRadius, center = Offset(curX, curY))
-                    curY += dotSpacing
-                }
-                curX += dotSpacing
-            }
-        }
+        )
 
         CompositionLocalProvider(LocalAppGlassHazeState provides effectiveHazeState) {
             content()

@@ -13,7 +13,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,7 +74,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -345,35 +343,6 @@ fun AppSetupOnboardingScreen(
                         .fillMaxSize()
                         .background(fallbackBrush)
                 )
-                if (!isAmoled) {
-                    val tertiaryAccent = MaterialTheme.colorScheme.tertiary
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    accentColor.copy(alpha = if (isDark) 0.24f else 0.15f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width * 0.22f, size.height * 0.16f),
-                                radius = size.minDimension * 0.72f
-                            ),
-                            center = Offset(size.width * 0.22f, size.height * 0.16f),
-                            radius = size.minDimension * 0.72f
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    tertiaryAccent.copy(alpha = if (isDark) 0.17f else 0.11f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width * 0.82f, size.height * 0.80f),
-                                radius = size.minDimension * 0.66f
-                            ),
-                            center = Offset(size.width * 0.82f, size.height * 0.80f),
-                            radius = size.minDimension * 0.66f
-                        )
-                    }
-                }
             }
         }
 
