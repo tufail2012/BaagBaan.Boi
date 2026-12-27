@@ -133,7 +133,7 @@ class GardenPlanningViewModel(
     val feathers = MutableStateFlow("")
     val saplingAge = MutableStateFlow("1 Year")
     val plantOrigin = MutableStateFlow("Local Plants")
-    val amountPaid = MutableStateFlow("0")
+    val amountPaid = MutableStateFlow("")
     val paymentStatus = MutableStateFlow("Pending")
     val bookingDate = MutableStateFlow(dateFormatter.format(Date()))
     val expectedDelivery = MutableStateFlow(dateFormatter.format(Date()))
@@ -297,13 +297,13 @@ class GardenPlanningViewModel(
         paymentStatus.value = status
         val total = calculateTotalCost()
         when (status) {
-            "Pending" -> amountPaid.value = "0"
-            "Fully Paid" -> amountPaid.value = if (total > 0 && total % 1.0 == 0.0) total.toLong().toString() else if (total > 0) total.toString() else "0"
+            "Pending" -> amountPaid.value = ""
+            "Fully Paid" -> amountPaid.value = if (total > 0 && total % 1.0 == 0.0) total.toLong().toString() else if (total > 0) total.toString() else ""
             "Advance Paid" -> {
                 val currentPaid = amountPaid.value.toDoubleOrNull() ?: 0.0
                 if (currentPaid <= 0.0 || (total > 0 && currentPaid >= total)) {
                     val half = total / 2.0
-                    amountPaid.value = if (half > 0 && half % 1.0 == 0.0) half.toLong().toString() else if (half > 0) half.toString() else "0"
+                    amountPaid.value = if (half > 0 && half % 1.0 == 0.0) half.toLong().toString() else if (half > 0) half.toString() else ""
                 }
             }
         }
@@ -410,9 +410,9 @@ class GardenPlanningViewModel(
         saplingAge.value = entry.saplingAge.ifBlank { "1 Year" }
         plantOrigin.value = entry.plantOrigin.ifBlank { "Local Plants" }
         val paidVal = if (entry.amountPaid > 0) entry.amountPaid else if (entry.paymentStatus == "Fully Paid") entry.totalCost else 0.0
-        amountPaid.value = if (paidVal > 0) {
+        amountPaid.value = if (paidVal > 0.0) {
             if (paidVal % 1.0 == 0.0) paidVal.toLong().toString() else paidVal.toString()
-        } else "0"
+        } else ""
         paymentStatus.value = entry.paymentStatus
         bookingDate.value = entry.bookingDate.ifBlank { dateFormatter.format(Date()) }
         expectedDelivery.value = entry.expectedDelivery.ifBlank { dateFormatter.format(Date()) }
@@ -449,7 +449,7 @@ class GardenPlanningViewModel(
         feathers.value = ""
         saplingAge.value = "1 Year"
         plantOrigin.value = "Local Plants"
-        amountPaid.value = "0"
+        amountPaid.value = ""
         paymentStatus.value = "Pending"
         bookingDate.value = dateFormatter.format(Date())
         expectedDelivery.value = dateFormatter.format(Date())

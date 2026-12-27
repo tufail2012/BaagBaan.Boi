@@ -188,11 +188,11 @@ fun MorphDialog(
             )
         SideEffect {
             if (dialogWindow != null) {
-                dialogWindow.setDimAmount(if (blurBehindEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.28f else scrimAlpha)
+                dialogWindow.setDimAmount(if (blurBehindEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.38f else scrimAlpha)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     try {
                         if (blurBehindEnabled) {
-                            val blurPx = (glassConfig.blurRadius * 2.4f).toInt().coerceIn(28, 72)
+                            val blurPx = (glassConfig.blurRadius * 3.2f).toInt().coerceIn(48, 80)
                             dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                             dialogWindow.attributes = dialogWindow.attributes.apply {
                                 blurBehindRadius = blurPx
@@ -287,12 +287,12 @@ fun MorphAlertDialog(
     }
     val frostedAlpha = if (supportsWindowBlur) {
         if (isDark || isAmoled) {
-            glassConfig.surfaceOpacity.coerceIn(0.44f, 0.68f)
+            (0.78f + glassConfig.surfaceOpacity * 0.14f).coerceIn(0.84f, 0.92f)
         } else {
-            glassConfig.surfaceOpacity.coerceIn(0.58f, 0.78f)
+            (0.84f + glassConfig.surfaceOpacity * 0.10f).coerceIn(0.88f, 0.94f)
         }
     } else {
-        0.92f
+        0.95f
     }
     val frostedFillColor = baseGlassTint.copy(alpha = frostedAlpha)
     val specularSheenBrush = Brush.verticalGradient(

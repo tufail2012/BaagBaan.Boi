@@ -1309,6 +1309,7 @@ private fun MeniscusAgriBottomNav(
             Color.White
         }
         val clampedHighlight = config.highlightOpacity.coerceIn(0f, 1f)
+        val isDarkOrAmoled = isDark || isAmoled
         GlassStyle(
             blurRadius = if (isTransparentStyle) 0.dp else config.blurRadius.coerceIn(0f, 32f).dp,
             refractionBand = if (isLiquidStyle) config.lensRefractionHeightDp.coerceIn(0f, 40f).dp else 0.dp,
@@ -1316,17 +1317,17 @@ private fun MeniscusAgriBottomNav(
             saturation = config.backdropSaturation.coerceIn(0.5f, 2.5f),
             tint = resolvedTint,
             tintAlpha = config.surfaceOpacity.coerceIn(0.05f, 0.92f),
-            rim = clampedHighlight,
-            rimWidth = 1.5.dp,
+            rim = if (isDarkOrAmoled) (clampedHighlight * 0.42f).coerceIn(0.20f, 0.48f) else (clampedHighlight * 0.32f).coerceIn(0.14f, 0.36f),
+            rimWidth = if (isDarkOrAmoled) 1.0.dp else 0.9.dp,
             lightAngle = -115f,
             dispersion = if (isLiquidStyle && config.chromaticAberration) 0.20f else 0f,
-            edge = resolvedHighlight,
-            edgeAlpha = (clampedHighlight * 0.72f).coerceIn(0f, 1f),
-            edgeWidth = 1.1.dp,
+            edge = if (isDarkOrAmoled) resolvedHighlight else Color(0xFF0F172A),
+            edgeAlpha = if (isDarkOrAmoled) (clampedHighlight * 0.26f).coerceIn(0.12f, 0.30f) else (clampedHighlight * 0.16f).coerceIn(0.08f, 0.18f),
+            edgeWidth = if (isDarkOrAmoled) 0.85.dp else 0.8.dp,
             reflection = if (isLiquidStyle) (0.35f + clampedHighlight * 0.35f).coerceIn(0f, 0.85f) else 0.15f,
             evenLight = 0.85f,
             lightDistance = 0.8f,
-            shadow = if (config.depthEffect) (if (isDark || isAmoled) 0.42f else 0.24f) else (if (isDark || isAmoled) 0.18f else 0.08f),
+            shadow = if (config.depthEffect) (if (isDarkOrAmoled) 0.42f else 0.24f) else (if (isDarkOrAmoled) 0.18f else 0.08f),
             shadowRadius = if (config.depthEffect) 26.dp else 16.dp,
             shadowOffset = 4.dp,
             solidColor = if (isAmoled) Color(0xE6141416) else if (isDark) Color(0xE6181A20) else Color(0xEEF4F4F6),

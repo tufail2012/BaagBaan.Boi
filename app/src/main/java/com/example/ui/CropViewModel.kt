@@ -555,7 +555,7 @@ class CropViewModel(
     }
 
     // Payment & Schedule inputs
-    val amountPaid = MutableStateFlow("0")
+    val amountPaid = MutableStateFlow("")
     val paymentStatus = MutableStateFlow("Pending") // "Pending", "Advance Paid", "Fully Paid"
     val bookingDate = MutableStateFlow(SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()))
     val expectedDelivery = MutableStateFlow(getDefaultExpectedDeliveryDate())
@@ -878,13 +878,13 @@ class CropViewModel(
             (qtyNum * priceNum) + graftingChargesNum
         }
         when (status) {
-            "Pending" -> amountPaid.value = "0"
-            "Fully Paid" -> amountPaid.value = if (totalAmount > 0 && totalAmount % 1.0 == 0.0) totalAmount.toLong().toString() else if (totalAmount > 0) totalAmount.toString() else "0"
+            "Pending" -> amountPaid.value = ""
+            "Fully Paid" -> amountPaid.value = if (totalAmount > 0 && totalAmount % 1.0 == 0.0) totalAmount.toLong().toString() else if (totalAmount > 0) totalAmount.toString() else ""
             "Advance Paid" -> {
                 val currentPaid = amountPaid.value.toDoubleOrNull() ?: 0.0
                 if (currentPaid <= 0.0 || (totalAmount > 0 && currentPaid >= totalAmount)) {
                     val half = totalAmount / 2.0
-                    amountPaid.value = if (half > 0 && half % 1.0 == 0.0) half.toLong().toString() else if (half > 0) half.toString() else "0"
+                    amountPaid.value = if (half > 0 && half % 1.0 == 0.0) half.toLong().toString() else if (half > 0) half.toString() else ""
                 }
             }
         }
@@ -929,7 +929,7 @@ class CropViewModel(
         perUnitGraftingCharge.value = ""
         graftingCharges.value = ""
         notes.value = ""
-        amountPaid.value = "0"
+        amountPaid.value = ""
         bookingDate.value = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
         expectedDelivery.value = getDefaultExpectedDeliveryDate()
         paymentProofUri.value = ""
@@ -1005,7 +1005,13 @@ class CropViewModel(
         healthStage.value = record.healthStage
         location.value = record.location
         notes.value = record.notes
-        amountPaid.value = if (record.amountPaid % 1.0 == 0.0) record.amountPaid.toLong().toString() else record.amountPaid.toString()
+        amountPaid.value = if (record.amountPaid <= 0.0) {
+            ""
+        } else if (record.amountPaid % 1.0 == 0.0) {
+            record.amountPaid.toLong().toString()
+        } else {
+            record.amountPaid.toString()
+        }
         bookingDate.value = record.bookingDate.ifBlank { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date()) }
         expectedDelivery.value = record.expectedDelivery.ifBlank { getDefaultExpectedDeliveryDate() }
         paymentProofUri.value = record.paymentProofUri

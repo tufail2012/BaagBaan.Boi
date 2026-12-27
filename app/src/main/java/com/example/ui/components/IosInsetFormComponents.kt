@@ -358,30 +358,22 @@ fun NewEntryGlassSectionBox(
                     val segTopDp = with(density) { segment.top.toDp() }.coerceAtLeast(0.dp)
                     val segHeightDp = with(density) { (segment.bottom - segment.top).toDp() }.coerceAtLeast(0.dp)
                     if (segHeightDp > 0.dp) {
-                        if (!segment.isAccent) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .offset(y = segTopDp)
-                                    .height(segHeightDp)
-                                    .recordsLiquidGlass(
-                                        backdrop = backdrop,
-                                        shape = cardShape,
-                                        area = LiquidGlassArea.NEW_ENTRY_FORMS
-                                    )
-                                    .border(borderWidth, cutoutBorderColor, cardShape)
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .offset(y = segTopDp)
-                                    .height(segHeightDp)
-                                    .clip(cardShape)
-                                    .background(containerColor, cardShape)
-                                    .border(1.dp, activeAccentBorder, cardShape)
-                            )
-                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .offset(y = segTopDp)
+                                .height(segHeightDp)
+                                .recordsLiquidGlass(
+                                    backdrop = backdrop,
+                                    shape = cardShape,
+                                    area = LiquidGlassArea.NEW_ENTRY_FORMS
+                                )
+                                .border(
+                                    width = if (segment.isAccent) 1.dp else borderWidth,
+                                    color = if (segment.isAccent) activeAccentBorder else cutoutBorderColor,
+                                    shape = cardShape
+                                )
+                        )
                     }
                 }
             }
@@ -880,13 +872,13 @@ fun accordionInputBackgroundColor(
     isAmoled: Boolean,
     useTranslucentWell: Boolean = isNewEntryTranslucentSurfaceActive()
 ): Color = when {
-    isAmoled -> Color(0xFF0F1116)
-    isDark -> Color(0xFF181C26)
-    else -> Color.White
+    isAmoled -> Color(0xE80C0D11)
+    isDark -> Color(0xE8161922)
+    else -> Color(0xF5FFFFFF)
 }
 
 /**
- * Crisp resting border color (1.dp) for solid inner input containers inside accordion cards.
+ * Deep, clearly visible resting border color (1.5.dp) for inner input containers inside accordion cards.
  */
 @Composable
 fun accordionInnerBorderColor(
@@ -894,9 +886,9 @@ fun accordionInnerBorderColor(
     isAmoled: Boolean,
     useTranslucentWell: Boolean = isNewEntryTranslucentSurfaceActive()
 ): Color = when {
-    isAmoled -> Color.White.copy(alpha = 0.18f)
-    isDark -> Color.White.copy(alpha = 0.20f)
-    else -> Color(0xFFCBD5E1)
+    isAmoled -> Color.White.copy(alpha = 0.42f)
+    isDark -> Color.White.copy(alpha = 0.44f)
+    else -> Color(0xFF475569).copy(alpha = 0.62f)
 }
 
 /**

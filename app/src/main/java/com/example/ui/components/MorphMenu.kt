@@ -943,24 +943,31 @@ private fun MorphPanel(
     }
     val glassAllowed = (if (requireChatGlass) glassConfig.chatGlassEnabled else true) && menusGlassEnabled
     val glassOn = !isInSeparatePopupWindow && useGlassBackdrop && isGlassSupported() && glassAllowed && backdrop != null
+    val menuFrostedBg = if (isDark || isAmoled) Color(0xE014171E) else Color(0xEBFFFFFF)
+    val menuSpecularSheen = Brush.verticalGradient(
+        colors = if (isDark || isAmoled) {
+            listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)
+        } else {
+            listOf(Color.White.copy(alpha = 0.55f), Color.Transparent)
+        }
+    )
+    val menuRimBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.22f) else Color(0x240F172A)
     val surfaceModifier = when {
         panelModifier != Modifier -> panelModifier
         isInSeparatePopupWindow -> {
-            val useTranslucentPopup = !isAmoled && (
-                isMaterialLook || (LiquidGlassPreference.enabled && menusGlassEnabled)
-                )
+            val useTranslucentPopup = isMaterialLook || (LiquidGlassPreference.enabled && menusGlassEnabled)
             if (useTranslucentPopup) {
-                val frostedBg = if (isDark) Color(0xEB1A1F26) else Color(0xF2FFFFFF)
                 Modifier
                     .shadow(
                         elevation = 12.dp,
                         shape = panelShape,
-                        spotColor = Color.Black.copy(alpha = if (isDark) 0.42f else 0.16f),
-                        ambientColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.10f),
+                        spotColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.46f else 0.16f),
+                        ambientColor = Color.Black.copy(alpha = if (isDark || isAmoled) 0.30f else 0.10f),
                     )
                     .clip(panelShape)
-                    .background(frostedBg, panelShape)
-                    .border(0.75.dp, edgeBrush, panelShape)
+                    .background(menuFrostedBg, panelShape)
+                    .background(menuSpecularSheen, panelShape)
+                    .border(1.dp, menuRimBorder, panelShape)
             } else {
                 val solidMenuBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
                 Modifier
@@ -982,11 +989,16 @@ private fun MorphPanel(
             darkAlpha = 0.68f,
             lightAlpha = 0.78f
         )
-        glassOn && backdrop != null -> Modifier.navLiquidGlass(
-            shape = panelShape,
-            backdrop = backdrop,
-            isMenu = true,
-        )
+        glassOn && backdrop != null -> Modifier
+            .clip(panelShape)
+            .background(menuFrostedBg, panelShape)
+            .background(menuSpecularSheen, panelShape)
+            .navLiquidGlass(
+                shape = panelShape,
+                backdrop = backdrop,
+                isMenu = true,
+            )
+            .border(1.dp, menuRimBorder, panelShape)
         !LiquidGlassPreference.enabled || !isGlassSupported() || !menusGlassEnabled -> {
             val solidMenuBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
             Modifier
@@ -994,8 +1006,12 @@ private fun MorphPanel(
                 .background(solidMenuBg, panelShape)
                 .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), panelShape)
         }
-        effectiveHazeState != null ->
-            Modifier.profileMenuLiquidGlass(hazeState = effectiveHazeState, shape = panelShape)
+        effectiveHazeState != null -> Modifier
+            .clip(panelShape)
+            .background(menuFrostedBg, panelShape)
+            .background(menuSpecularSheen, panelShape)
+            .profileMenuLiquidGlass(hazeState = effectiveHazeState, shape = panelShape)
+            .border(1.dp, menuRimBorder, panelShape)
         else -> Modifier
             .clip(panelShape)
             .then(
