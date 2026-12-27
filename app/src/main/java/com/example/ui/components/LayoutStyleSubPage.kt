@@ -84,6 +84,7 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
+import com.example.ui.theme.NavBarStyle
 import com.example.ui.theme.NavIndicatorStyle
 import com.example.ui.theme.NumberGrouping
 import com.example.ui.theme.UiDensity
@@ -134,6 +135,7 @@ fun LayoutStyleSubPage(
 
     val navShowLabels = DisplayPreferences.navShowLabels
     val navIndicatorStyle = DisplayPreferences.navIndicatorStyle
+    val navBarStyle = DisplayPreferences.navBarStyle
     val headerStyle = DisplayPreferences.headerStyle
     val cardShadowLevel = DisplayPreferences.cardShadowLevel
     val cardBorderEnabled = DisplayPreferences.cardBorderEnabled
@@ -286,6 +288,49 @@ fun LayoutStyleSubPage(
                     isAmoled = isAmoled,
                     isDark = isDark
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Navigation bar style",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                        val navBarSegments = remember {
+                            listOf(
+                                Triple(NavBarStyle.CLASSIC_PILL, "Classic Pill", "nav_bar_style_classic_pill"),
+                                Triple(NavBarStyle.EXPRESSIVE_EXPAND, "Expressive", "nav_bar_style_expressive_expand"),
+                                Triple(NavBarStyle.LIQUID_MORPH, "Liquid Morph", "nav_bar_style_liquid_morph")
+                            )
+                        }
+                        SegmentedLiquidGlassPill(
+                            segments = navBarSegments,
+                            selectedIndex = navBarSegments.indexOfFirst { it.first == navBarStyle }.coerceAtLeast(0),
+                            onSelect = { style ->
+                                DisplayPreferences.setNavBarStyle(context, style)
+                            },
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            pageBackdrop = vendoredControlsBackdrop,
+                            containerTestTag = "nav_bar_style_pill"
+                        )
+                        Text(
+                            text = when (navBarStyle) {
+                                NavBarStyle.CLASSIC_PILL -> "Floating glass capsule with full tab labels and lens pill"
+                                NavBarStyle.EXPRESSIVE_EXPAND -> "Active tab expands with label while inactive tabs stay compact"
+                                NavBarStyle.LIQUID_MORPH -> "120Hz split-spring liquid droplet stretch with bouncy icons"
+                            },
+                            fontSize = 12.sp,
+                            color = secondaryTextColor
+                        )
+                    }
+
+                    SettingsInsetDivider()
+
                     SettingsInsetRow(
                         icon = Icons.Default.ViewAgenda,
                         tileColor = Color(0xFF0A84FF),

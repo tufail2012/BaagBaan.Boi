@@ -400,6 +400,17 @@ enum class HeaderStyle(val id: String, val label: String) {
     }
 }
 
+enum class NavBarStyle(val id: String, val label: String) {
+    CLASSIC_PILL("classic_pill", "Classic Pill"),
+    EXPRESSIVE_EXPAND("expressive_expand", "Expressive"),
+    LIQUID_MORPH("liquid_morph", "Liquid Morph");
+
+    companion object {
+        fun fromId(id: String?): NavBarStyle =
+            entries.firstOrNull { it.id == id } ?: CLASSIC_PILL
+    }
+}
+
 enum class TypingAnimationStyle(val id: String, val label: String) {
     CRISP_POP("crisp_pop", "Crisp"),
     SMOKE_PUFF("smoke_puff", "Smoke"),
@@ -443,6 +454,7 @@ object DisplayPreferences {
     private const val KEY_NAV_SHOW_LABELS = "nav_show_labels"
     private const val KEY_NAV_INDICATOR_STYLE = "nav_indicator_style"
     private const val KEY_HEADER_STYLE = "header_style"
+    private const val KEY_NAV_BAR_STYLE = "nav_bar_style"
     private const val KEY_CARD_SHADOW_LEVEL = "card_shadow_level"
     private const val KEY_CARD_BORDER_ENABLED = "card_border_enabled"
     private const val KEY_DENSITY_LEVEL = "density_level"
@@ -588,6 +600,9 @@ object DisplayPreferences {
     var headerStyle by mutableStateOf(HeaderStyle.SPLIT_ISLAND)
         private set
 
+    var navBarStyle by mutableStateOf(NavBarStyle.CLASSIC_PILL)
+        private set
+
     var cardShadowLevel by mutableStateOf(CardShadowLevel.SOFT)
         private set
 
@@ -704,6 +719,9 @@ object DisplayPreferences {
         )
         headerStyle = HeaderStyle.fromId(
             prefs.getString(KEY_HEADER_STYLE, HeaderStyle.SPLIT_ISLAND.id)
+        )
+        navBarStyle = NavBarStyle.fromId(
+            prefs.getString(KEY_NAV_BAR_STYLE, NavBarStyle.CLASSIC_PILL.id)
         )
         cardShadowLevel = CardShadowLevel.fromId(
             prefs.getString(KEY_CARD_SHADOW_LEVEL, CardShadowLevel.SOFT.id)
@@ -1057,6 +1075,15 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_HEADER_STYLE, style.id)
+            .apply()
+    }
+
+    fun setNavBarStyle(context: Context, style: NavBarStyle) {
+        navBarStyle = style
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_NAV_BAR_STYLE, style.id)
             .apply()
     }
 

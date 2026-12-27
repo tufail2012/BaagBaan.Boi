@@ -77,6 +77,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -154,6 +155,7 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
+import com.example.ui.theme.NavBarStyle
 import com.example.ui.theme.RefreshRateMode
 import com.example.ui.theme.WallpaperScopePreferences
 import com.example.ui.theme.WallpaperScreen
@@ -1213,6 +1215,80 @@ fun DisplayIdentitySubPage(
                             text = when (headerStyle) {
                                 HeaderStyle.SPLIT_ISLAND -> "Open bold title with a compact floating glass action island"
                                 HeaderStyle.FLOATING_PILL -> "Classic full-width floating capsule wrapping title and actions"
+                            },
+                            fontSize = 12.sp,
+                            color = secondaryTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    SettingsInsetDivider()
+
+                    val navBarStyle = DisplayPreferences.navBarStyle
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF5E5CE6)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ViewCarousel,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Navigation Bar Style",
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = primaryTextColor
+                                )
+                                Text(
+                                    text = navBarStyle.label,
+                                    fontSize = 12.5.sp,
+                                    color = secondaryTextColor
+                                )
+                            }
+                        }
+
+                        val navBarSegments = remember {
+                            listOf(
+                                Triple(NavBarStyle.CLASSIC_PILL, "Classic Pill", "display_identity_nav_bar_style_classic_pill"),
+                                Triple(NavBarStyle.EXPRESSIVE_EXPAND, "Expressive", "display_identity_nav_bar_style_expressive_expand"),
+                                Triple(NavBarStyle.LIQUID_MORPH, "Liquid Morph", "display_identity_nav_bar_style_liquid_morph")
+                            )
+                        }
+                        SegmentedLiquidGlassPill(
+                            segments = navBarSegments,
+                            selectedIndex = navBarSegments.indexOfFirst { it.first == navBarStyle }.coerceAtLeast(0),
+                            onSelect = { style ->
+                                DisplayPreferences.setNavBarStyle(context, style)
+                            },
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            pageBackdrop = vendoredControlsBackdrop,
+                            containerTestTag = "display_identity_nav_bar_style_pill"
+                        )
+
+                        Text(
+                            text = when (navBarStyle) {
+                                NavBarStyle.CLASSIC_PILL -> "Floating glass capsule with full tab labels and lens pill"
+                                NavBarStyle.EXPRESSIVE_EXPAND -> "Active tab expands with label while inactive tabs stay compact"
+                                NavBarStyle.LIQUID_MORPH -> "120Hz split-spring liquid droplet stretch with bouncy icons"
                             },
                             fontSize = 12.sp,
                             color = secondaryTextColor,

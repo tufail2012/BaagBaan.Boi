@@ -13,6 +13,7 @@ import com.example.ui.theme.InputFieldStyleOption
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.MotionStyle
+import com.example.ui.theme.NavBarStyle
 import com.example.ui.theme.NavIndicatorStyle
 import com.example.ui.theme.NumberGrouping
 import com.example.ui.theme.ReceiptTemplateStyle
@@ -56,6 +57,7 @@ object AppearanceExport {
     const val KEY_NAV_SHOW_LABELS = "navShowLabels"
     const val KEY_NAV_INDICATOR_STYLE = "navIndicatorStyle"
     const val KEY_HEADER_STYLE = "headerStyle"
+    const val KEY_NAV_BAR_STYLE = "navBarStyle"
     const val KEY_CARD_SHADOW_LEVEL = "cardShadowLevel"
     const val KEY_CARD_BORDER_ENABLED = "cardBorderEnabled"
     const val KEY_DENSITY_LEVEL = "densityLevel"
@@ -103,7 +105,8 @@ object AppearanceExport {
         val dialogScrimAlpha: Float,
         val activeAppearanceProfileId: String?,
         val receiptTemplateStyle: ReceiptTemplateStyle,
-        val headerStyle: HeaderStyle = HeaderStyle.SPLIT_ISLAND
+        val headerStyle: HeaderStyle = HeaderStyle.SPLIT_ISLAND,
+        val navBarStyle: NavBarStyle = NavBarStyle.CLASSIC_PILL
     )
 
     sealed class ParseResult {
@@ -161,6 +164,7 @@ object AppearanceExport {
         json.put(KEY_ACTIVE_PROFILE_ID, DisplayPreferences.activeAppearanceProfileId ?: JSONObject.NULL)
         json.put(KEY_RECEIPT_TEMPLATE_STYLE, DisplayPreferences.receiptTemplateStyle.id)
         json.put(KEY_HEADER_STYLE, DisplayPreferences.headerStyle.id)
+        json.put(KEY_NAV_BAR_STYLE, DisplayPreferences.navBarStyle.id)
         return json.toString(2)
     }
 
@@ -254,7 +258,8 @@ object AppearanceExport {
                 .coerceIn(DisplayPreferences.MIN_DIALOG_SCRIM_ALPHA, DisplayPreferences.MAX_DIALOG_SCRIM_ALPHA),
             activeAppearanceProfileId = activeProfileId,
             receiptTemplateStyle = ReceiptTemplateStyle.fromId(optNonBlankString(json, KEY_RECEIPT_TEMPLATE_STYLE)),
-            headerStyle = HeaderStyle.fromId(optNonBlankString(json, KEY_HEADER_STYLE))
+            headerStyle = HeaderStyle.fromId(optNonBlankString(json, KEY_HEADER_STYLE)),
+            navBarStyle = NavBarStyle.fromId(optNonBlankString(json, KEY_NAV_BAR_STYLE))
         )
         return ParseResult.Success(parsed)
     }
@@ -308,6 +313,7 @@ object AppearanceExport {
         DisplayPreferences.setActiveAppearanceProfileId(context, look.activeAppearanceProfileId)
         DisplayPreferences.setReceiptTemplateStyle(context, look.receiptTemplateStyle)
         DisplayPreferences.setHeaderStyle(context, look.headerStyle)
+        DisplayPreferences.setNavBarStyle(context, look.navBarStyle)
     }
 
     private fun optNonBlankString(json: JSONObject, key: String): String? {
