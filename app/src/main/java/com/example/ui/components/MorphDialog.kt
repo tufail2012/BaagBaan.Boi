@@ -178,6 +178,7 @@ fun MorphDialog(
             DisplayPreferences.MIN_DIALOG_SCRIM_ALPHA,
             DisplayPreferences.MAX_DIALOG_SCRIM_ALPHA
         )
+        val glassConfig = com.example.ui.theme.LocalLiquidGlassConfig.current
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         val blurBehindEnabled = isGlassSupported() &&
             LiquidGlassPreference.enabled &&
@@ -187,13 +188,14 @@ fun MorphDialog(
             )
         SideEffect {
             if (dialogWindow != null) {
-                dialogWindow.setDimAmount(if (blurBehindEnabled) 0.38f else scrimAlpha)
+                dialogWindow.setDimAmount(if (blurBehindEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.28f else scrimAlpha)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     try {
                         if (blurBehindEnabled) {
+                            val blurPx = (glassConfig.blurRadius * 2.4f).toInt().coerceIn(28, 72)
                             dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                             dialogWindow.attributes = dialogWindow.attributes.apply {
-                                blurBehindRadius = 36
+                                blurBehindRadius = blurPx
                             }
                         } else {
                             dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -271,31 +273,63 @@ fun MorphAlertDialog(
     )
     val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && !isMaterialLook && menusGlassEnabled
 
-    // Self-contained high-legibility frosted glass fill: cross-window backdrop/Haze cannot capture
-    // the parent Activity window inside an Android Dialog window, so never leave Dialog backgrounds transparent.
-    val frostedFillColor = when {
-        isAmoled -> Color(0xF0121215)
-        isDark -> Color(0xF01B1D23)
-        else -> Color(0xF5FFFFFF)
+    val glassConfig = com.example.ui.theme.LocalLiquidGlassConfig.current
+    val supportsWindowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    // Self-contained translucent Liquid Glass fill paired with API 31+ native FLAG_BLUR_BEHIND window blur.
+    // On API < 31 (no native cross-window blur), fall back to a safe 92% frosted fill so dialogs stay legible.
+    val baseGlassTint = if (glassConfig.surfaceTintColor != Color.Unspecified && glassConfig.surfaceTintColor.alpha > 0f) {
+        glassConfig.surfaceTintColor.copy(alpha = 1f)
+    } else when {
+        isAmoled -> Color(0xFF101216)
+        isDark -> Color(0xFF181B22)
+        else -> Color.White
     }
+    val frostedAlpha = if (supportsWindowBlur) {
+        if (isDark || isAmoled) {
+            glassConfig.surfaceOpacity.coerceIn(0.44f, 0.68f)
+        } else {
+            glassConfig.surfaceOpacity.coerceIn(0.58f, 0.78f)
+        }
+    } else {
+        0.92f
+    }
+    val frostedFillColor = baseGlassTint.copy(alpha = frostedAlpha)
     val specularSheenBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (isDark || isAmoled) 0.14f else 0.55f),
-            Color.Transparent
-        )
+        colors = if (isDark || isAmoled) {
+            listOf(
+                Color.White.copy(alpha = 0.20f),
+                Color.White.copy(alpha = 0.03f),
+                Color.White.copy(alpha = 0.09f)
+            )
+        } else {
+            listOf(
+                Color.White.copy(alpha = 0.72f),
+                Color.White.copy(alpha = 0.14f),
+                Color.White.copy(alpha = 0.36f)
+            )
+        }
     )
+    val rimColor = if (glassConfig.highlightColor != Color.Unspecified && glassConfig.highlightColor.alpha > 0f) {
+        glassConfig.highlightColor.copy(alpha = 1f)
+    } else {
+        Color.White
+    }
+    val rimStrength = glassConfig.highlightOpacity.coerceIn(0.35f, 1f)
     val glassRimBrush = if (isDark || isAmoled) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.30f),
-                Color.White.copy(alpha = 0.10f)
+                rimColor.copy(alpha = (0.48f * rimStrength).coerceIn(0.22f, 0.65f)),
+                rimColor.copy(alpha = (0.14f * rimStrength).coerceIn(0.08f, 0.25f)),
+                rimColor.copy(alpha = (0.28f * rimStrength).coerceIn(0.14f, 0.40f))
             )
         )
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0x2E0F172A),
-                Color(0x180F172A)
+                Color.White.copy(alpha = 0.88f),
+                Color(0x260F172A),
+                Color.White.copy(alpha = 0.52f)
             )
         )
     }
@@ -314,7 +348,7 @@ fun MorphAlertDialog(
             .clip(cornerShape)
             .background(frostedFillColor, cornerShape)
             .background(specularSheenBrush, cornerShape)
-            .border(1.dp, glassRimBrush, cornerShape)
+            .border(1.25.dp, glassRimBrush, cornerShape)
     } else {
         // Material 3 Soft Blur / Pure Flat / MENUS_AND_DIALOGS scope OFF
         Modifier

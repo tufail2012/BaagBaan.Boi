@@ -3361,7 +3361,7 @@ fun VarietySaplingAgeSelectorRow(
     }
 
     if (showCustomDialog) {
-        androidx.compose.material3.AlertDialog(
+        MorphAlertDialog(
             onDismissRequest = { showCustomDialog = false },
             title = { Text("Custom Sapling Age", fontWeight = FontWeight.Bold) },
             text = {
