@@ -148,6 +148,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -994,6 +995,28 @@ fun BookingRecordDetailDialog(
                     isAmoled = isAmoled,
                     backButtonTestTag = "close_detail_dialog",
                     modifier = Modifier.align(Alignment.TopCenter)
+                )
+
+                // Farmer initials avatar pulling into front-camera cutout on scroll
+                val detailAvatarInitials = remember(record.farmerName) {
+                    extractFarmerInitials(record.farmerName)
+                }
+                val detailAvatarScrollProgress = remember(listState) {
+                    {
+                        if (listState.firstVisibleItemIndex > 0) 1f
+                        else (listState.firstVisibleItemScrollOffset / 180f).coerceIn(0f, 1f)
+                    }
+                }
+                CameraCutoutAvatarMetaball(
+                    initials = detailAvatarInitials,
+                    scrollProgressProvider = detailAvatarScrollProgress,
+                    accentColor = sectionAccentColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    testTag = "booking_detail_avatar_metaball",
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(12f)
                 )
 
                 // Floating Bottom Glass Action Dock above navigationBarsPadding()

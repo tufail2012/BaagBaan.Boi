@@ -452,6 +452,7 @@ object DisplayPreferences {
     private const val KEY_KEYSTROKE_PULSE_ENABLED = "keystroke_pulse_enabled"
     private const val KEY_TYPING_ANIMATION_STYLE = "typing_animation_style"
     private const val KEY_FIELD_LIQUID_CUTOUT = "field_liquid_cutout_enabled"
+    private const val KEY_CAMERA_METABALL = "camera_metaball_enabled"
     private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
     private const val KEY_NAV_SHOW_LABELS = "nav_show_labels"
     private const val KEY_NAV_INDICATOR_STYLE = "nav_indicator_style"
@@ -592,6 +593,9 @@ object DisplayPreferences {
     var fieldLiquidCutoutEnabled by mutableStateOf(true)
         private set
 
+    var cameraMetaballEnabled by mutableStateOf(true)
+        private set
+
     var customAccentArgb by mutableStateOf(0)
         private set
 
@@ -718,6 +722,7 @@ object DisplayPreferences {
             prefs.getString(KEY_TYPING_ANIMATION_STYLE, TypingAnimationStyle.SMOKE_PUFF.id)
         )
         fieldLiquidCutoutEnabled = prefs.getBoolean(KEY_FIELD_LIQUID_CUTOUT, true)
+        cameraMetaballEnabled = prefs.getBoolean(KEY_CAMERA_METABALL, true)
         customAccentArgb = prefs.getInt(KEY_CUSTOM_ACCENT_ARGB, 0)
         navShowLabels = prefs.getBoolean(KEY_NAV_SHOW_LABELS, true)
         navIndicatorStyle = NavIndicatorStyle.fromId(
@@ -1054,6 +1059,15 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_FIELD_LIQUID_CUTOUT, enabled)
+            .apply()
+    }
+
+    fun setCameraMetaballEnabled(context: Context, enabled: Boolean) {
+        cameraMetaballEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_CAMERA_METABALL, enabled)
             .apply()
     }
 
