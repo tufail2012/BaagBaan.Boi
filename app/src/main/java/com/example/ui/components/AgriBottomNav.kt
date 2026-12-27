@@ -88,7 +88,7 @@ private val PILL_INSET = 6.dp
 private val TAB_VERTICAL_PADDING = 7.dp
 private val TAB_ICON_LABEL_GAP = 2.dp
 private val TAB_SPACING = 0.dp
-private val BAR_GUTTER = 16.dp
+private val BAR_GUTTER = 12.dp
 private val GESTURE_BAR_FLOOR = 15.dp
 
 private val navBarInsets: WindowInsets
@@ -123,7 +123,7 @@ fun AgriBottomNav(
             AgriNavItem("Local", "Local Plants", AgriNavIcons.LocalPlantsOutlined, AgriNavIcons.LocalPlantsFilled, "nav_local"),
             AgriNavItem("Imported", "Imported", AgriNavIcons.ImportedPlantsOutlined, AgriNavIcons.ImportedPlantsFilled, "nav_imported"),
             AgriNavItem("Rootstock", "Rootstocks", AgriNavIcons.RootstocksOutlined, AgriNavIcons.RootstocksFilled, "nav_rootstocks"),
-            AgriNavItem("Site Visit", "Site Visit", AgriNavIcons.SiteVisitOutlined, AgriNavIcons.SiteVisitFilled, "nav_site_visit"),
+            AgriNavItem("Visits", "Site Visit", AgriNavIcons.SiteVisitOutlined, AgriNavIcons.SiteVisitFilled, "nav_site_visit"),
             AgriNavItem("Pruning", "Pruning", AgriNavIcons.PruningOutlined, AgriNavIcons.PruningFilled, "nav_pruning"),
             AgriNavItem("Garden", "Garden Planning", AgriNavIcons.GardenPlanningOutlined, AgriNavIcons.GardenPlanningFilled, "nav_garden_planning")
         )
@@ -513,7 +513,7 @@ private fun NavTabRow(
                         imageVector = if (isSelected) item.selectedIcon else item.icon,
                         contentDescription = item.title,
                         tint = iconTint,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 if (showLabels) {
@@ -522,6 +522,7 @@ private fun NavTabRow(
                         text = item.title,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
+                            lineHeight = 12.sp,
                             fontWeight = com.example.ui.theme.boostTextWeight(
                                 if (isSelected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
                                 navVis
@@ -532,7 +533,7 @@ private fun NavTabRow(
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 1.dp, end = 1.dp)
+                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 2.dp, end = 2.dp)
                     )
                 }
                 if (indicatorStyle == NavIndicatorStyle.DOT) {
