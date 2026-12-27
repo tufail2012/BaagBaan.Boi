@@ -2749,6 +2749,7 @@ fun GardenPlanningFormTab(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
                                     tint = Color.White,
+                                    keepTint = true,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -2763,6 +2764,11 @@ fun GardenPlanningFormTab(
                                 )
                             }
 
+                            val isDarkAction = isDark || isAmoled
+                            val waActionColor = if (isDarkAction) Color(0xFF34D399) else Color(0xFF15803D)
+                            val smsActionColor = if (isDarkAction) Color(0xFF38BDF8) else Color(0xFF0369A1)
+                            val receiptActionColor = if (isDarkAction) Color(0xFFFB7185) else Color(0xFFBE123C)
+                            val actionBgAlpha = if (isDarkAction) 0.18f else 0.12f
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2785,8 +2791,8 @@ fun GardenPlanningFormTab(
                                     },
                                     shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF25D366).copy(alpha = if (isDark || isAmoled) 0.18f else 0.13f),
-                                        contentColor = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF15803D)
+                                        containerColor = waActionColor.copy(alpha = actionBgAlpha),
+                                        contentColor = waActionColor
                                     ),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                     modifier = Modifier
@@ -2797,7 +2803,8 @@ fun GardenPlanningFormTab(
                                     ThemedIcon(
                                         imageVector = Icons.Default.Send,
                                         contentDescription = null,
-                                        tint = if (isDark || isAmoled) Color(0xFF4ADE80) else Color(0xFF15803D),
+                                        tint = waActionColor,
+                                        keepTint = true,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(5.dp))
@@ -2822,8 +2829,8 @@ fun GardenPlanningFormTab(
                                     },
                                     shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF0288D1).copy(alpha = if (isDark || isAmoled) 0.20f else 0.12f),
-                                        contentColor = if (isDark || isAmoled) Color(0xFF38BDF8) else Color(0xFF0369A1)
+                                        containerColor = smsActionColor.copy(alpha = actionBgAlpha),
+                                        contentColor = smsActionColor
                                     ),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                     modifier = Modifier
@@ -2834,7 +2841,8 @@ fun GardenPlanningFormTab(
                                     ThemedIcon(
                                         imageVector = Icons.Default.Message,
                                         contentDescription = null,
-                                        tint = if (isDark || isAmoled) Color(0xFF38BDF8) else Color(0xFF0369A1),
+                                        tint = smsActionColor,
+                                        keepTint = true,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(5.dp))
@@ -2904,8 +2912,8 @@ fun GardenPlanningFormTab(
                                     },
                                     shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = gardenAccent.copy(alpha = if (isDark || isAmoled) 0.18f else 0.12f),
-                                        contentColor = gardenAccent
+                                        containerColor = receiptActionColor.copy(alpha = actionBgAlpha),
+                                        contentColor = receiptActionColor
                                     ),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                     modifier = Modifier
@@ -2916,7 +2924,8 @@ fun GardenPlanningFormTab(
                                     ThemedIcon(
                                         imageVector = Icons.Default.ReceiptLong,
                                         contentDescription = null,
-                                        tint = gardenAccent,
+                                        tint = receiptActionColor,
+                                        keepTint = true,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(5.dp))

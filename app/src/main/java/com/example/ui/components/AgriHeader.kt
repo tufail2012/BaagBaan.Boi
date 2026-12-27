@@ -473,9 +473,9 @@ fun AgriHeader(
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(end = 10.dp),
+                        .padding(end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (onBack != null || isAttendanceScreen) {
                         Box(
@@ -549,8 +549,8 @@ fun AgriHeader(
                         text = title,
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = splitTitleWeight,
-                            fontSize = 21.sp,
-                            letterSpacing = (-0.4).sp,
+                            fontSize = 19.sp,
+                            letterSpacing = (-0.5).sp,
                             shadow = splitTitleShadow
                         ),
                         maxLines = 1,

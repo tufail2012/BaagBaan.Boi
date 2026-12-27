@@ -224,86 +224,19 @@ fun NewEntrySectionHeading(
     isAmoled: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val isDarkOrAmoled = isDark || isAmoled
-    val vis = LocalFontVisibilityLevel.current
-    val newEntryWallpaperEnabled = com.example.ui.theme.WallpaperScopePreferences.isEnabled(
-        com.example.ui.theme.WallpaperScreen.NEW_ENTRY
-    )
-    val hasCustomWallpaper = remember(
-        context,
-        isDarkOrAmoled,
-        newEntryWallpaperEnabled,
-        CustomBackgroundPreference.enabled,
-        CustomBackgroundPreference.darkVersion,
-        CustomBackgroundPreference.lightVersion
-    ) {
-        newEntryWallpaperEnabled && CustomBackgroundPreference.enabled && if (isDarkOrAmoled) {
-            CustomBackgroundPreference.hasDark(context)
-        } else {
-            CustomBackgroundPreference.hasLight(context)
-        }
-    }
-    val useDarkScrim = hasCustomWallpaper || isDarkOrAmoled
-    val pillBg = if (useDarkScrim) {
-        val alpha = when (vis) {
-            FontVisibilityLevel.NORMAL -> 0.44f
-            FontVisibilityLevel.CRISP -> 0.56f
-            FontVisibilityLevel.HIGH_CONTRAST -> 0.68f
-        }
-        Color.Black.copy(alpha = alpha)
-    } else {
-        val alpha = when (vis) {
-            FontVisibilityLevel.NORMAL -> 0.80f
-            FontVisibilityLevel.CRISP -> 0.88f
-            FontVisibilityLevel.HIGH_CONTRAST -> 0.95f
-        }
-        Color.White.copy(alpha = alpha)
-    }
-    val pillBorder = if (useDarkScrim) {
-        Color.White.copy(alpha = when (vis) {
-            FontVisibilityLevel.HIGH_CONTRAST -> 0.28f
-            FontVisibilityLevel.CRISP -> 0.20f
-            FontVisibilityLevel.NORMAL -> 0.14f
-        })
-    } else {
-        Color(0xFF0F172A).copy(alpha = when (vis) {
-            FontVisibilityLevel.HIGH_CONTRAST -> 0.22f
-            FontVisibilityLevel.CRISP -> 0.14f
-            FontVisibilityLevel.NORMAL -> 0.08f
-        })
-    }
-    val headingColor = if (useDarkScrim) {
-        Color.White
-    } else {
-        Color(0xFF0F172A)
-    }
-    val pillShape = remember { RoundedCornerShape(percent = 50) }
-
-    Box(
+    val headingColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.56f) else Color(0xFF64748B)
+    Text(
+        text = title.uppercase(),
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.85.sp,
+        color = headingColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 3.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(pillShape)
-                .background(pillBg, pillShape)
-                .border(0.5.dp, pillBorder, pillShape)
-                .padding(horizontal = 12.dp, vertical = 5.dp)
-        ) {
-            Text(
-                text = title.uppercase(),
-                fontSize = 13.sp,
-                fontWeight = boostTextWeight(FontWeight.Bold, vis),
-                letterSpacing = 1.0.sp,
-                color = headingColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(shadow = legibilityTextShadow(vis, useDarkScrim))
-            )
-        }
-    }
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp)
+    )
 }
 
 /**
@@ -1522,15 +1455,14 @@ fun NewEntrySettingsSummaryCard(
         isDarkOrAmoled -> Color.White.copy(alpha = 0.08f)
         else -> Color.Black.copy(alpha = 0.06f)
     }
-    val dividerColor = insetDividerColor(isDark = isDark, isAmoled = isAmoled)
-    val dueColor = when {
-        dueAmount > 0.0 -> if (isDarkOrAmoled) Color(0xFFFF6B6B) else Color(0xFFD93829)
-        totalAmount > 0.0 -> if (isDarkOrAmoled) InsetEmeraldDark else InsetEmeraldLight
-        else -> insetSecondaryTextColor(isDarkOrAmoled)
-    }
-    val paidColor = when {
-        paidAmount > 0.0 -> if (isDarkOrAmoled) InsetEmeraldDark else InsetEmeraldLight
-        else -> insetSecondaryTextColor(isDarkOrAmoled)
+    val dividerColor = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+    val totalColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+    val paidAccent = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF15803D)
+    val paidColor = if (paidAmount > 0.0) paidAccent else paidAccent.copy(alpha = 0.72f)
+    val dueColor = if (dueAmount > 0.0) {
+        if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+    } else {
+        insetSecondaryTextColor(isDarkOrAmoled)
     }
     val surfaceModifier = when {
         isLiquidGlass -> Modifier.recordsLiquidGlass(
@@ -1560,14 +1492,14 @@ fun NewEntrySettingsSummaryCard(
         SummaryColumn(
             label = "TOTAL",
             amount = totalAmount,
-            valueColor = if (totalAmount > 0.0) insetPrimaryTextColor(isDarkOrAmoled) else insetSecondaryTextColor(isDarkOrAmoled),
+            valueColor = totalColor,
             isDark = isDarkOrAmoled,
             modifier = Modifier.weight(1f)
         )
         Box(
             modifier = Modifier
-                .width(0.5.dp)
-                .height(30.dp)
+                .width(1.dp)
+                .height(26.dp)
                 .background(dividerColor)
         )
         SummaryColumn(
@@ -1579,8 +1511,8 @@ fun NewEntrySettingsSummaryCard(
         )
         Box(
             modifier = Modifier
-                .width(0.5.dp)
-                .height(30.dp)
+                .width(1.dp)
+                .height(26.dp)
                 .background(dividerColor)
         )
         SummaryColumn(
@@ -2900,7 +2832,7 @@ private fun SummaryColumn(
     ) {
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.7.sp,
             color = insetSecondaryTextColor(isDark),
@@ -2909,7 +2841,7 @@ private fun SummaryColumn(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = AppFormatter.formatMoneyWhole(amount),
-            fontSize = 15.sp,
+            fontSize = 17.5.sp,
             fontWeight = FontWeight.Bold,
             color = valueColor,
             maxLines = 1,
