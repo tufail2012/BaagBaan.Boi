@@ -5,6 +5,7 @@ import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.waterDropRipple
+import com.example.ui.theme.expressivePressMorph
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.CornerBasedShape
 import dev.chrisbanes.haze.hazeEffect
@@ -3624,7 +3625,17 @@ fun FarmerFormScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
-                            .iosPressScale(saveButtonInteractionSource)
+                            .then(
+                                if (com.example.ui.theme.MaterialLookPreference.enabled) {
+                                    Modifier.expressivePressMorph(
+                                        interactionSource = saveButtonInteractionSource,
+                                        restingCornerDp = 28.dp,
+                                        pressedCornerDp = 14.dp
+                                    )
+                                } else {
+                                    Modifier.iosPressScale(saveButtonInteractionSource)
+                                }
+                            )
                             .waterDropRipple(color = Color.White.copy(alpha = 0.28f), shape = CircleShape)
                             .testTag("save_booking_entry_button"),
                         interactionSource = saveButtonInteractionSource,

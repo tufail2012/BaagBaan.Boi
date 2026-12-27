@@ -65,7 +65,10 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.cardShadowElevationDp
+import com.example.ui.components.isAppInAmoledMode
+import com.example.ui.components.isAppInDarkMode
 import com.example.ui.components.isWallpaperActiveFor
+import com.example.ui.theme.expressivePressMorph
 
 val LocalWallpaperScreen = compositionLocalOf<WallpaperScreen?> { null }
 val LocalSettingsGlassBackdrop = compositionLocalOf<com.example.ui.components.backdrop.Backdrop?> { null }
@@ -108,15 +111,27 @@ fun Modifier.settingsLiquidGlassSurface(
             .border(width = 0.65.dp, brush = rimBrush, shape = shape)
     }
 
-    if (isMaterialLook && backdrop != null) {
-        val kyantBackdrop = remember(backdrop) { backdrop.asKyantBackdrop() }
-        return this.material3SoftBlurSurface(
-            backdrop = kyantBackdrop,
-            shape = shape,
-            blurRadius = 22.dp,
-            darkAlpha = 0.66f,
-            lightAlpha = 0.76f
-        )
+    if (isMaterialLook) {
+        val wpScreen = LocalWallpaperScreen.current
+        val wpActive = wpScreen != null && isWallpaperActiveFor(wpScreen, isDark = isDark, isAmoled = isAmoled)
+        if (wpActive && backdrop != null) {
+            val kyantBackdrop = remember(backdrop) { backdrop.asKyantBackdrop() }
+            return this.material3SoftBlurSurface(
+                backdrop = kyantBackdrop,
+                shape = shape,
+                blurRadius = 22.dp,
+                darkAlpha = 0.66f,
+                lightAlpha = 0.76f
+            )
+        }
+        val m3Container = if (isDark || isAmoled) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        }
+        return this
+            .clip(shape)
+            .background(m3Container, shape)
     }
 
     val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
@@ -191,7 +206,8 @@ fun SettingsInsetGroup(
     area: LiquidGlassArea = LiquidGlassArea.DASHBOARD_AND_TOOLS,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = appCardShape()
+    val isMaterialLook = MaterialLookPreference.enabled
+    val shape = if (isMaterialLook) RoundedCornerShape(24.dp) else appCardShape()
     val densityScale = LocalUiDensityScale.current
     val fontVis = LocalFontVisibilityLevel.current
     val wpScreen = LocalWallpaperScreen.current
@@ -201,16 +217,18 @@ fun SettingsInsetGroup(
         fontVis == FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) Color.White else Color.Black
         wpActive && (isDark || isAmoled) -> Color.White.copy(alpha = 0.86f)
         wpActive -> Color(0xFF0F172A).copy(alpha = 0.82f)
+        isMaterialLook -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (!title.isNullOrBlank()) {
             Text(
-                text = title,
-                fontSize = 13.sp,
+                text = if (isMaterialLook) title.uppercase() else title,
+                fontSize = if (isMaterialLook) 11.5.sp else 13.sp,
+                letterSpacing = if (isMaterialLook) 0.8.sp else 0.sp,
                 fontWeight = boostTextWeight(
-                    if (wpActive) FontWeight.SemiBold else FontWeight.Medium,
+                    if (isMaterialLook || wpActive) FontWeight.SemiBold else FontWeight.Medium,
                     fontVis
                 ),
                 color = headerColor,
@@ -244,6 +262,16 @@ fun SettingsInsetDivider(
     modifier: Modifier = Modifier,
     startPadding: Dp = 60.dp
 ) {
+    if (MaterialLookPreference.enabled) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(start = startPadding)
+                .height(2.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.55f))
+        )
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -265,17 +293,26 @@ fun SettingsIconTile(
     iconSize: Dp = 18.dp,
     contentDescription: String? = null
 ) {
+    val isMaterialLook = MaterialLookPreference.enabled
+    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
+    val tileShape = if (isMaterialLook) RoundedCornerShape(12.dp) else appSmallShape()
+    val bgColor = if (isMaterialLook) {
+        tileColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)
+    } else {
+        tileColor
+    }
+    val iconTint = if (isMaterialLook) tileColor else Color.White
     Box(
         modifier = modifier
             .size(size)
-            .clip(appSmallShape())
-            .background(tileColor),
+            .clip(tileShape)
+            .background(bgColor),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
+            tint = iconTint,
             modifier = Modifier.size(iconSize)
         )
     }
@@ -308,14 +345,25 @@ fun SettingsInsetRow(
     }
 
     val densityScale = LocalUiDensityScale.current
+    val isMaterialLook = MaterialLookPreference.enabled
     Row(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 54.dp * densityScale)
-            .iosPressScale(
-                interactionSource = interactionSource,
-                scaleDown = 0.978f,
-                enabled = onClick != null
+            .then(
+                if (isMaterialLook && onClick != null) {
+                    Modifier.expressivePressMorph(
+                        interactionSource = interactionSource,
+                        restingCornerDp = 16.dp,
+                        pressedCornerDp = 10.dp
+                    )
+                } else {
+                    Modifier.iosPressScale(
+                        interactionSource = interactionSource,
+                        scaleDown = 0.978f,
+                        enabled = onClick != null
+                    )
+                }
             )
             .then(
                 if (onClick != null) {

@@ -14,6 +14,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,10 +65,13 @@ import com.example.ui.animation.IosMotion
 import com.example.ui.animation.iosPressable
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.ExpressiveDigitRoll
 import com.example.ui.theme.HapticArea
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
+import com.example.ui.theme.expressivePressMorph
 import com.kyant.backdrop.Backdrop
 import kotlin.math.roundToInt
 
@@ -87,8 +92,9 @@ internal fun HeroFinancialHealthCard(
     onTapPendingDues: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = appCardShape()
-    val tileShape = appMediumShape()
+    val isMaterialLook = MaterialLookPreference.enabled
+    val cardShape = if (isMaterialLook) RoundedCornerShape(24.dp) else appCardShape()
+    val tileShape = if (isMaterialLook) RoundedCornerShape(18.dp) else appMediumShape()
     val onSurface = MaterialTheme.colorScheme.onSurface
     val secondaryInk = MaterialTheme.colorScheme.onSurfaceVariant
     val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
@@ -101,6 +107,7 @@ internal fun HeroFinancialHealthCard(
     )
     val pctText = "${(animatedRatio * 100f).roundToInt()}%"
     val innerTileBg = when {
+        isMaterialLook -> MaterialTheme.colorScheme.surfaceContainerHigh
         isAmoled -> Color.White.copy(alpha = 0.055f)
         isDark -> Color.White.copy(alpha = 0.06f)
         else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
@@ -110,16 +117,26 @@ internal fun HeroFinancialHealthCard(
         isDark -> Color.White.copy(alpha = 0.14f)
         else -> onSurface.copy(alpha = 0.09f)
     }
+    val heroSurfaceMod = if (isMaterialLook) {
+        Modifier
+            .clip(cardShape)
+            .background(
+                if (isDark || isAmoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                cardShape
+            )
+    } else {
+        Modifier.dashboardCardSurface(
+            backdrop = backdrop,
+            shape = cardShape,
+            isDark = isDark,
+            isAmoled = isAmoled
+        )
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .dashboardCardSurface(
-                backdrop = backdrop,
-                shape = cardShape,
-                isDark = isDark,
-                isAmoled = isAmoled
-            )
+            .then(heroSurfaceMod)
             .padding(18.dp)
             .testTag("dashboard_hero_financial_card")
     ) {
@@ -141,17 +158,30 @@ internal fun HeroFinancialHealthCard(
                         letterSpacing = 1.sp,
                         color = secondaryInk
                     )
-                    com.example.ui.animation.RollingCurrencyText(
-                        formattedAmount = AppFormatter.formatMoneyWhole(snapshot.totalRevenue),
-                        numericValue = snapshot.totalRevenue,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFeatureSettings = "tnum",
-                            letterSpacing = (-0.8).sp
-                        ),
-                        color = onSurface
-                    )
+                    if (isMaterialLook) {
+                        ExpressiveDigitRoll(
+                            text = AppFormatter.formatMoneyWhole(snapshot.totalRevenue),
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFeatureSettings = "tnum",
+                                letterSpacing = (-0.8).sp
+                            ),
+                            color = onSurface
+                        )
+                    } else {
+                        com.example.ui.animation.RollingCurrencyText(
+                            formattedAmount = AppFormatter.formatMoneyWhole(snapshot.totalRevenue),
+                            numericValue = snapshot.totalRevenue,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFeatureSettings = "tnum",
+                                letterSpacing = (-0.8).sp
+                            ),
+                            color = onSurface
+                        )
+                    }
                     Text(
                         text = "${snapshot.fullyPaidCount} of ${snapshot.totalRecordsCount} bookings fully paid",
                         fontSize = 12.sp,
@@ -218,10 +248,16 @@ internal fun HeroFinancialHealthCard(
                     .fillMaxWidth()
                     .clip(tileShape)
                     .background(innerTileBg, tileShape)
-                    .border(
-                        0.75.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.25f else 0.35f),
-                        tileShape
+                    .then(
+                        if (!isMaterialLook) {
+                            Modifier.border(
+                                0.75.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.25f else 0.35f),
+                                tileShape
+                            )
+                        } else {
+                            Modifier
+                        }
                     )
                     .padding(horizontal = 6.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -332,16 +368,28 @@ private fun HeroMiniMetric(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        com.example.ui.animation.RollingCurrencyText(
-            formattedAmount = value,
-            numericValue = numericValue,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.ExtraBold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = valueColor
-        )
+        if (MaterialLookPreference.enabled) {
+            ExpressiveDigitRoll(
+                text = value,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = valueColor
+            )
+        } else {
+            com.example.ui.animation.RollingCurrencyText(
+                formattedAmount = value,
+                numericValue = numericValue,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = valueColor
+            )
+        }
     }
 }
 
@@ -871,22 +919,41 @@ internal fun PayFlowUdhaarSnapshotCard(
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberHaptics()
-    val cardShape = appCardShape()
-    val tileShape = appMediumShape()
+    val isMaterialLook = MaterialLookPreference.enabled
+    val cardShape = if (isMaterialLook) RoundedCornerShape(24.dp) else appCardShape()
+    val tileShape = if (isMaterialLook) RoundedCornerShape(18.dp) else appMediumShape()
     val indigo = Color(0xFF6366F1)
     val rose = if (isDark || isAmoled) Color(0xFFFB7185) else Color(0xFFDC2626)
     val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
     val slateInk = if (isDark || isAmoled) Color(0xFFC7D2FE) else Color(0xFF4338CA)
     val innerBg = when {
+        isMaterialLook -> MaterialTheme.colorScheme.surfaceContainerHigh
         isAmoled -> Color.White.copy(alpha = 0.055f)
         isDark -> Color.White.copy(alpha = 0.06f)
         else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
     }
     val hasPending = snapshot.pendingUdhaarPartyCount > 0
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
+    val cardInteraction = remember { MutableInteractionSource() }
+    val cardSurfaceMod = if (isMaterialLook) {
+        Modifier
+            .expressivePressMorph(
+                interactionSource = cardInteraction,
+                restingCornerDp = 24.dp,
+                pressedCornerDp = 14.dp
+            )
+            .background(
+                if (isDark || isAmoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                cardShape
+            )
+            .clickable(
+                interactionSource = cardInteraction,
+                indication = androidx.compose.material3.ripple()
+            ) {
+                haptics.play(Haptic.Tap, HapticArea.CARDS_AND_GESTURES)
+                onOpenPayFlow()
+            }
+    } else {
+        Modifier
             .dashboardCardSurface(
                 backdrop = backdrop,
                 shape = cardShape,
@@ -897,6 +964,12 @@ internal fun PayFlowUdhaarSnapshotCard(
                 haptics.play(Haptic.Tap, HapticArea.CARDS_AND_GESTURES)
                 onOpenPayFlow()
             })
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(cardSurfaceMod)
             .padding(16.dp)
             .testTag("dashboard_payflow_udhaar_card")
     ) {
@@ -974,10 +1047,16 @@ internal fun PayFlowUdhaarSnapshotCard(
                         .weight(1f)
                         .clip(tileShape)
                         .background(innerBg, tileShape)
-                        .border(
-                            0.75.dp,
-                            rose.copy(alpha = if (hasPending) 0.30f else 0.14f),
-                            tileShape
+                        .then(
+                            if (!isMaterialLook) {
+                                Modifier.border(
+                                    0.75.dp,
+                                    rose.copy(alpha = if (hasPending) 0.30f else 0.14f),
+                                    tileShape
+                                )
+                            } else {
+                                Modifier
+                            }
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -988,7 +1067,7 @@ internal fun PayFlowUdhaarSnapshotCard(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
+                    ExpressiveDigitRoll(
                         text = AppFormatter.formatMoneyWhole(snapshot.recoverableUdhaarTotal),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 16.sp,
@@ -1006,10 +1085,16 @@ internal fun PayFlowUdhaarSnapshotCard(
                         .weight(1f)
                         .clip(tileShape)
                         .background(innerBg, tileShape)
-                        .border(
-                            0.75.dp,
-                            indigo.copy(alpha = if (isDark || isAmoled) 0.28f else 0.20f),
-                            tileShape
+                        .then(
+                            if (!isMaterialLook) {
+                                Modifier.border(
+                                    0.75.dp,
+                                    indigo.copy(alpha = if (isDark || isAmoled) 0.28f else 0.20f),
+                                    tileShape
+                                )
+                            } else {
+                                Modifier
+                            }
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1020,7 +1105,7 @@ internal fun PayFlowUdhaarSnapshotCard(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
+                    ExpressiveDigitRoll(
                         text = AppFormatter.formatMoneyWhole(snapshot.totalNormalPaidOut),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 16.sp,

@@ -440,10 +440,16 @@ fun MyApplicationTheme(
     } else {
         (cardCornerDp * 0.45f).coerceIn(4.dp, 14.dp)
     }
-    val dynamicShapes = if (useStandardShapes) {
-        StandardMaterialShapes
-    } else {
-        Shapes(
+    val dynamicShapes = when {
+        isMaterialLook -> Shapes(
+            extraSmall = RoundedCornerShape(8.dp),
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(28.dp)
+        )
+        useStandardShapes -> StandardMaterialShapes
+        else -> Shapes(
             extraSmall = RoundedCornerShape((smallCornerDp * 0.6f).coerceAtLeast(4.dp)),
             small = RoundedCornerShape(smallCornerDp),
             medium = RoundedCornerShape(mediumCornerDp),

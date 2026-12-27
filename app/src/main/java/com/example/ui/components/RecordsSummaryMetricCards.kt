@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,11 +44,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.theme.ExpressiveDigitRoll
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appMediumShape
+import com.example.ui.theme.expressivePressMorph
 import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
@@ -394,17 +398,43 @@ private fun SummaryMetricCardItem(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = appMediumShape()
     val isMaterialLook = MaterialLookPreference.enabled
+    val cardShape = if (isMaterialLook) RoundedCornerShape(22.dp) else appMediumShape()
     val isPureFlat = !isMaterialLook && (
         !LiquidGlassPreference.enabled ||
             !LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.RECORDS_AND_CARDS)
         )
 
     val haptics = rememberHaptics()
-    Box(
-        modifier = modifier
-            .heightIn(min = 82.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val surfaceMod = if (isMaterialLook) {
+        val m3Container = when {
+            isActive -> cardAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f)
+            isDark || isAmoled -> MaterialTheme.colorScheme.surfaceContainer
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
+        }
+        Modifier
+            .then(
+                if (onClick != null) {
+                    Modifier.expressivePressMorph(
+                        interactionSource = interactionSource,
+                        restingCornerDp = 22.dp,
+                        pressedCornerDp = 12.dp
+                    )
+                } else {
+                    Modifier.clip(cardShape)
+                }
+            )
+            .background(m3Container, cardShape)
+            .then(
+                if (isActive) {
+                    Modifier.border(1.dp, cardAccent.copy(alpha = 0.55f), cardShape)
+                } else {
+                    Modifier
+                }
+            )
+    } else {
+        Modifier
             .recordsCardSurface(
                 backdrop = backdrop,
                 shape = cardShape,
@@ -414,9 +444,17 @@ private fun SummaryMetricCardItem(
                 activeBorderWidthDp = 1.6f
             )
             .clip(cardShape)
+    }
+    Box(
+        modifier = modifier
+            .heightIn(min = 82.dp)
+            .then(surfaceMod)
             .then(
                 if (onClick != null) {
-                    Modifier.clickable {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = androidx.compose.material3.ripple()
+                    ) {
                         haptics.play(Haptic.Select)
                         onClick()
                     }
@@ -468,11 +506,14 @@ private fun SummaryMetricCardItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
+                ExpressiveDigitRoll(
                     text = value,
-                    fontSize = if (hasSubtitle) 12.sp else 13.sp,
-                    lineHeight = if (hasSubtitle) 14.sp else 16.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = if (hasSubtitle) 12.sp else 13.sp,
+                        lineHeight = if (hasSubtitle) 14.sp else 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = cardAccent,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

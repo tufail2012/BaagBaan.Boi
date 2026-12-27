@@ -665,7 +665,7 @@ fun ThemeColoursContent(
             ) {
                 VisualStyleTile(
                     title = "Material 3",
-                    subtitle = "Soft blur & dynamic colour",
+                    subtitle = "Material 3 Expressive · Tonal surfaces, shape morphing & spring motion",
                     icon = Icons.Default.Layers,
                     isSelected = isMaterialLook,
                     accentColor = currentAccentColor,

@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
 import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.theme.ExpressiveSprings
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
@@ -171,15 +175,20 @@ fun LiquidGlassSegmentedSwitcher(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
 
+    val isMaterialLook = MaterialLookPreference.enabled
     val visLevel = com.example.ui.theme.LocalFontVisibilityLevel.current
-    val activeTextColor = adaptiveGlassPillAccent(
-        accent = accentColor,
-        isDarkOrAmoled = isDark || isAmoled
-    )
-    val inactiveTextColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.65f, visLevel))
+    val activeTextColor = if (isMaterialLook) {
+        MaterialTheme.colorScheme.onPrimaryContainer
     } else {
-        Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.58f, visLevel))
+        adaptiveGlassPillAccent(
+            accent = accentColor,
+            isDarkOrAmoled = isDark || isAmoled
+        )
+    }
+    val inactiveTextColor = when {
+        isMaterialLook -> MaterialTheme.colorScheme.onSurfaceVariant
+        isDark || isAmoled -> Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.65f, visLevel))
+        else -> Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.58f, visLevel))
     }
 
     RealGlassPillBar(
@@ -197,7 +206,7 @@ fun LiquidGlassSegmentedSwitcher(
             val targetColor = if (isSelected) activeTextColor else inactiveTextColor
             val textColor by animateColorAsState(
                 targetValue = targetColor,
-                animationSpec = tween(150),
+                animationSpec = if (isMaterialLook) ExpressiveSprings.effects() else tween(150),
                 label = "SegTextColor_$index"
             )
             Text(
@@ -257,6 +266,90 @@ internal fun RealGlassPillBar(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val isMaterialLook = MaterialLookPreference.enabled
+    if (isMaterialLook) {
+        val outerShape = remember { RoundedCornerShape(percent = 50) }
+        val activeCornerTarget = (barHeight / 2f).coerceAtLeast(18.dp)
+        val clampedSelected = selectedIndex.coerceIn(0, itemCount - 1)
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(barHeight)
+                .clip(outerShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, outerShape)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            for (index in 0 until itemCount) {
+                val isSelected = index == clampedSelected
+                val tag = testTags.getOrElse(index) { "pill_tab_$index" }
+                val segInteraction = remember { MutableInteractionSource() }
+                val isPressed by segInteraction.collectIsPressedAsState()
+                val isFirst = index == 0
+                val isLast = index == itemCount - 1
+                val pressDelta = if (isPressed) 4.dp else 0.dp
+                val targetStart = when {
+                    isSelected -> activeCornerTarget
+                    isFirst -> (22.dp - pressDelta).coerceAtLeast(6.dp)
+                    else -> (10.dp - pressDelta).coerceAtLeast(6.dp)
+                }
+                val targetEnd = when {
+                    isSelected -> activeCornerTarget
+                    isLast -> (22.dp - pressDelta).coerceAtLeast(6.dp)
+                    else -> (10.dp - pressDelta).coerceAtLeast(6.dp)
+                }
+                val startCorner by animateDpAsState(
+                    targetValue = targetStart,
+                    animationSpec = if (reduceMotion) snap() else ExpressiveSprings.fastSpatial(),
+                    label = "m3_seg_start_$index"
+                )
+                val endCorner by animateDpAsState(
+                    targetValue = targetEnd,
+                    animationSpec = if (reduceMotion) snap() else ExpressiveSprings.fastSpatial(),
+                    label = "m3_seg_end_$index"
+                )
+                val segBg by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.0f)
+                    },
+                    animationSpec = if (reduceMotion) snap() else ExpressiveSprings.effects(),
+                    label = "m3_seg_bg_$index"
+                )
+                val segShape = RoundedCornerShape(
+                    topStart = startCorner.coerceAtLeast(0.dp),
+                    bottomStart = startCorner.coerceAtLeast(0.dp),
+                    topEnd = endCorner.coerceAtLeast(0.dp),
+                    bottomEnd = endCorner.coerceAtLeast(0.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .clip(segShape)
+                        .background(segBg, segShape)
+                        .clickable(
+                            interactionSource = segInteraction,
+                            indication = androidx.compose.material3.ripple()
+                        ) {
+                            if (index != clampedSelected) {
+                                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                onSelect(index)
+                            } else if (allowRetapIndex == index) {
+                                haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                onSelect(index)
+                            }
+                        }
+                        .testTag(tag),
+                    contentAlignment = Alignment.Center
+                ) {
+                    tabContent(index, isSelected, if (isSelected) 1f else 0.97f)
+                }
+            }
+        }
+        return
+    }
     val navGlassEnabled = LiquidGlassPreference.enabled &&
         !isMaterialLook &&
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)

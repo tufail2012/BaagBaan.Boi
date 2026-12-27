@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import dev.chrisbanes.haze.HazeState
+import com.example.ui.theme.expressivePressMorph
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -2714,6 +2715,7 @@ fun GardenPlanningFormTab(
                                 }
                             }
 
+                            val gardenSaveInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                             Button(
                                 onClick = {
                                     if (isSaving) return@Button
@@ -2734,6 +2736,7 @@ fun GardenPlanningFormTab(
                                         commitGardenSave()
                                     }
                                 },
+                                interactionSource = gardenSaveInteractionSource,
                                 shape = CircleShape,
                                 enabled = !isSaving,
                                 colors = ButtonDefaults.buttonColors(
@@ -2743,6 +2746,11 @@ fun GardenPlanningFormTab(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(54.dp)
+                                    .expressivePressMorph(
+                                        interactionSource = gardenSaveInteractionSource,
+                                        restingCornerDp = 28.dp,
+                                        pressedCornerDp = 14.dp
+                                    )
                                     .testTag("garden_save_button")
                             ) {
                                 ThemedIcon(

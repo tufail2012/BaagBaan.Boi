@@ -1292,8 +1292,13 @@ fun NewEntrySettingsGroupCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val cardShape = appCardShape()
-    val containerColor = settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
+    val isMaterialLook = MaterialLookPreference.enabled
+    val cardShape = if (isMaterialLook) RoundedCornerShape(22.dp) else appCardShape()
+    val containerColor = if (isMaterialLook) {
+        if (isDark || isAmoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        settingsGroupSurfaceColor(isDark = isDark, isAmoled = isAmoled)
+    }
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
         alpha = if (isAmoled) 0.34f else 0.28f
     )
@@ -1312,7 +1317,9 @@ fun NewEntrySettingsGroupCard(
                 .fillMaxWidth()
                 .clip(cardShape)
                 .background(containerColor, cardShape)
-                .border(0.5.dp, borderColor, cardShape),
+                .then(
+                    if (!isMaterialLook) Modifier.border(0.5.dp, borderColor, cardShape) else Modifier
+                ),
             content = content
         )
     }
@@ -1455,12 +1462,16 @@ fun NewEntrySettingsSummaryCard(
     backdrop: Backdrop? = null
 ) {
     val isDarkOrAmoled = isDark || isAmoled
-    val cardShape = remember { RoundedCornerShape(18.dp) }
-    val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
     val isMaterialBlur = MaterialLookPreference.enabled
-    val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+    val cardShape = remember(isMaterialBlur) { RoundedCornerShape(if (isMaterialBlur) 22.dp else 18.dp) }
+    val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
+    val containerColor = if (isMaterialBlur) {
+        if (isDarkOrAmoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
+    }
     val borderColor = when {
-        isLiquidGlass || isMaterialBlur -> {
+        isLiquidGlass -> {
             if (isDarkOrAmoled) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
         }
         isDarkOrAmoled -> Color.White.copy(alpha = 0.08f)
@@ -1481,7 +1492,7 @@ fun NewEntrySettingsSummaryCard(
             shape = cardShape,
             area = LiquidGlassArea.NEW_ENTRY_FORMS
         )
-        isMaterialBlur -> Modifier.material3SoftBlurCard(
+        isMaterialBlur && backdrop != null -> Modifier.material3SoftBlurCard(
             backdrop = backdrop,
             shape = cardShape
         )
@@ -1489,13 +1500,15 @@ fun NewEntrySettingsSummaryCard(
             .clip(cardShape)
             .background(containerColor, cardShape)
     }
-    val borderWidth = if (isLiquidGlass || isMaterialBlur) 0.75.dp else 0.5.dp
+    val borderWidth = if (isLiquidGlass) 0.75.dp else 0.5.dp
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(surfaceModifier)
-            .border(borderWidth, borderColor, cardShape)
+            .then(
+                if (!isMaterialBlur) Modifier.border(borderWidth, borderColor, cardShape) else Modifier
+            )
             .padding(horizontal = 14.dp, vertical = 14.dp)
             .testTag("new_entry_summary_card"),
         verticalAlignment = Alignment.CenterVertically
@@ -2890,14 +2903,16 @@ private fun SummaryColumn(
             maxLines = 1
         )
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
+        com.example.ui.theme.ExpressiveDigitRoll(
             text = AppFormatter.formatMoneyWhole(amount),
-            fontSize = 17.5.sp,
-            fontWeight = FontWeight.Bold,
+            style = TextStyle(
+                fontSize = 17.5.sp,
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
             color = valueColor,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontFeatureSettings = "tnum")
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
