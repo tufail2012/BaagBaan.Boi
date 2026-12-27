@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +69,7 @@ import com.example.ui.theme.cardShadowElevationDp
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
 import com.example.ui.components.isWallpaperActiveFor
+import com.example.ui.theme.LocalExpressiveExtendedColors
 import com.example.ui.theme.expressivePressMorph
 
 val LocalWallpaperScreen = compositionLocalOf<WallpaperScreen?> { null }
@@ -217,7 +219,7 @@ fun SettingsInsetGroup(
         fontVis == FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) Color.White else Color.Black
         wpActive && (isDark || isAmoled) -> Color.White.copy(alpha = 0.86f)
         wpActive -> Color(0xFF0F172A).copy(alpha = 0.82f)
-        isMaterialLook -> MaterialTheme.colorScheme.onSurfaceVariant
+        isMaterialLook -> LocalExpressiveExtendedColors.current.mutedEyebrow
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -294,14 +296,25 @@ fun SettingsIconTile(
     contentDescription: String? = null
 ) {
     val isMaterialLook = MaterialLookPreference.enabled
-    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val tileShape = if (isMaterialLook) RoundedCornerShape(12.dp) else appSmallShape()
-    val bgColor = if (isMaterialLook) {
-        tileColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)
+    val (bgColor, iconTint) = if (isMaterialLook) {
+        val cs = MaterialTheme.colorScheme
+        val ext = LocalExpressiveExtendedColors.current
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(tileColor.toArgb(), hsv)
+        val hue = hsv[0]
+        val sat = hsv[1]
+        when {
+            sat < 0.12f -> cs.secondaryContainer to cs.onSecondaryContainer
+            hue < 18f || hue >= 340f -> cs.errorContainer to cs.onErrorContainer
+            hue in 18f..55f -> ext.warningContainer to ext.onWarningContainer
+            hue in 75f..165f -> ext.positiveContainer to ext.onPositiveContainer
+            hue in 265f..339f -> cs.tertiaryContainer to cs.onTertiaryContainer
+            else -> cs.primaryContainer to cs.onPrimaryContainer
+        }
     } else {
-        tileColor
+        tileColor to Color.White
     }
-    val iconTint = if (isMaterialLook) tileColor else Color.White
     Box(
         modifier = modifier
             .size(size)

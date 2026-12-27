@@ -48,6 +48,7 @@ import com.example.ui.theme.ExpressiveDigitRoll
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalExpressiveExtendedColors
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.expressivePressMorph
@@ -85,9 +86,10 @@ fun RecordsSummaryMetricCards(
 ) {
     val isAmoled = isAppInAmoledMode()
     val isMaterialLook = MaterialLookPreference.enabled
-    val receivedColor = if (isMaterialLook) MaterialTheme.colorScheme.primary else if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
+    val expressiveColors = LocalExpressiveExtendedColors.current
+    val receivedColor = if (isMaterialLook) expressiveColors.positive else if (isDark) Color(0xFF4ADE80) else Color(0xFF15803D)
     val pendingColor = if (isMaterialLook) MaterialTheme.colorScheme.error else if (isDark) Color(0xFFF87171) else Color(0xFFB91C1C)
-    val quantityColor = if (isMaterialLook) MaterialTheme.colorScheme.tertiary else if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val quantityColor = if (isMaterialLook) expressiveColors.highlight else if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
     val totalColor = if (isMaterialLook) MaterialTheme.colorScheme.primary else paletteAccent
 
     @Suppress("UNUSED_EXPRESSION")
@@ -127,6 +129,8 @@ fun RecordsSummaryMetricCards(
                 backdrop = backdrop,
                 testTag = "metric_card_total_payment",
                 onClick = onTotalPaymentClick,
+                badgeContainerOverride = if (isMaterialLook) MaterialTheme.colorScheme.primaryContainer else null,
+                badgeContentOverride = if (isMaterialLook) MaterialTheme.colorScheme.onPrimaryContainer else null,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -143,6 +147,8 @@ fun RecordsSummaryMetricCards(
                 backdrop = backdrop,
                 testTag = "metric_card_received_payment",
                 onClick = onReceivedPaymentClick,
+                badgeContainerOverride = if (isMaterialLook) expressiveColors.positiveContainer else null,
+                badgeContentOverride = if (isMaterialLook) expressiveColors.onPositiveContainer else null,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -167,6 +173,8 @@ fun RecordsSummaryMetricCards(
                 backdrop = backdrop,
                 testTag = "metric_card_pending_payment",
                 onClick = onPendingPaymentClick,
+                badgeContainerOverride = if (isMaterialLook) MaterialTheme.colorScheme.errorContainer else null,
+                badgeContentOverride = if (isMaterialLook) MaterialTheme.colorScheme.onErrorContainer else null,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -186,6 +194,8 @@ fun RecordsSummaryMetricCards(
                 backdrop = backdrop,
                 testTag = "metric_card_total_quantity",
                 onClick = onTotalQuantityClick,
+                badgeContainerOverride = if (isMaterialLook) expressiveColors.highlightContainer else null,
+                badgeContentOverride = if (isMaterialLook) expressiveColors.onHighlightContainer else null,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -194,19 +204,29 @@ fun RecordsSummaryMetricCards(
 
         // Animated Collection Progress Strip
         if (showCollectionProgress && (totalPayment > 0.01 || (paidCount ?: 0) + (advanceCount ?: 0) + (pendingCount ?: 0) > 0)) {
-            val stripShape = appMediumShape()
-            val emeraldFill = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
-            val trackColor = if (isDark || isAmoled) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+            val stripShape = if (isMaterialLook) RoundedCornerShape(18.dp) else appMediumShape()
+            val emeraldFill = if (isMaterialLook) expressiveColors.positive else if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+            val trackColor = if (isMaterialLook) MaterialTheme.colorScheme.surfaceContainerHighest else if (isDark || isAmoled) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+            val stripSurfaceMod = if (isMaterialLook) {
+                Modifier
+                    .clip(stripShape)
+                    .background(
+                        if (isDark || isAmoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        stripShape
+                    )
+            } else {
+                Modifier.recordsCardSurface(
+                    backdrop = backdrop,
+                    shape = stripShape,
+                    isDark = isDark,
+                    isAmoled = isAmoled
+                )
+            }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .recordsCardSurface(
-                        backdrop = backdrop,
-                        shape = stripShape,
-                        isDark = isDark,
-                        isAmoled = isAmoled
-                    )
+                    .then(stripSurfaceMod)
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -227,14 +247,64 @@ fun RecordsSummaryMetricCards(
                             maxLines = 1
                         )
                         if (paidCount != null && advanceCount != null && pendingCount != null) {
-                            Text(
-                                text = "· $paidCount Paid · $advanceCount Adv · $pendingCount Due",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            if (isMaterialLook) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .background(expressiveColors.positiveContainer)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = "$paidCount Paid",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = expressiveColors.onPositiveContainer,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .background(expressiveColors.warningContainer)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = "$advanceCount Adv",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = expressiveColors.onWarningContainer,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .background(MaterialTheme.colorScheme.errorContainer)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = "$pendingCount Due",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = "· $paidCount Paid · $advanceCount Adv · $pendingCount Due",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                     if (onCollapseClick != null) {
@@ -303,11 +373,14 @@ fun CompactRecordsSummaryBar(
     onExpandClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val barShape = appMediumShape()
-    val pendingColor = if (pendingPayment > 0.01) {
-        if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
-    } else {
-        if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val isMaterialLook = MaterialLookPreference.enabled
+    val extColors = LocalExpressiveExtendedColors.current
+    val barShape = if (isMaterialLook) RoundedCornerShape(18.dp) else appMediumShape()
+    val pendingColor = when {
+        pendingPayment > 0.01 && isMaterialLook -> MaterialTheme.colorScheme.error
+        pendingPayment > 0.01 -> if (isDark || isAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+        isMaterialLook -> extColors.positive
+        else -> if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
     }
     val collectedPct = if (totalPayment > 0.01) {
         val paid = receivedPayment ?: (totalPayment - pendingPayment).coerceAtLeast(0.0)
@@ -396,6 +469,8 @@ private fun SummaryMetricCardItem(
     backdrop: Backdrop? = null,
     testTag: String,
     onClick: (() -> Unit)? = null,
+    badgeContainerOverride: Color? = null,
+    badgeContentOverride: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val isMaterialLook = MaterialLookPreference.enabled
@@ -475,19 +550,31 @@ private fun SummaryMetricCardItem(
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .clip(CircleShape)
-                    .background(iconTileColor(icon, cardAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f), isDark))
-                    .border(
-                        1.dp,
-                        iconTileColor(icon, cardAccent.copy(alpha = if (isDark || isAmoled) 0.45f else 0.28f), isDark),
-                        CircleShape
+                    .clip(if (isMaterialLook) RoundedCornerShape(10.dp) else CircleShape)
+                    .background(
+                        if (isMaterialLook && badgeContainerOverride != null) {
+                            badgeContainerOverride
+                        } else {
+                            iconTileColor(icon, cardAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f), isDark)
+                        }
+                    )
+                    .then(
+                        if (isMaterialLook && badgeContainerOverride != null) {
+                            Modifier
+                        } else {
+                            Modifier.border(
+                                1.dp,
+                                iconTileColor(icon, cardAccent.copy(alpha = if (isDark || isAmoled) 0.45f else 0.28f), isDark),
+                                CircleShape
+                            )
+                        }
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 ThemedIcon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = cardAccent,
+                    tint = if (isMaterialLook && badgeContentOverride != null) badgeContentOverride else cardAccent,
                     modifier = Modifier.size(17.dp)
                 )
             }

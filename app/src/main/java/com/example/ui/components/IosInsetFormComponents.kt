@@ -1466,7 +1466,7 @@ fun NewEntrySettingsSummaryCard(
     val cardShape = remember(isMaterialBlur) { RoundedCornerShape(if (isMaterialBlur) 22.dp else 18.dp) }
     val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
     val containerColor = if (isMaterialBlur) {
-        if (isDarkOrAmoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow
+        MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
         accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
     }
@@ -1478,11 +1478,29 @@ fun NewEntrySettingsSummaryCard(
         else -> Color.Black.copy(alpha = 0.06f)
     }
     val dividerColor = if (isDarkOrAmoled) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
-    val totalColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
-    val paidAccent = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF15803D)
+    val totalColor = if (isMaterialBlur) {
+        MaterialTheme.colorScheme.onSurface
+    } else if (isDarkOrAmoled) {
+        Color.White
+    } else {
+        Color(0xFF0F172A)
+    }
+    val paidAccent = if (isMaterialBlur) {
+        com.example.ui.theme.LocalExpressiveExtendedColors.current.positive
+    } else if (isDarkOrAmoled) {
+        Color(0xFF34D399)
+    } else {
+        Color(0xFF15803D)
+    }
     val paidColor = if (paidAmount > 0.0) paidAccent else paidAccent.copy(alpha = 0.72f)
     val dueColor = if (dueAmount > 0.0) {
-        if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
+        if (isMaterialBlur) {
+            MaterialTheme.colorScheme.error
+        } else if (isDarkOrAmoled) {
+            Color(0xFFF87171)
+        } else {
+            Color(0xFFDC2626)
+        }
     } else {
         insetSecondaryTextColor(isDarkOrAmoled)
     }

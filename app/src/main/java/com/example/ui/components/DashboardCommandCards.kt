@@ -67,6 +67,7 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.ExpressiveDigitRoll
 import com.example.ui.theme.HapticArea
+import com.example.ui.theme.LocalExpressiveExtendedColors
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
@@ -93,12 +94,13 @@ internal fun HeroFinancialHealthCard(
     modifier: Modifier = Modifier
 ) {
     val isMaterialLook = MaterialLookPreference.enabled
+    val expressiveColors = LocalExpressiveExtendedColors.current
     val cardShape = if (isMaterialLook) RoundedCornerShape(24.dp) else appCardShape()
     val tileShape = if (isMaterialLook) RoundedCornerShape(18.dp) else appMediumShape()
     val onSurface = MaterialTheme.colorScheme.onSurface
     val secondaryInk = MaterialTheme.colorScheme.onSurfaceVariant
-    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
-    val crimson = if (isDark || isAmoled) Color(0xFFFB7185) else Color(0xFFDC2626)
+    val emerald = if (isMaterialLook) expressiveColors.positive else if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val crimson = if (isMaterialLook) MaterialTheme.colorScheme.error else if (isDark || isAmoled) Color(0xFFFB7185) else Color(0xFFDC2626)
 
     val animatedRatio by animateFloatAsState(
         targetValue = snapshot.paidRatio.coerceIn(0f, 1f),
@@ -332,15 +334,36 @@ internal fun HeroFinancialHealthCard(
                         fontWeight = FontWeight.Medium,
                         color = secondaryInk
                     )
-                    Text(
-                        text = "${snapshot.pendingBookingsCount} pending",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (snapshot.pendingBookingsCount > 0) crimson else emerald
-                    )
+                    if (isMaterialLook) {
+                        val pillBg = if (snapshot.pendingBookingsCount > 0) expressiveColors.warningContainer else expressiveColors.positiveContainer
+                        val pillFg = if (snapshot.pendingBookingsCount > 0) expressiveColors.onWarningContainer else expressiveColors.onPositiveContainer
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(pillBg)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "${snapshot.pendingBookingsCount} pending",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = pillFg
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "${snapshot.pendingBookingsCount} pending",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (snapshot.pendingBookingsCount > 0) crimson else emerald
+                        )
+                    }
                 }
             }
         }
@@ -920,12 +943,13 @@ internal fun PayFlowUdhaarSnapshotCard(
 ) {
     val haptics = rememberHaptics()
     val isMaterialLook = MaterialLookPreference.enabled
+    val expressiveColors = LocalExpressiveExtendedColors.current
     val cardShape = if (isMaterialLook) RoundedCornerShape(24.dp) else appCardShape()
     val tileShape = if (isMaterialLook) RoundedCornerShape(18.dp) else appMediumShape()
-    val indigo = Color(0xFF6366F1)
-    val rose = if (isDark || isAmoled) Color(0xFFFB7185) else Color(0xFFDC2626)
-    val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
-    val slateInk = if (isDark || isAmoled) Color(0xFFC7D2FE) else Color(0xFF4338CA)
+    val indigo = if (isMaterialLook) MaterialTheme.colorScheme.primary else Color(0xFF6366F1)
+    val rose = if (isMaterialLook) MaterialTheme.colorScheme.error else if (isDark || isAmoled) Color(0xFFFB7185) else Color(0xFFDC2626)
+    val emerald = if (isMaterialLook) expressiveColors.positive else if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
+    val slateInk = if (isMaterialLook) MaterialTheme.colorScheme.onSecondaryContainer else if (isDark || isAmoled) Color(0xFFC7D2FE) else Color(0xFF4338CA)
     val innerBg = when {
         isMaterialLook -> MaterialTheme.colorScheme.surfaceContainerHigh
         isAmoled -> Color.White.copy(alpha = 0.055f)
@@ -987,14 +1011,17 @@ internal fun PayFlowUdhaarSnapshotCard(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .clip(appSmallShape())
-                            .background(indigo.copy(alpha = if (isDark || isAmoled) 0.22f else 0.13f)),
+                            .clip(if (isMaterialLook) RoundedCornerShape(12.dp) else appSmallShape())
+                            .background(
+                                if (isMaterialLook) MaterialTheme.colorScheme.primaryContainer
+                                else indigo.copy(alpha = if (isDark || isAmoled) 0.22f else 0.13f)
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         ThemedIcon(
                             imageVector = Icons.Default.Payments,
                             contentDescription = "PayFlow",
-                            tint = indigo,
+                            tint = if (isMaterialLook) MaterialTheme.colorScheme.onPrimaryContainer else indigo,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1007,16 +1034,37 @@ internal fun PayFlowUdhaarSnapshotCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = if (hasPending) {
-                                "${snapshot.pendingUdhaarPartyCount} ${if (snapshot.pendingUdhaarPartyCount == 1) "party" else "parties"} to receive"
-                            } else {
-                                "All receivables settled"
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (hasPending) rose else emerald
-                        )
+                        if (isMaterialLook) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(if (hasPending) MaterialTheme.colorScheme.errorContainer else expressiveColors.positiveContainer)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = if (hasPending) {
+                                        "${snapshot.pendingUdhaarPartyCount} ${if (snapshot.pendingUdhaarPartyCount == 1) "party" else "parties"} to receive"
+                                    } else {
+                                        "All receivables settled"
+                                    },
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (hasPending) MaterialTheme.colorScheme.onErrorContainer else expressiveColors.onPositiveContainer
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = if (hasPending) {
+                                    "${snapshot.pendingUdhaarPartyCount} ${if (snapshot.pendingUdhaarPartyCount == 1) "party" else "parties"} to receive"
+                                } else {
+                                    "All receivables settled"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (hasPending) rose else emerald
+                            )
+                        }
                     }
                 }
                 Row(
@@ -1046,7 +1094,14 @@ internal fun PayFlowUdhaarSnapshotCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(tileShape)
-                        .background(innerBg, tileShape)
+                        .background(
+                            when {
+                                isMaterialLook && hasPending -> MaterialTheme.colorScheme.errorContainer
+                                isMaterialLook -> expressiveColors.positiveContainer
+                                else -> innerBg
+                            },
+                            tileShape
+                        )
                         .then(
                             if (!isMaterialLook) {
                                 Modifier.border(
@@ -1065,7 +1120,11 @@ internal fun PayFlowUdhaarSnapshotCard(
                         text = "To Receive",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = when {
+                            isMaterialLook && hasPending -> MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.80f)
+                            isMaterialLook -> expressiveColors.onPositiveContainer.copy(alpha = 0.80f)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                     ExpressiveDigitRoll(
                         text = AppFormatter.formatMoneyWhole(snapshot.recoverableUdhaarTotal),
@@ -1074,7 +1133,12 @@ internal fun PayFlowUdhaarSnapshotCard(
                             fontWeight = FontWeight.ExtraBold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = if (hasPending) rose else emerald,
+                        color = when {
+                            isMaterialLook && hasPending -> MaterialTheme.colorScheme.onErrorContainer
+                            isMaterialLook -> expressiveColors.onPositiveContainer
+                            hasPending -> rose
+                            else -> emerald
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1084,7 +1148,10 @@ internal fun PayFlowUdhaarSnapshotCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(tileShape)
-                        .background(innerBg, tileShape)
+                        .background(
+                            if (isMaterialLook) MaterialTheme.colorScheme.secondaryContainer else innerBg,
+                            tileShape
+                        )
                         .then(
                             if (!isMaterialLook) {
                                 Modifier.border(
@@ -1103,7 +1170,7 @@ internal fun PayFlowUdhaarSnapshotCard(
                         text = "Paid Out",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isMaterialLook) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.80f) else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     ExpressiveDigitRoll(
                         text = AppFormatter.formatMoneyWhole(snapshot.totalNormalPaidOut),

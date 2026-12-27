@@ -144,7 +144,7 @@ private val StandardMaterialShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
-private fun getContrastingOnColor(color: Color): Color {
+internal fun getContrastingOnColor(color: Color): Color {
     return if (color.luminance() > 0.55f) Color.Black else Color.White
 }
 
@@ -458,28 +458,56 @@ fun MyApplicationTheme(
         )
     }
 
+    val expressiveColorScheme = when {
+        !isMaterialLook -> effectiveColorScheme
+        useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (isAmoled) {
+                val seed = effectiveColorScheme.primary
+                effectiveColorScheme.copy(
+                    background = Color.Black,
+                    surface = Color.Black,
+                    surfaceContainerLowest = Color.Black,
+                    surfaceContainerLow = lerp(Color(0xFF0B0B0E), seed, 0.045f),
+                    surfaceContainer = lerp(Color(0xFF121216), seed, 0.07f),
+                    surfaceContainerHigh = lerp(Color(0xFF1A1A20), seed, 0.095f),
+                    surfaceContainerHighest = lerp(Color(0xFF24242C), seed, 0.12f),
+                    outlineVariant = lerp(Color(0xFF333642), seed, 0.14f).copy(alpha = 0.55f)
+                )
+            } else {
+                effectiveColorScheme
+            }
+        }
+        else -> effectiveColorScheme.toMaterial3ExpressiveScheme(
+            primarySeed = effectiveColorScheme.primary,
+            secondarySeed = effectiveColorScheme.secondary,
+            tertiarySeed = effectiveColorScheme.tertiary,
+            isDark = isDark,
+            isAmoled = isAmoled
+        )
+    }
+
     val boostedColorScheme = when (visibilityLevel) {
         FontVisibilityLevel.HIGH_CONTRAST -> if (isDark || isAmoled) {
-            effectiveColorScheme.copy(
+            expressiveColorScheme.copy(
                 onBackground = Color.White,
                 onSurface = Color.White,
                 onSurfaceVariant = Color(0xFFF1F5F9)
             )
         } else {
-            effectiveColorScheme.copy(
+            expressiveColorScheme.copy(
                 onBackground = Color.Black,
                 onSurface = Color.Black,
                 onSurfaceVariant = Color(0xFF0F172A)
             )
         }
-        FontVisibilityLevel.CRISP -> effectiveColorScheme.copy(
+        FontVisibilityLevel.CRISP -> expressiveColorScheme.copy(
             onSurfaceVariant = lerp(
-                effectiveColorScheme.onSurfaceVariant,
+                expressiveColorScheme.onSurfaceVariant,
                 if (isDark || isAmoled) Color.White else Color.Black,
                 0.50f
             )
         )
-        FontVisibilityLevel.NORMAL -> effectiveColorScheme
+        FontVisibilityLevel.NORMAL -> expressiveColorScheme
     }
 
     val customTextArgb = DisplayPreferences.customTextColorArgb
@@ -492,6 +520,20 @@ fun MyApplicationTheme(
         )
     } else {
         boostedColorScheme
+    }
+
+    val expressiveExtendedColors = remember(
+        finalColorScheme.primary,
+        finalColorScheme.tertiary,
+        isDark,
+        isAmoled
+    ) {
+        buildExpressiveExtendedColors(
+            primary = finalColorScheme.primary,
+            tertiary = finalColorScheme.tertiary,
+            isDark = isDark,
+            isAmoled = isAmoled
+        )
     }
 
     val appTypography = buildAppTypography(
@@ -520,6 +562,7 @@ fun MyApplicationTheme(
     CompositionLocalProvider(
         LocalAppPalette provides localPalette,
         LocalAppLookColors provides activeLookColors,
+        LocalExpressiveExtendedColors provides expressiveExtendedColors,
         LocalLiquidGlassConfig provides liquidGlassConfig,
         LocalFontVisibilityLevel provides visibilityLevel,
         LocalAppCardCornerDp provides cardCornerDp,

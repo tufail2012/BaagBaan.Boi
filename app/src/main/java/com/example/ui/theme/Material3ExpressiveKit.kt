@@ -17,20 +17,24 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -252,3 +256,147 @@ private fun parseExpressiveNumericValue(raw: String): Double {
     }
     return cleaned.toDoubleOrNull() ?: 0.0
 }
+
+/**
+ * Semantic extended color roles for Pixel Material 3 Expressive look.
+ * Strictly consumed when [MaterialLookPreference.enabled] is true.
+ */
+@Immutable
+data class ExpressiveExtendedColors(
+    val highlight: Color,
+    val onHighlight: Color,
+    val highlightContainer: Color,
+    val onHighlightContainer: Color,
+    val positive: Color,
+    val onPositive: Color,
+    val positiveContainer: Color,
+    val onPositiveContainer: Color,
+    val warning: Color,
+    val onWarning: Color,
+    val warningContainer: Color,
+    val onWarningContainer: Color,
+    val mutedEyebrow: Color
+)
+
+fun defaultExpressiveExtendedColors(isDark: Boolean): ExpressiveExtendedColors =
+    buildExpressiveExtendedColors(
+        primary = if (isDark) Color(0xFFD0BCFF) else Color(0xFF6750A4),
+        tertiary = if (isDark) Color(0xFFEFB8C8) else Color(0xFFB5437A),
+        isDark = isDark,
+        isAmoled = false
+    )
+
+val LocalExpressiveExtendedColors = staticCompositionLocalOf {
+    defaultExpressiveExtendedColors(isDark = true)
+}
+
+fun buildExpressiveExtendedColors(
+    primary: Color,
+    tertiary: Color,
+    isDark: Boolean,
+    isAmoled: Boolean
+): ExpressiveExtendedColors {
+    return if (isDark || isAmoled) {
+        ExpressiveExtendedColors(
+            highlight = lerp(tertiary, Color.White, 0.22f),
+            onHighlight = Color(0xFF111318),
+            highlightContainer = lerp(
+                if (isAmoled) Color(0xFF141418) else Color(0xFF1E1E24),
+                tertiary,
+                0.30f
+            ),
+            onHighlightContainer = lerp(Color.White, tertiary, 0.15f),
+            positive = Color(0xFF6DD58C),
+            onPositive = Color(0xFF003915),
+            positiveContainer = Color(0xFF0F3D1E),
+            onPositiveContainer = Color(0xFFC4EED0),
+            warning = Color(0xFFFFB951),
+            onWarning = Color(0xFF452B00),
+            warningContainer = Color(0xFF422900),
+            onWarningContainer = Color(0xFFFFDDB3),
+            mutedEyebrow = lerp(Color(0xFF94A3B8), primary, 0.30f)
+        )
+    } else {
+        ExpressiveExtendedColors(
+            highlight = tertiary,
+            onHighlight = getContrastingOnColor(tertiary),
+            highlightContainer = lerp(Color.White, tertiary, 0.18f),
+            onHighlightContainer = lerp(Color(0xFF111318), tertiary, 0.35f),
+            positive = Color(0xFF146C2E),
+            onPositive = Color.White,
+            positiveContainer = Color(0xFFC4EED0),
+            onPositiveContainer = Color(0xFF072711),
+            warning = Color(0xFF8A5100),
+            onWarning = Color.White,
+            warningContainer = Color(0xFFFFE0B2),
+            onWarningContainer = Color(0xFF2D1600),
+            mutedEyebrow = lerp(Color(0xFF475569), primary, 0.25f)
+        )
+    }
+}
+
+/**
+ * Harmonizes a [ColorScheme] with opaque Pixel Material 3 Expressive tonal containers
+ * and distinct tinted surface container steps (keeping pure [Color.Black] on background,
+ * surface, and surfaceContainerLowest when [isAmoled] is true).
+ */
+fun ColorScheme.toMaterial3ExpressiveScheme(
+    primarySeed: Color,
+    secondarySeed: Color,
+    tertiarySeed: Color,
+    isDark: Boolean,
+    isAmoled: Boolean
+): ColorScheme {
+    return if (isDark || isAmoled) {
+        copy(
+            primaryContainer = lerp(Color(0xFF16161C), primarySeed, 0.36f),
+            onPrimaryContainer = lerp(Color.White, primarySeed, 0.12f),
+            secondaryContainer = lerp(Color(0xFF18181F), secondarySeed, 0.28f),
+            onSecondaryContainer = lerp(Color.White, secondarySeed, 0.14f),
+            tertiaryContainer = lerp(Color(0xFF18181F), tertiarySeed, 0.32f),
+            onTertiaryContainer = lerp(Color.White, tertiarySeed, 0.14f),
+            background = if (isAmoled) Color.Black else background,
+            surface = if (isAmoled) Color.Black else surface,
+            surfaceContainerLowest = if (isAmoled) Color.Black else surfaceContainerLowest,
+            surfaceContainerLow = lerp(
+                if (isAmoled) Color(0xFF0B0B0E) else Color(0xFF121318),
+                primarySeed,
+                0.045f
+            ),
+            surfaceContainer = lerp(
+                if (isAmoled) Color(0xFF121216) else Color(0xFF181920),
+                primarySeed,
+                0.07f
+            ),
+            surfaceContainerHigh = lerp(
+                if (isAmoled) Color(0xFF1A1A20) else Color(0xFF21222B),
+                primarySeed,
+                0.095f
+            ),
+            surfaceContainerHighest = lerp(
+                if (isAmoled) Color(0xFF24242C) else Color(0xFF2B2C37),
+                primarySeed,
+                0.12f
+            ),
+            outlineVariant = lerp(Color(0xFF333642), primarySeed, 0.14f).copy(alpha = 0.55f)
+        )
+    } else {
+        copy(
+            primaryContainer = lerp(Color.White, primarySeed, 0.22f),
+            onPrimaryContainer = lerp(Color(0xFF0F172A), primarySeed, 0.42f),
+            secondaryContainer = lerp(Color.White, secondarySeed, 0.18f),
+            onSecondaryContainer = lerp(Color(0xFF0F172A), secondarySeed, 0.38f),
+            tertiaryContainer = lerp(Color.White, tertiarySeed, 0.20f),
+            onTertiaryContainer = lerp(Color(0xFF0F172A), tertiarySeed, 0.40f),
+            background = lerp(Color(0xFFF6F7FA), primarySeed, 0.03f),
+            surface = lerp(Color(0xFFF6F7FA), primarySeed, 0.03f),
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = lerp(Color(0xFFFDFDFE), primarySeed, 0.025f),
+            surfaceContainer = lerp(Color(0xFFF2F4F8), primarySeed, 0.055f),
+            surfaceContainerHigh = lerp(Color(0xFFE9ECF3), primarySeed, 0.085f),
+            surfaceContainerHighest = lerp(Color(0xFFE0E4EE), primarySeed, 0.11f),
+            outlineVariant = lerp(Color(0xFFCBD5E1), primarySeed, 0.18f).copy(alpha = 0.65f)
+        )
+    }
+}
+

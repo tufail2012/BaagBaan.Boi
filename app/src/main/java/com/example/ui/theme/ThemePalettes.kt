@@ -329,6 +329,62 @@ val PredefinedThemePalettes = listOf(
         secondaryName = "Pure White",
         tertiaryName = "Deep Ink",
         neutralName = "Crisp Light"
+    ),
+    // 9. Pixel Iris (Material 3 Expressive)
+    AppPalette(
+        id = "pixel_iris",
+        name = "Pixel Iris",
+        isTwoColor = false,
+        primaryHex = "#6750A4",
+        secondaryHex = "#625B71",
+        tertiaryHex = "#B5437A",
+        neutralHex = "#E8DEF8",
+        primaryName = "Iris Violet",
+        secondaryName = "Muted Plum",
+        tertiaryName = "Berry Rose",
+        neutralName = "Soft Lavender"
+    ),
+    // 10. Pixel Botanical (Material 3 Expressive)
+    AppPalette(
+        id = "pixel_botanical",
+        name = "Pixel Botanical",
+        isTwoColor = false,
+        primaryHex = "#2D6A4F",
+        secondaryHex = "#52796F",
+        tertiaryHex = "#C87D32",
+        neutralHex = "#D8F3DC",
+        primaryName = "Deep Forest",
+        secondaryName = "Sage Slate",
+        tertiaryName = "Warm Ochre",
+        neutralName = "Mint Cream"
+    ),
+    // 11. Pixel Terracotta (Material 3 Expressive)
+    AppPalette(
+        id = "pixel_terracotta",
+        name = "Pixel Terracotta",
+        isTwoColor = false,
+        primaryHex = "#B84A27",
+        secondaryHex = "#7D5260",
+        tertiaryHex = "#3B6B5C",
+        neutralHex = "#F6E4DC",
+        primaryName = "Terracotta Clay",
+        secondaryName = "Dusty Mauve",
+        tertiaryName = "Pine Sage",
+        neutralName = "Warm Sand"
+    ),
+    // 12. Pixel Cobalt (Material 3 Expressive)
+    AppPalette(
+        id = "pixel_cobalt",
+        name = "Pixel Cobalt",
+        isTwoColor = false,
+        primaryHex = "#2563EB",
+        secondaryHex = "#4F5D75",
+        tertiaryHex = "#D97706",
+        neutralHex = "#DBEAFE",
+        primaryName = "Cobalt Blue",
+        secondaryName = "Steel Slate",
+        tertiaryName = "Amber Gold",
+        neutralName = "Ice Tint"
     )
 )
 
