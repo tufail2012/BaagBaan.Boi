@@ -81,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1130,35 +1131,49 @@ internal fun RecordsSmartFilterStrip(
         }
     }
 
+    val calmInactiveBg = when {
+        isAmoled -> Color(0xFF141416)
+        isDark -> Color.White.copy(alpha = 0.07f)
+        else -> Color.Black.copy(alpha = 0.04f)
+    }
+    val calmInactiveBorder = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        Color.Black.copy(alpha = 0.10f)
+    }
+    val calmInactiveFg = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.84f)
+    } else {
+        Color(0xFF1E293B)
+    }
+    val calmInactiveIconTint = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.65f)
+    } else {
+        Color(0xFF475569)
+    }
+    val activeAccentFg = if (accentColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
+
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         contentPadding = PaddingValues(horizontal = 2.dp)
     ) {
-        // Payment Status Pills with live counts
+        // Payment Status Pills with live counts (calm neutral when inactive, vivid when selected)
         items(statusChips, key = { "${testTagPrefix}_${it.first}" }) { (key, label, chipColor) ->
             val isSelected = activeStatusKey == key
             val bgColor by animateColorAsState(
-                targetValue = when {
-                    isSelected -> accentColor
-                    isAmoled -> Color(0xFF1A1A1E)
-                    isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    else -> Color.White
-                },
+                targetValue = if (isSelected) chipColor else calmInactiveBg,
                 animationSpec = tween(140),
                 label = "${testTagPrefix}_status_bg_$key"
             )
-            val fgColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
-            val borderColor = if (isSelected) {
-                accentColor
-            } else {
-                chipColor.copy(alpha = if (isDark || isAmoled) 0.42f else 0.35f)
-            }
+            val activeFg = if (chipColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
+            val fgColor = if (isSelected) activeFg else calmInactiveFg
+            val borderColor = if (isSelected) chipColor else calmInactiveBorder
             Surface(
                 shape = RoundedCornerShape(percent = 50),
                 color = bgColor,
-                border = BorderStroke(0.85.dp, borderColor),
+                border = BorderStroke(if (isSelected) 1.dp else 0.75.dp, borderColor),
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
                     .clickable {
@@ -1170,10 +1185,10 @@ internal fun RecordsSmartFilterStrip(
                 Text(
                     text = label,
                     fontSize = 11.5.sp,
-                    fontWeight = boostTextWeight(if (isSelected) FontWeight.Bold else FontWeight.SemiBold, visLevel),
+                    fontWeight = boostTextWeight(if (isSelected) FontWeight.Bold else FontWeight.Medium, visLevel),
                     color = fgColor,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 )
             }
         }
@@ -1182,14 +1197,10 @@ internal fun RecordsSmartFilterStrip(
         if (availableVillages.isNotEmpty() && onSelectVillage != null) {
             item(key = "${testTagPrefix}_village_filter_pill") {
                 val isVillageActive = !selectedVillage.isNullOrBlank()
-                val pillBg = when {
-                    isVillageActive -> accentColor
-                    isAmoled -> Color(0xFF1A1A1E)
-                    isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    else -> Color.White
-                }
-                val pillFg = if (isVillageActive) Color.White else MaterialTheme.colorScheme.onSurface
-                val pillBorder = if (isVillageActive) accentColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.38f else 0.55f)
+                val pillBg = if (isVillageActive) accentColor else calmInactiveBg
+                val pillFg = if (isVillageActive) activeAccentFg else calmInactiveFg
+                val pillIconTint = if (isVillageActive) activeAccentFg else calmInactiveIconTint
+                val pillBorder = if (isVillageActive) accentColor else calmInactiveBorder
                 val label = if (isVillageActive) "Village: $selectedVillage" else "Village: All"
 
                 Box {
@@ -1202,7 +1213,7 @@ internal fun RecordsSmartFilterStrip(
                         },
                         shape = RoundedCornerShape(percent = 50),
                         color = pillBg,
-                        border = BorderStroke(0.85.dp, pillBorder),
+                        border = BorderStroke(if (isVillageActive) 1.dp else 0.75.dp, pillBorder),
                         modifier = Modifier
                             .onGloballyPositioned { villageAnchorBounds = it.boundsInWindow() }
                             .morphMenuTriggerRecoil(controller = villageRecoil)
@@ -1210,20 +1221,20 @@ internal fun RecordsSmartFilterStrip(
                             .testTag("${testTagPrefix}_village_filter_pill")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Rounded.LocationOn,
                                 contentDescription = "Filter by village",
-                                tint = if (isVillageActive) Color.White else accentColor,
+                                tint = pillIconTint,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = label,
                                 fontSize = 11.5.sp,
-                                fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
+                                fontWeight = boostTextWeight(if (isVillageActive) FontWeight.Bold else FontWeight.Medium, visLevel),
                                 color = pillFg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1231,7 +1242,7 @@ internal fun RecordsSmartFilterStrip(
                             ThemedIcon(
                                 imageVector = Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = pillFg,
+                                tint = pillIconTint,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -1285,22 +1296,14 @@ internal fun RecordsSmartFilterStrip(
         // Quick Date Range Pill
         item(key = "${testTagPrefix}_date_range_pill") {
             val isActive = dateRangeFilter != RecordsDateRangeFilter.ALL_TIME
-            val pillBg = when {
-                isActive -> accentColor
-                isAmoled -> Color(0xFF1A1A1E)
-                isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-                else -> Color.White
-            }
-            val pillFg = if (isActive) Color.White else MaterialTheme.colorScheme.onSurface
-            val pillBorder = if (isActive) {
-                accentColor
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.38f else 0.55f)
-            }
+            val pillBg = if (isActive) accentColor else calmInactiveBg
+            val pillFg = if (isActive) activeAccentFg else calmInactiveFg
+            val pillIconTint = if (isActive) activeAccentFg else calmInactiveIconTint
+            val pillBorder = if (isActive) accentColor else calmInactiveBorder
             Surface(
                 shape = RoundedCornerShape(percent = 50),
                 color = pillBg,
-                border = BorderStroke(0.85.dp, pillBorder),
+                border = BorderStroke(if (isActive) 1.dp else 0.75.dp, pillBorder),
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
                     .clickable {
@@ -1310,20 +1313,20 @@ internal fun RecordsSmartFilterStrip(
                     .testTag("${testTagPrefix}_date_range_pill")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Rounded.CalendarMonth,
                         contentDescription = "Filter by date range",
-                        tint = if (isActive) Color.White else accentColor,
+                        tint = pillIconTint,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = dateRangeFilter.label,
                         fontSize = 11.5.sp,
-                        fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
+                        fontWeight = boostTextWeight(if (isActive) FontWeight.Bold else FontWeight.Medium, visLevel),
                         color = pillFg,
                         maxLines = 1
                     )
@@ -1331,12 +1334,17 @@ internal fun RecordsSmartFilterStrip(
             }
         }
 
-        // Sort Cycle Pill
+        // Sort Cycle Pill (calm when at default SERIAL_DESC, highlighted when changed)
         item(key = "${testTagPrefix}_sort_cycle_pill") {
+            val isSortActive = sortOrder != RecordsSortOrder.SERIAL_DESC
+            val sortBg = if (isSortActive) accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f) else calmInactiveBg
+            val sortBorder = if (isSortActive) accentColor.copy(alpha = 0.72f) else calmInactiveBorder
+            val sortFg = if (isSortActive) accentColor else calmInactiveFg
+            val sortIconTint = if (isSortActive) accentColor else calmInactiveIconTint
             Surface(
                 shape = RoundedCornerShape(percent = 50),
-                color = accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
-                border = BorderStroke(0.85.dp, accentColor.copy(alpha = 0.45f)),
+                color = sortBg,
+                border = BorderStroke(if (isSortActive) 1.dp else 0.75.dp, sortBorder),
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
                     .clickable {
@@ -1346,21 +1354,21 @@ internal fun RecordsSmartFilterStrip(
                     .testTag("${testTagPrefix}_sort_pill")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Rounded.SwapVert,
                         contentDescription = "Sort records",
-                        tint = accentColor,
+                        tint = sortIconTint,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = sortOrder.label,
                         fontSize = 11.5.sp,
-                        fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
-                        color = accentColor,
+                        fontWeight = boostTextWeight(if (isSortActive) FontWeight.Bold else FontWeight.Medium, visLevel),
+                        color = sortFg,
                         maxLines = 1
                     )
                 }
@@ -1369,22 +1377,14 @@ internal fun RecordsSmartFilterStrip(
 
         // View Density Toggle Pill
         item(key = "${testTagPrefix}_density_toggle_pill") {
-            val pillBg = when {
-                isCompactView -> accentColor
-                isAmoled -> Color(0xFF1A1A1E)
-                isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-                else -> Color.White
-            }
-            val pillFg = if (isCompactView) Color.White else MaterialTheme.colorScheme.onSurface
-            val pillBorder = if (isCompactView) {
-                accentColor
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.35f else 0.55f)
-            }
+            val pillBg = if (isCompactView) accentColor else calmInactiveBg
+            val pillFg = if (isCompactView) activeAccentFg else calmInactiveFg
+            val pillIconTint = if (isCompactView) activeAccentFg else calmInactiveIconTint
+            val pillBorder = if (isCompactView) accentColor else calmInactiveBorder
             Surface(
                 shape = RoundedCornerShape(percent = 50),
                 color = pillBg,
-                border = BorderStroke(0.75.dp, pillBorder),
+                border = BorderStroke(if (isCompactView) 1.dp else 0.75.dp, pillBorder),
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
                     .clickable {
@@ -1394,20 +1394,20 @@ internal fun RecordsSmartFilterStrip(
                     .testTag("${testTagPrefix}_density_toggle_pill")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ThemedIcon(
                         imageVector = if (isCompactView) Icons.Rounded.ViewHeadline else Icons.Rounded.ViewAgenda,
                         contentDescription = if (isCompactView) "Compact Row View" else "Detailed Card View",
-                        tint = pillFg,
+                        tint = pillIconTint,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = if (isCompactView) "Compact" else "Cards",
                         fontSize = 11.5.sp,
-                        fontWeight = boostTextWeight(FontWeight.SemiBold, visLevel),
+                        fontWeight = boostTextWeight(if (isCompactView) FontWeight.Bold else FontWeight.Medium, visLevel),
                         color = pillFg,
                         maxLines = 1
                     )

@@ -3848,7 +3848,7 @@ fun GardenPlanningRecordsTab(
                                 .fillMaxWidth()
                                 .iosListEntrance(index = 0, key = "garden_records_header_controls")
                                 .animateContentSize(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             RecordingBookHeader(
                                 title = "Garden Planning Recording Book",
@@ -4699,18 +4699,44 @@ private fun GardenLedgerControlsStrip(
         }
     }
 
+    val calmInactiveBg = when {
+        isAmoled -> Color(0xFF141416)
+        isDark -> Color.White.copy(alpha = 0.07f)
+        else -> Color.Black.copy(alpha = 0.04f)
+    }
+    val calmInactiveBorder = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        Color.Black.copy(alpha = 0.10f)
+    }
+    val calmInactiveFg = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.84f)
+    } else {
+        Color(0xFF1E293B)
+    }
+    val calmInactiveIconTint = if (isDark || isAmoled) {
+        Color.White.copy(alpha = 0.65f)
+    } else {
+        Color(0xFF475569)
+    }
+
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         contentPadding = PaddingValues(horizontal = 2.dp)
     ) {
-        // 1. Sort Cycle Pill
+        // 1. Sort Cycle Pill (calm when at default SERIAL_DESC, highlighted when changed)
         item(key = "garden_sort_cycle_pill") {
+            val isSortActive = sortOrder != RecordsSortOrder.SERIAL_DESC
+            val sortBg = if (isSortActive) accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f) else calmInactiveBg
+            val sortBorder = if (isSortActive) accentColor.copy(alpha = 0.72f) else calmInactiveBorder
+            val sortFg = if (isSortActive) accentColor else calmInactiveFg
+            val sortIconTint = if (isSortActive) accentColor else calmInactiveIconTint
             Surface(
                 shape = RoundedCornerShape(percent = 50),
-                color = accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
-                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
+                color = sortBg,
+                border = BorderStroke(if (isSortActive) 1.dp else 0.75.dp, sortBorder),
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
                     .clickable {
@@ -4720,21 +4746,21 @@ private fun GardenLedgerControlsStrip(
                     .testTag("garden_records_sort_pill")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ThemedIcon(
                         imageVector = Icons.Rounded.SwapVert,
                         contentDescription = "Sort records",
-                        tint = accentColor,
+                        tint = sortIconTint,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = sortOrder.label,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor,
+                        fontWeight = if (isSortActive) FontWeight.Bold else FontWeight.Medium,
+                        color = sortFg,
                         maxLines = 1
                     )
                 }
@@ -4743,22 +4769,14 @@ private fun GardenLedgerControlsStrip(
 
         // 2. View Density Toggle Pill
         item(key = "garden_density_toggle_pill") {
-            val pillBg = when {
-                isCompactView -> accentColor
-                isAmoled -> Color(0xFF1A1A1E)
-                isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-                else -> Color.White
-            }
-            val pillFg = if (isCompactView) Color.White else MaterialTheme.colorScheme.onSurface
-            val pillBorder = if (isCompactView) {
-                accentColor
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.35f else 0.55f)
-            }
+            val pillBg = if (isCompactView) accentColor else calmInactiveBg
+            val pillFg = if (isCompactView) Color.White else calmInactiveFg
+            val pillIconTint = if (isCompactView) Color.White else calmInactiveIconTint
+            val pillBorder = if (isCompactView) accentColor else calmInactiveBorder
             Surface(
                 shape = RoundedCornerShape(percent = 50),
                 color = pillBg,
-                border = BorderStroke(0.75.dp, pillBorder),
+                border = BorderStroke(if (isCompactView) 1.dp else 0.75.dp, pillBorder),
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
                     .clickable {
@@ -4768,20 +4786,20 @@ private fun GardenLedgerControlsStrip(
                     .testTag("garden_records_density_toggle_pill")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ThemedIcon(
                         imageVector = if (isCompactView) Icons.Rounded.ViewHeadline else Icons.Rounded.ViewAgenda,
                         contentDescription = if (isCompactView) "Compact Row View" else "Detailed Card View",
-                        tint = pillFg,
+                        tint = pillIconTint,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = if (isCompactView) "Compact" else "Cards",
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = if (isCompactView) FontWeight.Bold else FontWeight.Medium,
                         color = pillFg,
                         maxLines = 1
                     )
@@ -4797,25 +4815,17 @@ private fun GardenLedgerControlsStrip(
         ) { (key, label, chipColor) ->
             val isSelected = activeStatusChip == key
             val bgColor by animateColorAsState(
-                targetValue = when {
-                    isSelected -> chipColor
-                    isAmoled -> Color(0xFF1A1A1E)
-                    isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    else -> Color.White
-                },
+                targetValue = if (isSelected) chipColor else calmInactiveBg,
                 animationSpec = tween(140),
                 label = "garden_status_bg_$key"
             )
-            val fgColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
-            val borderColor = if (isSelected) {
-                chipColor
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.35f else 0.55f)
-            }
+            val activeFg = if (chipColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
+            val fgColor = if (isSelected) activeFg else calmInactiveFg
+            val borderColor = if (isSelected) chipColor else calmInactiveBorder
             Surface(
                 shape = RoundedCornerShape(percent = 50),
                 color = bgColor,
-                border = BorderStroke(0.75.dp, borderColor),
+                border = BorderStroke(if (isSelected) 1.dp else 0.75.dp, borderColor),
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
                     .clickable {
@@ -4830,7 +4840,7 @@ private fun GardenLedgerControlsStrip(
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     color = fgColor,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                 )
             }
         }

@@ -129,7 +129,7 @@ fun AgriSegmentedControl(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     backdrop: Backdrop? = null,
     optionTestTags: List<String> = options.map { "segment_${it.lowercase().replace(' ', '_')}" },
-    barHeight: Dp = 46.dp,
+    barHeight: Dp = 42.dp,
     fontSize: TextUnit = 13.sp,
     softWrap: Boolean = false
 ) {
@@ -164,7 +164,7 @@ fun LiquidGlassSegmentedSwitcher(
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     backdrop: Backdrop? = null,
-    barHeight: Dp = 48.dp,
+    barHeight: Dp = 42.dp,
     fontSize: TextUnit = 13.5.sp,
     softWrap: Boolean = true
 ) {
@@ -191,7 +191,7 @@ fun LiquidGlassSegmentedSwitcher(
         backdrop = backdrop,
         hazeState = hazeState,
         accentColor = accentColor,
-        modifier = modifier.padding(vertical = 4.dp),
+        modifier = modifier.padding(vertical = 2.dp),
         barHeight = barHeight,
         tabContent = { index, isSelected, _ ->
             val targetColor = if (isSelected) activeTextColor else inactiveTextColor

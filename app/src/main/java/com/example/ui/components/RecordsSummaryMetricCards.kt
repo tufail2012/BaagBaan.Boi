@@ -103,7 +103,7 @@ fun RecordsSummaryMetricCards(
         modifier = modifier
             .fillMaxWidth()
             .testTag("records_summary_metric_grid"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Row 1: Total Payment & Received Payment
         Row(
