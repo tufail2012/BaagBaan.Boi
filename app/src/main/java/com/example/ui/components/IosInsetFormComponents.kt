@@ -1,11 +1,13 @@
 package com.example.ui.components
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -73,6 +75,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +84,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.animation.iosSheetUpwardRubberBand
 import com.example.ui.animation.rememberTypingGlyphEffectState
 import com.example.ui.animation.typingGlyphOverlay
@@ -274,6 +279,44 @@ fun NewEntryGlassSectionBox(
     }
     val borderWidth = if (isLiquidGlass || isMaterialBlur) 0.75.dp else 0.75.dp
 
+    val groupState = remember { VerticalMeniscusGroupState() }
+    val cutoutEnabled = DisplayPreferences.fieldLiquidCutoutEnabled
+    val cutoutActive = cutoutEnabled && groupState.hasAnyExpanded
+    val liquidConfig = com.example.ui.theme.LocalLiquidGlassConfig.current
+    val meniscusRenderer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        remember { VerticalMeniscusRenderer() }
+    } else {
+        null
+    }
+
+    val cutoutFillColor = when {
+        isLiquidGlass -> {
+            val baseTint = if (liquidConfig.surfaceTintColor != Color.Unspecified && liquidConfig.surfaceTintColor.alpha > 0f) {
+                liquidConfig.surfaceTintColor.copy(alpha = 1f)
+            } else if (isAmoled) {
+                Color(0xFF101216)
+            } else if (isDark) {
+                Color(0xFF161820)
+            } else {
+                Color.White
+            }
+            baseTint.copy(alpha = liquidConfig.surfaceOpacity.coerceIn(0.22f, 0.85f))
+        }
+        isMaterialBlur -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> containerColor
+    }
+    val cutoutBorderColor = when {
+        isLiquidGlass -> {
+            val hl = if (liquidConfig.highlightColor != Color.Unspecified && liquidConfig.highlightColor.alpha > 0f) {
+                liquidConfig.highlightColor.copy(alpha = 1f)
+            } else {
+                Color.White
+            }
+            hl.copy(alpha = (liquidConfig.highlightOpacity * 0.72f).coerceIn(0.14f, 0.72f))
+        }
+        else -> borderColor
+    }
+
     val surfaceModifier = when {
         isLiquidGlass -> Modifier.recordsLiquidGlass(
             backdrop = backdrop,
@@ -289,19 +332,79 @@ fun NewEntryGlassSectionBox(
             .background(containerColor, cardShape)
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(surfaceModifier)
-            .border(borderWidth, borderColor, cardShape)
-            .animateContentSize(
-                animationSpec = if (reduceMotion) tween(0) else spring(
-                    dampingRatio = 0.86f,
-                    stiffness = 380f
+    CompositionLocalProvider(LocalVerticalMeniscusGroupState provides groupState) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { coords ->
+                    groupState.rootCoordinates = coords
+                }
+                .then(
+                    if (cutoutActive) {
+                        Modifier.drawBehind {
+                            val layout = groupState.computeSegments(size.height)
+                            val accent = if (layout.accentColor != Color.Transparent) {
+                                layout.accentColor
+                            } else {
+                                Color(0xFF0A84FF)
+                            }
+                            val accentTintFill = if (isDarkOrAmoled) {
+                                Color(
+                                    red = (cutoutFillColor.red * 0.86f + accent.red * 0.14f).coerceIn(0f, 1f),
+                                    green = (cutoutFillColor.green * 0.86f + accent.green * 0.14f).coerceIn(0f, 1f),
+                                    blue = (cutoutFillColor.blue * 0.86f + accent.blue * 0.14f).coerceIn(0f, 1f),
+                                    alpha = (cutoutFillColor.alpha + 0.04f).coerceIn(0f, 1f)
+                                )
+                            } else {
+                                Color(
+                                    red = (cutoutFillColor.red * 0.92f + accent.red * 0.08f).coerceIn(0f, 1f),
+                                    green = (cutoutFillColor.green * 0.92f + accent.green * 0.08f).coerceIn(0f, 1f),
+                                    blue = (cutoutFillColor.blue * 0.92f + accent.blue * 0.08f).coerceIn(0f, 1f),
+                                    alpha = cutoutFillColor.alpha
+                                )
+                            }
+                            val accentBorder = accent.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.34f)
+                            val radiusPx = 22.dp.toPx()
+                            val strokePx = borderWidth.toPx().coerceAtLeast(1f)
+                            val maxGapPx = 10.dp.toPx()
+
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && meniscusRenderer != null) {
+                                meniscusRenderer.draw(
+                                    scope = this,
+                                    layout = layout,
+                                    cornerRadiusPx = radiusPx,
+                                    borderWidthPx = strokePx,
+                                    maxGapPx = maxGapPx,
+                                    fillColor = cutoutFillColor,
+                                    accentFillColor = accentTintFill,
+                                    borderColor = cutoutBorderColor,
+                                    accentBorderColor = accentBorder
+                                )
+                            } else {
+                                drawVerticalCutoutFallback(
+                                    layout = layout,
+                                    cornerRadiusPx = radiusPx,
+                                    borderWidthPx = strokePx,
+                                    fillColor = cutoutFillColor,
+                                    accentFillColor = accentTintFill,
+                                    borderColor = cutoutBorderColor,
+                                    accentBorderColor = accentBorder
+                                )
+                            }
+                        }
+                    } else {
+                        surfaceModifier.border(borderWidth, borderColor, cardShape)
+                    }
                 )
-            ),
-        content = content
-    )
+                .animateContentSize(
+                    animationSpec = if (reduceMotion) tween(0) else spring(
+                        dampingRatio = 0.86f,
+                        stiffness = 380f
+                    )
+                ),
+            content = content
+        )
+    }
 }
 
 /**
@@ -315,10 +418,22 @@ fun GroupedSectionRowDivider(
     startInset: Dp = 66.dp,
     endInset: Dp = 16.dp
 ) {
+    val context = LocalContext.current
+    val reduceMotion = remember(context, DisplayPreferences.animationsEnabled) {
+        IosMotion.isReducedMotion(context) || !DisplayPreferences.animationsEnabled
+    }
     val isDarkOrAmoled = isDark || isAmoled
+    val groupState = LocalVerticalMeniscusGroupState.current
+    val hideForCutout = DisplayPreferences.fieldLiquidCutoutEnabled && groupState?.hasAnyExpanded == true
+    val dividerAlpha by animateFloatAsState(
+        targetValue = if (hideForCutout) 0f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else tween(120),
+        label = "GroupedDividerCutoutAlpha"
+    )
     HorizontalDivider(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = dividerAlpha }
             .padding(start = startInset, end = endInset),
         thickness = 0.5.dp,
         color = if (isDarkOrAmoled) {
@@ -363,6 +478,51 @@ fun GroupedFieldAccordionRow(
     val vis = LocalFontVisibilityLevel.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val groupState = LocalVerticalMeniscusGroupState.current
+    val slotKey = remember(title, testTag) { testTag ?: title }
+    val cutoutEnabled = DisplayPreferences.fieldLiquidCutoutEnabled && groupState != null
+    val cutoutActive = cutoutEnabled && (groupState?.hasAnyExpanded == true)
+    val isFirstInGroup = groupState?.isFirstSlot(slotKey) ?: true
+    val isLastInGroup = groupState?.isLastSlot(slotKey) ?: true
+
+    LaunchedEffect(groupState, slotKey, isExpanded, iconBgColor) {
+        val state = groupState ?: return@LaunchedEffect
+        val existing = state.slots[slotKey]
+        if (existing != null) {
+            state.updateSlot(
+                key = slotKey,
+                topPx = existing.topPx,
+                bottomPx = existing.bottomPx,
+                isExpanded = isExpanded,
+                accentColor = iconBgColor
+            )
+        }
+    }
+
+    DisposableEffect(groupState, slotKey) {
+        onDispose {
+            groupState?.removeSlot(slotKey)
+        }
+    }
+
+    val topGapDp by animateDpAsState(
+        targetValue = if (isExpanded && cutoutEnabled && !isFirstInGroup) 10.dp else 0.dp,
+        animationSpec = if (reduceMotion) tween(0) else spring(
+            dampingRatio = 0.78f,
+            stiffness = 380f
+        ),
+        label = "GroupedRowTopCutoutGap"
+    )
+    val bottomGapDp by animateDpAsState(
+        targetValue = if (isExpanded && cutoutEnabled && !isLastInGroup) 10.dp else 0.dp,
+        animationSpec = if (reduceMotion) tween(0) else spring(
+            dampingRatio = 0.78f,
+            stiffness = 380f
+        ),
+        label = "GroupedRowBottomCutoutGap"
+    )
+    val safeTopGap = topGapDp.coerceAtLeast(0.dp)
+    val safeBottomGap = bottomGapDp.coerceAtLeast(0.dp)
 
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed && !reduceMotion) 0.99f else 1f,
@@ -390,7 +550,7 @@ fun GroupedFieldAccordionRow(
         label = "GroupedRowInnerAlpha"
     )
     val expandedTintBg by animateColorAsState(
-        targetValue = if (isExpanded) {
+        targetValue = if (isExpanded && !cutoutActive) {
             iconBgColor.copy(alpha = if (isDarkOrAmoled) 0.08f else 0.05f)
         } else {
             Color.Transparent
@@ -407,13 +567,36 @@ fun GroupedFieldAccordionRow(
         FontVisibilityLevel.NORMAL -> insetSecondaryTextColor(isDarkOrAmoled)
     }
     val iconShape = remember { RoundedCornerShape(10.dp) }
+    val capsuleShape = remember { RoundedCornerShape(22.dp) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(expandedTintBg)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
     ) {
+        if (safeTopGap > 0.dp) {
+            Spacer(modifier = Modifier.height(safeTopGap))
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { rowCoords ->
+                    val state = groupState ?: return@onGloballyPositioned
+                    val rootCoords = state.rootCoordinates ?: return@onGloballyPositioned
+                    if (rootCoords.isAttached && rowCoords.isAttached) {
+                        val topLeft = rootCoords.localPositionOf(rowCoords, Offset.Zero)
+                        state.updateSlot(
+                            key = slotKey,
+                            topPx = topLeft.y,
+                            bottomPx = topLeft.y + rowCoords.size.height.toFloat(),
+                            isExpanded = isExpanded,
+                            accentColor = iconBgColor
+                        )
+                    }
+                }
+                .then(if (cutoutActive) Modifier.clip(capsuleShape) else Modifier)
+                .background(expandedTintBg)
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -567,6 +750,10 @@ fun GroupedFieldAccordionRow(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content
             )
+        }
+        }
+        if (safeBottomGap > 0.dp) {
+            Spacer(modifier = Modifier.height(safeBottomGap))
         }
     }
 }

@@ -52,6 +52,7 @@ object AppearanceExport {
     const val KEY_POPUP_ANIMATIONS_ENABLED = "popupAnimationsEnabled"
     const val KEY_DIALOG_ANIMATIONS_ENABLED = "dialogAnimationsEnabled"
     const val KEY_KEYSTROKE_PULSE_ENABLED = "keystrokePulseEnabled"
+    const val KEY_FIELD_LIQUID_CUTOUT = "fieldLiquidCutoutEnabled"
     // Phase 2
     const val KEY_CUSTOM_ACCENT_ARGB = "customAccentArgb"
     const val KEY_NAV_SHOW_LABELS = "navShowLabels"
@@ -106,7 +107,8 @@ object AppearanceExport {
         val activeAppearanceProfileId: String?,
         val receiptTemplateStyle: ReceiptTemplateStyle,
         val headerStyle: HeaderStyle = HeaderStyle.SPLIT_ISLAND,
-        val navBarStyle: NavBarStyle = NavBarStyle.CLASSIC_PILL
+        val navBarStyle: NavBarStyle = NavBarStyle.CLASSIC_PILL,
+        val fieldLiquidCutoutEnabled: Boolean = true
     )
 
     sealed class ParseResult {
@@ -165,6 +167,7 @@ object AppearanceExport {
         json.put(KEY_RECEIPT_TEMPLATE_STYLE, DisplayPreferences.receiptTemplateStyle.id)
         json.put(KEY_HEADER_STYLE, DisplayPreferences.headerStyle.id)
         json.put(KEY_NAV_BAR_STYLE, DisplayPreferences.navBarStyle.id)
+        json.put(KEY_FIELD_LIQUID_CUTOUT, DisplayPreferences.fieldLiquidCutoutEnabled)
         return json.toString(2)
     }
 
@@ -259,7 +262,8 @@ object AppearanceExport {
             activeAppearanceProfileId = activeProfileId,
             receiptTemplateStyle = ReceiptTemplateStyle.fromId(optNonBlankString(json, KEY_RECEIPT_TEMPLATE_STYLE)),
             headerStyle = HeaderStyle.fromId(optNonBlankString(json, KEY_HEADER_STYLE)),
-            navBarStyle = NavBarStyle.fromId(optNonBlankString(json, KEY_NAV_BAR_STYLE))
+            navBarStyle = NavBarStyle.fromId(optNonBlankString(json, KEY_NAV_BAR_STYLE)),
+            fieldLiquidCutoutEnabled = json.optBoolean(KEY_FIELD_LIQUID_CUTOUT, true)
         )
         return ParseResult.Success(parsed)
     }
@@ -314,6 +318,7 @@ object AppearanceExport {
         DisplayPreferences.setReceiptTemplateStyle(context, look.receiptTemplateStyle)
         DisplayPreferences.setHeaderStyle(context, look.headerStyle)
         DisplayPreferences.setNavBarStyle(context, look.navBarStyle)
+        DisplayPreferences.setFieldLiquidCutoutEnabled(context, look.fieldLiquidCutoutEnabled)
     }
 
     private fun optNonBlankString(json: JSONObject, key: String): String? {

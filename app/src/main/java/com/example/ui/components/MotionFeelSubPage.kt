@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -198,6 +199,7 @@ fun MotionFeelSubPage(
     val dialogAnimationsEnabled = DisplayPreferences.dialogAnimationsEnabled
     val keystrokePulseEnabled = DisplayPreferences.keystrokePulseEnabled
     val activeTypingAnimStyle = DisplayPreferences.typingAnimationStyle
+    val fieldLiquidCutoutEnabled = DisplayPreferences.fieldLiquidCutoutEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
     var draftSpeed by remember { mutableFloatStateOf(committedSpeed) }
@@ -858,6 +860,46 @@ fun MotionFeelSubPage(
                             null
                         },
                         testTag = "keystroke_pulse_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.WaterDrop,
+                        tileColor = Color(0xFF0EA5E9),
+                        title = "Liquid field cutout",
+                        subtitle = if (fieldLiquidCutoutEnabled) {
+                            "Pinch active input fields out like a liquid drop"
+                        } else {
+                            "Keep grouped input fields fused"
+                        },
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = fieldLiquidCutoutEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setFieldLiquidCutoutEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("field_liquid_cutout_switch"),
+                                description = "Liquid field cutout animation",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setFieldLiquidCutoutEnabled(context, !fieldLiquidCutoutEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "field_liquid_cutout_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
 

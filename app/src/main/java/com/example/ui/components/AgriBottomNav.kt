@@ -1284,67 +1284,67 @@ private fun MeniscusAgriBottomNav(
         selectedContentColor = selectedContentColor,
         borderColor = borderColor
     )
-    val meniscusGlassStyle = remember(isDark, isAmoled, selectedContainerColor) {
-        if (isDark || isAmoled) {
-            GlassStyle(
-                blurRadius = 14.dp,
-                refractionBand = 22.dp,
-                refractionDepth = 18.dp,
-                saturation = 1.45f,
-                tint = if (isAmoled) Color(0xFF101216) else Color(0xFF161820),
-                tintAlpha = 0.22f,
-                rim = 0.68f,
-                rimWidth = 1.5.dp,
-                lightAngle = -115f,
-                dispersion = 0.16f,
-                edge = Color.White,
-                edgeAlpha = 0.34f,
-                edgeWidth = 1.1.dp,
-                reflection = 0.58f,
-                evenLight = 0.85f,
-                lightDistance = 0.8f,
-                shadow = 0.32f,
-                shadowRadius = 24.dp,
-                shadowOffset = 4.dp,
-                solidColor = Color(0xE6141416),
-                accentTint = selectedContainerColor,
-                accentTintAlpha = 0.36f,
-                accentSolidColor = selectedContainerColor
-            )
+    val config = LocalLiquidGlassConfig.current
+    val isLiquidStyle = config.glassStyle == com.example.ui.theme.GlassStyle.LIQUID
+    val isTransparentStyle = config.glassStyle == com.example.ui.theme.GlassStyle.TRANSPARENT
+    val meniscusGlassStyle = remember(config, isDark, isAmoled, selectedContainerColor) {
+        val resolvedTint = if (config.surfaceTintColor != Color.Unspecified && config.surfaceTintColor.alpha > 0f) {
+            config.surfaceTintColor.copy(alpha = 1f)
+        } else if (isAmoled) {
+            Color(0xFF101216)
+        } else if (isDark) {
+            Color(0xFF161820)
         } else {
-            GlassStyle(
-                blurRadius = 14.dp,
-                refractionBand = 22.dp,
-                refractionDepth = 18.dp,
-                saturation = 1.35f,
-                tint = Color.White,
-                tintAlpha = 0.28f,
-                rim = 0.82f,
-                rimWidth = 1.5.dp,
-                lightAngle = -115f,
-                dispersion = 0.14f,
-                edge = Color.White,
-                edgeAlpha = 0.55f,
-                edgeWidth = 1.1.dp,
-                reflection = 0.52f,
-                evenLight = 0.85f,
-                lightDistance = 0.8f,
-                shadow = 0.16f,
-                shadowRadius = 22.dp,
-                shadowOffset = 4.dp,
-                solidColor = Color(0xEEF4F4F6),
-                accentTint = selectedContainerColor,
-                accentTintAlpha = 0.34f,
-                accentSolidColor = selectedContainerColor
-            )
+            Color.White
         }
+        val resolvedPillColor = if (config.selectionPillColor != Color.Unspecified && config.selectionPillColor.alpha > 0f) {
+            config.selectionPillColor.copy(alpha = 1f)
+        } else {
+            selectedContainerColor
+        }
+        val resolvedHighlight = if (config.highlightColor != Color.Unspecified && config.highlightColor.alpha > 0f) {
+            config.highlightColor.copy(alpha = 1f)
+        } else {
+            Color.White
+        }
+        val clampedHighlight = config.highlightOpacity.coerceIn(0f, 1f)
+        GlassStyle(
+            blurRadius = if (isTransparentStyle) 0.dp else config.blurRadius.coerceIn(0f, 32f).dp,
+            refractionBand = if (isLiquidStyle) config.lensRefractionHeightDp.coerceIn(0f, 40f).dp else 0.dp,
+            refractionDepth = if (isLiquidStyle) config.lensRefractionAmountDp.coerceIn(0f, 36f).dp else 0.dp,
+            saturation = config.backdropSaturation.coerceIn(0.5f, 2.5f),
+            tint = resolvedTint,
+            tintAlpha = config.surfaceOpacity.coerceIn(0.05f, 0.92f),
+            rim = clampedHighlight,
+            rimWidth = 1.5.dp,
+            lightAngle = -115f,
+            dispersion = if (isLiquidStyle && config.chromaticAberration) 0.20f else 0f,
+            edge = resolvedHighlight,
+            edgeAlpha = (clampedHighlight * 0.72f).coerceIn(0f, 1f),
+            edgeWidth = 1.1.dp,
+            reflection = if (isLiquidStyle) (0.35f + clampedHighlight * 0.35f).coerceIn(0f, 0.85f) else 0.15f,
+            evenLight = 0.85f,
+            lightDistance = 0.8f,
+            shadow = if (config.depthEffect) (if (isDark || isAmoled) 0.42f else 0.24f) else (if (isDark || isAmoled) 0.18f else 0.08f),
+            shadowRadius = if (config.depthEffect) 26.dp else 16.dp,
+            shadowOffset = 4.dp,
+            solidColor = if (isAmoled) Color(0xE6141416) else if (isDark) Color(0xE6181A20) else Color(0xEEF4F4F6),
+            accentTint = resolvedPillColor,
+            accentTintAlpha = config.selectionPillOpacity.coerceIn(0.18f, 0.92f),
+            accentSolidColor = resolvedPillColor
+        )
     }
-    val glass = if (useGlass && meniscusGlassBackdrop is GlassBackdrop) {
-        remember(meniscusGlassBackdrop, meniscusGlassStyle) {
+    val glassMode = if (isTransparentStyle) {
+        io.github.zainbits.cohesion.GlassMode.NoBlur
+    } else {
+        io.github.zainbits.cohesion.GlassMode.Full
+    }
+    val glass = if (useGlass && !isMaterialLook && config.navBarGlassEnabled && meniscusGlassBackdrop is GlassBackdrop) {
+        remember(meniscusGlassBackdrop, meniscusGlassStyle, glassMode) {
             MeniscusGlass(
                 backdrop = meniscusGlassBackdrop,
                 style = meniscusGlassStyle,
-                mode = io.github.zainbits.cohesion.GlassMode.Full
+                mode = glassMode
             )
         }
     } else {
