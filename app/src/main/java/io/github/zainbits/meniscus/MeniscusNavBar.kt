@@ -442,7 +442,7 @@ private fun MeniscusSlot(
             Spacer(Modifier.height(MeniscusDimensions.ICON_LABEL_GAP))
             Text(
                 text = item.label,
-                color = contentColor,
+                color = if (selected) selectedContentColor else contentColor,
                 style = labelStyle,
                 maxLines = 1,
                 softWrap = false,

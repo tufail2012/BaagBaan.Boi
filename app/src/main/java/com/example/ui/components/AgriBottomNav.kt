@@ -1266,11 +1266,12 @@ private fun MeniscusAgriBottomNav(
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val selectedContainerColor = if (useGlass) {
-        adaptiveGlassPillAccent(resolvedAccent, isDark || isAmoled)
+        val dropletPillBase = if (isDark || isAmoled) Color(0xFF1E2028) else Color.White
+        lerp(dropletPillBase, resolvedAccent, if (isDark || isAmoled) 0.18f else 0.14f)
     } else {
-        resolvedAccent
+        resolvedAccent.copy(alpha = if (isDark || isAmoled) 0.22f else 0.16f)
     }
-    val selectedContentColor = getContrastingOnColor(selectedContainerColor)
+    val selectedContentColor = resolvedAccent
     val borderColor = when {
         useGlass && (isDark || isAmoled) -> Color.White.copy(alpha = 0.22f)
         useGlass -> Color.White.copy(alpha = 0.68f)
@@ -1330,7 +1331,7 @@ private fun MeniscusAgriBottomNav(
             shadowOffset = 4.dp,
             solidColor = if (isAmoled) Color(0xE6141416) else if (isDark) Color(0xE6181A20) else Color(0xEEF4F4F6),
             accentTint = resolvedPillColor,
-            accentTintAlpha = config.selectionPillOpacity.coerceIn(0.18f, 0.92f),
+            accentTintAlpha = (config.selectionPillOpacity * 0.45f).coerceIn(0.14f, 0.45f),
             accentSolidColor = resolvedPillColor
         )
     }

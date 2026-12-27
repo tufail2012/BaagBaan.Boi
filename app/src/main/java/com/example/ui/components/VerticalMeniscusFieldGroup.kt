@@ -227,7 +227,8 @@ internal class VerticalMeniscusRenderer {
         fillColor: Color,
         accentFillColor: Color,
         borderColor: Color,
-        accentBorderColor: Color
+        accentBorderColor: Color,
+        drawBridgesOnly: Boolean = false
     ) {
         val count = layout.segments.size.coerceAtMost(3)
         if (count == 0 || scope.size.width <= 1f || scope.size.height <= 1f) return
@@ -301,6 +302,7 @@ internal class VerticalMeniscusRenderer {
         shader.setFloatUniform("uCount", count.toFloat())
         shader.setFloatUniform("uSegs", segs)
         shader.setFloatUniform("uBridges", bridges)
+        shader.setFloatUniform("uBridgesOnly", if (drawBridgesOnly) 1f else 0f)
 
         scope.drawContext.canvas.nativeCanvas.drawRect(0f, 0f, scope.size.width, scope.size.height, paint)
     }
@@ -354,6 +356,7 @@ uniform float uHeight;
 uniform float uRadius;
 uniform float uBorder;
 uniform float uCount;
+uniform float uBridgesOnly;
 uniform float uSegs[12];
 uniform float uBridges[8];
 layout(color) uniform half4 uFill;
@@ -395,6 +398,8 @@ half4 main(float2 p) {
     float d0 = 10000.0;
     float d1 = 10000.0;
     float d2 = 10000.0;
+    float bridgeVoid = 10000.0;
+    bool hasAnyBridge = false;
 
     if (uCount > 0.5) {
         d0 = sdVerticalSeg(p, uSegs[0], uSegs[1], uRadius);
@@ -405,11 +410,15 @@ half4 main(float2 p) {
         d1 = sdVerticalSeg(p, uSegs[4], uSegs[5], uRadius);
         float k0 = uBridges[2];
         if (k0 > 0.5) {
+            hasAnyBridge = true;
             float prog0 = uSegs[3];
             float neck0 = uBridges[3];
             float bridge0 = sdVerticalBridge(p, uBridges[0], uBridges[1], k0 * 0.55, neck0);
             float blended0 = smin(d0, d1, k0 * (0.45 + 0.55 * prog0));
-            d = min(blended0, bridge0);
+            float gapUnion0 = min(blended0, bridge0);
+            d = gapUnion0;
+            // Mask strictly outside both capsule interiors so real Liquid Glass boxes are never double-filled
+            bridgeVoid = min(bridgeVoid, max(gapUnion0, -min(d0, d1) - 0.5));
         } else {
             d = min(d, d1);
         }
@@ -421,17 +430,32 @@ half4 main(float2 p) {
         d2 = sdVerticalSeg(p, uSegs[8], uSegs[9], uRadius);
         float k1 = uBridges[6];
         if (k1 > 0.5) {
+            hasAnyBridge = true;
             float prog1 = uSegs[7];
             float neck1 = uBridges[7];
             float bridge1 = sdVerticalBridge(p, uBridges[4], uBridges[5], k1 * 0.55, neck1);
             float blended1 = smin(d, d2, k1 * (0.45 + 0.55 * prog1));
-            d = min(blended1, bridge1);
+            float gapUnion1 = min(blended1, bridge1);
+            float prevD = min(d0, d1);
+            d = gapUnion1;
+            bridgeVoid = min(bridgeVoid, max(gapUnion1, -min(prevD, d2) - 0.5));
         } else {
             d = min(d, d2);
         }
         float mid1 = 0.5 * (uSegs[5] + uSegs[8]);
         float blend1 = smoothstep(mid1 - max(uRadius * 0.5, 4.0), mid1 + max(uRadius * 0.5, 4.0), p.y);
         accentAmt = mix(accentAmt, uSegs[10], blend1);
+    }
+
+    if (uBridgesOnly > 0.5) {
+        if (!hasAnyBridge) return half4(0.0);
+        half bCov = half(clamp(0.5 - bridgeVoid, 0.0, 1.0));
+        if (bCov <= 0.001) return half4(0.0);
+        half bFill = half(clamp(0.5 - bridgeVoid - uBorder, 0.0, 1.0));
+        half ba = half(clamp(accentAmt, 0.0, 1.0));
+        half4 bBody = mix(uFill, uAccentFill, ba);
+        half4 bStroke = mix(uBorderColor, uAccentBorderColor, ba);
+        return mix(bStroke, bBody, bFill) * bCov;
     }
 
     half coverage = half(clamp(0.5 - d, 0.0, 1.0));

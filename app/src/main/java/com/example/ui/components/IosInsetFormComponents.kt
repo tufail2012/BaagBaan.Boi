@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,12 +80,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import com.example.ui.animation.iosSheetUpwardRubberBand
 import com.example.ui.animation.rememberTypingGlyphEffectState
 import com.example.ui.animation.typingGlyphOverlay
@@ -332,78 +336,145 @@ fun NewEntryGlassSectionBox(
             .background(containerColor, cardShape)
     }
 
+    val density = LocalDensity.current
+    var boxHeightPx by remember { mutableIntStateOf(0) }
+    val useGlassCutoutBoxes = cutoutActive && isLiquidGlass && backdrop != null
+
     CompositionLocalProvider(LocalVerticalMeniscusGroupState provides groupState) {
-        Column(
+        Box(
             modifier = modifier
                 .fillMaxWidth()
-                .onGloballyPositioned { coords ->
-                    groupState.rootCoordinates = coords
+                .onSizeChanged { size -> boxHeightPx = size.height }
+        ) {
+            if (useGlassCutoutBoxes && boxHeightPx > 0) {
+                val segLayout = groupState.computeSegments(boxHeightPx.toFloat())
+                val activeAccent = if (segLayout.accentColor != Color.Transparent) {
+                    segLayout.accentColor
+                } else {
+                    Color(0xFF0A84FF)
                 }
-                .then(
-                    if (cutoutActive) {
-                        Modifier.drawBehind {
-                            val layout = groupState.computeSegments(size.height)
-                            val accent = if (layout.accentColor != Color.Transparent) {
-                                layout.accentColor
-                            } else {
-                                Color(0xFF0A84FF)
-                            }
-                            val accentTintFill = if (isDarkOrAmoled) {
-                                Color(
-                                    red = (cutoutFillColor.red * 0.86f + accent.red * 0.14f).coerceIn(0f, 1f),
-                                    green = (cutoutFillColor.green * 0.86f + accent.green * 0.14f).coerceIn(0f, 1f),
-                                    blue = (cutoutFillColor.blue * 0.86f + accent.blue * 0.14f).coerceIn(0f, 1f),
-                                    alpha = (cutoutFillColor.alpha + 0.04f).coerceIn(0f, 1f)
-                                )
-                            } else {
-                                Color(
-                                    red = (cutoutFillColor.red * 0.92f + accent.red * 0.08f).coerceIn(0f, 1f),
-                                    green = (cutoutFillColor.green * 0.92f + accent.green * 0.08f).coerceIn(0f, 1f),
-                                    blue = (cutoutFillColor.blue * 0.92f + accent.blue * 0.08f).coerceIn(0f, 1f),
-                                    alpha = cutoutFillColor.alpha
-                                )
-                            }
-                            val accentBorder = accent.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.34f)
-                            val radiusPx = 22.dp.toPx()
-                            val strokePx = borderWidth.toPx().coerceAtLeast(1f)
-                            val maxGapPx = 10.dp.toPx()
-
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && meniscusRenderer != null) {
-                                meniscusRenderer.draw(
-                                    scope = this,
-                                    layout = layout,
-                                    cornerRadiusPx = radiusPx,
-                                    borderWidthPx = strokePx,
-                                    maxGapPx = maxGapPx,
-                                    fillColor = cutoutFillColor,
-                                    accentFillColor = accentTintFill,
-                                    borderColor = cutoutBorderColor,
-                                    accentBorderColor = accentBorder
-                                )
-                            } else {
-                                drawVerticalCutoutFallback(
-                                    layout = layout,
-                                    cornerRadiusPx = radiusPx,
-                                    borderWidthPx = strokePx,
-                                    fillColor = cutoutFillColor,
-                                    accentFillColor = accentTintFill,
-                                    borderColor = cutoutBorderColor,
-                                    accentBorderColor = accentBorder
-                                )
-                            }
+                val activeAccentBorder = activeAccent.copy(alpha = if (isDarkOrAmoled) 0.45f else 0.35f)
+                segLayout.segments.forEach { segment ->
+                    val segTopDp = with(density) { segment.top.toDp() }.coerceAtLeast(0.dp)
+                    val segHeightDp = with(density) { (segment.bottom - segment.top).toDp() }.coerceAtLeast(0.dp)
+                    if (segHeightDp > 0.dp) {
+                        if (!segment.isAccent) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset(y = segTopDp)
+                                    .height(segHeightDp)
+                                    .recordsLiquidGlass(
+                                        backdrop = backdrop,
+                                        shape = cardShape,
+                                        area = LiquidGlassArea.NEW_ENTRY_FORMS
+                                    )
+                                    .border(borderWidth, cutoutBorderColor, cardShape)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset(y = segTopDp)
+                                    .height(segHeightDp)
+                                    .clip(cardShape)
+                                    .background(containerColor, cardShape)
+                                    .border(1.dp, activeAccentBorder, cardShape)
+                            )
                         }
-                    } else {
-                        surfaceModifier.border(borderWidth, borderColor, cardShape)
                     }
-                )
-                .animateContentSize(
-                    animationSpec = if (reduceMotion) tween(0) else spring(
-                        dampingRatio = 0.86f,
-                        stiffness = 380f
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { coords ->
+                        groupState.rootCoordinates = coords
+                    }
+                    .then(
+                        if (cutoutActive) {
+                            Modifier.drawBehind {
+                                val layout = groupState.computeSegments(size.height)
+                                val accent = if (layout.accentColor != Color.Transparent) {
+                                    layout.accentColor
+                                } else {
+                                    Color(0xFF0A84FF)
+                                }
+                                val accentTintFill = if (useGlassCutoutBoxes) {
+                                    containerColor
+                                } else if (isDarkOrAmoled) {
+                                    Color(
+                                        red = (cutoutFillColor.red * 0.86f + accent.red * 0.14f).coerceIn(0f, 1f),
+                                        green = (cutoutFillColor.green * 0.86f + accent.green * 0.14f).coerceIn(0f, 1f),
+                                        blue = (cutoutFillColor.blue * 0.86f + accent.blue * 0.14f).coerceIn(0f, 1f),
+                                        alpha = (cutoutFillColor.alpha + 0.04f).coerceIn(0f, 1f)
+                                    )
+                                } else {
+                                    Color(
+                                        red = (cutoutFillColor.red * 0.92f + accent.red * 0.08f).coerceIn(0f, 1f),
+                                        green = (cutoutFillColor.green * 0.92f + accent.green * 0.08f).coerceIn(0f, 1f),
+                                        blue = (cutoutFillColor.blue * 0.92f + accent.blue * 0.08f).coerceIn(0f, 1f),
+                                        alpha = cutoutFillColor.alpha
+                                    )
+                                }
+                                val accentBorder = accent.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.34f)
+                                val radiusPx = 22.dp.toPx()
+                                val strokePx = borderWidth.toPx().coerceAtLeast(1f)
+                                val maxGapPx = 10.dp.toPx()
+
+                                if (useGlassCutoutBoxes) {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && meniscusRenderer != null) {
+                                        meniscusRenderer.draw(
+                                            scope = this,
+                                            layout = layout,
+                                            cornerRadiusPx = radiusPx,
+                                            borderWidthPx = strokePx,
+                                            maxGapPx = maxGapPx,
+                                            fillColor = cutoutFillColor,
+                                            accentFillColor = accentTintFill,
+                                            borderColor = cutoutBorderColor,
+                                            accentBorderColor = accentBorder,
+                                            drawBridgesOnly = true
+                                        )
+                                    }
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && meniscusRenderer != null) {
+                                    meniscusRenderer.draw(
+                                        scope = this,
+                                        layout = layout,
+                                        cornerRadiusPx = radiusPx,
+                                        borderWidthPx = strokePx,
+                                        maxGapPx = maxGapPx,
+                                        fillColor = cutoutFillColor,
+                                        accentFillColor = accentTintFill,
+                                        borderColor = cutoutBorderColor,
+                                        accentBorderColor = accentBorder
+                                    )
+                                } else {
+                                    drawVerticalCutoutFallback(
+                                        layout = layout,
+                                        cornerRadiusPx = radiusPx,
+                                        borderWidthPx = strokePx,
+                                        fillColor = cutoutFillColor,
+                                        accentFillColor = accentTintFill,
+                                        borderColor = cutoutBorderColor,
+                                        accentBorderColor = accentBorder
+                                    )
+                                }
+                            }
+                        } else {
+                            surfaceModifier.border(borderWidth, borderColor, cardShape)
+                        }
                     )
-                ),
-            content = content
-        )
+                    .animateContentSize(
+                        animationSpec = if (reduceMotion) tween(0) else spring(
+                            dampingRatio = 0.86f,
+                            stiffness = 380f
+                        )
+                    ),
+                content = content
+            )
+        }
     }
 }
 
