@@ -400,6 +400,17 @@ enum class HeaderStyle(val id: String, val label: String) {
     }
 }
 
+enum class TypingAnimationStyle(val id: String, val label: String) {
+    CRISP_POP("crisp_pop", "Crisp"),
+    SMOKE_PUFF("smoke_puff", "Smoke"),
+    OFF("off", "Off");
+
+    companion object {
+        fun fromId(id: String?): TypingAnimationStyle =
+            entries.firstOrNull { it.id == id } ?: SMOKE_PUFF
+    }
+}
+
 /**
  * Persisted display, typography, launcher icon, haptic, and startup preferences
  * for the Appearance studio.
@@ -427,6 +438,7 @@ object DisplayPreferences {
     private const val KEY_POPUP_ANIMATIONS_ENABLED = "popup_animations_enabled"
     private const val KEY_DIALOG_ANIMATIONS_ENABLED = "dialog_animations_enabled"
     private const val KEY_KEYSTROKE_PULSE_ENABLED = "keystroke_pulse_enabled"
+    private const val KEY_TYPING_ANIMATION_STYLE = "typing_animation_style"
     private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
     private const val KEY_NAV_SHOW_LABELS = "nav_show_labels"
     private const val KEY_NAV_INDICATOR_STYLE = "nav_indicator_style"
@@ -560,6 +572,9 @@ object DisplayPreferences {
     var keystrokePulseEnabled by mutableStateOf(true)
         private set
 
+    var typingAnimationStyle by mutableStateOf(TypingAnimationStyle.SMOKE_PUFF)
+        private set
+
     var customAccentArgb by mutableStateOf(0)
         private set
 
@@ -679,6 +694,9 @@ object DisplayPreferences {
         popupAnimationsEnabled = prefs.getBoolean(KEY_POPUP_ANIMATIONS_ENABLED, true)
         dialogAnimationsEnabled = prefs.getBoolean(KEY_DIALOG_ANIMATIONS_ENABLED, true)
         keystrokePulseEnabled = prefs.getBoolean(KEY_KEYSTROKE_PULSE_ENABLED, true)
+        typingAnimationStyle = TypingAnimationStyle.fromId(
+            prefs.getString(KEY_TYPING_ANIMATION_STYLE, TypingAnimationStyle.SMOKE_PUFF.id)
+        )
         customAccentArgb = prefs.getInt(KEY_CUSTOM_ACCENT_ARGB, 0)
         navShowLabels = prefs.getBoolean(KEY_NAV_SHOW_LABELS, true)
         navIndicatorStyle = NavIndicatorStyle.fromId(
@@ -994,6 +1012,15 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_KEYSTROKE_PULSE_ENABLED, enabled)
+            .apply()
+    }
+
+    fun setTypingAnimationStyle(context: Context, style: TypingAnimationStyle) {
+        typingAnimationStyle = style
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TYPING_ANIMATION_STYLE, style.id)
             .apply()
     }
 

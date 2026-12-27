@@ -81,6 +81,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.example.ui.animation.iosSheetUpwardRubberBand
+import com.example.ui.animation.rememberTypingGlyphEffectState
+import com.example.ui.animation.typingGlyphOverlay
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -1117,6 +1119,17 @@ fun AccordionInputField(
     )
     val vis = LocalFontVisibilityLevel.current
     val inputTextColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+    val inputTextStyle = TextStyle(
+        fontSize = 15.5.sp,
+        fontWeight = boostTextWeight(FontWeight.Medium, vis),
+        color = inputTextColor
+    )
+    val glyphState = rememberTypingGlyphEffectState(
+        text = value,
+        textStyle = inputTextStyle,
+        textColor = inputTextColor,
+        accentColor = sectionAccentColor
+    )
     val placeholderTextColor = if (isDarkOrAmoled) {
         Color(0xFF94A3B8).copy(alpha = boostMutedAlpha(0.85f, vis))
     } else {
@@ -1222,14 +1235,12 @@ fun AccordionInputField(
                         minLines = minLines,
                         maxLines = maxLines,
                         keyboardOptions = keyboardOptions,
-                        textStyle = TextStyle(
-                            fontSize = 15.5.sp,
-                            fontWeight = boostTextWeight(FontWeight.Medium, vis),
-                            color = inputTextColor
-                        ),
+                        textStyle = inputTextStyle,
+                        onTextLayout = { glyphState.onTextLayout(it) },
                         cursorBrush = SolidColor(sectionAccentColor.copy(alpha = cursorAlpha)),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .typingGlyphOverlay(glyphState)
                             .onFocusChanged { isFocused = it.isFocused }
                             .bringIntoViewOnFocus()
                             .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
@@ -1907,20 +1918,30 @@ fun InsetSerialRow(
                 color = if (isFocused) accentColor else insetSecondaryTextColor(isDark),
                 maxLines = 1
             )
+            val serialTextColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+            val serialTextStyle = TextStyle(
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = serialTextColor,
+                fontFeatureSettings = "tnum"
+            )
+            val glyphState = rememberTypingGlyphEffectState(
+                text = serialNumber,
+                textStyle = serialTextStyle,
+                textColor = serialTextColor,
+                accentColor = accentColor
+            )
             BasicTextField(
                 value = serialNumber,
                 onValueChange = { if (!isSerialLocked) onSerialNumberChange(it) },
                 enabled = !isSerialLocked,
                 singleLine = true,
-                textStyle = TextStyle(
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
-                    fontFeatureSettings = "tnum"
-                ),
+                textStyle = serialTextStyle,
+                onTextLayout = { glyphState.onTextLayout(it) },
                 cursorBrush = SolidColor(accentColor),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .typingGlyphOverlay(glyphState)
                     .onFocusChanged { isFocused = it.isFocused }
                     .testTag(inputTestTag),
                 decorationBox = { inner ->
@@ -2097,6 +2118,18 @@ fun InsetTextInputRow(
                             transformOrigin = TransformOrigin(0f, 0.5f)
                         }
                 ) {
+                    val inputTextColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+                    val inputTextStyle = TextStyle(
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = inputTextColor
+                    )
+                    val glyphState = rememberTypingGlyphEffectState(
+                        text = value,
+                        textStyle = inputTextStyle,
+                        textColor = inputTextColor,
+                        accentColor = accentColor
+                    )
                     BasicTextField(
                         value = value,
                         onValueChange = onValueChange,
@@ -2104,14 +2137,12 @@ fun InsetTextInputRow(
                         minLines = minLines,
                         maxLines = maxLines,
                         keyboardOptions = keyboardOptions,
-                        textStyle = TextStyle(
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
-                        ),
+                        textStyle = inputTextStyle,
+                        onTextLayout = { glyphState.onTextLayout(it) },
                         cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .typingGlyphOverlay(glyphState)
                             .onFocusChanged { focusState ->
                                 if (!isFocused && focusState.isFocused) {
                                     haptics.play(Haptic.Tick, HapticArea.TYPING_AND_INPUTS)
@@ -2268,20 +2299,30 @@ fun InsetTextInputRow(
                             transformOrigin = TransformOrigin(0f, 0.5f)
                         }
                 ) {
+                    val inputTextColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+                    val inputTextStyle = TextStyle(
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = inputTextColor,
+                        fontFeatureSettings = if (tabularNumerals) "tnum" else null
+                    )
+                    val glyphState = rememberTypingGlyphEffectState(
+                        text = value.text,
+                        textStyle = inputTextStyle,
+                        textColor = inputTextColor,
+                        accentColor = accentColor
+                    )
                     BasicTextField(
                         value = value,
                         onValueChange = onValueChange,
                         singleLine = singleLine,
                         keyboardOptions = keyboardOptions,
-                        textStyle = TextStyle(
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
-                            fontFeatureSettings = if (tabularNumerals) "tnum" else null
-                        ),
+                        textStyle = inputTextStyle,
+                        onTextLayout = { glyphState.onTextLayout(it) },
                         cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .typingGlyphOverlay(glyphState)
                             .onFocusChanged { focusState ->
                                 if (!isFocused && focusState.isFocused) {
                                     haptics.play(Haptic.Tick, HapticArea.TYPING_AND_INPUTS)
@@ -2457,21 +2498,31 @@ fun InsetNumericValueRow(
                         modifier = Modifier.padding(end = 2.dp)
                     )
                 }
+                val inputTextColor = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
+                val inputTextStyle = TextStyle(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = inputTextColor,
+                    textAlign = TextAlign.End,
+                    fontFeatureSettings = "tnum"
+                )
+                val glyphState = rememberTypingGlyphEffectState(
+                    text = value,
+                    textStyle = inputTextStyle,
+                    textColor = inputTextColor,
+                    accentColor = accentColor
+                )
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
                     keyboardOptions = keyboardOptions,
-                    textStyle = TextStyle(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A),
-                        textAlign = TextAlign.End,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    textStyle = inputTextStyle,
+                    onTextLayout = { glyphState.onTextLayout(it) },
                     cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
                     modifier = Modifier
                         .weight(1f, fill = true)
+                        .typingGlyphOverlay(glyphState)
                         .onFocusChanged { isFocused = it.isFocused }
                         .bringIntoViewOnFocus()
                         .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),
@@ -3113,20 +3164,30 @@ fun CompactInsetNumericCell(
                     modifier = Modifier.padding(end = 2.dp)
                 )
             }
+            val inputTextColor = insetPrimaryTextColor(isDark)
+            val inputTextStyle = TextStyle(
+                color = inputTextColor,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            )
+            val glyphState = rememberTypingGlyphEffectState(
+                text = value,
+                textStyle = inputTextStyle,
+                textColor = inputTextColor,
+                accentColor = accentColor
+            )
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
                 keyboardOptions = keyboardOptions,
-                textStyle = TextStyle(
-                    color = insetPrimaryTextColor(isDark),
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
+                textStyle = inputTextStyle,
+                onTextLayout = { glyphState.onTextLayout(it) },
                 cursorBrush = SolidColor(accentColor),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .typingGlyphOverlay(glyphState)
                     .onFocusChanged { isFocused = it.isFocused }
                     .bringIntoViewOnFocus()
                     .then(if (inputTestTag != null) Modifier.testTag(inputTestTag) else Modifier),

@@ -96,6 +96,7 @@ import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.MotionStyle
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.TabTransitionStyle
+import com.example.ui.theme.TypingAnimationStyle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
@@ -196,6 +197,7 @@ fun MotionFeelSubPage(
     val popupAnimationsEnabled = DisplayPreferences.popupAnimationsEnabled
     val dialogAnimationsEnabled = DisplayPreferences.dialogAnimationsEnabled
     val keystrokePulseEnabled = DisplayPreferences.keystrokePulseEnabled
+    val activeTypingAnimStyle = DisplayPreferences.typingAnimationStyle
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
     var draftSpeed by remember { mutableFloatStateOf(committedSpeed) }
@@ -858,6 +860,60 @@ fun MotionFeelSubPage(
                         testTag = "keystroke_pulse_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
+
+                    SettingsInsetDivider()
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(perAreaAlpha)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Typing & erase effect",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = primaryTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        val typingAnimSegments = remember {
+                            listOf(
+                                Triple(TypingAnimationStyle.CRISP_POP, "Crisp", "typing_anim_crisp"),
+                                Triple(TypingAnimationStyle.SMOKE_PUFF, "Smoke", "typing_anim_smoke"),
+                                Triple(TypingAnimationStyle.OFF, "Off", "typing_anim_off")
+                            )
+                        }
+                        val selectedTypingAnimIdx = typingAnimSegments
+                            .indexOfFirst { it.first == activeTypingAnimStyle }
+                            .coerceAtLeast(0)
+
+                        SegmentedLiquidGlassPill(
+                            segments = typingAnimSegments,
+                            selectedIndex = selectedTypingAnimIdx,
+                            onSelect = { style ->
+                                DisplayPreferences.setTypingAnimationStyle(context, style)
+                            },
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            pageBackdrop = vendoredControlsBackdrop,
+                            containerTestTag = "typing_anim_glass_pill"
+                        )
+
+                        Text(
+                            text = when (activeTypingAnimStyle) {
+                                TypingAnimationStyle.CRISP_POP -> "Typed letters pop gently; erased letters float up & fade"
+                                TypingAnimationStyle.SMOKE_PUFF -> "Typed letters shimmer; erased letters dissolve in smoke"
+                                TypingAnimationStyle.OFF -> "No per-character typing or erase overlay effect"
+                            },
+                            fontSize = 12.sp,
+                            color = secondaryTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))

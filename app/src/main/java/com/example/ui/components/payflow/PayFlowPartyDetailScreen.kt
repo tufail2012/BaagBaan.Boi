@@ -115,7 +115,6 @@ import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.iosSwipeBack
 import com.example.ui.components.AppFormatter
-import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
@@ -1362,16 +1361,6 @@ fun PayFlowPartyDetailScreen(
                 }
             }
         }
-
-        // Bottom Progressive Edge Blur Scrim behind Floating Dual Action Dock
-        BottomEdgeProgressiveScrim(
-            hazeState = headerHazeState,
-            height = 108.dp,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            pageColorOverride = canvasBg,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
 
         // iOS 27 lineless floating compact top bar (Back arrow left, Edit & Delete right, ZERO Cross X)
         IosCompactFloatingTopBar(

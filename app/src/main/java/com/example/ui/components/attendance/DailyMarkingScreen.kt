@@ -73,7 +73,6 @@ import com.example.ui.AttendanceViewModel
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosPressScale
-import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
@@ -559,15 +558,6 @@ fun DailyMarkingScreen(
                 }
             }
         }
-
-        BottomEdgeProgressiveScrim(
-            hazeState = hazeState,
-            height = 76.dp + navBarBottom,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            pageColorOverride = canvasBg,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
 
         // iOS 27 lineless floating compact top bar with Calendar picker & Clear overflow
         IosCompactFloatingTopBar(

@@ -152,7 +152,6 @@ import com.example.ui.animation.iosSwipeBack
 import com.example.ui.animation.waterDropRipple
 import com.example.ui.components.AgriSegmentedControl
 import com.example.ui.components.AppFormatter
-import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.components.FloatingLeafRefreshIndicator
 import com.example.ui.components.IosCompactFloatingTopBar
@@ -1077,16 +1076,6 @@ fun PayFlowScreen(
                         }
                     }
                 }
-
-                // Bottom Progressive Edge Blur Scrim
-                BottomEdgeProgressiveScrim(
-                    hazeState = headerHazeState,
-                    height = 104.dp,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    pageColorOverride = canvasBg,
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
 
                 // iOS 27 lineless floating compact top bar (top-left Back arrow, Share summary trailing)
                 IosCompactFloatingTopBar(

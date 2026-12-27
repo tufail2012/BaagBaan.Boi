@@ -83,7 +83,6 @@ import com.example.data.Worker
 import com.example.ui.AttendanceViewModel
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
-import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.CountUpText
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
@@ -1164,15 +1163,6 @@ fun WorkerDetailCalendarScreen(
                 }
             }
         }
-
-        BottomEdgeProgressiveScrim(
-            hazeState = hazeState,
-            height = 48.dp + navBarBottom,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            pageColorOverride = canvasBg,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
 
         // iOS 27 lineless floating compact top bar
         IosCompactFloatingTopBar(

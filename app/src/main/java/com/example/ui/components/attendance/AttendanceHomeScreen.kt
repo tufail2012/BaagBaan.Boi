@@ -116,7 +116,6 @@ import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.components.AppDefaultWordKeyboardOptions
-import com.example.ui.components.BottomEdgeProgressiveScrim
 import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.components.FloatingLeafRefreshIndicator
 import com.example.ui.components.CountUpText
@@ -127,14 +126,20 @@ import com.example.ui.components.StaggeredEntranceWrapper
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.VoiceSearchIconButton
 import com.example.ui.components.capitalizeWordsNaturally
+import com.example.ui.components.glassEdge
+import com.example.ui.components.isGlassSupported
 import com.example.ui.components.liquidGlassNav
+import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalFontVisibilityLevel
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.boostTextWeight
 import com.example.util.rememberScrollHapticFeedback
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -895,16 +900,6 @@ fun AttendanceHomeScreen(
             }
         }
 
-        // Bottom Progressive Edge Blur under floating FAB & bottom-expanding Search pill
-        BottomEdgeProgressiveScrim(
-            hazeState = hazeState,
-            height = 112.dp + navBarBottom,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            pageColorOverride = canvasBg,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
-
         // iOS 27 lineless floating compact top bar with seamless progressive blur scrim
         IosCompactFloatingTopBar(
             title = "Worker Attendance",
@@ -958,17 +953,44 @@ fun AttendanceHomeScreen(
                     exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.8f)
                 ) {
                     val fabInteraction = remember { MutableInteractionSource() }
+                    val useRealGlass = LiquidGlassPreference.enabled &&
+                        isGlassSupported() &&
+                        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.NAV_AND_HEADER)
+                    val fabSurfaceModifier = when {
+                        MaterialLookPreference.enabled -> Modifier
+                            .clip(CircleShape)
+                            .material3SoftBlurSurface(
+                                backdrop = headerBackdrop,
+                                shape = CircleShape,
+                                blurRadius = 22.dp,
+                                darkAlpha = 0.68f,
+                                lightAlpha = 0.80f
+                            )
+                        useRealGlass -> Modifier
+                            .clip(CircleShape)
+                            .liquidGlassNav(
+                                shape = CircleShape,
+                                backdrop = headerBackdrop,
+                                area = LiquidGlassArea.NAV_AND_HEADER
+                            )
+                            .glassEdge(CircleShape, LiquidGlassArea.NAV_AND_HEADER)
+                        else -> Modifier
+                            .clip(CircleShape)
+                            .background(
+                                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = CircleShape
+                            )
+                            .border(
+                                width = 0.75.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                shape = CircleShape
+                            )
+                    }
                     Box(
                         modifier = Modifier
                             .size(56.dp)
                             .iosPressScale(interactionSource = fabInteraction, scaleDown = 0.92f)
-                            .clip(CircleShape)
-                            .background(accentColor, CircleShape)
-                            .border(
-                                1.dp,
-                                Color.White.copy(alpha = if (isDark || isAmoled) 0.24f else 0.45f),
-                                CircleShape
-                            )
+                            .then(fabSurfaceModifier)
                             .clickable(
                                 interactionSource = fabInteraction,
                                 indication = LocalIndication.current
@@ -982,7 +1004,8 @@ fun AttendanceHomeScreen(
                         ThemedIcon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = "Add Worker",
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = accentColor,
+                            keepTint = true,
                             modifier = Modifier.size(26.dp)
                         )
                     }
