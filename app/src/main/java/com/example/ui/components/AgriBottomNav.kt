@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -84,12 +86,18 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NavBarStyle
 import com.example.ui.theme.NavIndicatorStyle
+import com.example.ui.theme.getContrastingOnColor
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
+import io.github.zainbits.cohesion.GlassBackdrop
+import io.github.zainbits.meniscus.MeniscusGlass
+import io.github.zainbits.meniscus.MeniscusNavBar
+import io.github.zainbits.meniscus.MeniscusNavBarDefaults
+import io.github.zainbits.meniscus.MeniscusNavItem
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -134,7 +142,8 @@ fun AgriBottomNav(
     modifier: Modifier = Modifier,
     accentColor: Color? = null,
     pagerState: PagerState? = null,
-    glassBackdrop: NavBackdrop? = null
+    glassBackdrop: NavBackdrop? = null,
+    meniscusGlassBackdrop: Any? = null
 ) {
     val navItems = remember {
         listOf(
@@ -287,6 +296,27 @@ fun AgriBottomNav(
                 modifier = modifier
             )
             return
+        }
+        NavBarStyle.MENISCUS -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                MeniscusAgriBottomNav(
+                    navItems = navItems,
+                    selectedIndex = selectedIndex,
+                    currentSelectedIndex = currentSelectedIndex,
+                    resolvedAccent = resolvedAccent,
+                    unselectedColor = unselectedColor,
+                    showLabels = showLabels,
+                    useGlass = navGlassEnabled && meniscusGlassBackdrop != null && isGlassSupported(),
+                    isMaterialLook = isMaterialLook,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    meniscusGlassBackdrop = meniscusGlassBackdrop,
+                    haptics = haptics,
+                    onCategorySelected = onCategorySelected,
+                    modifier = modifier
+                )
+                return
+            }
         }
         NavBarStyle.CLASSIC_PILL -> Unit
     }
@@ -1199,3 +1229,86 @@ private fun NavTabRow(
         }
     }
 }
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun MeniscusAgriBottomNav(
+    navItems: List<AgriNavItem>,
+    selectedIndex: Int,
+    currentSelectedIndex: Int,
+    resolvedAccent: Color,
+    unselectedColor: Color,
+    showLabels: Boolean,
+    useGlass: Boolean,
+    isMaterialLook: Boolean,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    meniscusGlassBackdrop: Any?,
+    haptics: com.example.ui.haptics.Haptics,
+    onCategorySelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val meniscusItems = remember(navItems, showLabels) {
+        navItems.map { item ->
+            MeniscusNavItem(
+                label = if (showLabels) item.title else "",
+                imageVector = item.icon,
+                selectedImageVector = item.selectedIcon
+            )
+        }
+    }
+
+    val containerColor = when {
+        useGlass && (isDark || isAmoled) -> Color(0xFF141416).copy(alpha = 0.62f)
+        useGlass -> Color.White.copy(alpha = 0.68f)
+        isAmoled -> Color(0xFF141416)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val selectedContainerColor = if (useGlass) {
+        adaptiveGlassPillAccent(resolvedAccent, isDark || isAmoled)
+    } else {
+        resolvedAccent
+    }
+    val selectedContentColor = getContrastingOnColor(selectedContainerColor)
+    val borderColor = when {
+        useGlass && (isDark || isAmoled) -> Color.White.copy(alpha = 0.22f)
+        useGlass -> Color.White.copy(alpha = 0.68f)
+        isMaterialLook -> Color.Transparent
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    }
+    val colors = MeniscusNavBarDefaults.colors(
+        containerColor = containerColor,
+        selectedContainerColor = selectedContainerColor,
+        contentColor = unselectedColor,
+        selectedContentColor = selectedContentColor,
+        borderColor = borderColor
+    )
+    val glass = if (useGlass && meniscusGlassBackdrop is GlassBackdrop) {
+        remember(meniscusGlassBackdrop) { MeniscusGlass(meniscusGlassBackdrop) }
+    } else {
+        null
+    }
+
+    MeniscusNavBar(
+        items = meniscusItems,
+        selectedIndex = selectedIndex.coerceIn(0, meniscusItems.lastIndex),
+        onSelect = { idx ->
+            if (idx in navItems.indices && idx != currentSelectedIndex) {
+                haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                onCategorySelected(navItems[idx].serviceCategory)
+            }
+        },
+        colors = colors,
+        labelStyle = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp
+        ),
+        glass = glass,
+        modifier = modifier
+            .windowInsetsPadding(navBarInsets)
+            .padding(horizontal = BAR_GUTTER, vertical = 2.dp)
+            .testTag("meniscus_bottom_nav")
+    )
+}
+

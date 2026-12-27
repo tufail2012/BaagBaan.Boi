@@ -1269,7 +1269,8 @@ fun DisplayIdentitySubPage(
                             listOf(
                                 Triple(NavBarStyle.CLASSIC_PILL, "Classic Pill", "display_identity_nav_bar_style_classic_pill"),
                                 Triple(NavBarStyle.EXPRESSIVE_EXPAND, "Expressive", "display_identity_nav_bar_style_expressive_expand"),
-                                Triple(NavBarStyle.LIQUID_MORPH, "Liquid Morph", "display_identity_nav_bar_style_liquid_morph")
+                                Triple(NavBarStyle.LIQUID_MORPH, "Liquid Morph", "display_identity_nav_bar_style_liquid_morph"),
+                                Triple(NavBarStyle.MENISCUS, "Meniscus", "nav_bar_style_meniscus")
                             )
                         }
                         SegmentedLiquidGlassPill(
@@ -1289,6 +1290,7 @@ fun DisplayIdentitySubPage(
                                 NavBarStyle.CLASSIC_PILL -> "Floating glass capsule with full tab labels and lens pill"
                                 NavBarStyle.EXPRESSIVE_EXPAND -> "Active tab expands with label while inactive tabs stay compact"
                                 NavBarStyle.LIQUID_MORPH -> "120Hz split-spring liquid droplet stretch with bouncy icons"
+                                NavBarStyle.MENISCUS -> "Liquid drop pinch-off AGSL shader with 500 Hz spring physics"
                             },
                             fontSize = 12.sp,
                             color = secondaryTextColor,
