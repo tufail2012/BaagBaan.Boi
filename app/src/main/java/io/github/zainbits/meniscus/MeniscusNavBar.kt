@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
@@ -254,6 +255,7 @@ public fun MeniscusNavBar(
         onDispose { glassPass.detach(graphicsContext) }
     }
     var glassOffset by remember { mutableStateOf(Offset.Unspecified) }
+    var barCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val baseGlassStyle = LocalGlassStyle.current
     val glassStyle = glass?.style ?: remember(baseGlassStyle, colors.selectedContainerColor) {
         baseGlassStyle.copy(accentTint = colors.selectedContainerColor, accentSolidColor = colors.selectedContainerColor)
@@ -302,6 +304,7 @@ public fun MeniscusNavBar(
             .height(barHeight)
             .selectableGroup()
             .onGloballyPositioned { coordinates ->
+                barCoordinates = coordinates
                 if (glass != null) glassOffset = glass.backdrop.positionOf(coordinates) ?: Offset.Unspecified
                 val r = coordinates.size.height * 0.5f
                 val position = coordinates.positionInWindow()
@@ -326,8 +329,9 @@ public fun MeniscusNavBar(
             .drawBehind {
                 frame.longValue
                 if (glass != null) {
+                    val liveOffset = barCoordinates?.let { glass.backdrop.positionOf(it) } ?: glassOffset
                     glassScene.update(model, size.height * 0.5f, outerBottomLeft, outerBottomRight)
-                    with(glassPass) { draw(graphicsContext, glass.backdrop, glassOffset, glassStyle, glassMode) }
+                    with(glassPass) { draw(graphicsContext, glass.backdrop, liveOffset, glassStyle, glassMode) }
                     return@drawBehind
                 }
                 renderer.draw(

@@ -2,7 +2,10 @@ package io.github.zainbits.cohesion
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -36,7 +39,7 @@ import androidx.compose.ui.platform.InspectorInfo
  */
 @Stable
 public class GlassBackdrop internal constructor(internal val layer: GraphicsLayer) {
-    internal var coordinates: LayoutCoordinates? = null
+    internal var coordinates: LayoutCoordinates? by mutableStateOf(null)
 
     /** The recorded content's size (zero before it is placed). Samples past it see nothing. */
     public val size: IntSize get() = coordinates?.takeIf { it.isAttached }?.size ?: IntSize.Zero

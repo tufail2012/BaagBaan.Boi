@@ -94,6 +94,7 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import io.github.zainbits.cohesion.GlassBackdrop
+import io.github.zainbits.cohesion.GlassStyle
 import io.github.zainbits.meniscus.MeniscusGlass
 import io.github.zainbits.meniscus.MeniscusNavBar
 import io.github.zainbits.meniscus.MeniscusNavBarDefaults
@@ -1283,8 +1284,69 @@ private fun MeniscusAgriBottomNav(
         selectedContentColor = selectedContentColor,
         borderColor = borderColor
     )
+    val meniscusGlassStyle = remember(isDark, isAmoled, selectedContainerColor) {
+        if (isDark || isAmoled) {
+            GlassStyle(
+                blurRadius = 14.dp,
+                refractionBand = 22.dp,
+                refractionDepth = 18.dp,
+                saturation = 1.45f,
+                tint = if (isAmoled) Color(0xFF101216) else Color(0xFF161820),
+                tintAlpha = 0.22f,
+                rim = 0.68f,
+                rimWidth = 1.5.dp,
+                lightAngle = -115f,
+                dispersion = 0.16f,
+                edge = Color.White,
+                edgeAlpha = 0.34f,
+                edgeWidth = 1.1.dp,
+                reflection = 0.58f,
+                evenLight = 0.85f,
+                lightDistance = 0.8f,
+                shadow = 0.32f,
+                shadowRadius = 24.dp,
+                shadowOffset = 4.dp,
+                solidColor = Color(0xE6141416),
+                accentTint = selectedContainerColor,
+                accentTintAlpha = 0.36f,
+                accentSolidColor = selectedContainerColor
+            )
+        } else {
+            GlassStyle(
+                blurRadius = 14.dp,
+                refractionBand = 22.dp,
+                refractionDepth = 18.dp,
+                saturation = 1.35f,
+                tint = Color.White,
+                tintAlpha = 0.28f,
+                rim = 0.82f,
+                rimWidth = 1.5.dp,
+                lightAngle = -115f,
+                dispersion = 0.14f,
+                edge = Color.White,
+                edgeAlpha = 0.55f,
+                edgeWidth = 1.1.dp,
+                reflection = 0.52f,
+                evenLight = 0.85f,
+                lightDistance = 0.8f,
+                shadow = 0.16f,
+                shadowRadius = 22.dp,
+                shadowOffset = 4.dp,
+                solidColor = Color(0xEEF4F4F6),
+                accentTint = selectedContainerColor,
+                accentTintAlpha = 0.34f,
+                accentSolidColor = selectedContainerColor
+            )
+        }
+    }
     val glass = if (useGlass && meniscusGlassBackdrop is GlassBackdrop) {
-        remember(meniscusGlassBackdrop) { MeniscusGlass(meniscusGlassBackdrop) }
+        remember(meniscusGlassBackdrop, meniscusGlassStyle) {
+            MeniscusGlass(
+                backdrop = meniscusGlassBackdrop,
+                style = meniscusGlassStyle,
+                mode = io.github.zainbits.cohesion.GlassMode.Full
+            )
+        }
     } else {
         null
     }

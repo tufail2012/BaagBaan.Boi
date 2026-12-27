@@ -1270,7 +1270,7 @@ fun DisplayIdentitySubPage(
                                 Triple(NavBarStyle.CLASSIC_PILL, "Classic Pill", "display_identity_nav_bar_style_classic_pill"),
                                 Triple(NavBarStyle.EXPRESSIVE_EXPAND, "Expressive", "display_identity_nav_bar_style_expressive_expand"),
                                 Triple(NavBarStyle.LIQUID_MORPH, "Liquid Morph", "display_identity_nav_bar_style_liquid_morph"),
-                                Triple(NavBarStyle.MENISCUS, "Meniscus", "nav_bar_style_meniscus")
+                                Triple(NavBarStyle.MENISCUS, "Droplet", "nav_bar_style_meniscus")
                             )
                         }
                         SegmentedLiquidGlassPill(

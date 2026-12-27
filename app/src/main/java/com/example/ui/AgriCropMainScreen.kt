@@ -1164,7 +1164,9 @@ fun AgriCropMainScreen(
                                         .navGlassLayerBackdrop(navGlassBackdrop)
                                         .then(
                                             if (useMeniscusGlass && meniscusGlassBackdrop != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                                                Modifier.meniscusGlassSourceApi33(meniscusGlassBackdrop)
+                                                Modifier
+                                                    .meniscusGlassSourceApi33(meniscusGlassBackdrop)
+                                                    .background(rootBgBrush)
                                             } else {
                                                 Modifier
                                             }
