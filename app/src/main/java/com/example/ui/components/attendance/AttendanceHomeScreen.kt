@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -66,6 +67,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1907,17 +1909,33 @@ fun AddWorkerDialog(
     val coroutineScope = rememberCoroutineScope()
     val haptics = rememberHaptics()
 
+    val palette = rememberAttendancePalette()
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = if (palette.isDarkOrAmoled) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.03f),
+        unfocusedContainerColor = if (palette.isDarkOrAmoled) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.02f),
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (palette.isDarkOrAmoled) 0.45f else 0.55f),
+        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
     MorphAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add New Worker", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = capitalizeWordsNaturally(it) },
                     label = { Text("Worker Name *") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     keyboardOptions = AppDefaultWordKeyboardOptions,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1945,6 +1963,7 @@ fun AddWorkerDialog(
                     label = { Text("Phone Number (Optional)") },
                     placeholder = { Text("e.g. 9876543210") },
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     modifier = Modifier
@@ -1957,6 +1976,7 @@ fun AddWorkerDialog(
                     label = { Text("Daily Wage Rate (₹/day) *") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1968,6 +1988,7 @@ fun AddWorkerDialog(
                     label = { Text("Initial Advance Paid (Optional ₹)") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2078,17 +2099,31 @@ fun EditWorkerDialog(
             }
         )
     } else {
+        val fieldColors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = if (palette.isDarkOrAmoled) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.03f),
+            unfocusedContainerColor = if (palette.isDarkOrAmoled) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.02f),
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (palette.isDarkOrAmoled) 0.45f else 0.55f),
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+            focusedLabelColor = MaterialTheme.colorScheme.primary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         MorphAlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("Edit Worker Details", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = capitalizeWordsNaturally(it) },
                         label = { Text("Worker Name") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
                         keyboardOptions = AppDefaultWordKeyboardOptions,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2114,6 +2149,7 @@ fun EditWorkerDialog(
                         label = { Text("Phone Number") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         trailingIcon = {
                             IconButton(
@@ -2141,6 +2177,7 @@ fun EditWorkerDialog(
                         label = { Text("Daily Wage Rate (₹/day)") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2150,6 +2187,7 @@ fun EditWorkerDialog(
                         label = { Text("Total Advance Paid (₹)") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
+                        colors = fieldColors,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )

@@ -265,20 +265,18 @@ fun MorphAlertDialog(
     val isAmoled = isAppInAmoledMode()
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: appDialogShape()
 
-    val dropdownBackdrop = LocalDropdownGlassBackdrop.current
-    val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
-    val backdrop = LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
-    val effectiveHazeState: HazeState? = LocalAppGlassHazeState.current
     val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
     val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
         com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
     )
     val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && !isMaterialLook && menusGlassEnabled
 
+    // Self-contained high-legibility frosted glass fill: cross-window backdrop/Haze cannot capture
+    // the parent Activity window inside an Android Dialog window, so never leave Dialog backgrounds transparent.
     val frostedFillColor = when {
-        isAmoled -> Color(0xC7141416)
-        isDark -> Color(0xBD1C1C1E)
-        else -> Color(0xD4FFFFFF)
+        isAmoled -> Color(0xF0121215)
+        isDark -> Color(0xF01B1D23)
+        else -> Color(0xF5FFFFFF)
     }
     val specularSheenBrush = Brush.verticalGradient(
         colors = listOf(
@@ -311,23 +309,15 @@ fun MorphAlertDialog(
         alpha = if (isDark || isAmoled) 0.45f else 0.65f
     )
 
-    val dialogGlassModifier = when {
-        // Tier 1: Real optical Liquid Glass sampling sibling backdrop
-        glassEnabled && backdrop != null -> Modifier
-            .navLiquidGlass(shape = cornerShape, backdrop = backdrop, isMenu = true)
-            .border(0.75.dp, glassRimBrush, cornerShape)
-        // Tier 2: Frosted Haze Liquid Glass fallback
-        glassEnabled && effectiveHazeState != null -> Modifier
-            .profileMenuLiquidGlass(hazeState = effectiveHazeState, shape = cornerShape)
-            .border(0.75.dp, glassRimBrush, cornerShape)
-        // Tier 3: Genuine translucent glass fill (never empty/transparent) so Android 12+ window blur shines through
-        glassEnabled -> Modifier
+    val dialogGlassModifier = if (glassEnabled) {
+        Modifier
             .clip(cornerShape)
             .background(frostedFillColor, cornerShape)
             .background(specularSheenBrush, cornerShape)
             .border(1.dp, glassRimBrush, cornerShape)
-        // Tier 4: Material 3 Soft Blur / Pure Flat / scope OFF
-        else -> Modifier
+    } else {
+        // Material 3 Soft Blur / Pure Flat / MENUS_AND_DIALOGS scope OFF
+        Modifier
             .clip(cornerShape)
             .background(solidContainerColor, cornerShape)
             .border(0.75.dp, solidBorderColor, cornerShape)

@@ -106,6 +106,13 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
+private enum class CalendarBrushMode(val shortLabel: String, val label: String) {
+    PRESENT("P", "Present"),
+    HALF_DAY("H", "Half"),
+    ABSENT("A", "Absent"),
+    CLEAR("✕", "Clear")
+}
+
 @Composable
 fun WorkerDetailCalendarScreen(
     viewModel: AttendanceViewModel,
@@ -152,6 +159,7 @@ fun WorkerDetailCalendarScreen(
     val monthDisplayName = remember(selectedMonthYear) { formatMonthDisplay(selectedMonthYear) }
     val calendarDays = remember(selectedMonthYear) { getCalendarDaysForMonth(selectedMonthYear) }
     val calendarWeeks = remember(calendarDays) { calendarDays.chunked(7) }
+    var selectedBrushMode by remember { mutableStateOf(CalendarBrushMode.PRESENT) }
 
     val breakdown by produceState(
         initialValue = remember(worker.workerId, selectedMonthYear) {
@@ -705,13 +713,97 @@ fun WorkerDetailCalendarScreen(
                                 }
                             }
 
-                            Text(
-                                text = "Tap any day to cycle: Present → Half-Day → Absent → Clear",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            val neutralPillBg = if (isDark || isAmoled) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.03f)
+                            val neutralPillBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+                            val neutralPillFg = if (isDark || isAmoled) Color.White.copy(alpha = 0.80f) else Color(0xFF334155)
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("calendar_brush_selector_row"),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    CalendarBrushMode.entries.forEach { mode ->
+                                        val isActive = selectedBrushMode == mode
+                                        val activeBg = when (mode) {
+                                            CalendarBrushMode.PRESENT -> palette.presentContainer
+                                            CalendarBrushMode.HALF_DAY -> palette.halfDayContainer
+                                            CalendarBrushMode.ABSENT -> palette.absentContainer
+                                            CalendarBrushMode.CLEAR -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                        }
+                                        val activeBorder = when (mode) {
+                                            CalendarBrushMode.PRESENT -> palette.presentBorder
+                                            CalendarBrushMode.HALF_DAY -> palette.halfDayBorder
+                                            CalendarBrushMode.ABSENT -> palette.absentBorder
+                                            CalendarBrushMode.CLEAR -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                        }
+                                        val activeFg = when (mode) {
+                                            CalendarBrushMode.PRESENT -> palette.presentColor
+                                            CalendarBrushMode.HALF_DAY -> palette.halfDayColor
+                                            CalendarBrushMode.ABSENT -> palette.absentColor
+                                            CalendarBrushMode.CLEAR -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                        val pillBg by animateColorAsState(
+                                            targetValue = if (isActive) activeBg else neutralPillBg,
+                                            animationSpec = tween(140),
+                                            label = "BrushPillBg_${mode.name}"
+                                        )
+                                        val pillBorderColor = if (isActive) activeBorder else neutralPillBorder
+                                        val pillTextColor = if (isActive) activeFg else neutralPillFg
+                                        val pillLabel = if (mode == CalendarBrushMode.CLEAR) {
+                                            mode.label
+                                        } else {
+                                            "${mode.shortLabel} · ${mode.label}"
+                                        }
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(36.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable {
+                                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                                    selectedBrushMode = mode
+                                                }
+                                                .testTag("calendar_brush_${mode.name.lowercase(Locale.ROOT)}"),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = pillBg,
+                                            border = BorderStroke(if (isActive) 1.25.dp else 0.75.dp, pillBorderColor)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = pillLabel,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                                    color = pillTextColor,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = when (selectedBrushMode) {
+                                        CalendarBrushMode.PRESENT -> "Tap any day to mark Present (tap again to clear)"
+                                        CalendarBrushMode.HALF_DAY -> "Tap any day to mark Half-Day (tap again to clear)"
+                                        CalendarBrushMode.ABSENT -> "Tap any day to mark Absent (tap again to clear)"
+                                        CalendarBrushMode.CLEAR -> "Tap any marked day to clear attendance"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
 
                             // Days of week header
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -786,11 +878,33 @@ fun WorkerDetailCalendarScreen(
                                                         .clip(RoundedCornerShape(13.dp))
                                                         .clickable(enabled = !isFuture) {
                                                             haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                                            when (status) {
-                                                                null -> viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.PRESENT)
-                                                                AttendanceStatus.PRESENT -> viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.HALF_DAY)
-                                                                AttendanceStatus.HALF_DAY -> viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.ABSENT)
-                                                                AttendanceStatus.ABSENT -> viewModel.deleteAttendanceRecord(worker.workerId, dateStr)
+                                                            when (selectedBrushMode) {
+                                                                CalendarBrushMode.PRESENT -> {
+                                                                    if (status == AttendanceStatus.PRESENT) {
+                                                                        viewModel.deleteAttendanceRecord(worker.workerId, dateStr)
+                                                                    } else {
+                                                                        viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.PRESENT)
+                                                                    }
+                                                                }
+                                                                CalendarBrushMode.HALF_DAY -> {
+                                                                    if (status == AttendanceStatus.HALF_DAY) {
+                                                                        viewModel.deleteAttendanceRecord(worker.workerId, dateStr)
+                                                                    } else {
+                                                                        viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.HALF_DAY)
+                                                                    }
+                                                                }
+                                                                CalendarBrushMode.ABSENT -> {
+                                                                    if (status == AttendanceStatus.ABSENT) {
+                                                                        viewModel.deleteAttendanceRecord(worker.workerId, dateStr)
+                                                                    } else {
+                                                                        viewModel.setAttendanceStatus(worker.workerId, dateStr, AttendanceStatus.ABSENT)
+                                                                    }
+                                                                }
+                                                                CalendarBrushMode.CLEAR -> {
+                                                                    if (status != null) {
+                                                                        viewModel.deleteAttendanceRecord(worker.workerId, dateStr)
+                                                                    }
+                                                                }
                                                             }
                                                         },
                                                     color = cellBg,
