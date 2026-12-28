@@ -198,9 +198,8 @@ fun BottomEdgeProgressiveScrim(
     pageColorOverride: Color? = null,
 ) {
     val isMaterialLook = MaterialLookPreference.enabled
-    val isLiquidGlass = com.example.ui.theme.LiquidGlassPreference.enabled && !isMaterialLook
     val useProgressiveBlur = hazeState != null &&
-        (isMaterialLook || isLiquidGlass) &&
+        isMaterialLook &&
         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
 
     val themeBgColor = MaterialTheme.colorScheme.background

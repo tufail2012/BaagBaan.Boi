@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -361,6 +362,130 @@ fun MorphDialog(
     }
 }
 
+/**
+ * Returns true when in-window [MorphDialog] popups should render with the
+ * translucent Liquid Glass surface (respecting Liquid Glass, Material 3
+ * Expressive, Pure Flat, and Menus & Dialogs scope preferences).
+ */
+@Composable
+fun isMorphDialogGlassActive(): Boolean {
+    return isGlassSupported() &&
+        LiquidGlassPreference.enabled &&
+        !MaterialLookPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS)
+}
+
+/**
+ * Shared 3-tier Liquid Glass surface modifier for all custom [MorphDialog] cards
+ * and migrated overlays:
+ * - Tier 1 (in-window live glass): samples [LocalRootDialogBackdrop] via [navLiquidGlass].
+ * - Tier 2 (separate dialog window / no root backdrop): frosted fill + specular sheen + rim border.
+ * - Tier 3 (Material 3 Expressive / Pure Flat / glass disabled): clean solid surface + subtle border.
+ *
+ * Never samples [LocalRootDialogBackdrop] when already inside a separate [DialogWindowProvider] window.
+ */
+@Composable
+fun Modifier.morphDialogGlassSurface(
+    shape: Shape = RoundedCornerShape(24.dp),
+    solidFallbackColor: Color? = null,
+): Modifier {
+    val rootBackdrop = LocalRootDialogBackdrop.current
+    val isInSeparateWindow = (LocalView.current.parent as? DialogWindowProvider) != null
+    val isDark = isAppInDarkMode()
+    val isAmoled = isAppInAmoledMode()
+    val glassConfig = LocalLiquidGlassConfig.current
+    val glassEnabled = isMorphDialogGlassActive()
+    val useRealBackdropGlass = glassEnabled && rootBackdrop != null && !isInSeparateWindow
+    val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: appDialogShape()
+
+    return when {
+        useRealBackdropGlass -> this
+            .navLiquidGlass(
+                shape = cornerShape,
+                backdrop = rootBackdrop,
+                isMenu = true,
+                area = LiquidGlassArea.MENUS_AND_DIALOGS
+            )
+            .clip(cornerShape)
+
+        glassEnabled -> {
+            val supportsWindowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            val baseGlassTint = if (glassConfig.surfaceTintColor != Color.Unspecified && glassConfig.surfaceTintColor.alpha > 0f) {
+                glassConfig.surfaceTintColor.copy(alpha = 1f)
+            } else when {
+                isAmoled -> Color(0xFF101216)
+                isDark -> Color(0xFF181B22)
+                else -> Color.White
+            }
+            val frostedAlpha = if (supportsWindowBlur) {
+                if (isDark || isAmoled) {
+                    (0.78f + glassConfig.surfaceOpacity * 0.14f).coerceIn(0.84f, 0.92f)
+                } else {
+                    (0.84f + glassConfig.surfaceOpacity * 0.10f).coerceIn(0.88f, 0.94f)
+                }
+            } else {
+                0.95f
+            }
+            val frostedFillColor = baseGlassTint.copy(alpha = frostedAlpha)
+            val specularSheenBrush = Brush.verticalGradient(
+                colors = if (isDark || isAmoled) {
+                    listOf(
+                        Color.White.copy(alpha = 0.20f),
+                        Color.White.copy(alpha = 0.03f),
+                        Color.White.copy(alpha = 0.09f)
+                    )
+                } else {
+                    listOf(
+                        Color.White.copy(alpha = 0.72f),
+                        Color.White.copy(alpha = 0.14f),
+                        Color.White.copy(alpha = 0.36f)
+                    )
+                }
+            )
+            val rimColor = if (glassConfig.highlightColor != Color.Unspecified && glassConfig.highlightColor.alpha > 0f) {
+                glassConfig.highlightColor.copy(alpha = 1f)
+            } else {
+                Color.White
+            }
+            val rimStrength = glassConfig.highlightOpacity.coerceIn(0.35f, 1f)
+            val glassRimBrush = if (isDark || isAmoled) {
+                Brush.verticalGradient(
+                    colors = listOf(
+                        rimColor.copy(alpha = (0.48f * rimStrength).coerceIn(0.22f, 0.65f)),
+                        rimColor.copy(alpha = (0.14f * rimStrength).coerceIn(0.08f, 0.25f)),
+                        rimColor.copy(alpha = (0.28f * rimStrength).coerceIn(0.14f, 0.40f))
+                    )
+                )
+            } else {
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.88f),
+                        Color(0x260F172A),
+                        Color.White.copy(alpha = 0.52f)
+                    )
+                )
+            }
+            this
+                .clip(cornerShape)
+                .background(frostedFillColor, cornerShape)
+                .background(specularSheenBrush, cornerShape)
+                .border(1.25.dp, glassRimBrush, cornerShape)
+        }
+
+        else -> {
+            val solidColor = solidFallbackColor
+                ?: if (isAmoled) Color(0xFF121214) else MaterialTheme.colorScheme.surface
+            val solidBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+                alpha = if (isDark || isAmoled) 0.45f else 0.65f
+            )
+            this
+                .clip(cornerShape)
+                .background(solidColor, cornerShape)
+                .border(0.75.dp, solidBorderColor, cornerShape)
+        }
+    }
+}
+
 @Composable
 fun MorphAlertDialog(
     onDismissRequest: () -> Unit,
@@ -380,83 +505,13 @@ fun MorphAlertDialog(
     val isAmoled = isAppInAmoledMode()
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: appDialogShape()
 
-    val isMaterialLook = MaterialLookPreference.enabled
-    val menusGlassEnabled = LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS)
-    val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && !isMaterialLook && menusGlassEnabled
-
-    val rootBackdrop = LocalRootDialogBackdrop.current
-    val isAlreadyInSeparateWindow = (LocalView.current.parent as? DialogWindowProvider) != null
-    val useRealBackdropGlass = glassEnabled && rootBackdrop != null && !isAlreadyInSeparateWindow
-
-    val glassConfig = LocalLiquidGlassConfig.current
-    val supportsWindowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    // Fallback frosted fill only used when rendering inside a separate Dialog window (e.g., over ModalBottomSheet)
-    // or in Compose Preview where rootBackdrop is unavailable.
-    val baseGlassTint = if (glassConfig.surfaceTintColor != Color.Unspecified && glassConfig.surfaceTintColor.alpha > 0f) {
-        glassConfig.surfaceTintColor.copy(alpha = 1f)
-    } else when {
-        isAmoled -> Color(0xFF101216)
-        isDark -> Color(0xFF181B22)
-        else -> Color.White
-    }
-    val frostedAlpha = if (supportsWindowBlur) {
-        if (isDark || isAmoled) {
-            (0.78f + glassConfig.surfaceOpacity * 0.14f).coerceIn(0.84f, 0.92f)
-        } else {
-            (0.84f + glassConfig.surfaceOpacity * 0.10f).coerceIn(0.88f, 0.94f)
-        }
-    } else {
-        0.95f
-    }
-    val frostedFillColor = baseGlassTint.copy(alpha = frostedAlpha)
-    val specularSheenBrush = Brush.verticalGradient(
-        colors = if (isDark || isAmoled) {
-            listOf(
-                Color.White.copy(alpha = 0.20f),
-                Color.White.copy(alpha = 0.03f),
-                Color.White.copy(alpha = 0.09f)
-            )
-        } else {
-            listOf(
-                Color.White.copy(alpha = 0.72f),
-                Color.White.copy(alpha = 0.14f),
-                Color.White.copy(alpha = 0.36f)
-            )
-        }
-    )
-    val rimColor = if (glassConfig.highlightColor != Color.Unspecified && glassConfig.highlightColor.alpha > 0f) {
-        glassConfig.highlightColor.copy(alpha = 1f)
-    } else {
-        Color.White
-    }
-    val rimStrength = glassConfig.highlightOpacity.coerceIn(0.35f, 1f)
-    val glassRimBrush = if (isDark || isAmoled) {
-        Brush.verticalGradient(
-            colors = listOf(
-                rimColor.copy(alpha = (0.48f * rimStrength).coerceIn(0.22f, 0.65f)),
-                rimColor.copy(alpha = (0.14f * rimStrength).coerceIn(0.08f, 0.25f)),
-                rimColor.copy(alpha = (0.28f * rimStrength).coerceIn(0.14f, 0.40f))
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.88f),
-                Color(0x260F172A),
-                Color.White.copy(alpha = 0.52f)
-            )
-        )
-    }
+    val glassEnabled = isMorphDialogGlassActive()
 
     val solidContainerColor = when {
         isAmoled -> Color(0xFF141416)
         containerColor != AlertDialogDefaults.containerColor && containerColor != Color.Transparent -> containerColor
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val solidBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(
-        alpha = if (isDark || isAmoled) 0.45f else 0.65f
-    )
 
     val effectiveContainerColor = if (glassEnabled) Color.Transparent else solidContainerColor
     val effectiveTonalElevation = if (glassEnabled || isAmoled) 0.dp else tonalElevation
@@ -481,29 +536,15 @@ fun MorphAlertDialog(
         onDismissRequest = onDismissRequest,
         properties = properties,
     ) {
-        val dialogGlassModifier = when {
-            useRealBackdropGlass -> Modifier.navLiquidGlass(
-                shape = cornerShape,
-                backdrop = rootBackdrop,
-                isMenu = true,
-                area = LiquidGlassArea.MENUS_AND_DIALOGS
-            )
-            glassEnabled -> Modifier
-                .clip(cornerShape)
-                .background(frostedFillColor, cornerShape)
-                .background(specularSheenBrush, cornerShape)
-                .border(1.25.dp, glassRimBrush, cornerShape)
-            else -> Modifier
-                .clip(cornerShape)
-                .background(solidContainerColor, cornerShape)
-                .border(0.75.dp, solidBorderColor, cornerShape)
-        }
         Surface(
             modifier = modifier
                 .padding(horizontal = 24.dp)
                 .widthIn(min = 280.dp, max = 560.dp)
                 .fillMaxWidth()
-                .then(dialogGlassModifier),
+                .morphDialogGlassSurface(
+                    shape = cornerShape,
+                    solidFallbackColor = solidContainerColor
+                ),
             shape = cornerShape,
             color = effectiveContainerColor,
             tonalElevation = effectiveTonalElevation,

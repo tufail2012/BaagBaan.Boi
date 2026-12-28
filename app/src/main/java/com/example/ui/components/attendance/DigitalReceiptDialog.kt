@@ -47,6 +47,8 @@ import com.example.data.Worker
 import com.example.ui.components.AppBrandLogo
 import com.example.ui.components.MorphDialog
 import com.example.ui.components.ThemedIcon
+import com.example.ui.components.isMorphDialogGlassActive
+import com.example.ui.components.morphDialogGlassSurface
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
@@ -120,14 +122,22 @@ fun DigitalReceiptDialog(
                 .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
+            val cardShape = RoundedCornerShape(24.dp)
+            val isGlassMode = isMorphDialogGlassActive()
             Card(
                 modifier = Modifier
                     .fillMaxWidth(0.94f)
                     .aspectRatio(9f / 16f)
+                    .morphDialogGlassSurface(
+                        shape = cardShape,
+                        solidFallbackColor = MaterialTheme.colorScheme.surface
+                    )
                     .testTag("digital_receipt_9_16_card"),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+                shape = cardShape,
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isGlassMode) Color.Transparent else MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isGlassMode) 0.dp else 10.dp)
             ) {
                 Column(
                     modifier = Modifier

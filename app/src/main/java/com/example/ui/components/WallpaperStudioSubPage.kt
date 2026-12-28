@@ -950,7 +950,7 @@ private fun WallpaperCropperDialog(
     var panOffset by remember(sourceBitmap) { mutableStateOf(Offset.Zero) }
     var isSaving by remember { mutableStateOf(false) }
 
-    Dialog(
+    MorphDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {

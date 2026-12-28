@@ -87,12 +87,20 @@ fun AddEditInventoryItemModal(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         val requestClose = LocalMorphDialogRequestClose.current
+        val dialogShape = RoundedCornerShape(24.dp)
+        val isGlassMode = isMorphDialogGlassActive()
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.90f),
-            shape = RoundedCornerShape(24.dp),
-            color = surfaceBg
+                .fillMaxHeight(0.90f)
+                .morphDialogGlassSurface(
+                    shape = dialogShape,
+                    solidFallbackColor = surfaceBg
+                ),
+            shape = dialogShape,
+            color = if (isGlassMode) Color.Transparent else surfaceBg,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier

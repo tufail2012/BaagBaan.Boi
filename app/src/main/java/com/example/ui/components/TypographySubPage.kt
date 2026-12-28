@@ -1304,15 +1304,21 @@ private fun CustomTextColorPickerDialog(
 
     val lowContrast = textContrastRatio(selectedColor, surfaceColor) < 3.0f
 
-    Dialog(onDismissRequest = onDismiss) {
+    MorphDialog(onDismissRequest = onDismiss) {
+        val dialogShape = appDialogShape()
+        val isGlassMode = isMorphDialogGlassActive()
         Surface(
-            shape = appDialogShape(),
-            color = surfaceColor,
-            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            shape = dialogShape,
+            color = if (isGlassMode) Color.Transparent else surfaceColor,
+            border = if (isGlassMode) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
             tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
+            shadowElevation = if (isGlassMode) 0.dp else 8.dp,
             modifier = Modifier
                 .fillMaxWidth()
+                .morphDialogGlassSurface(
+                    shape = dialogShape,
+                    solidFallbackColor = surfaceColor
+                )
                 .testTag("custom_text_color_dialog")
         ) {
             Column(

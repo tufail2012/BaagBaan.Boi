@@ -90,13 +90,21 @@ fun FarmerPaymentReceiptDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val dialogShape = RoundedCornerShape(20.dp)
+        val isGlassMode = isMorphDialogGlassActive()
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
+            shape = dialogShape,
+            color = if (isGlassMode) Color.Transparent else MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.90f)
-                .shadow(elevation = 8.dp, shape = RoundedCornerShape(20.dp))
+                .then(if (isGlassMode) Modifier else Modifier.shadow(elevation = 8.dp, shape = dialogShape))
+                .morphDialogGlassSurface(
+                    shape = dialogShape,
+                    solidFallbackColor = MaterialTheme.colorScheme.surface
+                )
                 .testTag("farmer_payment_receipt_dialog")
         ) {
             Column(

@@ -161,8 +161,10 @@ fun GlassColorPickerDialog(
         Column(
             modifier = Modifier
                 .width(340.dp)
-                .clip(RoundedCornerShape(30.dp))
-                .background(dialogBg)
+                .morphDialogGlassSurface(
+                    shape = RoundedCornerShape(30.dp),
+                    solidFallbackColor = dialogBg
+                )
                 .padding(20.dp)
                 .verticalScroll(rememberScrollState())
                 .testTag("glass_color_picker_dialog"),

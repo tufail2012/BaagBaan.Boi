@@ -1841,35 +1841,27 @@ fun NewEntryEditorSheet(
     onNext: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetBg = if (isAmoled) Color(0xFF101012) else MaterialTheme.colorScheme.surface
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(
         alpha = if (isAmoled) 0.34f else 0.28f
     )
     val haptics = rememberHaptics()
+    val useGlassSheet = isGlassSupported() &&
+        LiquidGlassPreference.enabled &&
+        !MaterialLookPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS)
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = sheetBg,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f))
-            )
-        }
+        showDragHandle = true,
+        applyNavigationBarsPadding = false,
+        fallbackContainerColor = sheetBg
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .iosSheetUpwardRubberBand()
-                .background(sheetBg)
+                .then(if (useGlassSheet) Modifier else Modifier.background(sheetBg))
                 .imePadding()
                 .navigationBarsPadding()
         ) {

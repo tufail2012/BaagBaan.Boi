@@ -1561,8 +1561,10 @@ private fun GlassValueDialog(
         Column(
             modifier = Modifier
                 .width(320.dp)
-                .clip(appCardShape())
-                .background(cardFill)
+                .morphDialogGlassSurface(
+                    shape = appCardShape(),
+                    solidFallbackColor = cardFill
+                )
                 .padding(24.dp)
                 .testTag("glass_value_dialog"),
         ) {
@@ -1693,8 +1695,10 @@ private fun GlassStyleDialog(
         Column(
             modifier = Modifier
                 .width(320.dp)
-                .clip(appCardShape())
-                .background(cardFill)
+                .morphDialogGlassSurface(
+                    shape = appCardShape(),
+                    solidFallbackColor = cardFill
+                )
                 .padding(24.dp)
                 .testTag("glass_style_dialog"),
         ) {

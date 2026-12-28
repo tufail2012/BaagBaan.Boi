@@ -673,14 +673,21 @@ fun TemplateEditorDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val dialogShape = RoundedCornerShape(28.dp)
+        val isGlassMode = isMorphDialogGlassActive()
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .fillMaxHeight(0.90f)
+                .morphDialogGlassSurface(
+                    shape = dialogShape,
+                    solidFallbackColor = surfaceColor
+                )
                 .testTag("template_editor_dialog"),
-            shape = RoundedCornerShape(28.dp),
-            color = surfaceColor,
-            border = surfaceBorder,
+            shape = dialogShape,
+            color = if (isGlassMode) Color.Transparent else surfaceColor,
+            border = if (isGlassMode) null else surfaceBorder,
+            tonalElevation = 0.dp,
             shadowElevation = 0.dp
         ) {
             Column(

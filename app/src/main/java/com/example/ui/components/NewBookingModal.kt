@@ -145,13 +145,20 @@ fun NewBookingModal(
 
     MorphDialog(onDismissRequest = { if (!isSaving) onDismiss() }) {
         val requestClose = LocalMorphDialogRequestClose.current
+        val dialogShape = RoundedCornerShape(24.dp)
+        val isGlassMode = isMorphDialogGlassActive()
         Surface(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+                .padding(vertical = 16.dp)
+                .morphDialogGlassSurface(
+                    shape = dialogShape,
+                    solidFallbackColor = MaterialTheme.colorScheme.surface
+                ),
+            shape = dialogShape,
+            color = if (isGlassMode) Color.Transparent else MaterialTheme.colorScheme.surface,
+            tonalElevation = if (isGlassMode) 0.dp else 6.dp,
+            shadowElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier

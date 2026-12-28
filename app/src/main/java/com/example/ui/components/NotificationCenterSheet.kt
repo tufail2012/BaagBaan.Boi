@@ -134,10 +134,6 @@ import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.components.backdrop.Backdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -350,25 +346,10 @@ fun NotificationCenterSheet(
         LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS) &&
         isGlassSupported()
 
-    val notifAccent = MaterialTheme.colorScheme.primary
-    val notifHazeState = remember { HazeState() }
-    val isNotifWallpaperActive = isWallpaperActiveFor(
-        screen = com.example.ui.theme.WallpaperScreen.NOTIFICATIONS,
-        isDark = notifIsDark,
-        isAmoled = notifIsAmoled
-    )
     val sheetBaseBg = when {
         notifIsAmoled -> Color.Black
         else -> MaterialTheme.colorScheme.background
     }
-    val notifPaintBackdrop: ContentDrawScope.() -> Unit = remember(sheetBaseBg) {
-        {
-            drawRect(sheetBaseBg)
-            drawContent()
-        }
-    }
-    val notifBackdrop = rememberLayerBackdrop(onDraw = notifPaintBackdrop)
-    val cardBackdrop: Backdrop? = if (isMenusGlassActive && isNotifWallpaperActive) notifBackdrop else null
 
     val handleDeleteWithUndo: (AppNotification) -> Unit = { item ->
         haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
@@ -379,7 +360,8 @@ fun NotificationCenterSheet(
     LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
         showDragHandle = false,
-        fallbackContainerColor = if (isNotifWallpaperActive) Color.Transparent else sheetBaseBg
+        applyNavigationBarsPadding = false,
+        fallbackContainerColor = sheetBaseBg
     ) {
         Box(
             modifier = Modifier
@@ -388,7 +370,7 @@ fun NotificationCenterSheet(
                 .iosSheetUpwardRubberBand()
                 .clip(sheetShape)
                 .then(
-                    if (!isMenusGlassActive && !isNotifWallpaperActive) {
+                    if (!isMenusGlassActive) {
                         Modifier
                             .background(sheetBaseBg, sheetShape)
                             .border(
@@ -405,20 +387,6 @@ fun NotificationCenterSheet(
                     }
                 )
         ) {
-            if (isNotifWallpaperActive) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (isMenusGlassActive) Modifier.hazeSource(state = notifHazeState).layerBackdrop(notifBackdrop) else Modifier)
-                ) {
-                    PremiumGlassAmbientBackdrop(
-                        accentColor = notifAccent,
-                        isDark = notifIsDark,
-                        isAmoled = notifIsAmoled,
-                        screen = com.example.ui.theme.WallpaperScreen.NOTIFICATIONS
-                    )
-                }
-            }
 
             Column(
                 modifier = Modifier.fillMaxSize()
@@ -733,7 +701,8 @@ fun NotificationCenterSheet(
                             count = unreadCount,
                             accent = MaterialTheme.colorScheme.primary,
                             selected = selectedFilterTab == FILTER_UNREAD,
-                            backdrop = cardBackdrop,
+                            backdrop = null,
+                            isGlassMode = isMenusGlassActive,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
                             pulseDot = unreadCount > 0,
@@ -750,7 +719,8 @@ fun NotificationCenterSheet(
                             count = bookingCount,
                             accent = EmeraldAccent,
                             selected = selectedFilterTab == FILTER_BOOKINGS,
-                            backdrop = cardBackdrop,
+                            backdrop = null,
+                            isGlassMode = isMenusGlassActive,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
                             onClick = {
@@ -766,7 +736,8 @@ fun NotificationCenterSheet(
                             count = reminderCount,
                             accent = AmberAccent,
                             selected = selectedFilterTab == FILTER_REMINDERS,
-                            backdrop = cardBackdrop,
+                            backdrop = null,
+                            isGlassMode = isMenusGlassActive,
                             isDark = notifIsDark,
                             isAmoled = notifIsAmoled,
                             onClick = {
@@ -928,7 +899,8 @@ fun NotificationCenterSheet(
                                         notification = notification,
                                         nowMillis = nowMillis,
                                         isExpanded = isExpanded,
-                                        backdrop = cardBackdrop,
+                                        backdrop = null,
+                                        isGlassMode = isMenusGlassActive,
                                         isDark = notifIsDark,
                                         isAmoled = notifIsAmoled,
                                         onToggleExpand = {
@@ -1120,18 +1092,30 @@ private fun SummaryStatTile(
     isAmoled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    pulseDot: Boolean = false
+    pulseDot: Boolean = false,
+    isGlassMode: Boolean = false
 ) {
     val shape = appMediumShape()
     Box(
         modifier = modifier
-            .recordsCardSurface(
-                backdrop = backdrop,
-                shape = shape,
-                isDark = isDark,
-                isAmoled = isAmoled,
-                activeBorderColor = if (selected) accent else null,
-                activeBorderWidthDp = 1.6f
+            .then(
+                if (isGlassMode) {
+                    val glassFill = if (isDark || isAmoled) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.42f)
+                    val glassBorder = if (selected) accent else Color.White.copy(alpha = if (isDark || isAmoled) 0.14f else 0.55f)
+                    val borderWidth = if (selected) 1.6.dp else 0.75.dp
+                    Modifier
+                        .background(glassFill, shape)
+                        .border(borderWidth, glassBorder, shape)
+                } else {
+                    Modifier.recordsCardSurface(
+                        backdrop = backdrop,
+                        shape = shape,
+                        isDark = isDark,
+                        isAmoled = isAmoled,
+                        activeBorderColor = if (selected) accent else null,
+                        activeBorderWidthDp = 1.6f
+                    )
+                }
             )
             .clip(shape)
             .clickable(onClick = onClick)
@@ -1222,7 +1206,8 @@ private fun NotificationCardItem(
     onMarkAsRead: () -> Unit,
     onDelete: () -> Unit,
     onCopy: () -> Unit,
-    onShare: () -> Unit
+    onShare: () -> Unit,
+    isGlassMode: Boolean = false
 ) {
     val cardShape = appCardShape()
     val relativeTime = remember(notification.timestamp, nowMillis) {
@@ -1321,13 +1306,28 @@ private fun NotificationCardItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .expressiveExpand()
-                .recordsCardSurface(
-                    backdrop = backdrop,
-                    shape = cardShape,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    activeBorderColor = if (!notification.isRead) primaryAccent.copy(alpha = if (isDark) 0.35f else 0.24f) else null,
-                    activeBorderWidthDp = 1f
+                .then(
+                    if (isGlassMode) {
+                        val glassFill = if (isDark || isAmoled) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.42f)
+                        val glassBorder = if (!notification.isRead) {
+                            primaryAccent.copy(alpha = if (isDark) 0.42f else 0.30f)
+                        } else {
+                            Color.White.copy(alpha = if (isDark || isAmoled) 0.14f else 0.55f)
+                        }
+                        val borderWidth = if (!notification.isRead) 1.dp else 0.75.dp
+                        Modifier
+                            .background(glassFill, cardShape)
+                            .border(borderWidth, glassBorder, cardShape)
+                    } else {
+                        Modifier.recordsCardSurface(
+                            backdrop = backdrop,
+                            shape = cardShape,
+                            isDark = isDark,
+                            isAmoled = isAmoled,
+                            activeBorderColor = if (!notification.isRead) primaryAccent.copy(alpha = if (isDark) 0.35f else 0.24f) else null,
+                            activeBorderWidthDp = 1f
+                        )
+                    }
                 )
                 .clip(cardShape)
                 .drawBehind {
@@ -1596,10 +1596,11 @@ private fun NotificationEmptyState(
         }
     }
 
+    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
+            .padding(start = 32.dp, end = 32.dp, bottom = navBarBottomPadding),
         contentAlignment = Alignment.Center
     ) {
         Column(

@@ -128,7 +128,9 @@ import com.example.ui.AppThemeMode
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.GlassRefractToggle
 import com.example.ui.components.IosLargeTitleBlock
+import com.example.ui.components.LiquidGlassBottomSheet
 import com.example.ui.components.LocalAppGlassHazeState
+import com.example.ui.components.LocalLiquidSheetDragModifier
 import com.example.util.rememberScrollHapticFeedback
 import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.MorphAlertDialog
@@ -148,6 +150,7 @@ import com.example.ui.components.rememberScrollUnderHeaderTopPadding
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
@@ -263,7 +266,6 @@ fun SettingsScreen(
 
     // Lock After Bottom Sheet (safe in-sheet closed sibling backdrop — zero cross-window sampling)
     if (showLockAfterSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val sheetDark = when (themeMode) {
             AppThemeMode.SYSTEM -> isSystemInDarkTheme()
             AppThemeMode.LIGHT -> false
@@ -277,163 +279,118 @@ fun SettingsScreen(
             sheetDark -> Color(0xFF14161D)
             else -> Color(0xFFF3F4F8)
         }
-        val sheetPaint: ContentDrawScope.() -> Unit = remember(sheetBaseBg) {
-            {
-                drawRect(sheetBaseBg)
-                drawContent()
-            }
-        }
-        val lockAfterBackdrop = rememberLayerBackdrop(onDraw = sheetPaint)
-        val wpLockAfter = isWallpaperActiveFor(WallpaperScreen.SETTINGS, isDark = sheetDark, isAmoled = sheetAmoled)
+        val useGlassSheet = com.example.ui.components.isGlassSupported() &&
+            LiquidGlassPreference.enabled &&
+            !MaterialLookPreference.enabled &&
+            LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS)
 
-        ModalBottomSheet(
+        LiquidGlassBottomSheet(
             onDismissRequest = { showLockAfterSheet = false },
-            sheetState = sheetState,
-            containerColor = if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled) Color.Transparent else sheetBaseBg,
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            dragHandle = null
+            showDragHandle = false,
+            applyNavigationBarsPadding = false,
+            fallbackContainerColor = sheetBaseBg
         ) {
-            Box(
+            val sheetDragModifier = LocalLiquidSheetDragModifier.current
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .iosSheetUpwardRubberBand()
+                    .then(if (useGlassSheet) Modifier else Modifier.background(sheetBaseBg))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
-                // Closed background-only sibling layer inside the sheet window
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .layerBackdrop(lockAfterBackdrop)
+                        .fillMaxWidth()
+                        .then(sheetDragModifier)
+                        .padding(bottom = 12.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    if (wpLockAfter) {
-                        PremiumGlassAmbientBackdrop(
-                            accentColor = sheetAccent,
-                            isDark = sheetDark,
-                            isAmoled = sheetAmoled,
-                            screen = WallpaperScreen.SETTINGS
-                        )
-                    } else {
-                        val lockAfterFallbackBrush = remember(sheetAccent, sheetDark, sheetAmoled, sheetBaseBg) {
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    sheetAccent.copy(alpha = if (sheetDark || sheetAmoled) 0.16f else 0.10f),
-                                    sheetBaseBg
-                                )
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(lockAfterFallbackBrush)
+                    Box(
+                        modifier = Modifier
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(if (sheetDark || sheetAmoled) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f))
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(sheetDragModifier),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Lock After",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    IconButton(onClick = { showLockAfterSheet = false }) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = if (sheetDark || sheetAmoled) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                // Foreground sheet content sampling only the in-sheet sibling backdrop
-                androidx.compose.runtime.CompositionLocalProvider(
-                    LocalSettingsGlassBackdrop provides lockAfterBackdrop
-                ) {
-                    Column(
+                Spacer(modifier = Modifier.height(10.dp))
+
+                LockAfterDuration.entries.forEach { option ->
+                    val isSelected = option == lockAfterDuration
+                    val rowShape = appInputShape()
+                    val rowBg = when {
+                        isSelected -> sheetAccent.copy(alpha = if (sheetDark || sheetAmoled) 0.24f else 0.14f)
+                        useGlassSheet -> if (sheetDark || sheetAmoled) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.56f)
+                        else -> if (sheetDark || sheetAmoled) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
+                    }
+                    val rowBorderColor = when {
+                        isSelected -> sheetAccent.copy(alpha = 0.55f)
+                        useGlassSheet -> if (sheetDark || sheetAmoled) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f)
+                        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (sheetDark || sheetAmoled) 0.35f else 0.45f)
+                    }
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .settingsLiquidGlassSurface(
-                                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                                isDark = sheetDark,
-                                isAmoled = sheetAmoled,
-                                area = LiquidGlassArea.MENUS_AND_DIALOGS
-                            )
-                            .navigationBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 12.dp)
+                            .padding(vertical = 4.dp)
+                            .clip(rowShape)
+                            .background(rowBg, rowShape)
+                            .border(if (isSelected) 0.8.dp else 0.6.dp, rowBorderColor, rowShape)
+                            .clickable {
+                                haptics.play(com.example.ui.haptics.Haptic.Tick)
+                                appLockManager.updateLockAfterDuration(option)
+                                showLockAfterSheet = false
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .testTag("lock_after_option_${option.name.lowercase()}")
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .padding(bottom = 12.dp)
-                                .size(width = 36.dp, height = 4.dp)
-                                .clip(CircleShape)
-                                .background(if (sheetDark || sheetAmoled) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f))
-                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Lock After",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = option.label,
+                                fontSize = 15.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    if (sheetDark || sheetAmoled) Color.White else sheetAccent
+                                } else MaterialTheme.colorScheme.onSurface
                             )
-                            IconButton(onClick = { showLockAfterSheet = false }) {
+                            if (isSelected) {
                                 ThemedIcon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Close",
-                                    tint = if (sheetDark || sheetAmoled) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "Selected",
+                                    tint = if (sheetDark || sheetAmoled) Color.White else sheetAccent,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        LockAfterDuration.entries.forEach { option ->
-                            val isSelected = option == lockAfterDuration
-                            val rowShape = appInputShape()
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .then(
-                                        if (isSelected) {
-                                            Modifier
-                                                .clip(rowShape)
-                                                .background(sheetAccent.copy(alpha = if (sheetDark || sheetAmoled) 0.24f else 0.14f), rowShape)
-                                                .border(0.8.dp, sheetAccent.copy(alpha = 0.55f), rowShape)
-                                        } else {
-                                            Modifier.settingsLiquidGlassSurface(
-                                                shape = rowShape,
-                                                isDark = sheetDark,
-                                                isAmoled = sheetAmoled,
-                                                area = LiquidGlassArea.MENUS_AND_DIALOGS
-                                            )
-                                        }
-                                    )
-                                    .clickable {
-                                        haptics.play(com.example.ui.haptics.Haptic.Tick)
-                                        appLockManager.updateLockAfterDuration(option)
-                                        showLockAfterSheet = false
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                                    .testTag("lock_after_option_${option.name.lowercase()}")
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = option.label,
-                                        fontSize = 15.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) {
-                                            if (sheetDark || sheetAmoled) Color.White else sheetAccent
-                                        } else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (isSelected) {
-                                        ThemedIcon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = "Selected",
-                                            tint = if (sheetDark || sheetAmoled) Color.White else sheetAccent,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
             }
         }
     }

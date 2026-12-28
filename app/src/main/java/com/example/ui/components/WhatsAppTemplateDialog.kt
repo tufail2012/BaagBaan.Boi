@@ -116,7 +116,6 @@ fun WhatsAppTemplateDialog(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var selectedTemplateIndex by remember { mutableIntStateOf(0) }
 
@@ -253,12 +252,11 @@ fun WhatsAppTemplateDialog(
         }
     }
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        showDragHandle = true,
+        applyNavigationBarsPadding = false,
+        fallbackContainerColor = MaterialTheme.colorScheme.surface,
         modifier = modifier
     ) {
         val dialogScrollState = rememberScrollState()

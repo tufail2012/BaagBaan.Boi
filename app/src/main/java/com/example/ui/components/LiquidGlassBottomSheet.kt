@@ -87,6 +87,7 @@ fun LiquidGlassBottomSheet(
     title: String? = null,
     showDragHandle: Boolean = true,
     fallbackContainerColor: Color? = null,
+    applyNavigationBarsPadding: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val inWindowHost = LocalInWindowDialogHost.current
@@ -118,6 +119,7 @@ fun LiquidGlassBottomSheet(
         val currentContent by rememberUpdatedState(content)
         val currentBackdrop by rememberUpdatedState(rootBackdrop)
         val currentSkipAnim by rememberUpdatedState(skipSheetAnim)
+        val currentApplyNavBarsPadding by rememberUpdatedState(applyNavigationBarsPadding)
 
         val sheetId = remember { UUID.randomUUID().toString() }
         val progress = remember { Animatable(if (skipSheetAnim) 1f else 0f) }
@@ -256,7 +258,7 @@ fun LiquidGlassBottomSheet(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .navigationBarsPadding()
+                                .then(if (currentApplyNavBarsPadding) Modifier.navigationBarsPadding() else Modifier)
                         ) {
                             if (currentShowDragHandle) {
                                 Box(
@@ -342,7 +344,7 @@ fun LiquidGlassBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
-                    .navigationBarsPadding()
+                    .then(if (applyNavigationBarsPadding) Modifier.navigationBarsPadding() else Modifier)
             ) {
                 title?.let { headerText ->
                     Text(

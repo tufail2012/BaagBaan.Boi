@@ -217,7 +217,11 @@ import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -4583,26 +4587,30 @@ fun AppDatePickerDialog(
 
     val dialogShape = RoundedCornerShape(24.dp)
     val dialogIsDark = isAppInDarkMode()
-    val popupBackdrop = LocalDropdownGlassBackdrop.current
-    val glassActive = DROPDOWN_REAL_GLASS_ENABLED && popupBackdrop != null && isGlassSupported()
 
     MorphDialog(onDismissRequest = onDismissRequest) {
+        val isAmoled = isAppInAmoledMode()
+        val isGlassMode = isMorphDialogGlassActive()
+
         val dialogFieldSpec = FieldGlassSpec(null, null, dialogIsDark)
         CompositionLocalProvider(LocalFieldGlassSpec provides dialogFieldSpec) {
-            Surface(
-                shape = dialogShape,
-                color = if (glassActive) Color.Transparent else MaterialTheme.colorScheme.surface,
-                tonalElevation = if (glassActive) 0.dp else 6.dp,
-                shadowElevation = 0.dp,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(8.dp)
-                    .then(if (glassActive) Modifier.dropdownLiquidGlass(hazeState = null, shape = dialogShape) else Modifier)
+                    .morphDialogGlassSurface(
+                        shape = dialogShape,
+                        solidFallbackColor = if (isAmoled) Color(0xFF121214) else MaterialTheme.colorScheme.surface
+                    )
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Header Banner with Selected Date & Pencil Icon
                     Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (glassActive) 0.78f else 1f),
+                        color = if (isGlassMode) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (dialogIsDark || isAmoled) 0.36f else 0.52f)
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
                         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
                     ) {
                     Column(

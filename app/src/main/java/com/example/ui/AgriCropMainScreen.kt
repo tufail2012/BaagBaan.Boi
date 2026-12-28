@@ -1440,14 +1440,17 @@ fun AgriCropMainScreen(
                         }
 
                             // Matching Bottom Progressive Edge Blur directly behind AgriBottomNav
-                            BottomEdgeProgressiveScrim(
-                                hazeState = hazeState,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .zIndex(9f)
-                            )
+                            // (skipped in Liquid Glass mode so the nav bar refracts the live screen directly with zero double blur)
+                            if (!com.example.ui.theme.LiquidGlassPreference.enabled || com.example.ui.theme.MaterialLookPreference.enabled) {
+                                BottomEdgeProgressiveScrim(
+                                    hazeState = hazeState,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .zIndex(9f)
+                                )
+                            }
 
                             val onBottomNavCategorySelected = remember(mainTabs, gardenPlanningViewModel, viewModel, pagerState, coroutineScope, context) {
                                 { category: String ->

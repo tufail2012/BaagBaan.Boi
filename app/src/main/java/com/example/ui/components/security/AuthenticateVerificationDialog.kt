@@ -45,9 +45,8 @@ import com.example.ui.components.MorphDialog
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
+import com.example.ui.components.morphDialogGlassSurface
 import com.example.ui.theme.LiquidGlassArea
-import com.example.ui.components.backdrop.backdrops.layerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 
 @Composable
 fun AuthenticateVerificationDialog(
@@ -64,18 +63,6 @@ fun AuthenticateVerificationDialog(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val accentColor = MaterialTheme.colorScheme.primary
-    val dialogBaseBg = when {
-        isAmoled -> Color(0xFF0E1016)
-        isDark -> Color(0xFF151821)
-        else -> Color(0xFFF6F7FA)
-    }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(dialogBaseBg) {
-        {
-            drawRect(dialogBaseBg)
-            drawContent()
-        }
-    }
-    val authDialogBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val dialogShape = RoundedCornerShape(28.dp)
 
     var enteredPin by remember { mutableStateOf("") }
@@ -119,49 +106,17 @@ fun AuthenticateVerificationDialog(
                 .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .widthIn(max = 420.dp)
                     .fillMaxWidth()
-                    .clip(dialogShape)
-            ) {
-                // Safe in-dialog closed background-only sibling Box (zero cross-window sampling)
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .layerBackdrop(authDialogBackdrop)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
-                                        dialogBaseBg,
-                                        Color(0xFF5E5CE6).copy(alpha = if (isDark || isAmoled) 0.12f else 0.06f)
-                                    )
-                                )
-                            )
+                    .morphDialogGlassSurface(
+                        shape = dialogShape,
+                        solidFallbackColor = MaterialTheme.colorScheme.surface
                     )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .appLockGlassSurface(
-                            shape = dialogShape,
-                            backdrop = authDialogBackdrop,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            area = LiquidGlassArea.MENUS_AND_DIALOGS,
-                            fallbackBg = MaterialTheme.colorScheme.surface,
-                            fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            isMenu = true
-                        )
-                        .padding(horizontal = 20.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = title,
@@ -191,7 +146,7 @@ fun AuthenticateVerificationDialog(
                                         .size(76.dp)
                                         .appLockGlassSurface(
                                             shape = CircleShape,
-                                            backdrop = authDialogBackdrop,
+                                            backdrop = null,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             fallbackBg = accentColor.copy(alpha = 0.12f),
@@ -224,7 +179,7 @@ fun AuthenticateVerificationDialog(
                                         .minimumInteractiveComponentSize()
                                         .appLockGlassSurface(
                                             shape = CircleShape,
-                                            backdrop = authDialogBackdrop,
+                                            backdrop = null,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             fallbackBg = accentColor.copy(alpha = 0.12f),
@@ -262,7 +217,7 @@ fun AuthenticateVerificationDialog(
                                     }
                                 },
                                 errorMessage = errorMessage,
-                                backdrop = authDialogBackdrop
+                                backdrop = null
                             )
                         }
 
@@ -281,7 +236,7 @@ fun AuthenticateVerificationDialog(
                                 },
                                 isError = isPatternError,
                                 errorMessage = errorMessage,
-                                backdrop = authDialogBackdrop
+                                backdrop = null
                             )
                         }
 
@@ -300,7 +255,7 @@ fun AuthenticateVerificationDialog(
                                     }
                                 },
                                 errorMessage = errorMessage,
-                                backdrop = authDialogBackdrop
+                                backdrop = null
                             )
                         }
                     }
@@ -313,7 +268,6 @@ fun AuthenticateVerificationDialog(
                     ) {
                         TextButton(onClick = onDismiss) {
                             Text("Cancel", fontWeight = FontWeight.SemiBold)
-                        }
                     }
                 }
             }

@@ -1158,13 +1158,6 @@ private fun SeasonalTaskEditDialog(
         isDark -> Color(0xFF151820)
         else -> MaterialTheme.colorScheme.surface
     }
-    val dialogPaint: ContentDrawScope.() -> Unit = remember(dialogBaseBg) {
-        {
-            drawRect(dialogBaseBg)
-            drawContent()
-        }
-    }
-    val dialogBackdrop = rememberLayerBackdrop(onDraw = dialogPaint)
     val dialogShape = appDialogShape()
 
     MorphDialog(
@@ -1181,61 +1174,13 @@ private fun SeasonalTaskEditDialog(
                 modifier = Modifier
                     .widthIn(max = 540.dp)
                     .fillMaxWidth()
-                    .clip(dialogShape)
+                    .morphDialogGlassSurface(
+                        shape = dialogShape,
+                        solidFallbackColor = dialogBaseBg
+                    )
                     .testTag("seasonal_task_edit_dialog")
             ) {
-                // Safe in-dialog closed background-only sibling layer (zero cross-window sampling)
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .layerBackdrop(dialogBackdrop)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(getAppDimBackgroundBrush(seasonalAccent, isDark = isDark || isAmoled))
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            when {
-                                useDialogGlass -> Modifier
-                                    .liquidGlassNav(
-                                        shape = dialogShape,
-                                        backdrop = dialogBackdrop,
-                                        isMenu = true,
-                                        area = LiquidGlassArea.MENUS_AND_DIALOGS
-                                    )
-                                    .border(
-                                        0.9.dp,
-                                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color.White.copy(alpha = if (isDark || isAmoled) 0.30f else 0.78f),
-                                                Color.White.copy(alpha = if (isDark || isAmoled) 0.08f else 0.24f)
-                                            )
-                                        ),
-                                        dialogShape
-                                    )
-                                isMaterialLook -> Modifier.material3SoftBlurSurface(
-                                    backdrop = dialogBackdrop,
-                                    shape = dialogShape,
-                                    blurRadius = 24.dp,
-                                    darkAlpha = 0.76f,
-                                    lightAlpha = 0.86f
-                                )
-                                else -> Modifier
-                                    .background(dialogBaseBg, dialogShape)
-                                    .border(
-                                        0.75.dp,
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                        dialogShape
-                                    )
-                            }
-                        )
-                ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1519,7 +1464,7 @@ private fun SeasonalTaskEditDialog(
                                     modifier = Modifier.testTag("seasonal_recurring_switch"),
                                     description = "Recurring Annual Alarm",
                                     activeColor = seasonalAccent,
-                                    backdrop = dialogBackdrop
+                                    backdrop = null
                                 )
                             }
 
@@ -1538,7 +1483,7 @@ private fun SeasonalTaskEditDialog(
                                     modifier = Modifier.testTag("seasonal_enabled_switch"),
                                     description = "Enable Reminder",
                                     activeColor = seasonalAccent,
-                                    backdrop = dialogBackdrop
+                                    backdrop = null
                                 )
                             }
                         }

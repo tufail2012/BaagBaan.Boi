@@ -93,6 +93,7 @@ import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.waterDropRipple
 import com.example.ui.components.AppFormatter
+import com.example.ui.components.LiquidGlassBottomSheet
 import com.example.ui.components.LiquidGlassSegmentedSwitcher
 import com.example.ui.components.SegmentedTabEntry
 import com.example.ui.components.ThemedIcon
@@ -1279,7 +1280,6 @@ internal fun RecordPaymentBottomSheet(
     val haptics = rememberHaptics()
     val isDarkOrAmoled = isDark || isAmoled
     val blueSlate = payFlowBlueSlate(isDarkOrAmoled)
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val seedTx = existingTransaction ?: prefillTransaction
     val initialParty = lockedParty ?: seedTx?.let { tx ->
@@ -1317,11 +1317,11 @@ internal fun RecordPaymentBottomSheet(
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = payeeName.trim().isNotEmpty() && parsedAmount > 0.0
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        containerColor = if (isAmoled) Color(0xFF0E1014) else MaterialTheme.colorScheme.surfaceContainerLow
+        showDragHandle = true,
+        applyNavigationBarsPadding = false,
+        fallbackContainerColor = if (isAmoled) Color(0xFF0E1014) else MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier
@@ -1688,7 +1688,6 @@ internal fun MarkReceivedBottomSheet(
     val isDarkOrAmoled = isDark || isAmoled
     val emerald = payFlowEmerald(isDarkOrAmoled)
     val amber = payFlowAmber(isDarkOrAmoled)
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val safeRemaining = remainingBalance.coerceAtLeast(0.0)
     var amountInput by remember(safeRemaining) { mutableStateOf(formatAmountInput(safeRemaining)) }
@@ -1701,11 +1700,11 @@ internal fun MarkReceivedBottomSheet(
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = parsedAmount > 0.0
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        containerColor = if (isAmoled) Color(0xFF0E1014) else MaterialTheme.colorScheme.surfaceContainerLow
+        showDragHandle = true,
+        applyNavigationBarsPadding = false,
+        fallbackContainerColor = if (isAmoled) Color(0xFF0E1014) else MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier
@@ -1962,8 +1961,6 @@ internal fun GiveUdhaarBottomSheet(
     val haptics = rememberHaptics()
     val isDarkOrAmoled = isDark || isAmoled
     val amber = payFlowAmber(isDarkOrAmoled)
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     var selectedPartyId by remember(lockedParty?.id) { mutableStateOf(lockedParty?.id) }
     var personName by remember(lockedParty?.id) { mutableStateOf(lockedParty?.name.orEmpty()) }
     var phone by remember(lockedParty?.id) { mutableStateOf(lockedParty?.phone.orEmpty()) }
@@ -1977,11 +1974,11 @@ internal fun GiveUdhaarBottomSheet(
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
     val isValid = personName.trim().isNotEmpty() && parsedAmount > 0.0
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        containerColor = if (isAmoled) Color(0xFF0E1014) else MaterialTheme.colorScheme.surfaceContainerLow
+        showDragHandle = true,
+        applyNavigationBarsPadding = false,
+        fallbackContainerColor = if (isAmoled) Color(0xFF0E1014) else MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier

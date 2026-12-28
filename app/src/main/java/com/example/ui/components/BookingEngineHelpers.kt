@@ -276,7 +276,6 @@ fun SavedFarmersPickerSheet(
     onSelectFarmer: (SavedFarmerMatch) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = rememberHaptics()
     var query by remember { mutableStateOf("") }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -308,11 +307,11 @@ fun SavedFarmersPickerSheet(
         }
     }
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = sheetBg,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        showDragHandle = true,
+        applyNavigationBarsPadding = false,
+        fallbackContainerColor = sheetBg,
         modifier = Modifier.testTag("saved_farmers_sheet")
     ) {
         Column(

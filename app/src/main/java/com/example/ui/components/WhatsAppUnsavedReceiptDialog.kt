@@ -82,18 +82,11 @@ fun WhatsAppUnsavedReceiptDialog(
     val haptics = rememberHaptics()
 
     val dialogShape = RoundedCornerShape(28.dp)
-    val baseBg = when {
-        isAmoled -> Color(0xFF09090B)
-        isDark -> Color(0xFF141821)
-        else -> Color(0xFFF6F8FB)
+    val fallbackBg = when {
+        isAmoled -> Color(0xFF101014)
+        isDark -> Color(0xFF1C212D)
+        else -> Color.White
     }
-    val paintBackdrop: ContentDrawScope.() -> Unit = remember(baseBg) {
-        {
-            drawRect(baseBg)
-            drawContent()
-        }
-    }
-    val dialogBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val titleColor = if (isDark || isAmoled) Color.White else Color(0xFF0F172A)
     val bodyColor = if (isDark || isAmoled) Color(0xFFD1D5DB) else Color(0xFF475569)
@@ -111,68 +104,36 @@ fun WhatsAppUnsavedReceiptDialog(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .widthIn(max = 420.dp)
                     .fillMaxWidth()
-                    .clip(dialogShape)
-                    .testTag("whatsapp_unsaved_receipt_dialog")
+                    .morphDialogGlassSurface(
+                        shape = dialogShape,
+                        solidFallbackColor = fallbackBg
+                    )
+                    .padding(20.dp)
+                    .testTag("whatsapp_unsaved_receipt_dialog"),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Closed background-only sibling layer inside the dialog window (zero cycles).
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .layerBackdrop(dialogBackdrop)
+                // Header row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        UnsavedWaEmerald.copy(alpha = if (isDark || isAmoled) 0.16f else 0.11f),
-                                        baseBg,
-                                        UnsavedWaBlue.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f)
-                                    )
-                                )
-                            )
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .appLockGlassSurface(
-                            shape = dialogShape,
-                            backdrop = dialogBackdrop,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            area = LiquidGlassArea.MENUS_AND_DIALOGS,
-                            fallbackBg = if (isAmoled) Color(0xFF101014) else if (isDark) Color(0xFF1C212D) else Color.White,
-                            fallbackBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f),
-                            isMenu = true
-                        )
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Header row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .appLockGlassSurface(
-                                    shape = CircleShape,
-                                    backdrop = dialogBackdrop,
-                                    isDark = isDark,
-                                    isAmoled = isAmoled,
-                                    area = LiquidGlassArea.MENUS_AND_DIALOGS,
-                                    fallbackBg = UnsavedWaEmerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f),
-                                    accentBorder = UnsavedWaEmerald.copy(alpha = 0.55f)
-                                ),
+                            .size(44.dp)
+                            .appLockGlassSurface(
+                                shape = CircleShape,
+                                backdrop = null,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                area = LiquidGlassArea.MENUS_AND_DIALOGS,
+                                fallbackBg = UnsavedWaEmerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f),
+                                accentBorder = UnsavedWaEmerald.copy(alpha = 0.55f)
+                            ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -273,7 +234,7 @@ fun WhatsAppUnsavedReceiptDialog(
                                 .height(48.dp)
                                 .appLockGlassSurface(
                                     shape = RoundedCornerShape(16.dp),
-                                    backdrop = dialogBackdrop,
+                                    backdrop = null,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     area = LiquidGlassArea.MENUS_AND_DIALOGS,
@@ -320,7 +281,7 @@ fun WhatsAppUnsavedReceiptDialog(
                                 .height(48.dp)
                                 .appLockGlassSurface(
                                     shape = RoundedCornerShape(16.dp),
-                                    backdrop = dialogBackdrop,
+                                    backdrop = null,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     area = LiquidGlassArea.MENUS_AND_DIALOGS,
@@ -382,4 +343,3 @@ fun WhatsAppUnsavedReceiptDialog(
             }
         }
     }
-}

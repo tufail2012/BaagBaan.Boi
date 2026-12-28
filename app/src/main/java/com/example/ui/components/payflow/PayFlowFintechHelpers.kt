@@ -93,6 +93,7 @@ import com.example.data.PayFlowTransaction
 import com.example.data.PayFlowTransactionWithRunningBalance
 import com.example.data.PayFlowTxType
 import com.example.ui.components.AppFormatter
+import com.example.ui.components.LiquidGlassBottomSheet
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.glassEdge
 import com.example.ui.components.isGlassSupported
@@ -725,13 +726,12 @@ fun PayFlowQuickEntrySheet(
         else -> amber
     }
     val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) },
-        containerColor = if (isAmoled) Color(0xFF121216) else MaterialTheme.colorScheme.surfaceContainerLow
+        showDragHandle = true,
+        applyNavigationBarsPadding = false,
+        fallbackContainerColor = if (isAmoled) Color(0xFF121216) else MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier

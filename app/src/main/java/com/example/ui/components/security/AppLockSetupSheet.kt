@@ -77,6 +77,8 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import com.example.security.BiometricHelper
 import com.example.security.UnlockMethod
+import com.example.ui.components.LiquidGlassBottomSheet
+import com.example.ui.components.LocalLiquidSheetDragModifier
 import com.example.ui.components.PremiumGlassAmbientBackdrop
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
@@ -86,6 +88,7 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.components.backdrop.backdrops.LayerBackdrop
@@ -115,7 +118,6 @@ fun AppLockSetupSheet(
     onCompleteSetup: (method: UnlockMethod, credential: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val haptics = rememberHaptics()
     val fragmentActivity = context as? FragmentActivity
@@ -161,94 +163,53 @@ fun AppLockSetupSheet(
     val biometricStatus = remember { BiometricHelper.getBiometricStatus(context) }
     val isBiometricAvailable = biometricStatus == BiometricHelper.BiometricStatus.AVAILABLE
 
-    val wpActive = isWallpaperActiveFor(WallpaperScreen.APP_LOCK_AND_LOGIN, isDark = isDark, isAmoled = isAmoled)
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    val setupPaintBackdrop: ContentDrawScope.() -> Unit = remember(sheetBg) {
-        {
-            drawRect(sheetBg)
-            drawContent()
-        }
-    }
-    val setupBackdrop = rememberLayerBackdrop(onDraw = setupPaintBackdrop)
+    val useGlassSheet = com.example.ui.components.isGlassSupported() &&
+        LiquidGlassPreference.enabled &&
+        !MaterialLookPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS)
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled) Color.Transparent else sheetBg,
-        shape = sheetShape,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        dragHandle = null
+        showDragHandle = false,
+        applyNavigationBarsPadding = false,
+        fallbackContainerColor = sheetBg
     ) {
-        Box(
+        val sheetDragModifier = LocalLiquidSheetDragModifier.current
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(sheetShape)
                 .iosSheetUpwardRubberBand()
+                .then(if (useGlassSheet) Modifier else Modifier.background(sheetBg))
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Strictly CLOSED in-sheet background-only sibling Box (zero cross-window or cyclic sampling)
+            // Drag Handle Pill (draggable to dismiss)
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .layerBackdrop(setupBackdrop)
-            ) {
-                if (wpActive) {
-                    PremiumGlassAmbientBackdrop(
-                        accentColor = accentColor,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        screen = WallpaperScreen.APP_LOCK_AND_LOGIN
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        accentColor.copy(alpha = if (isDark || isAmoled) 0.16f else 0.11f),
-                                        sheetBg,
-                                        SetupPurple.copy(alpha = if (isDark || isAmoled) 0.10f else 0.06f)
-                                    )
-                                )
-                            )
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
                     .fillMaxWidth()
-                    .appLockGlassSurface(
-                        shape = sheetShape,
-                        backdrop = setupBackdrop,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        area = LiquidGlassArea.MENUS_AND_DIALOGS,
-                        fallbackBg = sheetBg,
-                        fallbackBorder = cardBorder,
-                        isMenu = true
-                    )
-                    .verticalScroll(rememberScrollState())
-                    .imePadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .then(sheetDragModifier)
+                    .padding(top = 2.dp, bottom = 10.dp),
+                contentAlignment = Alignment.Center
             ) {
-                // Drag Handle Pill
                 Box(
                     modifier = Modifier
-                        .padding(top = 2.dp, bottom = 10.dp)
                         .size(width = 36.dp, height = 4.dp)
                         .clip(CircleShape)
                         .background(if (isDark || isAmoled) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f))
                 )
+            }
 
-                // Header Bar
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+            // Header Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(sheetDragModifier),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                     if (currentStep != SetupStep.SELECT_METHOD) {
                         Box(
                             modifier = Modifier
@@ -256,7 +217,7 @@ fun AppLockSetupSheet(
                                 .padding(4.dp)
                                 .appLockGlassSurface(
                                     shape = CircleShape,
-                                    backdrop = setupBackdrop,
+                                    backdrop = null,
                                     isDark = isDark,
                                     isAmoled = isAmoled,
                                     fallbackBg = cardBg,
@@ -294,7 +255,7 @@ fun AppLockSetupSheet(
                             .padding(4.dp)
                             .appLockGlassSurface(
                                 shape = CircleShape,
-                                backdrop = setupBackdrop,
+                                backdrop = null,
                                 isDark = isDark,
                                 isAmoled = isAmoled,
                                 fallbackBg = cardBg,
@@ -345,7 +306,7 @@ fun AppLockSetupSheet(
                                         .fillMaxWidth()
                                         .appLockGlassSurface(
                                             shape = cardShape,
-                                            backdrop = setupBackdrop,
+                                            backdrop = null,
                                             isDark = isDark,
                                             isAmoled = isAmoled,
                                             fallbackBg = cardBg,
@@ -458,7 +419,7 @@ fun AppLockSetupSheet(
                                     }
                                 },
                                 errorMessage = pinError,
-                                backdrop = setupBackdrop
+                                backdrop = null
                             )
                         }
                     }
@@ -493,7 +454,7 @@ fun AppLockSetupSheet(
                                     }
                                 },
                                 errorMessage = pinError,
-                                backdrop = setupBackdrop
+                                backdrop = null
                             )
                         }
                     }
@@ -525,7 +486,7 @@ fun AppLockSetupSheet(
                                 },
                                 isError = isPatternError,
                                 errorMessage = patternError,
-                                backdrop = setupBackdrop
+                                backdrop = null
                             )
                         }
                     }
@@ -557,7 +518,7 @@ fun AppLockSetupSheet(
                                 },
                                 isError = isPatternError,
                                 errorMessage = patternError,
-                                backdrop = setupBackdrop
+                                backdrop = null
                             )
                         }
                     }
@@ -586,7 +547,7 @@ fun AppLockSetupSheet(
                                 isError = !passwordError.isNullOrBlank(),
                                 isDark = isDark,
                                 isAmoled = isAmoled,
-                                backdrop = setupBackdrop,
+                                backdrop = null,
                                 accentColor = accentColor,
                                 primaryText = primaryText,
                                 secondaryText = secondaryText,
@@ -609,7 +570,7 @@ fun AppLockSetupSheet(
                                     .height(50.dp)
                                     .appLockGlassSurface(
                                         shape = CircleShape,
-                                        backdrop = setupBackdrop,
+                                        backdrop = null,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         fallbackBg = if (continueEnabled) accentColor else accentColor.copy(alpha = 0.35f),
@@ -668,7 +629,7 @@ fun AppLockSetupSheet(
                                 isError = !passwordError.isNullOrBlank(),
                                 isDark = isDark,
                                 isAmoled = isAmoled,
-                                backdrop = setupBackdrop,
+                                backdrop = null,
                                 accentColor = accentColor,
                                 primaryText = primaryText,
                                 secondaryText = secondaryText,
@@ -691,7 +652,7 @@ fun AppLockSetupSheet(
                                     .height(50.dp)
                                     .appLockGlassSurface(
                                         shape = CircleShape,
-                                        backdrop = setupBackdrop,
+                                        backdrop = null,
                                         isDark = isDark,
                                         isAmoled = isAmoled,
                                         fallbackBg = if (confirmEnabled) accentColor else accentColor.copy(alpha = 0.35f),
@@ -731,7 +692,6 @@ fun AppLockSetupSheet(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            }
         }
     }
 }

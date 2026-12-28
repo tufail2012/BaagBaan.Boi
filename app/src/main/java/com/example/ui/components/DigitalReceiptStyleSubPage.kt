@@ -582,7 +582,7 @@ private fun ReceiptFullScreenZoomDialog(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
 
-    Dialog(
+    MorphDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
@@ -653,9 +653,15 @@ private fun ReceiptFullScreenZoomDialog(
                     )
                 }
 
+                val pillShape = RoundedCornerShape(percent = 50)
+                val isGlassMode = isMorphDialogGlassActive()
                 Surface(
-                    shape = RoundedCornerShape(percent = 50),
-                    color = Color.White.copy(alpha = 0.14f)
+                    shape = pillShape,
+                    color = if (isGlassMode) Color.Transparent else Color.White.copy(alpha = 0.14f),
+                    modifier = Modifier.morphDialogGlassSurface(
+                        shape = pillShape,
+                        solidFallbackColor = Color.White.copy(alpha = 0.14f)
+                    )
                 ) {
                     Text(
                         text = "$title · Pinch to zoom",
