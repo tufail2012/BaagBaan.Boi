@@ -1245,9 +1245,6 @@ fun FarmerRecordsScreen(
             val recordsTopEdgeFraction by remember {
                 derivedStateOf { if (listState.canScrollBackward) 1f else 0f }
             }
-            val recordsBottomEdgeFraction by remember {
-                derivedStateOf { if (listState.canScrollForward) 1f else 0f }
-            }
             ProgressiveScrollEdgeScrim(
                 edge = EdgePlacement.TOP,
                 height = (headerTopPadding + 16.dp).coerceIn(64.dp, 128.dp),
@@ -1255,15 +1252,6 @@ fun FarmerRecordsScreen(
                 backdrop = vendoredRecordsScrollBackdrop,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .zIndex(6f)
-            )
-            ProgressiveScrollEdgeScrim(
-                edge = EdgePlacement.BOTTOM,
-                height = 96.dp,
-                visibleFraction = recordsBottomEdgeFraction,
-                backdrop = vendoredRecordsScrollBackdrop,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .zIndex(6f)
             )
 

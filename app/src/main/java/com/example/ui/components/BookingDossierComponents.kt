@@ -2096,14 +2096,16 @@ fun DossierFloatingBottomDock(
     val primaryIcon = if (hasDue && !isCancelled) Icons.Rounded.AddCard else Icons.Rounded.ReceiptLong
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // Soft progressive scrim behind the floating dock
-        BottomEdgeProgressiveScrim(
-            hazeState = hazeState,
-            height = 108.dp,
-            isDark = isDark,
-            isAmoled = isAmoled,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        // Soft progressive scrim behind the floating dock (skipped in Liquid Glass mode to avoid double blur)
+        if (!com.example.ui.theme.LiquidGlassPreference.enabled || com.example.ui.theme.MaterialLookPreference.enabled) {
+            BottomEdgeProgressiveScrim(
+                hazeState = hazeState,
+                height = 108.dp,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
 
         Box(
             modifier = Modifier

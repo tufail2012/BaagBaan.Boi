@@ -4243,9 +4243,6 @@ fun GardenPlanningRecordsTab(
             val gardenTopEdgeFraction by remember {
                 derivedStateOf { if (lazyListState.canScrollBackward) 1f else 0f }
             }
-            val gardenBottomEdgeFraction by remember {
-                derivedStateOf { if (lazyListState.canScrollForward) 1f else 0f }
-            }
             ProgressiveScrollEdgeScrim(
                 edge = EdgePlacement.TOP,
                 height = (headerTopPadding + 16.dp).coerceIn(64.dp, 128.dp),
@@ -4253,15 +4250,6 @@ fun GardenPlanningRecordsTab(
                 backdrop = vendoredGardenScrollBackdrop,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .zIndex(6f)
-            )
-            ProgressiveScrollEdgeScrim(
-                edge = EdgePlacement.BOTTOM,
-                height = 96.dp,
-                visibleFraction = gardenBottomEdgeFraction,
-                backdrop = vendoredGardenScrollBackdrop,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .zIndex(6f)
             )
 
