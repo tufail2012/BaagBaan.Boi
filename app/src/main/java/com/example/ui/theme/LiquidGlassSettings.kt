@@ -24,7 +24,7 @@ enum class LiquidGlassEngine(val id: String, val label: String, val subtitle: St
 
     companion object {
         fun fromId(id: String?): LiquidGlassEngine =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CURRENT_GLASS
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: KYANT0_LIQUID_GLASS
     }
 }
 
@@ -48,7 +48,7 @@ data class LiquidGlassConfig(
     val glassTextColor: Color,
     val navBarGlassEnabled: Boolean,
     val chatGlassEnabled: Boolean,
-    val glassEngine: LiquidGlassEngine = LiquidGlassEngine.CURRENT_GLASS,
+    val glassEngine: LiquidGlassEngine = LiquidGlassEngine.KYANT0_LIQUID_GLASS,
     val glassTextMagnifierEnabled: Boolean = true
 ) {
     val normalCaptureScale: Float
@@ -94,25 +94,25 @@ object LiquidGlassSettings {
     const val KEY_GLASS_ENGINE = "glass_engine"
     const val KEY_GLASS_TEXT_MAGNIFIER = "glass_text_magnifier_enabled"
 
-    const val DEFAULT_VIBRANCY = 2.0f
-    const val DEFAULT_BLUR_RADIUS = 16.0f
+    const val DEFAULT_VIBRANCY = 1.0f
+    const val DEFAULT_BLUR_RADIUS = 4.0f
     const val DEFAULT_MENU_BACKDROP_RESOLUTION = 1.0f
-    const val DEFAULT_LENS_HEIGHT = 0.60f
-    const val DEFAULT_LENS_AMOUNT = 0.69f
-    const val DEFAULT_CHROMATIC_ABERRATION = false
-    const val DEFAULT_DEPTH_EFFECT = false
+    const val DEFAULT_LENS_HEIGHT = 0.34f
+    const val DEFAULT_LENS_AMOUNT = 0.67f
+    const val DEFAULT_CHROMATIC_ABERRATION = true
+    const val DEFAULT_DEPTH_EFFECT = true
     const val DEFAULT_SURFACE_TINT_COLOR = 0
-    const val DEFAULT_SURFACE_OPACITY = 0.5f
+    const val DEFAULT_SURFACE_OPACITY = 0.25f
     val DEFAULT_GLASS_STYLE = GlassStyle.LIQUID
     const val DEFAULT_SELECTION_PILL_COLOR = 0
     const val DEFAULT_SELECTION_PILL_OPACITY = 0.8f
     const val DEFAULT_HIGHLIGHT_COLOR = 0
-    const val DEFAULT_HIGHLIGHT_OPACITY = 0.33f
+    const val DEFAULT_HIGHLIGHT_OPACITY = 0.50f
     const val DEFAULT_ADAPTIVE_CONTRAST = true
     const val DEFAULT_GLASS_TEXT_COLOR = 0
     const val DEFAULT_NAV_BAR_GLASS_ENABLED = true
     const val DEFAULT_CHAT_GLASS_ENABLED = true
-    val DEFAULT_GLASS_ENGINE = LiquidGlassEngine.CURRENT_GLASS
+    val DEFAULT_GLASS_ENGINE = LiquidGlassEngine.KYANT0_LIQUID_GLASS
     const val DEFAULT_GLASS_TEXT_MAGNIFIER = true
 
     const val DARK_SURFACE_TINT_ARGB = 0xFF171717.toInt()
@@ -124,12 +124,12 @@ object LiquidGlassSettings {
     const val DARK_GLASS_TEXT_ARGB = 0xFFFFFFFF.toInt()
     const val LIGHT_GLASS_TEXT_ARGB = 0xFF1A1A1A.toInt()
 
-    const val DARK_SURFACE_OPACITY_RESET = 0.50f
-    const val LIGHT_SURFACE_OPACITY_RESET = 0.40f
+    const val DARK_SURFACE_OPACITY_RESET = 0.25f
+    const val LIGHT_SURFACE_OPACITY_RESET = 0.45f
     const val DARK_SELECTION_PILL_OPACITY_RESET = 0.80f
     const val LIGHT_SELECTION_PILL_OPACITY_RESET = 0.67f
-    const val DARK_HIGHLIGHT_OPACITY_RESET = 0.33f
-    const val LIGHT_HIGHLIGHT_OPACITY_RESET = 0.60f
+    const val DARK_HIGHLIGHT_OPACITY_RESET = 0.50f
+    const val LIGHT_HIGHLIGHT_OPACITY_RESET = 0.65f
 
     enum class Field {
         VIBRANCY,

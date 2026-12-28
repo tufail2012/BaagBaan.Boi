@@ -353,12 +353,46 @@ fun LiquidGlassSettingsScreen(
                                     }
                                 }
                             }
-                            Text(
-                                text = liveConfig.glassEngine.subtitle,
-                                fontSize = 12.sp,
-                                color = secondaryLabelColor,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = liveConfig.glassEngine.subtitle,
+                                    fontSize = 12.sp,
+                                    color = secondaryLabelColor,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                val chipShape = RoundedCornerShape(percent = 50)
+                                val chipBg = accentColor.copy(alpha = if (isDark) 0.18f else 0.12f)
+                                val chipBorder = accentColor.copy(alpha = if (isDark) 0.55f else 0.42f)
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(chipShape)
+                                        .background(chipBg, chipShape)
+                                        .border(0.75.dp, chipBorder, chipShape)
+                                        .clickable {
+                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                            LiquidGlassSettings.resetAll(isDark = isDark, context = context)
+                                            LiquidGlassSettings.setGlassEngine(context, LiquidGlassEngine.KYANT0_LIQUID_GLASS)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        .testTag("btn_apply_kyant0_defaults"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "Apply Kyant0 Defaults",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentColor,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                         SettingsRowDivider(separatorColor = separatorColor)
                         SettingsRow(
