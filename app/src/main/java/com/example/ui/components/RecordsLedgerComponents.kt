@@ -66,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -894,6 +895,7 @@ internal fun QuickPayRecordDialog(
     }
     var paymentModeInput by remember(record.id) { mutableStateOf("Cash") }
     var selectedDateMillis by remember(record.id) { mutableStateOf(System.currentTimeMillis()) }
+    var amountFieldFocused by remember(record.id) { mutableStateOf(false) }
 
     val tnumStyle = remember { TextStyle(fontFeatureSettings = "tnum") }
 
@@ -1000,6 +1002,13 @@ internal fun QuickPayRecordDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onFocusChanged { amountFieldFocused = it.isFocused }
+                        .borderBeam(
+                            active = amountFieldFocused,
+                            cornerRadius = 16.dp,
+                            colors = rememberAccentBeamColors(MaterialTheme.colorScheme.primary),
+                            strokeWidth = 1.6.dp
+                        )
                         .testTag("quick_pay_amount_input")
                 )
 

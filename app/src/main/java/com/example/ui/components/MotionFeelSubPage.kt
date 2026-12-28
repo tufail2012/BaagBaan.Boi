@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Animation
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.PlayArrow
@@ -200,6 +201,7 @@ fun MotionFeelSubPage(
     val keystrokePulseEnabled = DisplayPreferences.keystrokePulseEnabled
     val activeTypingAnimStyle = DisplayPreferences.typingAnimationStyle
     val fieldLiquidCutoutEnabled = DisplayPreferences.fieldLiquidCutoutEnabled
+    val borderBeamEnabled = DisplayPreferences.borderBeamEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
     var draftSpeed by remember { mutableFloatStateOf(committedSpeed) }
@@ -900,6 +902,46 @@ fun MotionFeelSubPage(
                             null
                         },
                         testTag = "field_liquid_cutout_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.AutoAwesome,
+                        tileColor = Color(0xFF8B5CF6),
+                        title = "Focus border beam",
+                        subtitle = if (borderBeamEnabled) {
+                            "Animated GPU light beam around active input fields"
+                        } else {
+                            "Static border on active input fields"
+                        },
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = borderBeamEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setBorderBeamEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("border_beam_switch"),
+                                description = "Focus border beam animation",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setBorderBeamEnabled(context, !borderBeamEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "border_beam_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
 

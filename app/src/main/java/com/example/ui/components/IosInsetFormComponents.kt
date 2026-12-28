@@ -657,6 +657,13 @@ fun GroupedFieldAccordionRow(
                         )
                     }
                 }
+                .borderBeam(
+                    active = isExpanded,
+                    cornerRadius = if (cutoutActive) 22.dp else 18.dp,
+                    colors = rememberAccentBeamColors(iconBgColor),
+                    strokeWidth = 1.75.dp,
+                    intensity = if (isDarkOrAmoled) 0.90f else 0.72f
+                )
                 .then(if (cutoutActive) Modifier.clip(capsuleShape) else Modifier)
                 .background(expandedTintBg)
         ) {

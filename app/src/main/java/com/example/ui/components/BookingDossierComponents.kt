@@ -81,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -1674,6 +1675,7 @@ fun DossierQuickPayDialog(
         mutableStateOf(parseDateToMillisOrNow(defaultDate))
     }
     var selectedMode by remember { mutableStateOf("Cash") }
+    var amountFieldFocused by remember { mutableStateOf(false) }
     val modes = remember { listOf("Cash", "mPay", "GPay", "Bank", "Cheque") }
     val quickPresets = remember(remainingBalance) {
         buildList {
@@ -1763,6 +1765,13 @@ fun DossierQuickPayDialog(
                     colors = elevatedInputFieldColors(isDark = isDarkOrAmoled, accentColor = accentColor),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onFocusChanged { amountFieldFocused = it.isFocused }
+                        .borderBeam(
+                            active = amountFieldFocused,
+                            cornerRadius = 16.dp,
+                            colors = rememberAccentBeamColors(MaterialTheme.colorScheme.primary),
+                            strokeWidth = 1.6.dp
+                        )
                         .testTag("quick_pay_amount_input")
                 )
 
