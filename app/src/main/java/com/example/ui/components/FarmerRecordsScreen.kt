@@ -1241,20 +1241,6 @@ fun FarmerRecordsScreen(
                 )
             }
 
-            val vendoredRecordsScrollBackdrop = localRecordsScrollBackdrop
-            val recordsTopEdgeFraction by remember {
-                derivedStateOf { if (listState.canScrollBackward) 1f else 0f }
-            }
-            ProgressiveScrollEdgeScrim(
-                edge = EdgePlacement.TOP,
-                height = (headerTopPadding + 16.dp).coerceIn(64.dp, 128.dp),
-                visibleFraction = recordsTopEdgeFraction,
-                backdrop = vendoredRecordsScrollBackdrop,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .zIndex(6f)
-            )
-
             // Scroll to Top quick action button (centered above bottom nav bar)
             val showScrollToTop by remember {
                 derivedStateOf { listState.firstVisibleItemIndex > 2 }

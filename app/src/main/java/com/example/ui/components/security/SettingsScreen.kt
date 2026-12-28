@@ -1084,19 +1084,6 @@ fun SettingsScreen(
             }
         }
 
-        // Progressive scroll edge blur under floating Top Bar (non-cyclic sibling of headerBackdrop)
-        val vendoredSettingsHeaderBackdrop = headerBackdrop
-        val settingsTopEdgeFraction by remember {
-            derivedStateOf { if (settingsListState.canScrollBackward) 1f else 0f }
-        }
-        ProgressiveScrollEdgeScrim(
-            edge = EdgePlacement.TOP,
-            height = rememberScrollUnderHeaderTopPadding() + 8.dp,
-            visibleFraction = settingsTopEdgeFraction,
-            backdrop = vendoredSettingsHeaderBackdrop,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
-
         // iOS 27 Compact Floating Top Bar with progressive blur scrim
         IosCompactFloatingTopBar(
             title = "Settings",
