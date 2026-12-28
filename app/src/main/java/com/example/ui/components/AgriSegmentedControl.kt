@@ -452,6 +452,7 @@ internal fun RealGlassPillBar(
                 if (showPill && (!useGlass || motion.isFlat)) {
                     FlatSelectionPill(
                         color = accentColor,
+                        isGlassMode = useGlass,
                         modifier = Modifier
                             .matchParentSize()
                             .pillPlacement(

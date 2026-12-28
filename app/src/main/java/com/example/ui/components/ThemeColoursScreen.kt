@@ -2033,6 +2033,7 @@ internal fun <T> SegmentedLiquidGlassPill(
                 if (showPill && (!glassActive || motion.isFlat)) {
                     FlatSelectionPill(
                         color = MaterialTheme.colorScheme.primary,
+                        isGlassMode = glassActive,
                         modifier = Modifier
                             .matchParentSize()
                             .pillPlacement(

@@ -78,10 +78,16 @@ internal fun adaptiveGlassPillAccent(
 internal fun FlatSelectionPill(
     color: Color,
     modifier: Modifier,
+    isGlassMode: Boolean = false,
 ) {
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val shape = remember { RoundedCornerShape(percent = 50) }
-    val fillColor = color.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.18f)
+    val fillColor = if (isGlassMode) {
+        val config = LocalLiquidGlassConfig.current
+        config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0f, 1f))
+    } else {
+        color.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.18f)
+    }
 
     Box(
         modifier.background(color = fillColor, shape = shape)
@@ -105,8 +111,7 @@ internal fun GlassSelectionPill(
     modifier: Modifier,
 ) {
     val config = LocalLiquidGlassConfig.current
-    val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
-    val tintColor = fillColor.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.18f)
+    val tintColor = config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0f, 1f))
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
     val shape = remember { RoundedCornerShape(percent = 50) }
@@ -116,7 +121,7 @@ internal fun GlassSelectionPill(
     val backdrop = remember(page, barGlass, tabRow, tintColor, motion) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
             val l = motion.lift.coerceIn(0f, 1f)
-            tintColor.copy(alpha = tintColor.alpha * (1f - l * 0.72f))
+            tintColor.copy(alpha = tintColor.alpha * (1f - l))
         }
     }
 

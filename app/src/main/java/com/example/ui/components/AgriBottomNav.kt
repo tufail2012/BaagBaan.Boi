@@ -401,6 +401,7 @@ fun AgriBottomNav(
                 if (indicatorStyle == NavIndicatorStyle.PILL && showPill && (!useGlass || motion.isFlat)) {
                     FlatSelectionPill(
                         color = resolvedAccent,
+                        isGlassMode = useGlass,
                         modifier = Modifier
                             .matchParentSize()
                             .pillPlacement(
@@ -579,7 +580,7 @@ private fun rememberNavBarContainerModifier(
             Modifier.navLiquidGlass(
                 shape = pillShape,
                 backdrop = glassBackdrop,
-                maxSurfaceOpacity = if (isDark || isAmoled) 0.24f else 0.28f
+                maxSurfaceOpacity = 0.40f
             )
         } else {
             val flatNavBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -623,12 +624,17 @@ private fun ExpressiveExpandNavBar(
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
     val tabStepPx = if (rowSize.width > 0) rowSize.width.toFloat() / n else 0f
 
-    val activeFill = if (isDarkOrAmoled || useGlass) {
+    val activeFill = if (useGlass) {
+        val config = LocalLiquidGlassConfig.current
+        config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0f, 1f))
+    } else if (isDarkOrAmoled) {
         resolvedAccent.copy(alpha = 0.22f)
     } else {
         resolvedAccent.copy(alpha = 0.14f)
     }
-    val activeBorder = if (isDarkOrAmoled || useGlass) {
+    val activeBorder = if (useGlass) {
+        Color.White.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.40f)
+    } else if (isDarkOrAmoled) {
         resolvedAccent.copy(alpha = 0.48f)
     } else {
         resolvedAccent.copy(alpha = 0.34f)
@@ -929,7 +935,10 @@ private fun LiquidMorphNavBar(
         }
     }
 
-    val dropletFill = if (useGlass || isMaterialLook) {
+    val dropletFill = if (useGlass) {
+        val config = LocalLiquidGlassConfig.current
+        config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0f, 1f))
+    } else if (isMaterialLook) {
         resolvedAccent.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.16f)
     } else {
         resolvedAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)

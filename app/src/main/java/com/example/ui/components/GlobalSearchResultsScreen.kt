@@ -86,6 +86,7 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
 import com.example.util.WhatsAppHelper
@@ -1162,17 +1163,27 @@ private fun FilterPillChip(
     onClick: () -> Unit,
     testTag: String
 ) {
+    val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
+    val isGlassMode = !MaterialLookPreference.enabled && !isPureFlat
+    val glassConfig = LocalLiquidGlassConfig.current
     val bgColor = when {
+        selected && isGlassMode -> glassConfig.selectionPillColor.copy(
+            alpha = glassConfig.selectionPillOpacity.coerceIn(0f, 1f)
+        )
         selected -> accentColor
         isAmoled -> Color(0xFF1A1A1E)
         isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
         else -> Color.White
     }
-    val fgColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
-    val borderColor = if (selected) {
-        accentColor
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.35f else 0.55f)
+    val fgColor = when {
+        selected && isGlassMode -> accentColor
+        selected -> Color.White
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val borderColor = when {
+        selected && isGlassMode -> if (isDark || isAmoled) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f)
+        selected -> accentColor
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.35f else 0.55f)
     }
 
     Surface(

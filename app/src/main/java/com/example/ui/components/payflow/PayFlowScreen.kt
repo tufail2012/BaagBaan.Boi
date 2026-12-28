@@ -178,6 +178,7 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalFontVisibilityLevel
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
@@ -2076,6 +2077,9 @@ private fun PayFlowHeroBalanceCard(
         ) {
             // Top row: Period pill switcher ("All | Month | Week | Today")
             val activePillText = adaptiveGlassPillAccent(accent, isDarkOrAmoled)
+            val isPureFlat = !MaterialLookPreference.enabled && !LiquidGlassPreference.enabled
+            val isGlassMode = !MaterialLookPreference.enabled && !isPureFlat
+            val glassConfig = LocalLiquidGlassConfig.current
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2096,6 +2100,9 @@ private fun PayFlowHeroBalanceCard(
                     val isSelected = selectedPeriod == period
                     val pillBg by animateColorAsState(
                         targetValue = when {
+                            isSelected && isGlassMode -> glassConfig.selectionPillColor.copy(
+                                alpha = glassConfig.selectionPillOpacity.coerceIn(0f, 1f)
+                            )
                             isSelected && isDarkOrAmoled -> activePillText.copy(alpha = 0.22f)
                             isSelected -> Color.White.copy(alpha = 0.68f)
                             else -> Color.Transparent
@@ -2112,7 +2119,11 @@ private fun PayFlowHeroBalanceCard(
                             .then(
                                 if (isSelected) Modifier.border(
                                     width = 0.75.dp,
-                                    color = activePillText.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.28f),
+                                    color = if (isGlassMode) {
+                                        if (isDarkOrAmoled) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.12f)
+                                    } else {
+                                        activePillText.copy(alpha = if (isDarkOrAmoled) 0.42f else 0.28f)
+                                    },
                                     shape = RoundedCornerShape(percent = 50)
                                 ) else Modifier
                             )

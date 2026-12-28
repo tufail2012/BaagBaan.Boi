@@ -61,6 +61,7 @@ object LiquidGlassSettings {
     const val PREFS_NAME = "liquid_glass_settings"
     private const val LEGACY_PREFS_NAME = "liquid_glass_prefs"
     private const val KEY_MIGRATED_FROM_TUNING = "migrated_from_glass_tuning"
+    private const val KEY_MIGRATED_NEUTRAL_PILL_V1 = "kyant_neutral_pill_migrated_v1"
 
     private const val KEY_VIBRANCY = "vibrancy"
     private const val KEY_BLUR_RADIUS = "blur_radius"
@@ -93,7 +94,7 @@ object LiquidGlassSettings {
     const val DEFAULT_SURFACE_OPACITY = 0.25f
     val DEFAULT_GLASS_STYLE = GlassStyle.LIQUID
     const val DEFAULT_SELECTION_PILL_COLOR = 0
-    const val DEFAULT_SELECTION_PILL_OPACITY = 0.8f
+    const val DEFAULT_SELECTION_PILL_OPACITY = 0.10f
     const val DEFAULT_HIGHLIGHT_COLOR = 0
     const val DEFAULT_HIGHLIGHT_OPACITY = 0.50f
     const val DEFAULT_ADAPTIVE_CONTRAST = true
@@ -104,8 +105,8 @@ object LiquidGlassSettings {
 
     const val DARK_SURFACE_TINT_ARGB = 0xFF171717.toInt()
     const val LIGHT_SURFACE_TINT_ARGB = 0xFFFBFBFB.toInt()
-    const val DARK_SELECTION_PILL_ARGB = 0xFF2E2E2E.toInt()
-    const val LIGHT_SELECTION_PILL_ARGB = 0xFFD1D1D1.toInt()
+    const val DARK_SELECTION_PILL_ARGB = 0xFFFFFFFF.toInt()
+    const val LIGHT_SELECTION_PILL_ARGB = 0xFF000000.toInt()
     const val DARK_HIGHLIGHT_ARGB = 0xFFE8E8E8.toInt()
     const val LIGHT_HIGHLIGHT_ARGB = 0xFFFFFFFF.toInt()
     const val DARK_GLASS_TEXT_ARGB = 0xFFFFFFFF.toInt()
@@ -113,8 +114,8 @@ object LiquidGlassSettings {
 
     const val DARK_SURFACE_OPACITY_RESET = 0.25f
     const val LIGHT_SURFACE_OPACITY_RESET = 0.45f
-    const val DARK_SELECTION_PILL_OPACITY_RESET = 0.80f
-    const val LIGHT_SELECTION_PILL_OPACITY_RESET = 0.67f
+    const val DARK_SELECTION_PILL_OPACITY_RESET = 0.10f
+    const val LIGHT_SELECTION_PILL_OPACITY_RESET = 0.10f
     const val DARK_HIGHLIGHT_OPACITY_RESET = 0.50f
     const val LIGHT_HIGHLIGHT_OPACITY_RESET = 0.65f
 
@@ -312,6 +313,13 @@ object LiquidGlassSettings {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_MIGRATED_FROM_TUNING, false)) {
             migrateFromGlassTuning(context, prefs)
+        }
+        if (!prefs.getBoolean(KEY_MIGRATED_NEUTRAL_PILL_V1, false)) {
+            prefs.edit()
+                .putInt(KEY_SELECTION_PILL_COLOR, DEFAULT_SELECTION_PILL_COLOR)
+                .putFloat(KEY_SELECTION_PILL_OPACITY, DEFAULT_SELECTION_PILL_OPACITY)
+                .putBoolean(KEY_MIGRATED_NEUTRAL_PILL_V1, true)
+                .apply()
         }
 
         _vibrancy = prefs.getFloat(KEY_VIBRANCY, DEFAULT_VIBRANCY).coerceIn(0.0f, 2.0f)
