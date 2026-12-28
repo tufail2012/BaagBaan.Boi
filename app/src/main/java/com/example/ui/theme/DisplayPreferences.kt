@@ -455,6 +455,7 @@ object DisplayPreferences {
     private const val KEY_BORDER_BEAM = "border_beam_enabled"
     private const val KEY_KRAFT_EFFECTS = "kraft_effects_enabled"
     private const val KEY_RUBBER_TEXT = "rubber_text_enabled"
+    private const val KEY_SHARED_ELEMENT_CARD_MORPH = "shared_element_card_morph_enabled"
     private const val KEY_PROGRESSIVE_EDGE_BLUR = "progressive_edge_blur_enabled"
     private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
     private const val KEY_NAV_SHOW_LABELS = "nav_show_labels"
@@ -605,6 +606,9 @@ object DisplayPreferences {
     var rubberTextEnabled by mutableStateOf(true)
         private set
 
+    var sharedElementCardMorphEnabled by mutableStateOf(true)
+        private set
+
     var progressiveEdgeBlurEnabled by mutableStateOf(true)
         private set
 
@@ -737,6 +741,7 @@ object DisplayPreferences {
         borderBeamEnabled = prefs.getBoolean(KEY_BORDER_BEAM, true)
         kraftEffectsEnabled = prefs.getBoolean(KEY_KRAFT_EFFECTS, true)
         rubberTextEnabled = prefs.getBoolean(KEY_RUBBER_TEXT, true)
+        sharedElementCardMorphEnabled = prefs.getBoolean(KEY_SHARED_ELEMENT_CARD_MORPH, true)
         progressiveEdgeBlurEnabled = prefs.getBoolean(KEY_PROGRESSIVE_EDGE_BLUR, true)
         customAccentArgb = prefs.getInt(KEY_CUSTOM_ACCENT_ARGB, 0)
         navShowLabels = prefs.getBoolean(KEY_NAV_SHOW_LABELS, true)
@@ -1101,6 +1106,15 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_RUBBER_TEXT, enabled)
+            .apply()
+    }
+
+    fun setSharedElementCardMorphEnabled(context: Context, enabled: Boolean) {
+        sharedElementCardMorphEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SHARED_ELEMENT_CARD_MORPH, enabled)
             .apply()
     }
 

@@ -124,6 +124,7 @@ fun GlobalSearchResultsScreen(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val accentColor = MaterialTheme.colorScheme.primary
+    val morphController = com.example.ui.animation.LocalRecordCardMorphController.current
 
     EnsureLegibleStatusBarIcons(
         isDark = isDark,
@@ -681,8 +682,14 @@ fun GlobalSearchResultsScreen(
                                     recentQueries = SearchHistoryStore.add(context, searchQuery)
                                 }
                                 when (item) {
-                                    is GlobalSearchResult.Crop -> viewModel.openCropRecordDetail(item.record)
-                                    is GlobalSearchResult.Garden -> viewModel.openGardenEntryDetail(item.entry)
+                                    is GlobalSearchResult.Crop -> {
+                                        morphController?.clearCropBounds()
+                                        viewModel.openCropRecordDetail(item.record)
+                                    }
+                                    is GlobalSearchResult.Garden -> {
+                                        morphController?.clearGardenBounds()
+                                        viewModel.openGardenEntryDetail(item.entry)
+                                    }
                                 }
                             },
                             onEdit = {
@@ -805,6 +812,7 @@ fun GlobalSearchResultsScreen(
                                         if (searchQuery.trim().length >= 2) {
                                             recentQueries = SearchHistoryStore.add(context, searchQuery)
                                         }
+                                        morphController?.clearCropBounds()
                                         viewModel.openCropRecordDetail(item.record)
                                     },
                                     onEdit = {
@@ -839,6 +847,7 @@ fun GlobalSearchResultsScreen(
                                         if (searchQuery.trim().length >= 2) {
                                             recentQueries = SearchHistoryStore.add(context, searchQuery)
                                         }
+                                        morphController?.clearGardenBounds()
                                         viewModel.openGardenEntryDetail(item.entry)
                                     },
                                     onEdit = {
@@ -937,7 +946,10 @@ fun GlobalSearchResultsScreen(
                                         isAmoled = isAmoled,
                                         onCall = { dialFarmer(context, item.contactNumber) },
                                         onWhatsApp = { sendSpotlightWhatsApp(context, item) },
-                                        onOpenDetail = { viewModel.openCropRecordDetail(item.record) },
+                                        onOpenDetail = {
+                                            morphController?.clearCropBounds()
+                                            viewModel.openCropRecordDetail(item.record)
+                                        },
                                         onEdit = {
                                             viewModel.loadRecordForEditing(item.record)
                                             onBack()
@@ -956,7 +968,10 @@ fun GlobalSearchResultsScreen(
                                         isAmoled = isAmoled,
                                         onCall = { dialFarmer(context, item.contactNumber) },
                                         onWhatsApp = { sendSpotlightWhatsApp(context, item) },
-                                        onOpenDetail = { viewModel.openGardenEntryDetail(item.entry) },
+                                        onOpenDetail = {
+                                            morphController?.clearGardenBounds()
+                                            viewModel.openGardenEntryDetail(item.entry)
+                                        },
                                         onEdit = {
                                             gardenPlanningViewModel?.loadEntryForEdit(item.entry)
                                             viewModel.selectServiceCategory("Garden Planning")

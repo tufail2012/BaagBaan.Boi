@@ -21,7 +21,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.example.ui.animation.LocalRecordCardMorphController
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
@@ -4871,6 +4873,8 @@ private fun CompactGardenRecordRow(
     paletteAccent: Color = MaterialTheme.colorScheme.primary
 ) {
     val haptics = rememberHaptics()
+    val morphController = LocalRecordCardMorphController.current
+    var cardBounds by remember { mutableStateOf<Rect?>(null) }
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val rowShape = appSmallShape()
@@ -4907,6 +4911,11 @@ private fun CompactGardenRecordRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                if (coords.isAttached) {
+                    cardBounds = coords.boundsInRoot()
+                }
+            }
             .recordsCardSurface(
                 backdrop = backdrop,
                 shape = rowShape,
@@ -4923,6 +4932,7 @@ private fun CompactGardenRecordRow(
                         onToggleSelect()
                     } else {
                         haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                        cardBounds?.let { morphController?.captureGardenBounds(it) }
                         onOpenDetail()
                     }
                 },
@@ -5607,6 +5617,8 @@ private fun GardenPlanningRecordCard(
     var showMoreMenu by remember { mutableStateOf(false) }
     var moreAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     val moreRecoil = rememberMorphTriggerRecoilController()
+    val morphController = LocalRecordCardMorphController.current
+    var cardBounds by remember { mutableStateOf<Rect?>(null) }
     val statusLabel = remember(entry) {
         gardenStatusKey(entry)
     }
@@ -5651,6 +5663,11 @@ private fun GardenPlanningRecordCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                if (coords.isAttached) {
+                    cardBounds = coords.boundsInRoot()
+                }
+            }
             .expressiveExpand()
             .recordsCardSurface(
                 backdrop = backdrop,
@@ -5670,6 +5687,7 @@ private fun GardenPlanningRecordCard(
                         onToggleSelect()
                     } else {
                         haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                        cardBounds?.let { morphController?.captureGardenBounds(it) }
                         onViewDetails()
                     }
                 },
@@ -6286,6 +6304,7 @@ private fun GardenPlanningRecordCard(
                             .waterDropRipple(color = paletteAccent, shape = RoundedCornerShape(percent = 50))
                             .iosPressable {
                                 haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                cardBounds?.let { morphController?.captureGardenBounds(it) }
                                 onViewDetails()
                             }
                             .padding(horizontal = 10.dp, vertical = 6.dp)

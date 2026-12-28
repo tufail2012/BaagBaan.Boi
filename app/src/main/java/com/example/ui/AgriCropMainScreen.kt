@@ -284,6 +284,7 @@ fun AgriCropMainScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val morphMenuOverlayController = remember { MorphMenuOverlayController() }
+    val recordCardMorphController = remember { com.example.ui.animation.RecordCardMorphController() }
 
     val userDashboardViewModel = remember { UserDashboardViewModel() }
     val dashboardUserMsg by userDashboardViewModel.userMessage.collectAsState()
@@ -408,7 +409,8 @@ fun AgriCropMainScreen(
 
     CompositionLocalProvider(
         com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState),
-        LocalMorphMenuOverlayController provides morphMenuOverlayController
+        LocalMorphMenuOverlayController provides morphMenuOverlayController,
+        com.example.ui.animation.LocalRecordCardMorphController provides recordCardMorphController
     ) {
     if (showNotificationCenter && notificationViewModel != null) {
         NotificationCenterSheet(
@@ -1583,10 +1585,12 @@ fun AgriCropMainScreen(
         }
 
         // Full-screen edge-to-edge View Details overlays hosted inside MainActivity's window
-        AnimatedVisibility(
+        com.example.ui.animation.RecordCardMorphOverlay(
             visible = selectedDetailCropRecord != null,
-            enter = overlayEnter,
-            exit = overlayExit,
+            sourceBounds = recordCardMorphController.cropSourceBounds,
+            skipAnimation = skipOverlayAnim,
+            fallbackEnter = overlayEnter,
+            fallbackExit = overlayExit,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(30f)
@@ -1626,10 +1630,12 @@ fun AgriCropMainScreen(
             }
         }
 
-        AnimatedVisibility(
+        com.example.ui.animation.RecordCardMorphOverlay(
             visible = selectedDetailGardenEntry != null,
-            enter = overlayEnter,
-            exit = overlayExit,
+            sourceBounds = recordCardMorphController.gardenSourceBounds,
+            skipAnimation = skipOverlayAnim,
+            fallbackEnter = overlayEnter,
+            fallbackExit = overlayExit,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(30f)

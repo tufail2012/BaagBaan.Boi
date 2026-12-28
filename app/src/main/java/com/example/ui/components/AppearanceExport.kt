@@ -57,6 +57,7 @@ object AppearanceExport {
     const val KEY_BORDER_BEAM = "borderBeamEnabled"
     const val KEY_KRAFT_EFFECTS = "kraftEffectsEnabled"
     const val KEY_RUBBER_TEXT = "rubberTextEnabled"
+    const val KEY_SHARED_ELEMENT_CARD_MORPH = "sharedElementCardMorphEnabled"
     const val KEY_PROGRESSIVE_EDGE_BLUR = "progressiveEdgeBlurEnabled"
     const val KEY_GLASS_TEXT_MAGNIFIER = LiquidGlassSettings.KEY_GLASS_TEXT_MAGNIFIER
     // Phase 2
@@ -118,6 +119,7 @@ object AppearanceExport {
         val borderBeamEnabled: Boolean = true,
         val kraftEffectsEnabled: Boolean = true,
         val rubberTextEnabled: Boolean = true,
+        val sharedElementCardMorphEnabled: Boolean = true,
         val progressiveEdgeBlurEnabled: Boolean = true,
         val glassTextMagnifierEnabled: Boolean = true
     )
@@ -182,6 +184,7 @@ object AppearanceExport {
         json.put(KEY_BORDER_BEAM, DisplayPreferences.borderBeamEnabled)
         json.put(KEY_KRAFT_EFFECTS, DisplayPreferences.kraftEffectsEnabled)
         json.put(KEY_RUBBER_TEXT, DisplayPreferences.rubberTextEnabled)
+        json.put(KEY_SHARED_ELEMENT_CARD_MORPH, DisplayPreferences.sharedElementCardMorphEnabled)
         json.put(KEY_PROGRESSIVE_EDGE_BLUR, DisplayPreferences.progressiveEdgeBlurEnabled)
         json.put(KEY_GLASS_TEXT_MAGNIFIER, LiquidGlassSettings.glassTextMagnifierEnabled)
         return json.toString(2)
@@ -283,6 +286,7 @@ object AppearanceExport {
             borderBeamEnabled = json.optBoolean(KEY_BORDER_BEAM, true),
             kraftEffectsEnabled = json.optBoolean(KEY_KRAFT_EFFECTS, true),
             rubberTextEnabled = json.optBoolean(KEY_RUBBER_TEXT, true),
+            sharedElementCardMorphEnabled = json.optBoolean(KEY_SHARED_ELEMENT_CARD_MORPH, true),
             progressiveEdgeBlurEnabled = json.optBoolean(KEY_PROGRESSIVE_EDGE_BLUR, true),
             glassTextMagnifierEnabled = json.optBoolean(KEY_GLASS_TEXT_MAGNIFIER, true)
         )
@@ -343,6 +347,7 @@ object AppearanceExport {
         DisplayPreferences.setBorderBeamEnabled(context, look.borderBeamEnabled)
         DisplayPreferences.setKraftEffectsEnabled(context, look.kraftEffectsEnabled)
         DisplayPreferences.setRubberTextEnabled(context, look.rubberTextEnabled)
+        DisplayPreferences.setSharedElementCardMorphEnabled(context, look.sharedElementCardMorphEnabled)
         DisplayPreferences.setProgressiveEdgeBlurEnabled(context, look.progressiveEdgeBlurEnabled)
         LiquidGlassSettings.setGlassTextMagnifierEnabled(context, look.glassTextMagnifierEnabled)
     }

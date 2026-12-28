@@ -124,7 +124,10 @@ import androidx.compose.ui.graphics.luminance
 import com.example.ui.animation.BaagBaanMotion
 import com.example.ui.animation.SpringMorphFab
 import com.example.ui.animation.expressiveExpand
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.example.ui.animation.LocalRecordCardMorphController
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -1778,6 +1781,8 @@ private fun FarmerRecordCard(
     var showMoreMenu by remember { mutableStateOf(false) }
     var moreAnchorBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val moreRecoil = rememberMorphTriggerRecoilController()
+    val morphController = LocalRecordCardMorphController.current
+    var cardBounds by remember { mutableStateOf<Rect?>(null) }
 
     val groupingPref = DisplayPreferences.numberGrouping
     val isDarkOrAmoled = isDark || isAmoled
@@ -1850,6 +1855,11 @@ private fun FarmerRecordCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                if (coords.isAttached) {
+                    cardBounds = coords.boundsInRoot()
+                }
+            }
             .expressiveExpand()
             .recordsCardSurface(
                 backdrop = backdrop,
@@ -1869,6 +1879,7 @@ private fun FarmerRecordCard(
                         onToggleSelect()
                     } else {
                         haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                        cardBounds?.let { morphController?.captureCropBounds(it) }
                         onOpenDetail()
                     }
                 },
@@ -2518,6 +2529,7 @@ private fun FarmerRecordCard(
                             .waterDropRipple(color = paletteColor, shape = RoundedCornerShape(percent = 50))
                             .iosPressable {
                                 haptics.play(Haptic.Expand, HapticArea.CARDS_AND_GESTURES)
+                                cardBounds?.let { morphController?.captureCropBounds(it) }
                                 onOpenDetail()
                             }
                             .padding(horizontal = 10.dp, vertical = 6.dp)

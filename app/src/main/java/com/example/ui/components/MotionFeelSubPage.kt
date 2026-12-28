@@ -204,6 +204,7 @@ fun MotionFeelSubPage(
     val borderBeamEnabled = DisplayPreferences.borderBeamEnabled
     val kraftEffectsEnabled = DisplayPreferences.kraftEffectsEnabled
     val rubberTextEnabled = DisplayPreferences.rubberTextEnabled
+    val sharedElementCardMorphEnabled = DisplayPreferences.sharedElementCardMorphEnabled
     val progressiveEdgeBlurEnabled = DisplayPreferences.progressiveEdgeBlurEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
@@ -1025,6 +1026,42 @@ fun MotionFeelSubPage(
                             null
                         },
                         testTag = "rubber_text_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Animation,
+                        tileColor = Color(0xFF10B981),
+                        title = "Card-to-Detail Morph",
+                        subtitle = "Records & Garden cards smoothly expand into detail view and shrink back",
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = sharedElementCardMorphEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setSharedElementCardMorphEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("card_to_detail_morph_switch"),
+                                description = "Card-to-Detail Morph",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setSharedElementCardMorphEnabled(context, !sharedElementCardMorphEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "card_to_detail_morph_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
 
