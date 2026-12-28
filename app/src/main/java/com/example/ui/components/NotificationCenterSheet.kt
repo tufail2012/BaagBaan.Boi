@@ -217,10 +217,10 @@ private fun dateBucketLabel(timestamp: Long, nowMillis: Long): String {
     }
 }
 
-private val NOTIF_TIME_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+private val TIME_FMT_LOCAL: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
     SimpleDateFormat("h:mm a", Locale.getDefault())
 }
-private val NOTIF_DAY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+private val DAY_FMT_LOCAL: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
     SimpleDateFormat("d MMM · h:mm a", Locale.getDefault())
 }
 
@@ -238,8 +238,8 @@ private fun formatRelativeTime(timestamp: Long, nowMillis: Long): String {
     }.timeInMillis
     val startOfYesterday = startOfToday - 86_400_000L
 
-    val timeFmt = NOTIF_TIME_FMT.get()!!
-    val dayFmt = NOTIF_DAY_FMT.get()!!
+    val timeFmt = TIME_FMT_LOCAL.get()!!
+    val dayFmt = DAY_FMT_LOCAL.get()!!
 
     return when {
         timestamp > nowMillis -> "Scheduled · ${dayFmt.format(Date(timestamp))}"

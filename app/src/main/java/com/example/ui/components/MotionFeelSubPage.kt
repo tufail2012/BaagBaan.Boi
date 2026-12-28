@@ -1035,7 +1035,11 @@ fun MotionFeelSubPage(
                         icon = Icons.Default.Animation,
                         tileColor = Color(0xFF10B981),
                         title = "Card-to-Detail Morph",
-                        subtitle = "Records & Garden cards smoothly expand into detail view and shrink back",
+                        subtitle = if (sharedElementCardMorphEnabled) {
+                            "Records & Garden cards smoothly expand into detail view and shrink back"
+                        } else {
+                            "Standard horizontal slide transition"
+                        },
                         trailingContent = {
                             GlassRefractToggle(
                                 checked = sharedElementCardMorphEnabled,
