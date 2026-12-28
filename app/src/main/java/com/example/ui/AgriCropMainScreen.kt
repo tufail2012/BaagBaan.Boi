@@ -67,11 +67,9 @@ import kotlin.math.absoluteValue
 import com.example.ui.components.AgriBottomNav
 import com.example.ui.components.AgriHeader
 import com.example.ui.components.BottomEdgeProgressiveScrim
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
 import com.example.ui.components.ScrollGlassSource
 import com.example.ui.components.LocalScrollGlassSource
 import com.example.ui.components.SCROLL_GLASS_ENABLED
@@ -85,7 +83,6 @@ import com.example.ui.components.LocalMorphMenuBackdrop
 import com.example.ui.components.LocalMorphMenuOverlayController
 import com.example.ui.components.MorphMenuOverlayController
 import com.example.ui.components.MorphMenuOverlayHost
-import com.example.ui.components.asKyantBackdrop
 import com.example.ui.components.FarmerFormScreen
 import com.example.ui.components.FarmerRecordsScreen
 import com.example.ui.components.PremiumGlassAmbientBackdrop
@@ -99,7 +96,6 @@ import com.example.ui.theme.toHexRgb
 
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
 import com.example.ui.components.attendance.AttendanceMainScreen
@@ -261,8 +257,7 @@ fun AgriCropMainScreen(
             }
         }
 
-    val navGlassBackdrop = rememberNavGlassBackdrop(onDraw = paintBackdrop)
-    val navBackdrop = remember(navGlassBackdrop) { navGlassBackdrop.asKyantBackdrop() }
+    val navGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val recordsBackdrop = rememberLayerBackdrop(
         onDraw = paintBackdrop
@@ -279,7 +274,7 @@ fun AgriCropMainScreen(
     val navBackdropCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val navBackdropCoordinatesProvider = remember { { navBackdropCoordinates.value } }
     val profileMenuBackdrop = rememberPopupBackdrop(
-        backdrop = navBackdrop,
+        backdrop = navGlassBackdrop,
         sourceCoordinatesProvider = navBackdropCoordinatesProvider
     )
     val navPopupBackdrop = rememberPopupBackdrop(
@@ -1129,7 +1124,7 @@ fun AgriCropMainScreen(
                                 },
                                 onBack = if (isAttendanceActive) ({ isAttendanceActive = false }) else if (selectedService.equals("Attendance", ignoreCase = true)) ({ viewModel.selectServiceCategory("Local Plants") }) else null,
                                 hazeState = hazeState,
-                                backdrop = navBackdrop,
+                                backdrop = navGlassBackdrop,
                                 profileBackdrop = profileMenuBackdrop,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
@@ -1161,7 +1156,7 @@ fun AgriCropMainScreen(
                                         .fillMaxSize()
                                         .onGloballyPositioned { coords -> navBackdropCoordinates.value = coords }
                                         .hazeSource(state = hazeState)
-                                        .navGlassLayerBackdrop(navGlassBackdrop)
+                                        .layerBackdrop(navGlassBackdrop)
                                         .then(
                                             if (useMeniscusGlass && meniscusGlassBackdrop != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                                                 Modifier

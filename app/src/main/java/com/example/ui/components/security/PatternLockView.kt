@@ -35,7 +35,7 @@ import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import kotlinx.coroutines.delay
 import kotlin.math.hypot
 

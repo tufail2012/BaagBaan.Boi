@@ -836,7 +836,7 @@ fun RecycleBinDialog(
                 isCollapsed = isBinCollapsed || deletedItems.isEmpty(),
                 onBack = onDismissRequest,
                 hazeState = binHazeState,
-                backdrop = remember(binScrollBackdrop) { binScrollBackdrop.asKyantBackdrop() },
+                backdrop = binScrollBackdrop,
                 isDark = effectiveDark,
                 isAmoled = isAmoled,
                 backButtonTestTag = "recycle_bin_back_button",

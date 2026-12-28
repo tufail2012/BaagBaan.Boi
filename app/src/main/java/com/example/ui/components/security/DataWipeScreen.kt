@@ -107,8 +107,8 @@ import com.example.ui.components.LocalAppGlassHazeState
 import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.PremiumGlassAmbientBackdrop
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.components.isWallpaperActiveFor
 import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
@@ -121,8 +121,6 @@ import com.example.ui.theme.appInputShape
 import com.example.util.SafeFirebase
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.GoogleAuthProvider
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
@@ -247,7 +245,7 @@ fun DataWipeScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val pageCardsKyantBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isHeaderScrolled by rememberIsLargeTitleCollapsed(listState)
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -447,7 +445,7 @@ fun DataWipeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .vendoredLayerBackdrop(pageGlassBackdrop)
+                .layerBackdrop(pageGlassBackdrop)
                 .layerBackdrop(pageCardsKyantBackdrop)
         ) {
             if (wpActive) {

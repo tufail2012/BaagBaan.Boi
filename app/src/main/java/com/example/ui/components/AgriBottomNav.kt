@@ -76,7 +76,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
-import com.example.ui.components.backdrop.Backdrop as NavBackdrop
+import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
@@ -143,7 +143,7 @@ fun AgriBottomNav(
     modifier: Modifier = Modifier,
     accentColor: Color? = null,
     pagerState: PagerState? = null,
-    glassBackdrop: NavBackdrop? = null,
+    glassBackdrop: Backdrop? = null,
     meniscusGlassBackdrop: Any? = null
 ) {
     val navItems = remember {
@@ -524,7 +524,7 @@ private fun rememberNavBarContainerModifier(
     isAmoled: Boolean,
     containerColor: Color,
     hazeState: HazeState,
-    glassBackdrop: NavBackdrop?
+    glassBackdrop: Backdrop?
 ): Modifier = Modifier
     .clip(pillShape)
     .then(

@@ -54,7 +54,7 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import kotlin.math.roundToInt
 
 /**

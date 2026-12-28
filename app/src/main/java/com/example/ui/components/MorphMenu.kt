@@ -442,7 +442,7 @@ fun MorphPopupMenu(
 ) {
     val overlayController = LocalMorphMenuOverlayController.current
     val dropdownBackdrop = LocalDropdownGlassBackdrop.current
-    val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
+    val resolvedDropdownBackdrop = dropdownBackdrop
     val callerBackdrop = backdrop ?: LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
     val callerHazeState = hazeState ?: LocalAppGlassHazeState.current
 
@@ -933,7 +933,7 @@ private fun MorphPanel(
         null
     } else {
         val dropdownBackdrop = LocalDropdownGlassBackdrop.current
-        val resolvedDropdownBackdrop = remember(dropdownBackdrop) { dropdownBackdrop?.asVendoredBackdrop() }
+        val resolvedDropdownBackdrop = dropdownBackdrop
         explicitBackdrop ?: LocalMorphMenuBackdrop.current ?: resolvedDropdownBackdrop
     }
     val effectiveHazeState = if (isInSeparatePopupWindow) {
@@ -983,7 +983,7 @@ private fun MorphPanel(
             }
         }
         isMaterialLook -> Modifier.material3SoftBlurSurface(
-            backdrop = backdrop?.asKyantBackdrop(),
+            backdrop = backdrop,
             shape = panelShape,
             blurRadius = 22.dp,
             darkAlpha = 0.68f,

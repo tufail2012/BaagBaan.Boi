@@ -103,13 +103,11 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.appMediumShape
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -189,7 +187,7 @@ fun BusinessInfoDialog(
     }
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val primaryPhonePreview = remember(contactNumbers) {
         contactNumbers
@@ -218,7 +216,7 @@ fun BusinessInfoDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .vendoredLayerBackdrop(pageGlassBackdrop)
+                    .layerBackdrop(pageGlassBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(

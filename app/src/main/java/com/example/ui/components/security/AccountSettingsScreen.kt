@@ -120,10 +120,8 @@ import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.userProfileChangeRequest
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -260,7 +258,7 @@ fun AccountSettingsScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val pageCardsKyantBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(listState)
 
@@ -274,7 +272,7 @@ fun AccountSettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .vendoredLayerBackdrop(pageGlassBackdrop)
+                .layerBackdrop(pageGlassBackdrop)
                 .layerBackdrop(pageCardsKyantBackdrop)
         ) {
             if (wpActive) {

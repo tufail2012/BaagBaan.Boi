@@ -30,8 +30,8 @@ import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.recordsLiquidGlass
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar

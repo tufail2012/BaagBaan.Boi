@@ -35,7 +35,7 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 
 private val TOUCH_WIDTH = 64.dp
 private val TOUCH_HEIGHT = 48.dp
@@ -118,7 +118,7 @@ fun GlassRefractToggle(
 
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
     val trackBackdrop = rememberLayerBackdrop()
-    val vendoredBackdrop = remember(backdrop) { backdrop?.asVendoredBackdrop() }
+    val vendoredBackdrop = backdrop
 
     val onThumbRelease: (Float) -> Float = { releasedFraction ->
         holdPressOnRelease = false

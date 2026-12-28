@@ -78,8 +78,8 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appSmallShape
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -266,7 +266,7 @@ fun AgriDashboardScreen(
         }
     }
     val dashboardBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredDashboardBackdrop = remember(dashboardBackdrop) { dashboardBackdrop.asVendoredBackdrop() }
+    val vendoredDashboardBackdrop = dashboardBackdrop
     val dashboardHeaderBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
 
     val isHeaderScrolled by rememberIsLargeTitleCollapsed(listState)
@@ -665,7 +665,7 @@ private fun DashboardAtmosphereCanvas(
 private fun SmartLowStockAlertStrip(
     outOfStockCount: Int,
     lowStockCount: Int,
-    backdrop: com.kyant.backdrop.Backdrop?,
+    backdrop: com.example.ui.components.backdrop.Backdrop?,
     isDark: Boolean,
     isAmoled: Boolean,
     onTapRestock: () -> Unit,

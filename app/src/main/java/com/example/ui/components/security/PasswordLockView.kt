@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.isAppInAmoledMode
 import com.example.ui.components.isAppInDarkMode
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 
 private val PasswordErrorRed = Color(0xFFFF453A)
 

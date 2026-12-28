@@ -29,16 +29,15 @@ import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.cardShadowElevationDp
-import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
-import com.example.ui.components.backdrop.effects.blur as vendoredBlur
+import com.example.ui.components.backdrop.drawBackdrop
+import com.example.ui.components.backdrop.effects.blur
 import java.util.Random
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.Shadow
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.drawBackdrop
+import com.example.ui.components.backdrop.effects.lens
+import com.example.ui.components.backdrop.effects.vibrancy
+import com.example.ui.components.backdrop.highlight.Highlight
+import com.example.ui.components.backdrop.shadow.Shadow
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -273,19 +272,19 @@ fun Modifier.material3SoftBlurSurface(
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     if (backdrop != null && supportsBlur) {
         val density = LocalDensity.current
-        val vendoredBackdrop = remember(backdrop) { backdrop.asVendoredBackdrop() }
+        val vendoredBackdrop = backdrop
         val rawBlurPx = with(density) { blurRadius.toPx() }
         val clampedRawPx = mochyClampedBlurPx(rawBlurPx)
         val scale = mochyBackdropScale(clampedRawPx)
         val effectiveBlurPx = clampedRawPx * scale
         return this
             .then(shadowModifier)
-            .drawVendoredBackdrop(
+            .drawBackdrop(
                 backdrop = vendoredBackdrop,
                 shape = { cornerShape },
                 effects = {
                     if (effectiveBlurPx > 0.5f) {
-                        vendoredBlur(
+                        blur(
                             radius = effectiveBlurPx,
                             edgeTreatment = TileMode.Clamp
                         )

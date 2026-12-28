@@ -127,7 +127,7 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.shape.CornerBasedShape
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 
 @Composable
 fun AgriHeader(
@@ -225,9 +225,7 @@ fun AgriHeader(
 
     val headerShape = RoundedCornerShape(percent = 50)
     val resolvedProfileBackdrop = rememberPopupBackdrop(profileBackdrop ?: backdrop)
-    val resolvedProfileVendoredBackdrop = remember(resolvedProfileBackdrop) {
-        resolvedProfileBackdrop?.asVendoredBackdrop()
-    }
+    val resolvedProfileVendoredBackdrop = resolvedProfileBackdrop
 
     Box(
         modifier = modifier

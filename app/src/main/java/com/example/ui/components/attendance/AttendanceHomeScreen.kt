@@ -143,9 +143,9 @@ import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.boostTextWeight
 import com.example.util.rememberScrollHapticFeedback
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.LayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers

@@ -9,10 +9,8 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.unit.Density
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import java.lang.reflect.Field
-import java.lang.reflect.Method
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 
 /**
  * A specialized Backdrop wrapper for Popups (such as DropdownMenu) that corrects
@@ -44,126 +42,14 @@ class PopupBackdrop(
     ) {
         if (coordinates == null || !coordinates.isAttached) return
 
-        val vendoredLayerBackdrop = (source as? VendoredAsKyantBackdrop)?.delegate
-            as? com.example.ui.components.backdrop.backdrops.LayerBackdrop
-        if (vendoredLayerBackdrop != null) {
-            if (vendoredLayerBackdrop.isRecording) return
-            val layerCoordinates = sourceCoordinatesProvider?.invoke() ?: vendoredLayerBackdrop.layerCoordinates
-            if (layerCoordinates == null || !layerCoordinates.isAttached) {
-                return
-            }
-            val graphicsLayer = vendoredLayerBackdrop.graphicsLayer
-            drawContext.canvas.save()
-            val offset: Offset = try {
-                val popupOnScreen = coordinates.positionOnScreen()
-                val sourceOnScreen = layerCoordinates.positionOnScreen()
-                popupOnScreen - sourceOnScreen
-            } catch (_: Exception) {
-                try {
-                    layerCoordinates.localPositionOf(coordinates, Offset.Zero)
-                } catch (_: Exception) {
-                    Offset.Zero
-                }
-            }
-            drawContext.transform.translate(-offset.x, -offset.y)
-            drawLayer(graphicsLayer)
-            drawContext.canvas.restore()
-            return
-        }
-
         val layerBackdrop = source as? LayerBackdrop
-        if (layerBackdrop == null) {
-            with(source) {
-                drawBackdrop(density, coordinates, layerBlock)
-            }
-            return
-        }
-
-        val layerCoordinates = sourceCoordinatesProvider?.invoke() ?: getBackdropCoordinates(layerBackdrop)
-        if (layerCoordinates == null || !layerCoordinates.isAttached) {
-            return
-        }
-
-        val graphicsLayer = layerBackdrop.graphicsLayer
-
-        drawContext.canvas.save()
-
-        val offset: Offset = try {
-            val popupOnScreen = coordinates.positionOnScreen()
-            val sourceOnScreen = layerCoordinates.positionOnScreen()
-            popupOnScreen - sourceOnScreen
-        } catch (_: Exception) {
-            try {
-                layerCoordinates.localPositionOf(coordinates, Offset.Zero)
-            } catch (_: Exception) {
-                Offset.Zero
-            }
-        }
-
-        drawContext.transform.translate(-offset.x, -offset.y)
-        drawLayer(graphicsLayer)
-        drawContext.canvas.restore()
-    }
-
-    companion object {
-        private val layerCoordinatesMethod: Method? by lazy {
-            try {
-                LayerBackdrop::class.java.getDeclaredMethod("getLayerCoordinates\$backdrop").apply {
-                    isAccessible = true
-                }
-            } catch (_: Exception) {
-                null
-            }
-        }
-
-        private val layerCoordinatesField: Field? by lazy {
-            try {
-                LayerBackdrop::class.java.getDeclaredField("layerCoordinates\$delegate").apply {
-                    isAccessible = true
-                }
-            } catch (_: Exception) {
-                null
-            }
-        }
-
-        fun getBackdropCoordinates(backdrop: LayerBackdrop): LayoutCoordinates? {
-            return try {
-                layerCoordinatesMethod?.invoke(backdrop) as? LayoutCoordinates
-            } catch (_: Exception) {
-                try {
-                    @Suppress("UNCHECKED_CAST")
-                    (layerCoordinatesField?.get(backdrop) as? androidx.compose.runtime.State<*>)?.value as? LayoutCoordinates
-                } catch (_: Exception) {
-                    null
-                }
-            }
-        }
-    }
-}
-
-class VendoredPopupBackdrop(
-    private val source: com.example.ui.components.backdrop.Backdrop,
-    private val sourceCoordinatesProvider: (() -> LayoutCoordinates?)? = null
-) : com.example.ui.components.backdrop.Backdrop {
-
-    override val isCoordinatesDependent: Boolean
-        get() = true
-
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?
-    ) {
-        if (coordinates == null || !coordinates.isAttached) return
-
-        val vendoredLayerBackdrop = source as? com.example.ui.components.backdrop.backdrops.LayerBackdrop
-        if (vendoredLayerBackdrop != null) {
-            if (vendoredLayerBackdrop.isRecording) return
-            val layerCoordinates = sourceCoordinatesProvider?.invoke() ?: vendoredLayerBackdrop.layerCoordinates
+        if (layerBackdrop != null) {
+            if (layerBackdrop.isRecording) return
+            val layerCoordinates = sourceCoordinatesProvider?.invoke() ?: layerBackdrop.layerCoordinates
             if (layerCoordinates == null || !layerCoordinates.isAttached) {
                 return
             }
-            val graphicsLayer = vendoredLayerBackdrop.graphicsLayer
+            val graphicsLayer = layerBackdrop.graphicsLayer
             drawContext.canvas.save()
             val offset: Offset = try {
                 val popupOnScreen = coordinates.positionOnScreen()
@@ -200,17 +86,5 @@ fun rememberPopupBackdrop(
     if (backdrop == null) return null
     return remember(backdrop, sourceCoordinatesProvider) {
         if (backdrop is PopupBackdrop) backdrop else PopupBackdrop(backdrop, sourceCoordinatesProvider)
-    }
-}
-
-@Composable
-@JvmName("rememberVendoredPopupBackdrop")
-fun rememberPopupBackdrop(
-    backdrop: com.example.ui.components.backdrop.Backdrop?,
-    sourceCoordinatesProvider: (() -> LayoutCoordinates?)? = null
-): com.example.ui.components.backdrop.Backdrop? {
-    if (backdrop == null) return null
-    return remember(backdrop, sourceCoordinatesProvider) {
-        if (backdrop is VendoredPopupBackdrop) backdrop else VendoredPopupBackdrop(backdrop, sourceCoordinatesProvider)
     }
 }

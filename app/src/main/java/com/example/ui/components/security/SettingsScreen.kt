@@ -136,7 +136,6 @@ import com.example.ui.components.ThemedIcon
 import com.example.ui.components.EdgePlacement
 import com.example.ui.components.ProgressiveScrollEdgeScrim
 import com.example.ui.components.TopHeaderScrollScrim
-import com.example.ui.components.asVendoredBackdrop
 import com.example.ui.components.glassEdge
 import com.example.ui.components.iconTileColor
 import com.example.ui.components.liquidGlassNav
@@ -151,10 +150,8 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -286,7 +283,7 @@ fun SettingsScreen(
                 drawContent()
             }
         }
-        val lockAfterBackdrop = rememberVendoredLayerBackdrop(onDraw = sheetPaint)
+        val lockAfterBackdrop = rememberLayerBackdrop(onDraw = sheetPaint)
         val wpLockAfter = isWallpaperActiveFor(WallpaperScreen.SETTINGS, isDark = sheetDark, isAmoled = sheetAmoled)
 
         ModalBottomSheet(
@@ -307,7 +304,7 @@ fun SettingsScreen(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .vendoredLayerBackdrop(lockAfterBackdrop)
+                        .layerBackdrop(lockAfterBackdrop)
                 ) {
                     if (wpLockAfter) {
                         PremiumGlassAmbientBackdrop(
@@ -746,7 +743,7 @@ fun SettingsScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val pageCardsKyantBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isHeaderScrolled by rememberIsLargeTitleCollapsed(settingsListState)
     val headerShape = RoundedCornerShape(percent = 50)
@@ -771,7 +768,7 @@ fun SettingsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .vendoredLayerBackdrop(pageGlassBackdrop)
+                    .layerBackdrop(pageGlassBackdrop)
                     .layerBackdrop(pageCardsKyantBackdrop)
             ) {
                 if (wpActive) {
@@ -1131,9 +1128,7 @@ fun SettingsScreen(
         }
 
         // Progressive scroll edge blur under floating Top Bar (non-cyclic sibling of headerBackdrop)
-        val vendoredSettingsHeaderBackdrop = remember(headerBackdrop) {
-            headerBackdrop.asVendoredBackdrop()
-        }
+        val vendoredSettingsHeaderBackdrop = headerBackdrop
         val settingsTopEdgeFraction by remember {
             derivedStateOf { if (settingsListState.canScrollBackward) 1f else 0f }
         }

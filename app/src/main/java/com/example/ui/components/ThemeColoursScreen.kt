@@ -182,9 +182,9 @@ import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.PredefinedThemePalettes
 import com.example.ui.theme.presetIconColor
 import com.example.ui.theme.resolveAppPalette
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import android.os.Build
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -198,16 +198,14 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.geometry.Size
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberCanvasBackdrop as rememberVendoredCanvasBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop as rememberVendoredCombinedBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
-import com.example.ui.components.backdrop.drawBackdrop as drawVendoredBackdrop
-import com.example.ui.components.backdrop.effects.blur as vendoredBlur
-import com.example.ui.components.backdrop.effects.lens as vendoredLens
-import com.example.ui.components.backdrop.highlight.Highlight as VendoredHighlight
-import com.example.ui.components.backdrop.highlight.HighlightStyle as VendoredHighlightStyle
-import com.example.ui.components.backdrop.shadow.Shadow as VendoredShadow
+import com.example.ui.components.backdrop.backdrops.rememberCanvasBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
+import com.example.ui.components.backdrop.drawBackdrop
+import com.example.ui.components.backdrop.effects.blur
+import com.example.ui.components.backdrop.effects.lens
+import com.example.ui.components.backdrop.highlight.Highlight
+import com.example.ui.components.backdrop.highlight.HighlightStyle
+import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -493,7 +491,7 @@ fun ThemeColoursDialog(
                 }
             }
 
-            val vendoredCardBackdrop = remember(cardBackdrop) { cardBackdrop.asVendoredBackdrop() }
+            val vendoredCardBackdrop = cardBackdrop
             CompositionLocalProvider(
                 LocalSettingsGlassBackdrop provides vendoredCardBackdrop
             ) {
@@ -618,7 +616,7 @@ fun ThemeColoursContent(
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        val vendoredPageBackdrop = remember(backdrop) { backdrop?.asVendoredBackdrop() }
+        val vendoredPageBackdrop = backdrop
 
         IosLargeTitleBlock(
             title = "Appearance",
@@ -1953,8 +1951,8 @@ internal fun <T> SegmentedLiquidGlassPill(
 
     val motion = remember { GlassPillMotion(scope, selectedIndex) }
     motion.reduceMotion = reduceMotion
-    val barGlass = rememberVendoredLayerBackdrop()
-    val tabRow = rememberVendoredLayerBackdrop()
+    val barGlass = rememberLayerBackdrop()
+    val tabRow = rememberLayerBackdrop()
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticSegment by remember { mutableIntStateOf(selectedIndex) }
@@ -2048,7 +2046,7 @@ internal fun <T> SegmentedLiquidGlassPill(
                     modifier = Modifier
                         .fillMaxSize()
                         .onSizeChanged { rowSize = it }
-                        .then(if (glassActive) Modifier.vendoredLayerBackdrop(tabRow) else Modifier)
+                        .then(if (glassActive) Modifier.layerBackdrop(tabRow) else Modifier)
                         .pointerInput(n, segWidthPx, currentSelectedIndex, isRtl) {
                             if (n <= 1 || segWidthPx <= 0f) return@pointerInput
                             detectScrollSafePillDrag(
@@ -2258,12 +2256,12 @@ internal fun WheelActiveOpticalLens(
 
     val darkSurface = isDark || isAmoled
     val config = LocalLiquidGlassConfig.current
-    val baseFillBackdrop = rememberVendoredCanvasBackdrop(
+    val baseFillBackdrop = rememberCanvasBackdrop(
         onDraw = remember(backdropBaseColor) {
             { drawRect(backdropBaseColor) }
         }
     )
-    val combinedBackdrop = rememberVendoredCombinedBackdrop(baseFillBackdrop, wheelListBackdrop)
+    val combinedBackdrop = rememberCombinedBackdrop(baseFillBackdrop, wheelListBackdrop)
     val lensTint = Color.White.copy(alpha = 0.06f * lensProgress)
     val rimColor = if (glassActive) {
         Color.White.copy(alpha = (if (darkSurface) 0.28f else 0.72f) * lensProgress)
@@ -2279,12 +2277,12 @@ internal fun WheelActiveOpticalLens(
             }
             .then(
                 if (glassActive) {
-                    Modifier.drawVendoredBackdrop(
+                    Modifier.drawBackdrop(
                         backdrop = combinedBackdrop,
                         shape = { shape },
                         effects = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                vendoredLens(
+                                lens(
                                     refractionHeight = refractionHeightDp.toPx() * lensProgress,
                                     refractionAmount = refractionAmountDp.toPx() * lensProgress,
                                     depthEffect = true,
@@ -2293,13 +2291,13 @@ internal fun WheelActiveOpticalLens(
                             }
                         },
                         highlight = {
-                            VendoredHighlight(
+                            Highlight(
                                 alpha = (if (darkSurface) 0.65f else 0.90f) * lensProgress,
-                                style = VendoredHighlightStyle.Default(color = Color.White)
+                                style = HighlightStyle.Default(color = Color.White)
                             )
                         },
                         shadow = {
-                            VendoredShadow(
+                            Shadow(
                                 radius = 10.dp * lensProgress,
                                 color = Color.Black.copy(alpha = (if (darkSurface) 0.30f else 0.12f) * lensProgress)
                             )

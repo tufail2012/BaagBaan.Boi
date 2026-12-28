@@ -139,12 +139,10 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -418,14 +416,14 @@ fun BookingRecordDetailDialog(
                 drawContent()
             }
         }
-    val detailGlassBackdrop = rememberNavGlassBackdrop(onDraw = detailPaintBackdrop)
+    val detailGlassBackdrop = rememberLayerBackdrop(onDraw = detailPaintBackdrop)
     val detailBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val detailBackdropCoordsProvider = remember { { detailBackdropCoords.value } }
     val detailPopupVendoredBackdrop = rememberPopupBackdrop(
         backdrop = detailGlassBackdrop,
         sourceCoordinatesProvider = detailBackdropCoordsProvider
     )
-    val detailKyantBackdrop = remember(detailGlassBackdrop) { detailGlassBackdrop.asKyantBackdrop() }
+    val detailKyantBackdrop = detailGlassBackdrop
     val detailPopupKyantBackdrop = rememberPopupBackdrop(
         backdrop = detailKyantBackdrop,
         sourceCoordinatesProvider = detailBackdropCoordsProvider
@@ -439,7 +437,7 @@ fun BookingRecordDetailDialog(
                 drawContent()
             }
         }
-    val receiptGlassBackdrop = rememberNavGlassBackdrop(onDraw = receiptPaintBackdrop)
+    val receiptGlassBackdrop = rememberLayerBackdrop(onDraw = receiptPaintBackdrop)
     val receiptBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val receiptBackdropCoordsProvider = remember { { receiptBackdropCoords.value } }
     val receiptPopupVendoredBackdrop = rememberPopupBackdrop(
@@ -447,7 +445,7 @@ fun BookingRecordDetailDialog(
         sourceCoordinatesProvider = receiptBackdropCoordsProvider
     )
     val receiptPopupKyantBackdrop = rememberPopupBackdrop(
-        backdrop = remember(receiptGlassBackdrop) { receiptGlassBackdrop.asKyantBackdrop() },
+        backdrop = receiptGlassBackdrop,
         sourceCoordinatesProvider = receiptBackdropCoordsProvider
     )
 
@@ -586,7 +584,7 @@ fun BookingRecordDetailDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .navGlassLayerBackdrop(detailGlassBackdrop)
+                        .layerBackdrop(detailGlassBackdrop)
                         .then(if (!isMaterialLookDialog) Modifier.hazeSource(state = detailHazeState) else Modifier)
                 ) {
                     // Dedicated background sibling captured into detailAmbientBackdrop for in-page cards.
@@ -1552,7 +1550,7 @@ fun BookingRecordDetailDialog(
                             }
                         )
                         .onGloballyPositioned { receiptBackdropCoords.value = it }
-                        .navGlassLayerBackdrop(receiptGlassBackdrop)
+                        .layerBackdrop(receiptGlassBackdrop)
                 ) {
                     Column(
                         modifier = Modifier

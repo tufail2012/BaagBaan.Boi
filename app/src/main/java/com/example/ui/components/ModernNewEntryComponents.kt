@@ -79,7 +79,7 @@ import com.example.ui.theme.IconPresetSettings
 import com.example.ui.theme.LocalAppPalette
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appInputShape
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale

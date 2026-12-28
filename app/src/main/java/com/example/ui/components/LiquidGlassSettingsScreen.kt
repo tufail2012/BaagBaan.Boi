@@ -193,12 +193,12 @@ fun LiquidGlassSettingsScreen(
             }
         }
     val pageBackdrop = rememberLayerBackdrop(onDraw = pagePaintBackdrop)
-    val pageKyantBackdrop = remember(pageBackdrop) { pageBackdrop.asKyantBackdrop() }
+    val pageKyantBackdrop = pageBackdrop
 
     // Dedicated scroll backdrop & haze state for the floating compact header so it never
     // shares or cycles with pageBackdrop used by the inline GlassSlider.
     val headerBackdrop = rememberLayerBackdrop(onDraw = pagePaintBackdrop)
-    val headerKyantBackdrop = remember(headerBackdrop) { headerBackdrop.asKyantBackdrop() }
+    val headerKyantBackdrop = headerBackdrop
     val headerHazeState = remember { HazeState() }
     val scrollState = rememberScrollState()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)

@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.waterDropRipple
-import com.example.ui.components.asKyantBackdrop
 import com.example.ui.components.isGlassSupported
 import com.example.ui.components.material3SoftBlurSurface
 import com.example.ui.components.navLiquidGlass
@@ -117,7 +116,7 @@ fun Modifier.settingsLiquidGlassSurface(
         val wpScreen = LocalWallpaperScreen.current
         val wpActive = wpScreen != null && isWallpaperActiveFor(wpScreen, isDark = isDark, isAmoled = isAmoled)
         if (wpActive && backdrop != null) {
-            val kyantBackdrop = remember(backdrop) { backdrop.asKyantBackdrop() }
+            val kyantBackdrop = backdrop
             return this.material3SoftBlurSurface(
                 backdrop = kyantBackdrop,
                 shape = shape,

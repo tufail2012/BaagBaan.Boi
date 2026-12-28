@@ -188,7 +188,7 @@ fun ClaySectionCard(
     accentColor: Color = Color.Unspecified,
     isDark: Boolean,
     modifier: Modifier = Modifier,
-    backdrop: com.kyant.backdrop.Backdrop? = null,
+    backdrop: com.example.ui.components.backdrop.Backdrop? = null,
     hazeState: dev.chrisbanes.haze.HazeState? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -234,7 +234,7 @@ fun Modifier.flatSheetBackground(isDark: Boolean, isAmoled: Boolean): Modifier =
 
 /** One continuous "sheet" background for the whole scrolling form, instead of separate floating cards. */
 @Composable
-fun Modifier.claySheetBackground(accentColor: Color, isDark: Boolean, isAmoled: Boolean, backdrop: com.kyant.backdrop.Backdrop? = null): Modifier {
+fun Modifier.claySheetBackground(accentColor: Color, isDark: Boolean, isAmoled: Boolean, backdrop: com.example.ui.components.backdrop.Backdrop? = null): Modifier {
     if (isAmoled) {
         return this.background(color = Color.Black, shape = CLAY_SHEET_SHAPE)
     }

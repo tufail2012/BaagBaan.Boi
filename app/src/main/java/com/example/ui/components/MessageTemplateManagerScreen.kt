@@ -99,8 +99,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.MessageTemplate
 import com.example.data.MessageTemplateRepository
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
@@ -110,8 +110,6 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -170,7 +168,7 @@ fun MessageTemplateManagerScreen(
         }
     }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val isTemplateCollapsed by rememberIsLargeTitleCollapsed(templateListState)
     val searchPillShape = RoundedCornerShape(percent = 50)
     val cardShape = RoundedCornerShape(20.dp)
@@ -194,7 +192,7 @@ fun MessageTemplateManagerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .vendoredLayerBackdrop(pageGlassBackdrop)
+                    .layerBackdrop(pageGlassBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(

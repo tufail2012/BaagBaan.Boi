@@ -85,8 +85,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
@@ -107,8 +107,6 @@ import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.PredefinedThemePalettes
 import com.example.ui.theme.WallpaperScreen
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -325,7 +323,7 @@ fun ColorPalettesSubPage(
     val paintBgColor = if (wpActive) Color.Transparent else flatBgColor
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop()
-    val pageGlassBackdrop = rememberVendoredLayerBackdrop()
+    val pageGlassBackdrop = rememberLayerBackdrop()
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -345,7 +343,7 @@ fun ColorPalettesSubPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .vendoredLayerBackdrop(pageGlassBackdrop)
+                    .layerBackdrop(pageGlassBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(
@@ -632,7 +630,7 @@ fun ColorPalettesSubPage(
 
                 // 2. Vertical Long-Press-to-Drag Locked Liquid Glass Palette Roller
                 val density = LocalDensity.current
-                val wheelListBackdrop = rememberVendoredLayerBackdrop()
+                val wheelListBackdrop = rememberLayerBackdrop()
                 val lensShape = remember { RoundedCornerShape(28.dp) }
                 val glassActive = LiquidGlassPreference.enabled &&
                     isGlassSupported() &&
@@ -735,7 +733,7 @@ fun ColorPalettesSubPage(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .vendoredLayerBackdrop(wheelListBackdrop)
+                            .layerBackdrop(wheelListBackdrop)
                     ) {
                         LazyColumn(
                             state = listState,

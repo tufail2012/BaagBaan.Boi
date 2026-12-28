@@ -124,8 +124,8 @@ import com.example.ui.theme.EnsureLegibleStatusBarIcons
 import com.example.ui.theme.WallpaperScopePreferences
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.appMediumShape
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -250,7 +250,7 @@ fun WallpaperStudioSubPage(
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = remember(controlsBackdrop) { controlsBackdrop.asVendoredBackdrop() }
+    val vendoredControlsBackdrop = controlsBackdrop
 
     Box(
         modifier = modifier

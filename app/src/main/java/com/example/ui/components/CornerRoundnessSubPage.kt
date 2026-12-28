@@ -84,8 +84,8 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
@@ -184,7 +184,7 @@ fun CornerRoundnessSubPage(
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = remember(controlsBackdrop) { controlsBackdrop.asVendoredBackdrop() }
+    val vendoredControlsBackdrop = controlsBackdrop
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(

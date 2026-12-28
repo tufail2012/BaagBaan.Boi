@@ -87,12 +87,10 @@ import com.example.ui.theme.LookColors
 import com.example.ui.theme.SavedCustomAppearanceProfile
 import com.example.ui.theme.ThemePresets
 import com.example.ui.theme.appCardShape
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
@@ -176,7 +174,7 @@ fun AppearanceProfilesSubPage(
     }
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val pageGlassBackdrop = rememberVendoredLayerBackdrop(onDraw = paintBackdrop)
+    val pageGlassBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -196,7 +194,7 @@ fun AppearanceProfilesSubPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(paintBgColor)
-                    .vendoredLayerBackdrop(pageGlassBackdrop)
+                    .layerBackdrop(pageGlassBackdrop)
             ) {
                 if (wpActive) {
                     PremiumGlassAmbientBackdrop(

@@ -52,8 +52,8 @@ import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 
 private val UnsavedWaEmerald = Color(0xFF25D366)
 private val UnsavedWaEmeraldDeep = Color(0xFF16A34A)

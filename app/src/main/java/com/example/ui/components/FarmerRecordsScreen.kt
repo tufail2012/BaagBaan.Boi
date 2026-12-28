@@ -167,11 +167,11 @@ import com.example.util.isCancelledBooking
 import com.example.util.rememberScrollHapticFeedback
 import com.example.util.replaceVarietySpellingInCropRecord
 import com.example.util.varietyQuantityRowsForRecords
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.backdrops.LayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -1241,9 +1241,7 @@ fun FarmerRecordsScreen(
                 )
             }
 
-            val vendoredRecordsScrollBackdrop = remember(localRecordsScrollBackdrop) {
-                localRecordsScrollBackdrop.asVendoredBackdrop()
-            }
+            val vendoredRecordsScrollBackdrop = localRecordsScrollBackdrop
             val recordsTopEdgeFraction by remember {
                 derivedStateOf { if (listState.canScrollBackward) 1f else 0f }
             }

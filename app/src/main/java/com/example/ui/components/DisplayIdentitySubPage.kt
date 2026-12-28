@@ -132,8 +132,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.example.R
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
@@ -160,8 +160,6 @@ import com.example.ui.theme.RefreshRateMode
 import com.example.ui.theme.WallpaperScopePreferences
 import com.example.ui.theme.WallpaperScreen
 import com.example.ui.theme.presetIconColor
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
@@ -332,7 +330,7 @@ fun DisplayIdentitySubPage(
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = remember(controlsBackdrop) { controlsBackdrop.asVendoredBackdrop() }
+    val vendoredControlsBackdrop = controlsBackdrop
     val headerShape = RoundedCornerShape(percent = 50)
     val glassCardActive = LiquidGlassPreference.enabled &&
         isGlassSupported() &&
@@ -444,7 +442,7 @@ fun DisplayIdentitySubPage(
                         isAmoled = isAmoled,
                         isDark = isDark
                     ) {
-                        val iconWheelBackdrop = rememberVendoredLayerBackdrop()
+                        val iconWheelBackdrop = rememberLayerBackdrop()
                         val iconLensShape = remember { RoundedCornerShape(28.dp) }
                         val iconLensProgress = rememberWheelLensProgress(
                             isMoving = isIconWheelUnlocked || iconListState.isScrollInProgress
@@ -542,7 +540,7 @@ fun DisplayIdentitySubPage(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .vendoredLayerBackdrop(iconWheelBackdrop)
+                                        .layerBackdrop(iconWheelBackdrop)
                                 ) {
                                     LazyRow(
                                         state = iconListState,
@@ -833,7 +831,7 @@ fun DisplayIdentitySubPage(
                         isAmoled = isAmoled,
                         isDark = isDark
                     ) {
-                        val tabWheelBackdrop = rememberVendoredLayerBackdrop()
+                        val tabWheelBackdrop = rememberLayerBackdrop()
                         val tabLensShape = remember { RoundedCornerShape(24.dp) }
                         val tabLensProgress = rememberWheelLensProgress(
                             isMoving = isTabWheelUnlocked || tabListState.isScrollInProgress
@@ -926,7 +924,7 @@ fun DisplayIdentitySubPage(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .vendoredLayerBackdrop(tabWheelBackdrop)
+                                    .layerBackdrop(tabWheelBackdrop)
                             ) {
                                 LazyColumn(
                                     state = tabListState,

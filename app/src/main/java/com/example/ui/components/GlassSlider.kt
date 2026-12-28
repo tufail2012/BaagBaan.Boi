@@ -39,7 +39,7 @@ import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.HapticArea
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -109,7 +109,7 @@ fun GlassSlider(
         com.example.ui.theme.LiquidGlassArea.CONTROLS_AND_SLIDERS
     )
     val trackBackdrop = rememberLayerBackdrop()
-    val vendoredBackdrop = remember(backdrop) { backdrop?.asVendoredBackdrop() }
+    val vendoredBackdrop = backdrop
 
     fun fractionToValue(fraction: Float): Float {
         val range = currentRange

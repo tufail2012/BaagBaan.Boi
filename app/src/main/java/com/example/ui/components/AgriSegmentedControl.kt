@@ -62,8 +62,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.theme.ExpressiveSprings
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
@@ -74,7 +75,6 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
-import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -358,8 +358,7 @@ internal fun RealGlassPillBar(
     val scrollGlass = LocalScrollGlassSource.current
     // Prefer the explicitly passed sibling page backdrop to guarantee zero cycles.
     val pageBackdrop: Backdrop? = backdrop ?: scrollGlass?.combined
-    val vendoredPageBackdrop = remember(pageBackdrop) { pageBackdrop?.asVendoredBackdrop() }
-    val useGlass = navGlassEnabled && isGlassSupported() && vendoredPageBackdrop != null
+    val useGlass = navGlassEnabled && isGlassSupported() && pageBackdrop != null
 
     val config = LocalLiquidGlassConfig.current
     val pillShape = remember { RoundedCornerShape(percent = 50) }
@@ -373,8 +372,8 @@ internal fun RealGlassPillBar(
         DisplayPreferences.MAX_ANIMATION_SPEED
     )
     motion.stiffnessScale = (DisplayPreferences.motionStyle.stiffnessMultiplier * animSpeed * animSpeed).coerceAtLeast(0.4f)
-    val barGlass = rememberVendoredLayerBackdrop()
-    val tabRow = rememberVendoredLayerBackdrop()
+    val barGlass = rememberLayerBackdrop()
+    val tabRow = rememberLayerBackdrop()
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticSegment by remember { mutableIntStateOf(selectedIndex.coerceIn(0, itemCount - 1)) }
@@ -429,10 +428,10 @@ internal fun RealGlassPillBar(
                     .clip(pillShape)
                     .then(
                         when {
-                            useGlass && vendoredPageBackdrop != null -> Modifier
+                            useGlass && pageBackdrop != null -> Modifier
                                 .navLiquidGlass(
                                     shape = pillShape,
-                                    backdrop = vendoredPageBackdrop,
+                                    backdrop = pageBackdrop,
                                     area = LiquidGlassArea.NAV_AND_HEADER
                                 )
                                 .glassEdge(pillShape, LiquidGlassArea.NAV_AND_HEADER)
@@ -466,7 +465,7 @@ internal fun RealGlassPillBar(
                     modifier = Modifier
                         .fillMaxSize()
                         .onSizeChanged { rowSize = it }
-                        .then(if (useGlass) Modifier.vendoredLayerBackdrop(tabRow) else Modifier)
+                        .then(if (useGlass) Modifier.layerBackdrop(tabRow) else Modifier)
                         .pointerInput(itemCount, segWidthPx, currentSelectedIndex, isRtl) {
                             if (itemCount <= 1 || segWidthPx <= 0f) return@pointerInput
                             detectScrollSafePillDrag(
@@ -544,11 +543,11 @@ internal fun RealGlassPillBar(
             }
         }
 
-        if (useGlass && vendoredPageBackdrop != null && showPill && !motion.isFlat) {
+        if (useGlass && pageBackdrop != null && showPill && !motion.isFlat) {
             GlassSelectionPill(
                 motion = motion,
                 fillColor = indicatorColor,
-                page = vendoredPageBackdrop,
+                page = pageBackdrop,
                 barGlass = barGlass,
                 tabRow = tabRow,
                 modifier = Modifier

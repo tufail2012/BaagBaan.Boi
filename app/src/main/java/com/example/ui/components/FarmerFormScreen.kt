@@ -33,7 +33,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
-import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -178,7 +178,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -197,8 +196,8 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -225,17 +224,14 @@ import java.util.Calendar
 import java.util.Locale
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.window.Dialog
 import com.example.util.ReceiptData
 import com.example.util.ReceiptGenerator
 import com.example.ui.CropViewModel
 import com.example.ui.theme.getAppDimBackgroundBrush
 import com.example.ui.theme.getAppDimBackgroundColor
 import com.example.ui.theme.getSectionAccentColor
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -3954,7 +3950,7 @@ fun FarmerFormScreen(
                 drawContent()
             }
         }
-    val formReceiptGlassBackdrop = rememberNavGlassBackdrop(onDraw = formReceiptPaintBackdrop)
+    val formReceiptGlassBackdrop = rememberLayerBackdrop(onDraw = formReceiptPaintBackdrop)
     val formReceiptBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val formReceiptBackdropCoordsProvider = remember { { formReceiptBackdropCoords.value } }
     val formReceiptPopupVendoredBackdrop = rememberPopupBackdrop(
@@ -3962,7 +3958,7 @@ fun FarmerFormScreen(
         sourceCoordinatesProvider = formReceiptBackdropCoordsProvider
     )
     val formReceiptPopupKyantBackdrop = rememberPopupBackdrop(
-        backdrop = remember(formReceiptGlassBackdrop) { formReceiptGlassBackdrop.asKyantBackdrop() },
+        backdrop = formReceiptGlassBackdrop,
         sourceCoordinatesProvider = formReceiptBackdropCoordsProvider
     )
 
@@ -3976,7 +3972,7 @@ fun FarmerFormScreen(
                     .fillMaxWidth()
                     .padding(8.dp)
                     .onGloballyPositioned { formReceiptBackdropCoords.value = it }
-                    .navGlassLayerBackdrop(formReceiptGlassBackdrop)
+                    .layerBackdrop(formReceiptGlassBackdrop)
                     .clip(receiptDialogShape)
                     .background(formReceiptSurfaceBg)
             ) {

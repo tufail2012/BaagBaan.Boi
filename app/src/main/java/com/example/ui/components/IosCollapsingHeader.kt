@@ -59,7 +59,7 @@ import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.boostTextWeight
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 
 private val IOS_COMPACT_BAR_HEIGHT = 56.dp

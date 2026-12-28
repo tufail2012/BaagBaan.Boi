@@ -106,7 +106,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -136,7 +135,7 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.boostMutedAlpha
 import com.example.ui.theme.boostTextWeight
 import com.example.ui.theme.legibilityTextShadow
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 
 private val InsetEmeraldDark = Color(0xFF34D399)
 private val InsetEmeraldLight = Color(0xFF047857)

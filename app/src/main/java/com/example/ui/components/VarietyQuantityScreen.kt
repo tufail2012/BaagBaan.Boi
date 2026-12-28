@@ -92,9 +92,9 @@ import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.theme.appInputShape
 import com.example.ui.theme.boostTextWeight
 import com.example.util.VarietyQuantityRow
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers

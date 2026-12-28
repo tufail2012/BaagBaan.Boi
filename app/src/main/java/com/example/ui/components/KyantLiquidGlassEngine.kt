@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.backdrop.Backdrop as VendoredBackdrop
+import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.backdrop.drawBackdrop
 import com.example.ui.components.backdrop.effects.blur
 import com.example.ui.components.backdrop.effects.colorControls
@@ -26,7 +26,6 @@ import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassConfig
 import com.example.ui.theme.LocalLiquidGlassConfig
-import com.kyant.backdrop.Backdrop
 
 /**
  * Option 2 (`Kyant0 Liquid Glass`) optical engine built on Kyant0's `drawBackdrop` pipeline
@@ -46,7 +45,7 @@ fun Modifier.kyant0LiquidGlass(
     isMenu: Boolean = false,
     area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER
 ): Modifier {
-    val vendoredBackdrop = remember(backdrop) { backdrop.asVendoredBackdrop() }
+    val vendoredBackdrop = backdrop
     return this.kyant0LiquidGlassVendored(
         shape = shape,
         backdrop = vendoredBackdrop,
@@ -59,7 +58,7 @@ fun Modifier.kyant0LiquidGlass(
 @Composable
 internal fun Modifier.kyant0LiquidGlassVendored(
     shape: CornerBasedShape,
-    backdrop: VendoredBackdrop,
+    backdrop: Backdrop,
     config: LiquidGlassConfig,
     isMenu: Boolean = false,
     area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER

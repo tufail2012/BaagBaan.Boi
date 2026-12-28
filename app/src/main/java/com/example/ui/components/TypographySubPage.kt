@@ -98,8 +98,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import android.graphics.Color as AndroidColor
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as vendoredLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberVendoredLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
@@ -123,8 +123,6 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.WallpaperScreen
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -263,7 +261,7 @@ fun TypographySubPage(
     val headerHazeState = remember { HazeState() }
     val headerBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
     val controlsBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-    val vendoredControlsBackdrop = remember(controlsBackdrop) { controlsBackdrop.asVendoredBackdrop() }
+    val vendoredControlsBackdrop = controlsBackdrop
     val headerShape = RoundedCornerShape(percent = 50)
 
     Box(
@@ -471,7 +469,7 @@ fun TypographySubPage(
                 }
 
                 val density = LocalDensity.current
-                val fontWheelBackdrop = rememberVendoredLayerBackdrop()
+                val fontWheelBackdrop = rememberLayerBackdrop()
                 val lensShape = remember { RoundedCornerShape(28.dp) }
                 val glassActive = LiquidGlassPreference.enabled &&
                     isGlassSupported() &&
@@ -576,7 +574,7 @@ fun TypographySubPage(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .vendoredLayerBackdrop(fontWheelBackdrop)
+                                .layerBackdrop(fontWheelBackdrop)
                         ) {
                             LazyColumn(
                                 state = fontListState,

@@ -73,7 +73,7 @@ import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.appSmallShape
 import com.example.ui.theme.expressivePressMorph
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import kotlin.math.roundToInt
 
 /**

@@ -90,7 +90,7 @@ import com.example.ui.theme.appSmallShape
 import com.example.util.MapHelper
 import com.example.util.MessagePreviewComponent
 import com.example.util.WhatsAppHelper
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import kotlin.math.roundToInt
 
 /**

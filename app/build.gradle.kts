@@ -104,7 +104,6 @@ dependencies {
   implementation("dev.chrisbanes.haze:haze:1.3.1")
   implementation("dev.chrisbanes.haze:haze-materials:1.3.1")
   implementation(libs.compose.cloudy)
-  implementation(libs.backdrop) // Kyant0/AndroidLiquidGlass
   // io.github.zainbits:meniscus:0.2.0 & cohesion:0.1.0 (Apache-2.0) are vendored under
   // app/src/main/java/io/github/zainbits/ because their Maven AARs use Kotlin 2.4.0 metadata.
   implementation(libs.androidx.compose.material3)

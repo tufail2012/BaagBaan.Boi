@@ -48,8 +48,8 @@
 -keep class coil.** { *; }
 
 # Reflection-based Code: Kyant AndroidLiquidGlass in PopupBackdrop
--keep class com.kyant.backdrop.** { *; }
--keepclassmembers class com.kyant.backdrop.backdrops.LayerBackdrop { *; }
+-keep class com.example.ui.components.backdrop.** { *; }
+-keepclassmembers class com.example.ui.components.backdrop.backdrops.LayerBackdrop { *; }
 
 # OkHttp & Coroutines
 -dontwarn okhttp3.**

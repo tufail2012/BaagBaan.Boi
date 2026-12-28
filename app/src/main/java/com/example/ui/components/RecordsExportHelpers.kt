@@ -2125,7 +2125,7 @@ internal fun ActiveFilterSummaryStrip(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    backdrop: com.kyant.backdrop.Backdrop? = null,
+    backdrop: com.example.ui.components.backdrop.Backdrop? = null,
     testTagPrefix: String = "records",
     modifier: Modifier = Modifier
 ) {

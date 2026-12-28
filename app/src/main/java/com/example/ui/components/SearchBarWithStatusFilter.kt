@@ -96,7 +96,7 @@ import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.delay
 import com.example.util.RootstockFilter
 import com.example.util.RootstockFilterOption
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.HazeMaterials

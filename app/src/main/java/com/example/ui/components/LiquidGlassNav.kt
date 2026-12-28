@@ -6,24 +6,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.backdrop.Backdrop as NavBackdrop
+import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
-import com.kyant.backdrop.Backdrop
 
 /** RenderEffect/RenderNode backdrop blur requires Android 12 (API 31). */
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
@@ -66,44 +60,6 @@ fun glassContentColor(): Color {
 fun glassIndicatorColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.White else Color.Black
 
-internal class VendoredAsKyantBackdrop(
-    val delegate: NavBackdrop
-) : Backdrop {
-    override val isCoordinatesDependent: Boolean
-        get() = delegate.isCoordinatesDependent
-
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?
-    ) {
-        with(delegate) {
-            drawBackdrop(density, coordinates, layerBlock)
-        }
-    }
-}
-
-internal fun NavBackdrop.asKyantBackdrop(): Backdrop = VendoredAsKyantBackdrop(this)
-
-internal fun Backdrop.asVendoredBackdrop(): NavBackdrop {
-    if (this is VendoredAsKyantBackdrop) return this.delegate
-    val delegate = this
-    return object : NavBackdrop {
-        override val isCoordinatesDependent: Boolean
-            get() = delegate.isCoordinatesDependent
-
-        override fun DrawScope.drawBackdrop(
-            density: Density,
-            coordinates: LayoutCoordinates?,
-            layerBlock: (GraphicsLayerScope.() -> Unit)?
-        ) {
-            with(delegate) {
-                drawBackdrop(density, coordinates, layerBlock)
-            }
-        }
-    }
-}
-
 /**
  * True liquid glass surface sampling [backdrop], reading all parameters from
  * [LocalLiquidGlassConfig]. Returns a solid opaque flat surface if Pure Flat
@@ -131,10 +87,9 @@ fun Modifier.liquidGlassNav(
             .border(0.75.dp, flatBorder, shape)
     }
     if (backdrop == null || !isGlassSupported()) return this
-    val vendoredBackdrop = remember(backdrop) { backdrop.asVendoredBackdrop() }
     return this.navLiquidGlass(
         shape = shape,
-        backdrop = vendoredBackdrop,
+        backdrop = backdrop,
         isMenu = isMenu,
         area = area
     )

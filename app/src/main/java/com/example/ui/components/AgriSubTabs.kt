@@ -41,7 +41,7 @@ import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 
 /**

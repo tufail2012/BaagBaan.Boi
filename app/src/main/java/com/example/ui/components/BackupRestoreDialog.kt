@@ -1499,7 +1499,7 @@ fun BackupRestoreDialog(
                 isCollapsed = isVaultCollapsed,
                 onBack = onDismiss,
                 hazeState = vaultHazeState,
-                backdrop = remember(vaultScrollBackdrop) { vaultScrollBackdrop.asKyantBackdrop() },
+                backdrop = vaultScrollBackdrop,
                 isDark = isDark,
                 isAmoled = isAmoled,
                 backButtonTestTag = "backup_back_button",

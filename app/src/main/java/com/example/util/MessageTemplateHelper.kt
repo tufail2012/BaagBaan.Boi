@@ -48,7 +48,7 @@ import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurCard
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.HazeMaterials

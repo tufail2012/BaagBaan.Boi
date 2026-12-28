@@ -129,10 +129,9 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.nativeCanvas
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -1549,7 +1548,7 @@ fun PaymentStatusSelector(
     isDark: Boolean,
     modifier: Modifier = Modifier,
     testTagPrefix: String = "payment_status",
-    backdrop: com.kyant.backdrop.Backdrop? = null,
+    backdrop: com.example.ui.components.backdrop.Backdrop? = null,
     hazeState: HazeState? = null
 ) {
     val paymentStatusOptions = listOf("Pending", "Advance Paid", "Fully Paid")

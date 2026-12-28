@@ -52,7 +52,7 @@ import com.example.ui.theme.LocalExpressiveExtendedColors
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.expressivePressMorph
-import com.kyant.backdrop.Backdrop
+import com.example.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 import kotlin.math.roundToInt
 

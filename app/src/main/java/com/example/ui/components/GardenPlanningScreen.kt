@@ -22,8 +22,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import com.example.ui.components.backdrop.backdrops.layerBackdrop as navGlassLayerBackdrop
-import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop as rememberNavGlassBackdrop
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -51,8 +51,7 @@ import com.example.ui.components.security.settingsPageBackgroundColor
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundColor
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
 
 import kotlin.math.roundToInt
 import android.graphics.Bitmap
@@ -124,9 +123,8 @@ import com.example.ui.theme.DisplayPreferences
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.Backdrop
+import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyListState
@@ -235,7 +233,6 @@ import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material.icons.filled.Yard
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
@@ -290,10 +287,7 @@ import com.example.util.replaceVarietySpellingInGardenEntry
 import com.example.util.varietyQuantityRowsForGarden
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -304,7 +298,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.Image
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.graphics.asImageBitmap
@@ -327,7 +320,6 @@ import com.example.ui.GardenPlanningViewModel
 import com.example.util.MessagePreviewComponent
 import com.example.util.ReceiptData
 import com.example.util.ReceiptGenerator
-import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -4247,9 +4239,7 @@ fun GardenPlanningRecordsTab(
                 )
             }
 
-            val vendoredGardenScrollBackdrop = remember(localGardenScrollBackdrop) {
-                localGardenScrollBackdrop.asVendoredBackdrop()
-            }
+            val vendoredGardenScrollBackdrop = localGardenScrollBackdrop
             val gardenTopEdgeFraction by remember {
                 derivedStateOf { if (lazyListState.canScrollBackward) 1f else 0f }
             }
@@ -6610,14 +6600,14 @@ fun GardenBookingRecordDetailDialog(
                 drawContent()
             }
         }
-    val detailGlassBackdrop = rememberNavGlassBackdrop(onDraw = detailPaintBackdrop)
+    val detailGlassBackdrop = rememberLayerBackdrop(onDraw = detailPaintBackdrop)
     val detailBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val detailBackdropCoordsProvider = remember { { detailBackdropCoords.value } }
     val detailPopupVendoredBackdrop = rememberPopupBackdrop(
         backdrop = detailGlassBackdrop,
         sourceCoordinatesProvider = detailBackdropCoordsProvider
     )
-    val detailKyantBackdrop = remember(detailGlassBackdrop) { detailGlassBackdrop.asKyantBackdrop() }
+    val detailKyantBackdrop = detailGlassBackdrop
     val detailPopupKyantBackdrop = rememberPopupBackdrop(
         backdrop = detailKyantBackdrop,
         sourceCoordinatesProvider = detailBackdropCoordsProvider
@@ -6631,7 +6621,7 @@ fun GardenBookingRecordDetailDialog(
                 drawContent()
             }
         }
-    val receiptGlassBackdrop = rememberNavGlassBackdrop(onDraw = receiptPaintBackdrop)
+    val receiptGlassBackdrop = rememberLayerBackdrop(onDraw = receiptPaintBackdrop)
     val receiptBackdropCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val receiptBackdropCoordsProvider = remember { { receiptBackdropCoords.value } }
     val receiptPopupVendoredBackdrop = rememberPopupBackdrop(
@@ -6639,7 +6629,7 @@ fun GardenBookingRecordDetailDialog(
         sourceCoordinatesProvider = receiptBackdropCoordsProvider
     )
     val receiptPopupKyantBackdrop = rememberPopupBackdrop(
-        backdrop = remember(receiptGlassBackdrop) { receiptGlassBackdrop.asKyantBackdrop() },
+        backdrop = receiptGlassBackdrop,
         sourceCoordinatesProvider = receiptBackdropCoordsProvider
     )
 
@@ -6791,7 +6781,7 @@ fun GardenBookingRecordDetailDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .navGlassLayerBackdrop(detailGlassBackdrop)
+                        .layerBackdrop(detailGlassBackdrop)
                         .then(if (!isMaterialLookDialog) Modifier.hazeSource(state = detailHazeState) else Modifier)
                 ) {
                     // Dedicated background sibling captured into detailAmbientBackdrop for in-page cards.
@@ -7754,7 +7744,7 @@ fun GardenBookingRecordDetailDialog(
                             }
                         )
                         .onGloballyPositioned { receiptBackdropCoords.value = it }
-                        .navGlassLayerBackdrop(receiptGlassBackdrop)
+                        .layerBackdrop(receiptGlassBackdrop)
                 ) {
                     Column(
                         modifier = Modifier
