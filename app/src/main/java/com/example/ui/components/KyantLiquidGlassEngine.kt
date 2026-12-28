@@ -65,7 +65,8 @@ internal fun Modifier.kyant0LiquidGlassVendored(
     area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER
 ): Modifier {
     val isDark = isAppInDarkMode() || isAppInAmoledMode()
-    val ultraClearAlpha = (config.surfaceOpacity * 0.72f).coerceIn(0.06f, 0.78f)
+    // Crystal-clear optical glass tint (much lower milky opacity than Option 1's frosted look)
+    val ultraClearAlpha = (config.surfaceOpacity * 0.32f).coerceIn(0.04f, 0.34f)
     val surfaceColor = config.surfaceTintColor.copy(alpha = ultraClearAlpha)
 
     if (config.glassStyle == GlassStyle.TRANSPARENT) {
@@ -77,40 +78,29 @@ internal fun Modifier.kyant0LiquidGlassVendored(
     val density = LocalDensity.current
     val isCardsArea = area == LiquidGlassArea.RECORDS_AND_CARDS
 
-    // Higher-fidelity optical capture: 1.0f for nav/headers/menus when blurRadius <= 16f,
-    // scaling gently down to 0.65f for heavy blur, and 0.65f for cards.
-    val heavyBlurFactor = ((config.blurRadius - 16f) / 84f).coerceIn(0f, 1f)
-    val dynamicScale = (1.0f - heavyBlurFactor * 0.35f).coerceIn(0.65f, 1.0f)
-    val captureScale = when {
-        isCardsArea -> 0.65f
-        isMenu -> config.menuBackdropResolution.coerceIn(0.45f, 1.0f).coerceAtMost(dynamicScale)
-        else -> dynamicScale
-    }
+    // Razor-sharp edge optics
+    val captureScale = if (isCardsArea) 0.78f else 1.0f
 
-    val rawBlurPx = with(density) { config.blurRadius.dp.toPx() }
-    val clampedRawPx = mochyClampedBlurPx(rawBlurPx)
-    val blurPx = clampedRawPx * captureScale
+    // Crisp, light optical blur so convex lens refraction remains vividly visible
+    val effectiveBlurDp = (config.blurRadius * 0.42f).coerceIn(0f, if (isCardsArea) 8f else 12f)
+    val blurPx = with(density) { effectiveBlurDp.dp.toPx() } * captureScale
 
-    // Tuned optical convex lens scaling for crisp liquid-edge magnification without washing out text.
-    val lensHeightPx = with(density) { (config.lensRefractionHeightDp * 1.08f).dp.toPx() } * captureScale
-    val lensAmountPx = with(density) { (config.lensRefractionAmountDp * 1.18f).dp.toPx() } * captureScale
+    // Bold convex liquid lens magnification & bending
+    val baseLensHeightDp = (config.lensRefractionHeightDp * 1.35f).coerceIn(14f, 30f)
+    val baseLensAmountDp = (config.lensRefractionAmountDp * 1.65f).coerceIn(22f, 46f)
+    val lensHeightPx = with(density) { baseLensHeightDp.dp.toPx() } * captureScale
+    val lensAmountPx = with(density) { baseLensAmountDp.dp.toPx() } * captureScale
 
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
     val isBlurStyle = config.glassStyle == GlassStyle.BLUR
-    val clampedHighlightAlpha = (config.highlightOpacity * 1.15f).coerceIn(0f, 1f)
-    val opticalSaturation = (config.backdropSaturation * 1.15f).coerceIn(0.5f, 2.8f)
-    val opticalBrightness = if (isDark) 0.015f else 0.025f
-    val opticalContrast = 1.06f
+    val clampedHighlightAlpha = (config.highlightOpacity * 1.35f).coerceIn(0.45f, 1.0f)
+    val opticalSaturation = (config.backdropSaturation * 1.38f).coerceIn(1.15f, 2.6f)
+    val opticalBrightness = if (isDark) 0.03f else 0.04f
+    val opticalContrast = 1.12f
 
     val exportedBackdrop = LocalNavGlassExport.current
-
-    val sheenBrush = remember(isDark) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.08f else 0.16f),
-                Color.Transparent
-            )
-        )
+    val specularTopColor = remember(isDark) {
+        Color.White.copy(alpha = if (isDark) 0.14f else 0.28f)
     }
 
     return drawBackdrop(
@@ -129,19 +119,19 @@ internal fun Modifier.kyant0LiquidGlassVendored(
                 lens(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
-                    depthEffect = config.depthEffect,
-                    chromaticAberration = config.chromaticAberration
+                    depthEffect = true,
+                    chromaticAberration = true
                 )
             }
         },
-        highlight = if (isLiquid && clampedHighlightAlpha > 0f) {
+        highlight = if (isLiquid) {
             {
                 Highlight(
-                    width = 0.75.dp,
+                    width = 1.25.dp,
                     alpha = clampedHighlightAlpha,
                     style = HighlightStyle.Default(
                         color = config.highlightColor,
-                        falloff = 1.2f
+                        falloff = 1.0f
                     )
                 )
             }
@@ -151,12 +141,12 @@ internal fun Modifier.kyant0LiquidGlassVendored(
         innerShadow = if (isLiquid) {
             {
                 InnerShadow(
-                    radius = if (isCardsArea) 6.dp else 10.dp,
-                    offset = DpOffset(0.dp, if (isCardsArea) 1.dp else 2.dp),
+                    radius = if (isCardsArea) 10.dp else 14.dp,
+                    offset = DpOffset(0.dp, 2.dp),
                     color = if (isDark) {
-                        Color.White.copy(alpha = 0.09f)
+                        Color.White.copy(alpha = 0.16f)
                     } else {
-                        Color.Black.copy(alpha = 0.08f)
+                        Color.White.copy(alpha = 0.55f)
                     },
                     alpha = 1f
                 )
@@ -168,15 +158,15 @@ internal fun Modifier.kyant0LiquidGlassVendored(
             {
                 if (isCardsArea) {
                     Shadow(
-                        radius = 10.dp,
-                        offset = DpOffset(0.dp, 3.dp),
-                        color = Color.Black.copy(alpha = if (isDark) 0.22f else 0.10f)
+                        radius = 12.dp,
+                        offset = DpOffset(0.dp, 4.dp),
+                        color = Color.Black.copy(alpha = if (isDark) 0.26f else 0.12f)
                     )
                 } else {
                     Shadow(
-                        radius = 18.dp,
-                        offset = DpOffset(0.dp, 6.dp),
-                        color = Color.Black.copy(alpha = if (isDark) 0.28f else 0.14f)
+                        radius = 22.dp,
+                        offset = DpOffset(0.dp, 8.dp),
+                        color = Color.Black.copy(alpha = if (isDark) 0.34f else 0.16f)
                     )
                 }
             }
@@ -185,8 +175,16 @@ internal fun Modifier.kyant0LiquidGlassVendored(
         },
         onDrawSurface = {
             drawRect(color = surfaceColor, size = size)
-            if (isLiquid) {
-                drawRect(brush = sheenBrush, size = size)
+            if (isLiquid && size.height > 0f) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0.0f to specularTopColor,
+                        0.42f to Color.Transparent,
+                        startY = 0f,
+                        endY = size.height
+                    ),
+                    size = size
+                )
             }
             if (isBlurStyle) {
                 drawRect(brush = FrostGrainBrush, alpha = 0.03f, size = size)
