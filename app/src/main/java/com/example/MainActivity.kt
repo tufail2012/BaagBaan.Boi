@@ -239,16 +239,30 @@ class MainActivity : FragmentActivity() {
                         com.example.ui.components.LocalRootDialogBackdrop provides rootDialogBackdrop,
                         com.example.ui.components.LocalGlassMagnifierController provides glassMagnifierController
                     ) {
+                        val hasActiveInWindowDialog = inWindowDialogHost.entries.isNotEmpty()
+                        val hasActiveMagnifier = glassMagnifierController.isVisible
                         Box(modifier = Modifier.fillMaxSize()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .layerBackdrop(magnifierBackdrop)
+                                    .then(
+                                        if (hasActiveMagnifier) {
+                                            Modifier.layerBackdrop(magnifierBackdrop)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .layerBackdrop(rootDialogBackdrop)
+                                        .then(
+                                            if (hasActiveInWindowDialog) {
+                                                Modifier.layerBackdrop(rootDialogBackdrop)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                 ) {
                                     AgriCropMainScreen(
                                         viewModel = cropViewModel,
