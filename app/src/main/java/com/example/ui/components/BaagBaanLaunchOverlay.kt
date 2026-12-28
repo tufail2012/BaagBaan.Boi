@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -29,22 +30,35 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.ui.AppThemeMode
 import com.example.ui.animation.IosMotion
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.drawBackdrop
+import com.example.ui.components.backdrop.effects.blur
+import com.example.ui.components.backdrop.effects.lens
+import com.example.ui.components.backdrop.effects.vibrancy
+import com.example.ui.components.backdrop.highlight.Highlight
+import com.example.ui.components.backdrop.highlight.HighlightStyle
+import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.DisplayPreferences
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.getAppDimBackgroundBrush
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Sleek, GPU-accelerated cold-start launch overlay (~700ms total).
+ * Sleek, GPU-accelerated cold-start launch overlay (~750ms total).
  * Automatically skips immediately when reduced motion is enabled or app animations are off.
  * Invokes [onFinished] once faded out so the caller removes it completely from composition.
  */
@@ -69,8 +83,15 @@ fun BaagBaanLaunchOverlay(
         return
     }
 
+    val useRealLaunchGlass = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        LiquidGlassPreference.enabled &&
+        !MaterialLookPreference.enabled &&
+        isGlassSupported()
+
     val logoScale = remember { Animatable(0.78f) }
     val logoAlpha = remember { Animatable(0f) }
+    val lensProgress = remember { Animatable(0.35f) }
+    val sweepProgress = remember { Animatable(-0.6f) }
     val titleAlpha = remember { Animatable(0f) }
     val titleOffsetY = remember { Animatable(18f) }
     val shimmerAlpha = remember { Animatable(0f) }
@@ -90,6 +111,25 @@ fun BaagBaanLaunchOverlay(
                 animationSpec = spring(
                     dampingRatio = 0.85f,
                     stiffness = 340f
+                )
+            )
+        }
+        launch {
+            lensProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.62f,
+                    stiffness = 360f
+                )
+            )
+        }
+        launch {
+            delay(110L)
+            sweepProgress.animateTo(
+                targetValue = 1.6f,
+                animationSpec = tween(
+                    durationMillis = 480,
+                    easing = FastOutSlowInEasing
                 )
             )
         }
@@ -132,6 +172,14 @@ fun BaagBaanLaunchOverlay(
         onFinished()
     }
 
+    val baseBackdropColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val launchBackdrop = rememberLayerBackdrop(
+        onDraw = {
+            drawRect(baseBackdropColor)
+            drawContent()
+        }
+    )
+
     val backgroundBrush = remember(accentColor, isDark, isAmoled) {
         if (isAmoled) {
             Brush.verticalGradient(listOf(Color.Black, Color.Black))
@@ -169,33 +217,56 @@ fun BaagBaanLaunchOverlay(
                 scaleX = exitScale.value
                 scaleY = exitScale.value
             }
-            .background(backgroundBrush)
             .testTag("baagbaan_launch_overlay"),
         contentAlignment = Alignment.Center
     ) {
-        // Subtle radial shimmer glow behind the emblem
-        Canvas(
+        // Strictly non-cyclic sibling backdrop layer behind the foreground glass emblem
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    alpha = shimmerAlpha.value
-                }
+                .then(if (useRealLaunchGlass) Modifier.layerBackdrop(launchBackdrop) else Modifier)
+                .background(backgroundBrush)
         ) {
-            val center = Offset(size.width / 2f, size.height * 0.47f)
-            val radius = (size.minDimension * 0.48f).coerceAtLeast(180f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        accentColor.copy(alpha = if (isAmoled) 0.22f else if (isDark) 0.24f else 0.14f),
-                        accentColor.copy(alpha = if (isDark || isAmoled) 0.06f else 0.04f),
-                        Color.Transparent
+            // Subtle radial shimmer glow + secondary highlight orb for rich lens refraction
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = shimmerAlpha.value
+                    }
+            ) {
+                val center = Offset(size.width / 2f, size.height * 0.47f)
+                val radius = (size.minDimension * 0.48f).coerceAtLeast(180f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = if (isAmoled) 0.22f else if (isDark) 0.24f else 0.14f),
+                            accentColor.copy(alpha = if (isDark || isAmoled) 0.06f else 0.04f),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = radius
                     ),
-                    center = center,
-                    radius = radius
-                ),
-                radius = radius,
-                center = center
-            )
+                    radius = radius,
+                    center = center
+                )
+
+                val orbCenter = Offset(size.width * 0.36f, size.height * 0.41f)
+                val orbRadius = (size.minDimension * 0.24f).coerceAtLeast(96f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (isAmoled) 0.16f else if (isDark) 0.20f else 0.42f),
+                            accentColor.copy(alpha = if (isDark || isAmoled) 0.10f else 0.08f),
+                            Color.Transparent
+                        ),
+                        center = orbCenter,
+                        radius = orbRadius
+                    ),
+                    radius = orbRadius,
+                    center = orbCenter
+                )
+            }
         }
 
         Column(
@@ -203,6 +274,49 @@ fun BaagBaanLaunchOverlay(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.padding(horizontal = 32.dp)
         ) {
+            val badgeSurfaceModifier = if (useRealLaunchGlass) {
+                Modifier.drawBackdrop(
+                    backdrop = launchBackdrop,
+                    shape = { badgeShape },
+                    effects = {
+                        vibrancy()
+                        blur(radius = 3.dp.toPx(), edgeTreatment = TileMode.Clamp)
+                        val k = lensProgress.value.coerceIn(0.2f, 1.3f)
+                        lens(
+                            refractionHeight = (16.dp * k).toPx(),
+                            refractionAmount = (32.dp * k).toPx(),
+                            depthEffect = true,
+                            chromaticAberration = true
+                        )
+                    },
+                    highlight = {
+                        Highlight(
+                            width = 1.25.dp,
+                            alpha = if (isDark || isAmoled) 0.82f else 0.92f,
+                            style = HighlightStyle.Default(color = Color.White)
+                        )
+                    },
+                    shadow = {
+                        Shadow(
+                            radius = 18.dp,
+                            offset = DpOffset(0.dp, 8.dp),
+                            color = Color.Black.copy(alpha = if (isDark || isAmoled) 0.48f else 0.16f)
+                        )
+                    },
+                    onDrawSurface = {
+                        drawRect(
+                            if (isDark || isAmoled) Color.White.copy(alpha = 0.08f)
+                            else Color.White.copy(alpha = 0.30f)
+                        )
+                    }
+                )
+            } else {
+                Modifier
+                    .clip(badgeShape)
+                    .background(badgeBg, badgeShape)
+                    .border(1.dp, badgeBorderBrush, badgeShape)
+            }
+
             // Glowing glass badge wrapping the orchard emblem
             Box(
                 modifier = Modifier
@@ -212,9 +326,7 @@ fun BaagBaanLaunchOverlay(
                         alpha = logoAlpha.value
                     }
                     .size(116.dp)
-                    .clip(badgeShape)
-                    .background(badgeBg, badgeShape)
-                    .border(1.dp, badgeBorderBrush, badgeShape),
+                    .then(badgeSurfaceModifier),
                 contentAlignment = Alignment.Center
             ) {
                 AppBrandLogo(
@@ -224,6 +336,31 @@ fun BaagBaanLaunchOverlay(
                     elevation = 0.dp,
                     contentDescription = "BaagBaan Boi Logo"
                 )
+
+                if (useRealLaunchGlass) {
+                    val glintPeakAlpha = if (isDark || isAmoled) 0.34f else 0.50f
+                    Canvas(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(badgeShape)
+                    ) {
+                        val p = sweepProgress.value
+                        val bandHalf = size.width * 0.28f
+                        val cx = size.width * p
+                        val cy = size.height * p
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = glintPeakAlpha),
+                                    Color.Transparent
+                                ),
+                                start = Offset(cx - bandHalf, cy - bandHalf),
+                                end = Offset(cx + bandHalf, cy + bandHalf)
+                            )
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(22.dp))
