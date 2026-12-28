@@ -55,6 +55,7 @@ object AppearanceExport {
     const val KEY_FIELD_LIQUID_CUTOUT = "fieldLiquidCutoutEnabled"
     const val KEY_BORDER_BEAM = "borderBeamEnabled"
     const val KEY_KRAFT_EFFECTS = "kraftEffectsEnabled"
+    const val KEY_RUBBER_TEXT = "rubberTextEnabled"
     // Phase 2
     const val KEY_CUSTOM_ACCENT_ARGB = "customAccentArgb"
     const val KEY_NAV_SHOW_LABELS = "navShowLabels"
@@ -112,7 +113,8 @@ object AppearanceExport {
         val navBarStyle: NavBarStyle = NavBarStyle.CLASSIC_PILL,
         val fieldLiquidCutoutEnabled: Boolean = true,
         val borderBeamEnabled: Boolean = true,
-        val kraftEffectsEnabled: Boolean = true
+        val kraftEffectsEnabled: Boolean = true,
+        val rubberTextEnabled: Boolean = true
     )
 
     sealed class ParseResult {
@@ -174,6 +176,7 @@ object AppearanceExport {
         json.put(KEY_FIELD_LIQUID_CUTOUT, DisplayPreferences.fieldLiquidCutoutEnabled)
         json.put(KEY_BORDER_BEAM, DisplayPreferences.borderBeamEnabled)
         json.put(KEY_KRAFT_EFFECTS, DisplayPreferences.kraftEffectsEnabled)
+        json.put(KEY_RUBBER_TEXT, DisplayPreferences.rubberTextEnabled)
         return json.toString(2)
     }
 
@@ -271,7 +274,8 @@ object AppearanceExport {
             navBarStyle = NavBarStyle.fromId(optNonBlankString(json, KEY_NAV_BAR_STYLE)),
             fieldLiquidCutoutEnabled = json.optBoolean(KEY_FIELD_LIQUID_CUTOUT, true),
             borderBeamEnabled = json.optBoolean(KEY_BORDER_BEAM, true),
-            kraftEffectsEnabled = json.optBoolean(KEY_KRAFT_EFFECTS, true)
+            kraftEffectsEnabled = json.optBoolean(KEY_KRAFT_EFFECTS, true),
+            rubberTextEnabled = json.optBoolean(KEY_RUBBER_TEXT, true)
         )
         return ParseResult.Success(parsed)
     }
@@ -329,6 +333,7 @@ object AppearanceExport {
         DisplayPreferences.setFieldLiquidCutoutEnabled(context, look.fieldLiquidCutoutEnabled)
         DisplayPreferences.setBorderBeamEnabled(context, look.borderBeamEnabled)
         DisplayPreferences.setKraftEffectsEnabled(context, look.kraftEffectsEnabled)
+        DisplayPreferences.setRubberTextEnabled(context, look.rubberTextEnabled)
     }
 
     private fun optNonBlankString(json: JSONObject, key: String): String? {

@@ -203,6 +203,7 @@ fun MotionFeelSubPage(
     val fieldLiquidCutoutEnabled = DisplayPreferences.fieldLiquidCutoutEnabled
     val borderBeamEnabled = DisplayPreferences.borderBeamEnabled
     val kraftEffectsEnabled = DisplayPreferences.kraftEffectsEnabled
+    val rubberTextEnabled = DisplayPreferences.rubberTextEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
     var draftSpeed by remember { mutableFloatStateOf(committedSpeed) }
@@ -983,6 +984,46 @@ fun MotionFeelSubPage(
                             null
                         },
                         testTag = "kraft_effects_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Animation,
+                        tileColor = Color(0xFFF59E0B),
+                        title = "Elastic rubber pills",
+                        subtitle = if (rubberTextEnabled) {
+                            "Springy rubber-band stretch on Sort and Date Range pills"
+                        } else {
+                            "Plain text switching on Sort and Date Range pills"
+                        },
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = rubberTextEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setRubberTextEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("rubber_text_switch"),
+                                description = "Elastic rubber pills animation",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setRubberTextEnabled(context, !rubberTextEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "rubber_text_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
 

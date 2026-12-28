@@ -116,6 +116,11 @@ enum class RecordsSortOrder(val label: String) {
         val list = entries
         return list[(ordinal + 1) % list.size]
     }
+
+    fun prev(): RecordsSortOrder {
+        val list = entries
+        return list[(ordinal - 1 + list.size) % list.size]
+    }
 }
 
 data class RecordsStatusCounts(

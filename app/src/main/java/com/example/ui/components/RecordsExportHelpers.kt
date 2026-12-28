@@ -122,6 +122,11 @@ internal enum class RecordsDateRangeFilter(val label: String) {
         val list = entries
         return list[(ordinal + 1) % list.size]
     }
+
+    fun prev(): RecordsDateRangeFilter {
+        val list = entries
+        return list[(ordinal - 1 + list.size) % list.size]
+    }
 }
 
 internal enum class RecordsQuickPayStatusFilter(val label: String) {
@@ -1093,6 +1098,8 @@ internal fun RecordsSmartFilterStrip(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
+    onPreviousDateRange: (() -> Unit)? = null,
+    onPreviousSort: (() -> Unit)? = null,
     includeTrellisChip: Boolean = false,
     availableVillages: List<Pair<String, Int>> = emptyList(),
     selectedVillage: String? = null,
@@ -1293,7 +1300,7 @@ internal fun RecordsSmartFilterStrip(
             }
         }
 
-        // Quick Date Range Pill
+        // Quick Date Range Pill (supports tap + long-press rubber-band drag left/right)
         item(key = "${testTagPrefix}_date_range_pill") {
             val isActive = dateRangeFilter != RecordsDateRangeFilter.ALL_TIME
             val pillBg = if (isActive) accentColor else calmInactiveBg
@@ -1306,35 +1313,33 @@ internal fun RecordsSmartFilterStrip(
                 border = BorderStroke(if (isActive) 1.dp else 0.75.dp, pillBorder),
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
-                    .clickable {
-                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                        onCycleDateRange()
-                    }
                     .testTag("${testTagPrefix}_date_range_pill")
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Rounded.CalendarMonth,
-                        contentDescription = "Filter by date range",
-                        tint = pillIconTint,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = dateRangeFilter.label,
+                RubberTextSwitcher(
+                    currentLabel = dateRangeFilter.label,
+                    previousLabel = dateRangeFilter.prev().label,
+                    nextLabel = dateRangeFilter.next().label,
+                    onStepNext = onCycleDateRange,
+                    onStepPrevious = onPreviousDateRange ?: onCycleDateRange,
+                    textColor = pillFg,
+                    textStyle = MaterialTheme.typography.labelMedium.copy(
                         fontSize = 11.5.sp,
-                        fontWeight = boostTextWeight(if (isActive) FontWeight.Bold else FontWeight.Medium, visLevel),
-                        color = pillFg,
-                        maxLines = 1
-                    )
-                }
+                        fontWeight = boostTextWeight(if (isActive) FontWeight.Bold else FontWeight.Medium, visLevel)
+                    ),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    leadingIcon = {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.CalendarMonth,
+                            contentDescription = "Filter by date range",
+                            tint = pillIconTint,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                )
             }
         }
 
-        // Sort Cycle Pill (calm when at default SERIAL_DESC, highlighted when changed)
+        // Sort Cycle Pill (calm when at default SERIAL_DESC, highlighted when changed; tap + long-press rubber-band drag)
         item(key = "${testTagPrefix}_sort_cycle_pill") {
             val isSortActive = sortOrder != RecordsSortOrder.SERIAL_DESC
             val sortBg = if (isSortActive) accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f) else calmInactiveBg
@@ -1347,31 +1352,29 @@ internal fun RecordsSmartFilterStrip(
                 border = BorderStroke(if (isSortActive) 1.dp else 0.75.dp, sortBorder),
                 modifier = Modifier
                     .clip(RoundedCornerShape(percent = 50))
-                    .clickable {
-                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                        onCycleSort()
-                    }
                     .testTag("${testTagPrefix}_sort_pill")
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Rounded.SwapVert,
-                        contentDescription = "Sort records",
-                        tint = sortIconTint,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = sortOrder.label,
+                RubberTextSwitcher(
+                    currentLabel = sortOrder.label,
+                    previousLabel = sortOrder.prev().label,
+                    nextLabel = sortOrder.next().label,
+                    onStepNext = onCycleSort,
+                    onStepPrevious = onPreviousSort ?: onCycleSort,
+                    textColor = sortFg,
+                    textStyle = MaterialTheme.typography.labelMedium.copy(
                         fontSize = 11.5.sp,
-                        fontWeight = boostTextWeight(if (isSortActive) FontWeight.Bold else FontWeight.Medium, visLevel),
-                        color = sortFg,
-                        maxLines = 1
-                    )
-                }
+                        fontWeight = boostTextWeight(if (isSortActive) FontWeight.Bold else FontWeight.Medium, visLevel)
+                    ),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    leadingIcon = {
+                        ThemedIcon(
+                            imageVector = Icons.Rounded.SwapVert,
+                            contentDescription = "Sort records",
+                            tint = sortIconTint,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                )
             }
         }
 
