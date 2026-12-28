@@ -317,7 +317,12 @@ fun GlassTextMagnifierOverlay(
 
         val anchor = controller.anchorInRootPx
         val desiredLeft = anchor.x - loupeWidthPx * 0.5f
-        val desiredTop = anchor.y + offsetYPx - loupeHeightPx * 0.5f
+        val topAbove = anchor.y + offsetYPx - loupeHeightPx * 0.5f
+        val desiredTop = if (topAbove < topSafeMarginPx) {
+            anchor.y - offsetYPx - loupeHeightPx * 0.5f
+        } else {
+            topAbove
+        }
         val clampedLeft = desiredLeft.coerceIn(
             edgeMarginPx,
             (containerWidthPx - loupeWidthPx - edgeMarginPx).coerceAtLeast(edgeMarginPx)
