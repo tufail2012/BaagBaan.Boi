@@ -505,7 +505,7 @@ internal fun RealGlassPillBar(
                                     motion.dragTo(pos)
                                     val approx = pos.coerceIn(0f, (itemCount - 1).toFloat()).roundToInt()
                                     if (approx != lastHapticSegment) {
-                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
+                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
                                         lastHapticSegment = approx
                                     }
                                 }

@@ -782,6 +782,7 @@ private fun DossierCircleActionButton(
         Box(
             modifier = Modifier
                 .size(48.dp)
+                .interactiveLiquidPress(shape = CircleShape)
                 .clip(CircleShape)
                 .background(circleBg)
                 .border(0.85.dp, circleBorder, CircleShape),
@@ -2156,6 +2157,7 @@ fun DossierFloatingBottomDock(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
+                        .interactiveLiquidPress(shape = dockPillShape, isWidePill = true)
                         .iosPressable(
                             onClick = {
                                 haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
@@ -2191,6 +2193,7 @@ fun DossierFloatingBottomDock(
                 Row(
                     modifier = Modifier
                         .height(48.dp)
+                        .interactiveLiquidPress(shape = dockPillShape, isWidePill = true)
                         .iosPressable(
                             onClick = {
                                 haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)

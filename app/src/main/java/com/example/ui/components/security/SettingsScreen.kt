@@ -133,7 +133,10 @@ import com.example.util.rememberScrollHapticFeedback
 import com.example.ui.components.LocalDropdownGlassBackdrop
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
+import com.example.ui.components.EdgePlacement
+import com.example.ui.components.ProgressiveScrollEdgeScrim
 import com.example.ui.components.TopHeaderScrollScrim
+import com.example.ui.components.asVendoredBackdrop
 import com.example.ui.components.glassEdge
 import com.example.ui.components.iconTileColor
 import com.example.ui.components.liquidGlassNav
@@ -1126,6 +1129,21 @@ fun SettingsScreen(
             }
             }
         }
+
+        // Progressive scroll edge blur under floating Top Bar (non-cyclic sibling of headerBackdrop)
+        val vendoredSettingsHeaderBackdrop = remember(headerBackdrop) {
+            headerBackdrop.asVendoredBackdrop()
+        }
+        val settingsTopEdgeFraction by remember {
+            derivedStateOf { if (settingsListState.canScrollBackward) 1f else 0f }
+        }
+        ProgressiveScrollEdgeScrim(
+            edge = EdgePlacement.TOP,
+            height = rememberScrollUnderHeaderTopPadding() + 8.dp,
+            visibleFraction = settingsTopEdgeFraction,
+            backdrop = vendoredSettingsHeaderBackdrop,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
 
         // iOS 27 Compact Floating Top Bar with progressive blur scrim
         IosCompactFloatingTopBar(

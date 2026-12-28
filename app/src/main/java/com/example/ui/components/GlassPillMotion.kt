@@ -41,6 +41,8 @@ class GlassPillMotion(
         private set
     var isFlat by mutableStateOf(true)
         private set
+    var isDraggingNow by mutableStateOf(false)
+        private set
     var index: Int = initialIndex
         private set
 
@@ -99,6 +101,7 @@ class GlassPillMotion(
         travelVel = 0.0
         travelActive = false
         dragging = false
+        isDraggingNow = false
         lifted = false
         liftXPos = 0.0; liftXVel = 0.0
         liftYPos = 0.0; liftYVel = 0.0
@@ -114,6 +117,7 @@ class GlassPillMotion(
 
     fun startDrag() {
         dragging = true
+        isDraggingNow = true
         travelActive = false
         lifted = !reduceMotion
         travelSign = 0.0
@@ -132,6 +136,7 @@ class GlassPillMotion(
         if (!dragging) return
         val from = dragFollow
         dragging = false
+        isDraggingNow = false
         index = next
         if (reduceMotion) {
             snapTo(next)
@@ -264,13 +269,15 @@ class GlassPillMotion(
     fun liveSize(rest: Size, liftedSize: Size): Size {
         val w = rest.width + (liftedSize.width - rest.width) * liftX
         val h = rest.height + (liftedSize.height - rest.height) * liftY
-        return Size(w * (1 + deviation), h * (1 - deviation))
+        val stretchX = (1f + deviation).coerceIn(0.92f, 1.12f)
+        val squashY = (1f - deviation * 0.55f).coerceIn(0.94f, 1.06f)
+        return Size(w * stretchX, h * squashY)
     }
 
     private companion object {
-        // Feather-light iOS Liquid Glass droplet glide: stiffness = 680, dampingRatio ≈ 0.80
-        const val TRAVEL_STIFFNESS = 680.0
-        const val TRAVEL_DAMPING = 42.0
+        // Bouncy iOS 26 / Kyant0 droplet spring: stiffness = 520, dampingRatio ≈ 0.72
+        const val TRAVEL_STIFFNESS = 520.0
+        const val TRAVEL_DAMPING = 32.8
         const val LIFT_STIFFNESS = 620.0
         const val LIFT_DAMPING_X = 36.0
         const val LIFT_DAMPING_Y = 38.0

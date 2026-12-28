@@ -204,6 +204,7 @@ fun MotionFeelSubPage(
     val borderBeamEnabled = DisplayPreferences.borderBeamEnabled
     val kraftEffectsEnabled = DisplayPreferences.kraftEffectsEnabled
     val rubberTextEnabled = DisplayPreferences.rubberTextEnabled
+    val progressiveEdgeBlurEnabled = DisplayPreferences.progressiveEdgeBlurEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
     var draftSpeed by remember { mutableFloatStateOf(committedSpeed) }
@@ -1025,6 +1026,37 @@ fun MotionFeelSubPage(
                         },
                         testTag = "rubber_text_row",
                         modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Animation,
+                        tileColor = Color(0xFF0EA5E9),
+                        title = "Progressive edge blur",
+                        subtitle = if (progressiveEdgeBlurEnabled) {
+                            "Smooth depth fade under floating headers and nav bar"
+                        } else {
+                            "No blur scrim under floating headers and nav bar"
+                        },
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = progressiveEdgeBlurEnabled,
+                                onCheckedChange = { enabled ->
+                                    DisplayPreferences.setProgressiveEdgeBlurEnabled(context, enabled)
+                                },
+                                enabled = true,
+                                modifier = Modifier.testTag("progressive_edge_blur_switch"),
+                                description = "Progressive edge blur",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            DisplayPreferences.setProgressiveEdgeBlurEnabled(context, !progressiveEdgeBlurEnabled)
+                        },
+                        testTag = "progressive_edge_blur_row"
                     )
 
                     SettingsInsetDivider()

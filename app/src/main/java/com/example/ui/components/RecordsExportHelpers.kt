@@ -916,22 +916,17 @@ internal fun RecordsExportActionSheet(
     onExportCsv: () -> Unit,
     onOpenVillageDispatch: (() -> Unit)? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDark = isAppInDarkMode()
     val emerald = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
     val accent = MaterialTheme.colorScheme.primary
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = { if (!isExporting) onDismiss() },
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        fallbackContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1886,7 +1881,6 @@ internal fun VillageDispatchFilterSheet(
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isGenerating by remember { mutableStateOf(false) }
 
     val pendingAll = remember(records) { filterPendingDeliveryRecords(records, emptySet()) }
@@ -1911,18 +1905,14 @@ internal fun VillageDispatchFilterSheet(
     }
     val emerald = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = { if (!isGenerating) onDismiss() },
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) },
-        containerColor = sheetBg,
+        fallbackContainerColor = sheetBg,
         modifier = Modifier.testTag("village_dispatch_sheet")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

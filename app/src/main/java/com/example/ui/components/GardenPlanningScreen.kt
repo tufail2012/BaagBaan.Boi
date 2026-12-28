@@ -4247,6 +4247,34 @@ fun GardenPlanningRecordsTab(
                 )
             }
 
+            val vendoredGardenScrollBackdrop = remember(localGardenScrollBackdrop) {
+                localGardenScrollBackdrop.asVendoredBackdrop()
+            }
+            val gardenTopEdgeFraction by remember {
+                derivedStateOf { if (lazyListState.canScrollBackward) 1f else 0f }
+            }
+            val gardenBottomEdgeFraction by remember {
+                derivedStateOf { if (lazyListState.canScrollForward) 1f else 0f }
+            }
+            ProgressiveScrollEdgeScrim(
+                edge = EdgePlacement.TOP,
+                height = (headerTopPadding + 16.dp).coerceIn(64.dp, 128.dp),
+                visibleFraction = gardenTopEdgeFraction,
+                backdrop = vendoredGardenScrollBackdrop,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(6f)
+            )
+            ProgressiveScrollEdgeScrim(
+                edge = EdgePlacement.BOTTOM,
+                height = 96.dp,
+                visibleFraction = gardenBottomEdgeFraction,
+                backdrop = vendoredGardenScrollBackdrop,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .zIndex(6f)
+            )
+
             // Floating Action Button ("+") + Expandable Circular Search Button — hidden while multi-selecting
             AnimatedVisibility(
                 visible = !inSelectionMode,
@@ -6254,6 +6282,10 @@ private fun GardenPlanningRecordCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             modifier = Modifier
+                                .interactiveLiquidPress(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    isWidePill = true
+                                )
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
                                 .border(0.75.dp, emerald.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
@@ -6280,6 +6312,10 @@ private fun GardenPlanningRecordCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier
+                            .interactiveLiquidPress(
+                                shape = RoundedCornerShape(percent = 50),
+                                isWidePill = true
+                            )
                             .clip(RoundedCornerShape(percent = 50))
                             .background(paletteAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.10f))
                             .border(0.75.dp, paletteAccent.copy(alpha = 0.34f), RoundedCornerShape(percent = 50))

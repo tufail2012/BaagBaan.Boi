@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -39,6 +40,7 @@ import com.example.ui.components.backdrop.highlight.Highlight
 import com.example.ui.components.backdrop.highlight.HighlightStyle
 import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
+import com.example.ui.theme.LiquidGlassEngine
 import com.example.ui.theme.LiquidGlassSettings
 import com.example.ui.theme.LocalLiquidGlassConfig
 import kotlin.math.roundToInt
@@ -129,10 +131,19 @@ internal fun GlassSelectionPill(
 ) {
     val config = LocalLiquidGlassConfig.current
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
+    val isKyantCrystal = config.glassEngine == LiquidGlassEngine.KYANT0_LIQUID_GLASS
     // Match FlatSelectionPill fill identically so tab switches never flash grey or wrong tint.
-    val restWashColor = if (isDarkOrAmoled) Color.White.copy(alpha = 0.86f) else Color(0xFF0F172A).copy(alpha = 0.86f)
+    val restWashColor = if (isDarkOrAmoled) {
+        Color.White.copy(alpha = if (isKyantCrystal) 0.72f else 0.86f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = if (isKyantCrystal) 0.72f else 0.86f)
+    }
     val highlightColor = config.highlightColor
-    val highlightOpacity = config.highlightOpacity
+    val highlightOpacity = if (isKyantCrystal) {
+        (config.highlightOpacity * 1.35f).coerceIn(0.45f, 1.0f)
+    } else {
+        config.highlightOpacity
+    }
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
     val shape = remember { RoundedCornerShape(percent = 50) }
@@ -141,47 +152,56 @@ internal fun GlassSelectionPill(
             restWashColor.copy(alpha = restWashColor.alpha * (1f - motion.material))
         }
     }
-    val lensHeight = PILL_LENS_HEIGHT * (config.lensHeight / LiquidGlassSettings.DEFAULT_LENS_HEIGHT)
-    val lensAmount = PILL_LENS_AMOUNT * (config.lensAmount / LiquidGlassSettings.DEFAULT_LENS_AMOUNT)
+    val baseLensHeight = PILL_LENS_HEIGHT * (config.lensHeight / LiquidGlassSettings.DEFAULT_LENS_HEIGHT)
+    val baseLensAmount = PILL_LENS_AMOUNT * (config.lensAmount / LiquidGlassSettings.DEFAULT_LENS_AMOUNT)
+    val lensHeight = if (isKyantCrystal) baseLensHeight * 1.28f else baseLensHeight
+    val lensAmount = if (isKyantCrystal) baseLensAmount * 1.48f else baseLensAmount
+    val dragLiftScale = if (motion.isDraggingNow) 1.05f else 1f
 
     Box(
-        modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                if (isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    lens(
-                        refractionHeight = lensHeight.toPx() * motion.glassPresence,
-                        refractionAmount = lensAmount.toPx() * motion.material,
-                        depthEffect = config.depthEffect,
-                        chromaticAberration = config.chromaticAberration,
-                    )
-                }
-            },
-            highlight = {
-                val alpha = if (isLiquid) {
-                    motion.material * rimOf(motion.glassPresence) * highlightOpacity
-                } else {
-                    0f
-                }
-                if (alpha > 0f) {
-                    Highlight(
-                        alpha = alpha,
-                        style = HighlightStyle.Default(color = highlightColor)
-                    )
-                } else {
-                    null
-                }
-            },
-            shadow = {
-                val alpha = if (isLiquid) {
-                    motion.material * rimOf(motion.glassPresence)
-                } else {
-                    0f
-                }
-                if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
-            },
-        ),
+        modifier
+            .graphicsLayer {
+                scaleX = dragLiftScale
+                scaleY = dragLiftScale
+            }
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { shape },
+                effects = {
+                    if (isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        lens(
+                            refractionHeight = lensHeight.toPx() * motion.glassPresence,
+                            refractionAmount = lensAmount.toPx() * motion.material,
+                            depthEffect = if (isKyantCrystal) true else config.depthEffect,
+                            chromaticAberration = if (isKyantCrystal) true else config.chromaticAberration,
+                        )
+                    }
+                },
+                highlight = {
+                    val alpha = if (isLiquid) {
+                        motion.material * rimOf(motion.glassPresence) * highlightOpacity
+                    } else {
+                        0f
+                    }
+                    if (alpha > 0f) {
+                        Highlight(
+                            width = if (isKyantCrystal) 1.25.dp else 0.75.dp,
+                            alpha = alpha,
+                            style = HighlightStyle.Default(color = highlightColor)
+                        )
+                    } else {
+                        null
+                    }
+                },
+                shadow = {
+                    val alpha = if (isLiquid) {
+                        motion.material * rimOf(motion.glassPresence)
+                    } else {
+                        0f
+                    }
+                    if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
+                },
+            ),
     )
 }
 

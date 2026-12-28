@@ -127,6 +127,7 @@ import com.example.ui.components.ThemedIcon
 import com.example.ui.components.VoiceSearchIconButton
 import com.example.ui.components.capitalizeWordsNaturally
 import com.example.ui.components.glassEdge
+import com.example.ui.components.interactiveLiquidPress
 import com.example.ui.components.isGlassSupported
 import com.example.ui.components.liquidGlassNav
 import com.example.ui.components.material3SoftBlurSurface
@@ -986,10 +987,17 @@ fun AttendanceHomeScreen(
                                 shape = CircleShape
                             )
                     }
+                    val useAttendanceGlassFab = LiquidGlassPreference.enabled && !com.example.ui.theme.MaterialLookPreference.enabled
                     Box(
                         modifier = Modifier
                             .size(56.dp)
-                            .iosPressScale(interactionSource = fabInteraction, scaleDown = 0.92f)
+                            .then(
+                                if (useAttendanceGlassFab) {
+                                    Modifier.interactiveLiquidPress(shape = CircleShape)
+                                } else {
+                                    Modifier.iosPressScale(interactionSource = fabInteraction, scaleDown = 0.92f)
+                                }
+                            )
                             .then(fabSurfaceModifier)
                             .clickable(
                                 interactionSource = fabInteraction,

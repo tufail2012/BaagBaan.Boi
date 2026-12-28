@@ -1028,10 +1028,16 @@ fun FloatingRecordsAddAndSearchControls(
                     Box(
                         modifier = Modifier
                             .size(56.dp)
-                            .graphicsLayer {
-                                scaleX = fabPressScale
-                                scaleY = fabPressScale
-                            }
+                            .then(
+                                if (navGlassEnabled) {
+                                    Modifier.interactiveLiquidPress(shape = CircleShape)
+                                } else {
+                                    Modifier.graphicsLayer {
+                                        scaleX = fabPressScale
+                                        scaleY = fabPressScale
+                                    }
+                                }
+                            )
                             .then(fabSurfaceModifier)
                             .clip(CircleShape)
                             .clickable(
@@ -1063,10 +1069,16 @@ fun FloatingRecordsAddAndSearchControls(
                     Box(
                         modifier = Modifier
                             .size(52.dp)
-                            .graphicsLayer {
-                                scaleX = searchPressScale
-                                scaleY = searchPressScale
-                            }
+                            .then(
+                                if (navGlassEnabled) {
+                                    Modifier.interactiveLiquidPress(shape = CircleShape)
+                                } else {
+                                    Modifier.graphicsLayer {
+                                        scaleX = searchPressScale
+                                        scaleY = searchPressScale
+                                    }
+                                }
+                            )
                     ) {
                         Box(
                             modifier = Modifier

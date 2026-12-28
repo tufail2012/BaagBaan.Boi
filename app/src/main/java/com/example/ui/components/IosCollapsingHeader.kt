@@ -253,6 +253,7 @@ fun IosCompactFloatingTopBar(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
+                        .interactiveLiquidPress(shape = CircleShape)
                         .iosCompactControlSurface(
                             shape = CircleShape,
                             useLiquidGlass = useLiquidGlass,

@@ -3212,17 +3212,13 @@ fun ContactDetailsDialog(
 
     // 1-Tap Combined Farmer Statement Bottom Sheet (WhatsApp + PDF)
     if (showStatementSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+        LiquidGlassBottomSheet(
             onDismissRequest = { if (!isGeneratingPdf) showStatementSheet = false },
-            sheetState = sheetState,
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-            containerColor = if (isAmoled) Color(0xFF121214) else MaterialTheme.colorScheme.surfaceContainerLow
+            fallbackContainerColor = if (isAmoled) Color(0xFF121214) else MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

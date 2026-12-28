@@ -482,6 +482,7 @@ fun AgriHeader(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .size(40.dp)
+                                .interactiveLiquidPress(shape = CircleShape)
                                 .then(islandSurfaceModifier)
                                 .clickable {
                                     haptics.play(com.example.ui.haptics.Haptic.Tap, com.example.ui.theme.HapticArea.BUTTONS_AND_ACTIONS)
@@ -572,6 +573,7 @@ fun AgriHeader(
                             onClick = onOpenNotifications,
                             modifier = Modifier
                                 .size(38.dp)
+                                .interactiveLiquidPress(shape = CircleShape)
                                 .testTag("header_notifications_button")
                         ) {
                             BadgedBox(
@@ -606,6 +608,7 @@ fun AgriHeader(
                             },
                             modifier = Modifier
                                 .size(38.dp)
+                                .interactiveLiquidPress(shape = CircleShape)
                                 .testTag("header_search_button")
                         ) {
                             ThemedIcon(

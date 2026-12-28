@@ -368,7 +368,7 @@ fun NotificationCenterSheet(
         }
     }
     val notifBackdrop = rememberLayerBackdrop(onDraw = notifPaintBackdrop)
-    val cardBackdrop: Backdrop? = if (isMenusGlassActive) notifBackdrop else null
+    val cardBackdrop: Backdrop? = if (isMenusGlassActive && isNotifWallpaperActive) notifBackdrop else null
 
     val handleDeleteWithUndo: (AppNotification) -> Unit = { item ->
         haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
@@ -376,14 +376,10 @@ fun NotificationCenterSheet(
         onDeleteNotification(item.id)
     }
 
-    ModalBottomSheet(
+    LiquidGlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (isMenusGlassActive || isNotifWallpaperActive) Color.Transparent else sheetBaseBg,
-        tonalElevation = 0.dp,
-        shape = sheetShape,
-        dragHandle = null,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+        showDragHandle = false,
+        fallbackContainerColor = if (isNotifWallpaperActive) Color.Transparent else sheetBaseBg
     ) {
         Box(
             modifier = Modifier
@@ -409,7 +405,7 @@ fun NotificationCenterSheet(
                     }
                 )
         ) {
-            if (isMenusGlassActive || isNotifWallpaperActive) {
+            if (isNotifWallpaperActive) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -431,6 +427,7 @@ fun NotificationCenterSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(LocalLiquidSheetDragModifier.current)
                         .padding(top = 10.dp, bottom = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {

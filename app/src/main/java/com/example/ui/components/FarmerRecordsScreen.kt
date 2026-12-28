@@ -1241,6 +1241,34 @@ fun FarmerRecordsScreen(
                 )
             }
 
+            val vendoredRecordsScrollBackdrop = remember(localRecordsScrollBackdrop) {
+                localRecordsScrollBackdrop.asVendoredBackdrop()
+            }
+            val recordsTopEdgeFraction by remember {
+                derivedStateOf { if (listState.canScrollBackward) 1f else 0f }
+            }
+            val recordsBottomEdgeFraction by remember {
+                derivedStateOf { if (listState.canScrollForward) 1f else 0f }
+            }
+            ProgressiveScrollEdgeScrim(
+                edge = EdgePlacement.TOP,
+                height = (headerTopPadding + 16.dp).coerceIn(64.dp, 128.dp),
+                visibleFraction = recordsTopEdgeFraction,
+                backdrop = vendoredRecordsScrollBackdrop,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(6f)
+            )
+            ProgressiveScrollEdgeScrim(
+                edge = EdgePlacement.BOTTOM,
+                height = 96.dp,
+                visibleFraction = recordsBottomEdgeFraction,
+                backdrop = vendoredRecordsScrollBackdrop,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .zIndex(6f)
+            )
+
             // Scroll to Top quick action button (centered above bottom nav bar)
             val showScrollToTop by remember {
                 derivedStateOf { listState.firstVisibleItemIndex > 2 }
@@ -2478,6 +2506,10 @@ private fun FarmerRecordCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             modifier = Modifier
+                                .interactiveLiquidPress(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    isWidePill = true
+                                )
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(emerald.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f))
                                 .border(0.75.dp, emerald.copy(alpha = 0.45f), RoundedCornerShape(percent = 50))
@@ -2504,6 +2536,10 @@ private fun FarmerRecordCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier
+                            .interactiveLiquidPress(
+                                shape = RoundedCornerShape(percent = 50),
+                                isWidePill = true
+                            )
                             .clip(RoundedCornerShape(percent = 50))
                             .background(paletteColor.copy(alpha = if (isDark || isAmoled) 0.20f else 0.10f))
                             .border(0.75.dp, paletteColor.copy(alpha = 0.34f), RoundedCornerShape(percent = 50))
