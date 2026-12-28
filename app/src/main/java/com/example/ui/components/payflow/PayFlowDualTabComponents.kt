@@ -274,7 +274,7 @@ internal fun paymentMatchesCategoryFilter(rawReason: String, filterCategory: Str
 
 internal fun formatPayFlowFullDate(millis: Long): String {
     val ts = if (millis > 0L) millis else System.currentTimeMillis()
-    return SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(ts))
+    return PAYFLOW_DD_MMM_YYYY_FMT.get()!!.format(Date(ts))
 }
 
 internal fun formatAmountInput(amount: Double?): String {
@@ -621,7 +621,7 @@ internal fun PaymentPersonThreadCard(
     val fontVis = LocalFontVisibilityLevel.current
     val initial = thread.party.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P"
     val lastDateText = remember(thread.lastTransactionAt) {
-        SimpleDateFormat("dd MMM", Locale.getDefault()).format(Date(thread.lastTransactionAt))
+        PAYFLOW_DD_MMM_FMT.get()!!.format(Date(thread.lastTransactionAt))
     }
     val countLabel = "${thread.paymentCount} ${if (thread.paymentCount == 1) "payment" else "payments"}"
     val lastMeta = remember(lastDateText, thread.lastMode, thread.lastCategory) {

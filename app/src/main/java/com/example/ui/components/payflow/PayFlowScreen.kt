@@ -668,7 +668,7 @@ fun PayFlowScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 // iOS 27 Collapsing Large Title
-                                item(key = "payflow_large_title") {
+                                item(key = "payflow_large_title", contentType = "large_title") {
                                     IosLargeTitleBlock(
                                         title = "PayFlow",
                                         subtitle = if (activeTab == 0) "Paid Out • Non-Returnable" else "Money To Receive • Recoverable",
@@ -679,7 +679,7 @@ fun PayFlowScreen(
                                 }
 
                                 // Top 2-Tab System Switcher (100% isolated Payments vs Receivables)
-                                item(key = "payflow_dual_tab_switcher") {
+                                item(key = "payflow_dual_tab_switcher", contentType = "dual_tab_switcher") {
                                     Column(
                                         modifier = Modifier.iosListEntrance(index = 1, key = "payflow_tabs"),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -717,7 +717,7 @@ fun PayFlowScreen(
 
                                 if (activeTab == 0) {
                                     // ==================== TAB 0: PAYMENTS (PAID ONLY) ====================
-                                    item(key = "payments_hero_card") {
+                                    item(key = "payments_hero_card", contentType = "hero_card") {
                                         Box(modifier = Modifier.iosListEntrance(index = 2, key = "payments_hero")) {
                                             PaymentsTabHeroCard(
                                                 selectedPeriod = paymentsPeriod,
@@ -738,7 +738,7 @@ fun PayFlowScreen(
                                     }
 
                                     if (periodPaidTransactions.isNotEmpty()) {
-                                        item(key = "payments_spending_breakdown") {
+                                        item(key = "payments_spending_breakdown", contentType = "breakdown_card") {
                                             Box(modifier = Modifier.iosListEntrance(index = 3, key = "payments_breakdown")) {
                                                 PaymentsSpendingBreakdownCard(
                                                     categories = periodCategoryBreakdown,
@@ -753,7 +753,8 @@ fun PayFlowScreen(
                                         }
                                     }
 
-                                    item(key = "payments_category_chips") {
+                                    item(key = "payments_category_chips", contentType = "filter_chips") {
+                                        val chipRippleShape = remember { RoundedCornerShape(percent = 50) }
                                         LazyRow(
                                             modifier = Modifier.iosListEntrance(index = 4, key = "payments_chips"),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -775,7 +776,7 @@ fun PayFlowScreen(
                                                             isDark = isDark,
                                                             isAmoled = isAmoled
                                                         )
-                                                        .waterDropRipple(shape = RoundedCornerShape(percent = 50))
+                                                        .waterDropRipple(shape = chipRippleShape)
                                                         .iosPressable {
                                                             haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                             paymentsCategory = cat
@@ -800,7 +801,7 @@ fun PayFlowScreen(
                                     }
 
                                     if (paymentThreads.isEmpty()) {
-                                        item(key = "payments_empty_state") {
+                                        item(key = "payments_empty_state", contentType = "empty_state") {
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -882,7 +883,7 @@ fun PayFlowScreen(
                                     }
                                 } else {
                                     // ==================== TAB 1: RECEIVABLES (GAVE & GOT ONLY) ====================
-                                    item(key = "udhaar_hero_card") {
+                                    item(key = "udhaar_hero_card", contentType = "hero_card") {
                                         Box(modifier = Modifier.iosListEntrance(index = 2, key = "udhaar_hero")) {
                                             UdhaarTabHeroCard(
                                                 totalWapasLena = receivablesDisplayToReceive,
@@ -907,7 +908,7 @@ fun PayFlowScreen(
                                     }
 
                                     if (udhaarSummaries.isNotEmpty()) {
-                                        item(key = "receivables_recovery_progress") {
+                                        item(key = "receivables_recovery_progress", contentType = "breakdown_card") {
                                             Box(modifier = Modifier.iosListEntrance(index = 3, key = "udhaar_progress")) {
                                                 ReceivablesRecoveryProgressCard(
                                                     totalLent = receivablesDisplayLent,
@@ -931,17 +932,20 @@ fun PayFlowScreen(
                                         }
                                     }
 
-                                    item(key = "udhaar_filter_chips") {
+                                    item(key = "udhaar_filter_chips", contentType = "filter_chips") {
+                                        val filterChipRippleShape = remember { RoundedCornerShape(percent = 50) }
+                                        val filterItems = remember(udhaarSummaries.size, udhaarCounts, accentColor, rose, emerald) {
+                                            listOf(
+                                                Triple(UdhaarStatusFilter.ALL, "All (${udhaarSummaries.size})", accentColor),
+                                                Triple(UdhaarStatusFilter.PENDING, "Pending (To Receive) (${udhaarCounts.first})", rose),
+                                                Triple(UdhaarStatusFilter.SETTLED, "Settled ✓ (${udhaarCounts.second})", emerald)
+                                            )
+                                        }
                                         LazyRow(
                                             modifier = Modifier.iosListEntrance(index = 4, key = "udhaar_chips"),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            val filterItems = listOf(
-                                                Triple(UdhaarStatusFilter.ALL, "All (${udhaarSummaries.size})", accentColor),
-                                                Triple(UdhaarStatusFilter.PENDING, "Pending (To Receive) (${udhaarCounts.first})", rose),
-                                                Triple(UdhaarStatusFilter.SETTLED, "Settled ✓ (${udhaarCounts.second})", emerald)
-                                            )
                                             items(
                                                 items = filterItems,
                                                 key = { "udhaar_flt_${it.first.name}" },
@@ -958,7 +962,7 @@ fun PayFlowScreen(
                                                             isDark = isDark,
                                                             isAmoled = isAmoled
                                                         )
-                                                        .waterDropRipple(shape = RoundedCornerShape(percent = 50))
+                                                        .waterDropRipple(shape = filterChipRippleShape)
                                                         .iosPressable {
                                                             haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
                                                             udhaarStatusFilter = filter
@@ -983,7 +987,7 @@ fun PayFlowScreen(
                                     }
 
                                     if (filteredUdhaarSummaries.isEmpty()) {
-                                        item(key = "udhaar_empty_state") {
+                                        item(key = "udhaar_empty_state", contentType = "empty_state") {
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -1700,6 +1704,7 @@ private fun PaymentsSpendingBreakdownCard(
                 ),
                 color = secondaryText.copy(alpha = 0.88f)
             )
+            val modeChipShape = remember { RoundedCornerShape(999.dp) }
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1712,14 +1717,14 @@ private fun PaymentsSpendingBreakdownCard(
                     val modePct = ((total / safeGrandTotal) * 100.0).toInt()
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(modeChipShape)
                             .background(
                                 themeAccent.copy(alpha = if (isDark || isAmoled) 0.14f else 0.09f)
                             )
                             .border(
                                 width = 0.8.dp,
                                 color = themeAccent.copy(alpha = if (isDark || isAmoled) 0.28f else 0.22f),
-                                shape = RoundedCornerShape(999.dp)
+                                shape = modeChipShape
                             )
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -2655,6 +2660,7 @@ private fun PayFlowCashflowInsightsCard(
                     }
 
                     // Payment Mode Breakdown Pills
+                    val modePillShape = remember { RoundedCornerShape(14.dp) }
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(vertical = 2.dp)
@@ -2665,7 +2671,7 @@ private fun PayFlowCashflowInsightsCard(
                             contentType = { "mode_pill" }
                         ) { item ->
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = modePillShape,
                                 color = if (isAmoled) Color(0xFF1A1B21) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.55f else 0.78f),
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f))
                             ) {

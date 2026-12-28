@@ -37,7 +37,8 @@ enum class AppIconOption(
     MINIMAL_MONO("minimal_mono", "Mono", "com.example.LauncherMinimalMono"),
     KASHMIR_BLOSSOM("kashmir_blossom", "Blossom", "com.example.LauncherKashmirBlossom"),
     EMERALD_PRISM("emerald_prism", "Prism", "com.example.LauncherEmeraldPrism"),
-    OBSIDIAN_GOLD("obsidian_gold", "Obsidian", "com.example.LauncherObsidianGold");
+    OBSIDIAN_GOLD("obsidian_gold", "Obsidian", "com.example.LauncherObsidianGold"),
+    LIQUID_GLASS("liquid_glass", "Liquid Glass", "com.example.LauncherLiquidGlass");
 
     companion object {
         fun fromId(id: String?): AppIconOption =

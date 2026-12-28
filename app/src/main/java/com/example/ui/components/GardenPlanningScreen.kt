@@ -1184,7 +1184,7 @@ fun GardenPlanningFormTab(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (isEditingGarden) {
-                        item(key = "section_edit_banner") {
+                        item(key = "section_edit_banner", contentType = "edit_banner") {
                             InsetEditModeBanner(
                                 serialNumber = serialNumber,
                                 accentColor = gardenAccent,
@@ -1211,11 +1211,11 @@ fun GardenPlanningFormTab(
                     val msgPreviewAccent = NewEntryFieldAccordionColors.MessagePreview
 
                     // ── BOOKING ──────────────────────────────────────────────
-                    item(key = "heading_booking") {
+                    item(key = "heading_booking", contentType = "section_heading") {
                         NewEntrySectionHeading(title = "Booking", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "section_booking") {
+                    item(key = "section_booking", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             backdrop = backdrop,
                             isDark = isDark,
@@ -1259,11 +1259,11 @@ fun GardenPlanningFormTab(
                     }
 
                     // ── FARMER DETAILS ───────────────────────────────────────
-                    item(key = "heading_farmer") {
+                    item(key = "heading_farmer", contentType = "section_heading") {
                         NewEntrySectionHeading(title = "Farmer Details", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "section_farmer") {
+                    item(key = "section_farmer", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             backdrop = backdrop,
                             isDark = isDark,
@@ -1455,11 +1455,11 @@ fun GardenPlanningFormTab(
                     }
 
                     // ── GARDEN SPECS & VARIETIES ─────────────────────────────
-                    item(key = "heading_garden_specs") {
+                    item(key = "heading_garden_specs", contentType = "section_heading") {
                         NewEntrySectionHeading(title = "Garden Specs & Varieties", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "section_garden_specs") {
+                    item(key = "section_garden_specs", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             backdrop = backdrop,
                             isDark = isDark,
@@ -2196,11 +2196,11 @@ fun GardenPlanningFormTab(
                     }
 
                     // ── PAYMENT & BILLING ────────────────────────────────────
-                    item(key = "heading_payment") {
+                    item(key = "heading_payment", contentType = "section_heading") {
                         NewEntrySectionHeading(title = "Payment & Billing", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "section_payment") {
+                    item(key = "section_payment", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             backdrop = backdrop,
                             isDark = isDark,
@@ -2361,11 +2361,11 @@ fun GardenPlanningFormTab(
                     }
 
                     // ── DELIVERY & DATES ─────────────────────────────────────
-                    item(key = "heading_dates") {
+                    item(key = "heading_dates", contentType = "section_heading") {
                         NewEntrySectionHeading(title = "Delivery & Dates", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "section_dates") {
+                    item(key = "section_dates", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             backdrop = backdrop,
                             isDark = isDark,
@@ -2506,11 +2506,11 @@ fun GardenPlanningFormTab(
                     }
 
                     // ── ADDITIONAL DETAILS ───────────────────────────────────
-                    item(key = "heading_additional") {
+                    item(key = "heading_additional", contentType = "section_heading") {
                         NewEntrySectionHeading(title = "Additional Details", isDark = isDark, isAmoled = isAmoled)
                     }
 
-                    item(key = "section_additional") {
+                    item(key = "section_additional", contentType = "form_section") {
                         NewEntryGlassSectionBox(
                             backdrop = backdrop,
                             isDark = isDark,
@@ -2608,7 +2608,7 @@ fun GardenPlanningFormTab(
                     }
 
                     // Inline Summary + Primary 54.dp Pill Save Button + Secondary Actions
-                    item(key = "section_actions") {
+                    item(key = "section_actions", contentType = "actions") {
                         val gardenSaveHaptics = com.example.ui.haptics.rememberHaptics()
                         val saveLabel = remember(editingEntryId, calculatedCost) {
                             val prefixText = if (editingEntryId != null) "Update Booking" else "Save Booking"
@@ -2957,7 +2957,7 @@ fun GardenPlanningFormTab(
                         }
                     }
 
-                    item(key = "bottom_spacer") {
+                    item(key = "bottom_spacer", contentType = "spacer") {
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
@@ -4740,7 +4740,7 @@ private fun GardenLedgerControlsStrip(
         contentPadding = PaddingValues(horizontal = 2.dp)
     ) {
         // 1. Sort Cycle Pill (calm when at default SERIAL_DESC, highlighted when changed)
-        item(key = "garden_sort_cycle_pill") {
+        item(key = "garden_sort_cycle_pill", contentType = "filter_pill") {
             val isSortActive = sortOrder != RecordsSortOrder.SERIAL_DESC
             val sortBg = if (isSortActive) accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f) else calmInactiveBg
             val sortBorder = if (isSortActive) accentColor.copy(alpha = 0.72f) else calmInactiveBorder
@@ -4781,7 +4781,7 @@ private fun GardenLedgerControlsStrip(
         }
 
         // 2. View Density Toggle Pill
-        item(key = "garden_density_toggle_pill") {
+        item(key = "garden_density_toggle_pill", contentType = "filter_pill") {
             val pillBg = if (isCompactView) accentColor else calmInactiveBg
             val pillFg = if (isCompactView) Color.White else calmInactiveFg
             val pillIconTint = if (isCompactView) Color.White else calmInactiveIconTint
@@ -6810,7 +6810,7 @@ fun GardenBookingRecordDetailDialog(
                     ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    item(key = "garden_large_title") {
+                    item(key = "garden_large_title", contentType = "garden_large_title") {
                         IosLargeTitleBlock(
                             title = "Serial No. ${currentEntry.serialNumber.ifBlank { "01" }}",
                             subtitle = buildString {
@@ -6824,7 +6824,7 @@ fun GardenBookingRecordDetailDialog(
                     }
 
                     // 1. Apple Wallet-Style Booking Hero Pass Card
-                    item(key = "garden_wallet_hero_pass") {
+                    item(key = "garden_wallet_hero_pass", contentType = "garden_wallet_hero_pass") {
                         WalletBookingHeroPassCard(
                             serviceCategory = "Garden Planning",
                             serialNumber = currentEntry.serialNumber,
@@ -6850,8 +6850,17 @@ fun GardenBookingRecordDetailDialog(
                     }
 
                     // 2. Visual Order Journey Stepper Card (4-stage: Booked -> Payment -> Trellis -> Delivered)
-                    item(key = "garden_journey_stepper_card") {
-                        val gardenLifecycleSteps = listOf(
+                    item(key = "garden_journey_stepper_card", contentType = "garden_journey_stepper_card") {
+                        val gardenLifecycleSteps = remember(
+                            currentEntry.bookingDate,
+                            currentEntry.trellisCompleted,
+                            isSettledPayment,
+                            totalPaidSoFar,
+                            paymentPct,
+                            isEntryReceived,
+                            storedReceivedDate
+                        ) {
+                            listOf(
                             OrderLifecycleStep(
                                 title = "Booked",
                                 subtitle = currentEntry.bookingDate.takeIf { it.isNotBlank() }?.let { AppFormatter.formatDisplayDateString(it) } ?: "Confirmed",
@@ -6884,7 +6893,8 @@ fun GardenBookingRecordDetailDialog(
                                 },
                                 state = if (isEntryReceived) LifecycleStepState.COMPLETED else LifecycleStepState.PENDING
                             )
-                        )
+                            )
+                        }
                         DossierJourneyStepperCard(
                             steps = gardenLifecycleSteps,
                             isCancelled = isEntryCancelled,
@@ -6901,8 +6911,17 @@ fun GardenBookingRecordDetailDialog(
                     }
 
                     // 3. Grouped iOS Garden Plan & Varieties Breakdown Card
-                    item(key = "garden_order_varieties_card") {
-                        val gardenDetailRows = buildList {
+                    item(key = "garden_order_varieties_card", contentType = "garden_order_varieties_card") {
+                        val gardenDetailRows = remember(
+                            currentEntry,
+                            totalPlants,
+                            aggregateKanalArea,
+                            isMultiVariety,
+                            paletteAccent,
+                            sectionTitleColor,
+                            context
+                        ) {
+                            buildList {
                             add(
                                 DossierDetailRowItem(
                                     icon = Icons.Rounded.Park,
@@ -7030,6 +7049,7 @@ fun GardenBookingRecordDetailDialog(
                                     )
                                 )
                             }
+                            }
                         }
 
                         DossierGroupedDetailCard(
@@ -7064,7 +7084,7 @@ fun GardenBookingRecordDetailDialog(
                     }
 
                     // 3B. Site Trellis Work Status Card (strictly NO date shown)
-                    item(key = "garden_trellis_work_card") {
+                    item(key = "garden_trellis_work_card", contentType = "garden_trellis_work_card") {
                         val trellisEmeraldColor = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF047857)
                         val trellisTintBg = Color(0xFF10B981).copy(
                             alpha = when {
@@ -7167,7 +7187,7 @@ fun GardenBookingRecordDetailDialog(
                     }
 
                     // 4. Vertical Payment Installment Timeline Card
-                    item(key = "garden_payment_timeline_card") {
+                    item(key = "garden_payment_timeline_card", contentType = "garden_payment_timeline_card") {
                         val timelineItems = remember(installments, todayStr) {
                             installments.map { inst ->
                                 DossierTimelineInstallment(
@@ -7192,8 +7212,10 @@ fun GardenBookingRecordDetailDialog(
                     }
 
                     // 5. Collapsible Messaging Hub (Collapsed by default)
-                    item(key = "garden_messaging_hub_card") {
-                        val generatedRecordMsg = generateGardenMessageForEntry(currentEntry, selectedTemplate)
+                    item(key = "garden_messaging_hub_card", contentType = "garden_messaging_hub_card") {
+                        val generatedRecordMsg = remember(currentEntry, selectedTemplate) {
+                            generateGardenMessageForEntry(currentEntry, selectedTemplate)
+                        }
                         CollapsibleMessagingHub(
                             selectedTemplate = selectedTemplate,
                             onSelectTemplate = { selectedTemplate = it },

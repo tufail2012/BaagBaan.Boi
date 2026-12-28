@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep luminous glacial-slate-to-frost glass background gradient -->
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="108"
+                android:endY="108"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF101828" android:offset="0.0" />
+                <item android:color="#FF1E293B" android:offset="0.52" />
+                <item android:color="#FF0F172A" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle upper-left cyan caustic highlight orb (#38BDF8 @ 22%) -->
+    <path android:pathData="M34,30m-44,0a44,44 0,1 1,88 0a44,44 0,1 1,-88 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="30"
+                android:centerY="26"
+                android:gradientRadius="44"
+                android:type="radial">
+                <item android:color="#3838BDF8" android:offset="0.0" />
+                <item android:color="#1438BDF8" android:offset="0.52" />
+                <item android:color="#0038BDF8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle upper-left emerald caustic highlight orb (#10B981 @ 18%) -->
+    <path android:pathData="M48,40m-36,0a36,36 0,1 1,72 0a36,36 0,1 1,-72 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="46"
+                android:centerY="38"
+                android:gradientRadius="36"
+                android:type="radial">
+                <item android:color="#2E10B981" android:offset="0.0" />
+                <item android:color="#1010B981" android:offset="0.55" />
+                <item android:color="#0010B981" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Delicate bottom-right indigo reflection (#6366F1 @ 16%) -->
+    <path android:pathData="M80,80m-40,0a40,40 0,1 1,80 0a40,40 0,1 1,-80 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="82"
+                android:centerY="82"
+                android:gradientRadius="40"
+                android:type="radial">
+                <item android:color="#296366F1" android:offset="0.0" />
+                <item android:color="#0D6366F1" android:offset="0.58" />
+                <item android:color="#006366F1" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Whisper-thin backlit diagonal glass sheen ribbon -->
+    <path
+        android:fillAlpha="0.05"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0,34L34,0L62,0L0,62Z" />
+</vector>

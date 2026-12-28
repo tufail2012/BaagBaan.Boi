@@ -217,6 +217,13 @@ private fun dateBucketLabel(timestamp: Long, nowMillis: Long): String {
     }
 }
 
+private val NOTIF_TIME_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("h:mm a", Locale.getDefault())
+}
+private val NOTIF_DAY_FMT: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+    SimpleDateFormat("d MMM · h:mm a", Locale.getDefault())
+}
+
 private fun formatRelativeTime(timestamp: Long, nowMillis: Long): String {
     val diffMs = (nowMillis - timestamp).coerceAtLeast(0L)
     val diffMin = diffMs / 60_000L
@@ -231,8 +238,8 @@ private fun formatRelativeTime(timestamp: Long, nowMillis: Long): String {
     }.timeInMillis
     val startOfYesterday = startOfToday - 86_400_000L
 
-    val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault())
-    val dayFmt = SimpleDateFormat("d MMM · h:mm a", Locale.getDefault())
+    val timeFmt = NOTIF_TIME_FMT.get()!!
+    val dayFmt = NOTIF_DAY_FMT.get()!!
 
     return when {
         timestamp > nowMillis -> "Scheduled · ${dayFmt.format(Date(timestamp))}"
@@ -880,7 +887,7 @@ fun NotificationCenterSheet(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             groupedNotifications.forEach { (bucket, itemsInBucket) ->
-                                item(key = "header_$bucket") {
+                                item(key = "header_$bucket", contentType = "date_header") {
                                     Text(
                                         text = "$bucket · ${itemsInBucket.size}",
                                         fontSize = 11.sp,
@@ -892,7 +899,8 @@ fun NotificationCenterSheet(
                                 }
                                 items(
                                     items = itemsInBucket,
-                                    key = { it.id }
+                                    key = { it.id },
+                                    contentType = { "notification_card" }
                                 ) { notification ->
                                     val isExpanded = notification.id in expandedIds
                                     NotificationCardItem(

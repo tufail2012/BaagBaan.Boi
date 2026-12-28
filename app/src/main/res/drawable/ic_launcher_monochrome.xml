@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Minimalist single-color BaagBaan Boi orchard apple & leaf silhouette (66dp safe zone) -->
+    <!-- Curved stem -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M53.2,40.5C52.6,34.8 54.4,28.8 58.6,24.8C59.8,23.6 62.1,24.9 61.1,26.6C58.2,30.1 56.6,34.6 56.9,40.2C56.2,41.6 54.1,41.7 53.2,40.5Z" />
+
+    <!-- Right leaf -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M56.2,34.2C61.2,26.0 71.8,24.4 76.2,28.2C73.4,35.8 64.6,39.6 56.2,34.2Z" />
+
+    <!-- Left twin leaf -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M53.4,35.0C47.8,27.6 37.8,27.0 34.4,31.4C37.4,38.0 45.8,40.4 53.4,35.0Z" />
+
+    <!-- Orchard apple body -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,40.8C48.2,36.2 35.8,36.8 31.0,47.0C26.4,56.8 29.8,70.8 39.2,77.6C44.4,81.4 49.4,80.4 54,78.4C58.6,80.4 63.6,81.4 68.8,77.6C78.2,70.8 81.6,56.8 77.0,47.0C72.2,36.8 59.8,36.2 54,40.8Z" />
+</vector>

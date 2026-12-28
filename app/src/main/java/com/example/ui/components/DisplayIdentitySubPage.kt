@@ -183,6 +183,7 @@ private fun AppIconOption.studioTitle(): String = when (this) {
     AppIconOption.KASHMIR_BLOSSOM -> "Kashmir Blossom"
     AppIconOption.EMERALD_PRISM -> "Emerald Prism"
     AppIconOption.OBSIDIAN_GOLD -> "Obsidian Gold Crest"
+    AppIconOption.LIQUID_GLASS -> "Liquid Glass"
 }
 
 private fun AppIconOption.studioSubtitle(): String = when (this) {
@@ -193,6 +194,7 @@ private fun AppIconOption.studioSubtitle(): String = when (this) {
     AppIconOption.KASHMIR_BLOSSOM -> "3D crimson apple & veined leaves"
     AppIconOption.EMERALD_PRISM -> "Jewel-cut emerald & gold seed core"
     AppIconOption.OBSIDIAN_GOLD -> "Brushed gold bezel & heraldic crest"
+    AppIconOption.LIQUID_GLASS -> "3D frosted crystal tile & specular rim"
 }
 
 /**
@@ -568,6 +570,7 @@ fun DisplayIdentitySubPage(
                                                 AppIconOption.KASHMIR_BLOSSOM -> R.drawable.ic_launcher_bg_kashmir_blossom
                                                 AppIconOption.EMERALD_PRISM -> R.drawable.ic_launcher_bg_emerald_prism
                                                 AppIconOption.OBSIDIAN_GOLD -> R.drawable.ic_launcher_bg_obsidian_gold
+                                                AppIconOption.LIQUID_GLASS -> R.drawable.ic_launcher_bg_liquid_glass
                                             }
                                             val fgRes = when (option) {
                                                 AppIconOption.CLASSIC -> R.drawable.ic_launcher_foreground
@@ -577,10 +580,12 @@ fun DisplayIdentitySubPage(
                                                 AppIconOption.KASHMIR_BLOSSOM -> R.drawable.ic_launcher_fg_kashmir_blossom
                                                 AppIconOption.EMERALD_PRISM -> R.drawable.ic_launcher_fg_emerald_prism
                                                 AppIconOption.OBSIDIAN_GOLD -> R.drawable.ic_launcher_fg_obsidian_gold
+                                                AppIconOption.LIQUID_GLASS -> R.drawable.ic_launcher_fg_liquid_glass
                                             }
                                             val isFlagshipIcon = option == AppIconOption.KASHMIR_BLOSSOM ||
                                                 option == AppIconOption.EMERALD_PRISM ||
-                                                option == AppIconOption.OBSIDIAN_GOLD
+                                                option == AppIconOption.OBSIDIAN_GOLD ||
+                                                option == AppIconOption.LIQUID_GLASS
                                             Box(
                                                 modifier = Modifier
                                                     .size(ICON_WHEEL_ITEM_SIZE)
