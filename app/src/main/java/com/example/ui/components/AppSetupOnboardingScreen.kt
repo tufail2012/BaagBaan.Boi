@@ -833,7 +833,7 @@ private fun StepLookAndThemePage(
             )
 
             VisualStyleChoiceCard(
-                title = "Liquid Glass",
+                title = "Kyant0 Liquid Glass",
                 subtitle = "Optical frosted refraction",
                 badge = "Recommended",
                 icon = Icons.Default.BlurOn,

@@ -73,8 +73,7 @@ val LocalLiquidSheetDragModifier = compositionLocalOf<Modifier> { Modifier }
 /**
  * In-window Liquid Glass bottom sheet that renders inside [LocalInWindowDialogHost]
  * (same Activity window as the app) so it can truthfully refract the live screen
- * behind it with BOTH Liquid Glass engines (Option 1 `Current Glass` and Option 2
- * `Kyant0 Liquid Glass`).
+ * behind it with `Kyant0 Liquid Glass`.
  *
  * Gracefully falls back to Material 3 [ModalBottomSheet] when Liquid Glass is off,
  * Material Look is active, MENUS_AND_DIALOGS glass scope is disabled, the device does

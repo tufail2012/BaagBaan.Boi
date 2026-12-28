@@ -17,7 +17,10 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -194,7 +198,7 @@ fun AgriBottomNav(
         com.example.ui.theme.LiquidGlassScopePreferences.navAndHeaderEnabled &&
         !isMaterialLook &&
         !isPureFlat
-    val showLabels = false
+    val showLabels = true
     val indicatorStyle = DisplayPreferences.navIndicatorStyle
     val navBarStyle = DisplayPreferences.navBarStyle
     val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
@@ -420,50 +424,59 @@ fun AgriBottomNav(
                     dotColor = resolvedAccent,
                     glassSpec = glassSpec,
                     onRowSize = { rowSize = it },
-                    dragModifier = Modifier.pointerInput(n, tabStepPx, currentSelectedIndex, isRtl) {
-                        if (tabStepPx <= 0f) return@pointerInput
-
-                        // In tab order, whichever way the row runs.
-                        val direction = if (isRtl) -1f else 1f
-                        var totalDrag = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                totalDrag = 0f
-                                motion.startDrag()
-                            },
-                            onDragCancel = { motion.release(currentSelectedIndex) },
-                            onDragEnd = {
-                                val ratio = totalDrag / tabStepPx
-                                val shift = when {
-                                    ratio > 0.35f -> maxOf(1, ratio.roundToInt())
-                                    ratio < -0.35f -> minOf(-1, ratio.roundToInt())
-                                    else -> 0
-                                }
-                                val newIndex = (currentSelectedIndex + shift).coerceIn(0, n - 1)
-                                motion.release(newIndex)
-                                if (newIndex != currentSelectedIndex) {
-                                    onCategorySelected(navItems[newIndex].serviceCategory)
-                                }
-                            },
-                            onHorizontalDrag = { _, delta ->
-                                totalDrag += delta * direction
-                                val dragOffset = when {
-                                    totalDrag > 0 && currentSelectedIndex == n - 1 -> totalDrag * 0.25f
-                                    totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
-                                    else -> totalDrag
-                                }
-                                motion.dragTo(currentSelectedIndex + dragOffset / tabStepPx)
-
-                                val approximateTab = (currentSelectedIndex + dragOffset / tabStepPx)
-                                    .coerceIn(0f, (n - 1).toFloat())
-                                    .roundToInt()
-                                if (approximateTab != lastHapticTab) {
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    lastHapticTab = approximateTab
-                                }
+                    dragModifier = Modifier
+                        .pointerInput(motion) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                motion.beginPress()
+                                waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                                motion.endPress()
                             }
-                        )
-                    },
+                        }
+                        .pointerInput(n, tabStepPx, currentSelectedIndex, isRtl) {
+                            if (tabStepPx <= 0f) return@pointerInput
+
+                            // In tab order, whichever way the row runs.
+                            val direction = if (isRtl) -1f else 1f
+                            var totalDrag = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    totalDrag = 0f
+                                    motion.startDrag()
+                                },
+                                onDragCancel = { motion.release(currentSelectedIndex) },
+                                onDragEnd = {
+                                    val ratio = totalDrag / tabStepPx
+                                    val shift = if (kotlin.math.abs(ratio) > 0.30f) {
+                                        ratio.roundToInt()
+                                    } else {
+                                        0
+                                    }
+                                    val newIndex = (currentSelectedIndex + shift).coerceIn(0, n - 1)
+                                    motion.release(newIndex)
+                                    if (newIndex != currentSelectedIndex) {
+                                        onCategorySelected(navItems[newIndex].serviceCategory)
+                                    }
+                                },
+                                onHorizontalDrag = { _, delta ->
+                                    totalDrag += delta * direction
+                                    val dragOffset = when {
+                                        totalDrag > 0 && currentSelectedIndex == n - 1 -> totalDrag * 0.25f
+                                        totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
+                                        else -> totalDrag
+                                    }
+                                    motion.dragTo(currentSelectedIndex + dragOffset / tabStepPx)
+
+                                    val approximateTab = (currentSelectedIndex + dragOffset / tabStepPx)
+                                        .coerceIn(0f, (n - 1).toFloat())
+                                        .roundToInt()
+                                    if (approximateTab != lastHapticTab) {
+                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                        lastHapticTab = approximateTab
+                                    }
+                                }
+                            )
+                        },
                     onTabClick = { index, item ->
                         motion.animateTo(index)
                         if (index != currentSelectedIndex) {

@@ -13,14 +13,17 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sign
 import kotlin.math.sqrt
+import kotlin.math.tanh
 
 /**
- * Liquid selection-pill physics: a tap lifts the pill at once, it overshoots
- * past its raised size on two under-damped springs (one per axis) and
- * rebounds, travel between tabs is its own spring, acceleration along the
- * way deforms it (stretch launching, squash braking), and material/glass
- * presence cross-fades out as it lands. A drag is the same lift held open
- * by a finger. Positions are in tab steps: 0 is the first tab, 1 the second.
+ * iOS 26 UIKit-measured liquid selection-pill physics with Kyant0 `DampedDragAnimation`-style
+ * velocity squash & stretch:
+ * - Horizontal travel spring: dampingRatio = 0.68, stiffness = 380.
+ * - Lift / settle spring: dampingRatio = 0.62, stiffness = 460.
+ * - Smooth horizontal velocity drives damped jelly stretch along X and compression along Y,
+ *   returning smoothly to (1f, 1f) on settle with damped rebound.
+ * - Pressing down immediately begins a gentle finger-tracking lift (`lift -> 1f`); dragging
+ *   tracks the finger 1:1 and snaps cleanly to the nearest tab on release.
  */
 @Stable
 class GlassPillMotion(
@@ -29,6 +32,8 @@ class GlassPillMotion(
 ) {
     var position by mutableFloatStateOf(initialIndex.toFloat())
         private set
+    var lift by mutableFloatStateOf(0f)
+        private set
     var liftX by mutableFloatStateOf(0f)
         private set
     var liftY by mutableFloatStateOf(0f)
@@ -36,6 +41,12 @@ class GlassPillMotion(
     var material by mutableFloatStateOf(0f)
         private set
     var deviation by mutableFloatStateOf(0f)
+        private set
+    var dragVelocity by mutableFloatStateOf(0f)
+        private set
+    var squashScaleX by mutableFloatStateOf(1f)
+        private set
+    var squashScaleY by mutableFloatStateOf(1f)
         private set
     var glassPresence by mutableFloatStateOf(0f)
         private set
@@ -46,7 +57,7 @@ class GlassPillMotion(
     var index: Int = initialIndex
         private set
 
-    /** One tab step in dp — the squash model samples the pill's travel in this. */
+    /** One tab step in dp — kept for compatibility with callers measuring step width. */
     var stepDp: Float = 0f
     var reduceMotion: Boolean = false
     var stiffnessScale: Float = 1f
@@ -58,6 +69,7 @@ class GlassPillMotion(
     private var travelActive = false
 
     private var lifted = false
+    private var pressing = false
     private var liftXPos = 0.0
     private var liftXVel = 0.0
     private var liftYPos = 0.0
@@ -69,21 +81,49 @@ class GlassPillMotion(
     private var dragTarget = 0.0
     private var dragFollow = 0.0
 
+    private var lastFramePos = initialIndex.toDouble()
+    private var smoothVel = 0.0
+    private var squashXPos = 1.0
+    private var squashXVel = 0.0
+    private var squashYPos = 1.0
+    private var squashYVel = 0.0
+
     private var travelSign = 0.0
-    private var travelSignEased = 0.0
     private var handover = 1.0
-    private var squash = 0.0
-    private val squashModel = PillSquashModel()
 
     private var running = false
 
+    fun beginPress() {
+        if (reduceMotion) return
+        pressing = true
+        lifted = true
+        isFlat = false
+        start()
+    }
+
+    fun endPress() {
+        if (!pressing) return
+        pressing = false
+        if (!dragging && !travelActive) {
+            lifted = false
+            start()
+        }
+    }
+
     fun animateTo(next: Int) {
-        if (next == index) return
+        if (next == index) {
+            if (!dragging && !pressing && !travelActive && !isFlat) {
+                lifted = false
+                start()
+            }
+            return
+        }
         if (reduceMotion) {
             snapTo(next)
             return
         }
         index = next
+        pressing = false
         travelActive = true
         lifted = true
         travelFrom = travelPos
@@ -102,15 +142,17 @@ class GlassPillMotion(
         travelActive = false
         dragging = false
         isDraggingNow = false
+        pressing = false
         lifted = false
         liftXPos = 0.0; liftXVel = 0.0
         liftYPos = 0.0; liftYVel = 0.0
         liftPos = 0.0; liftVel = 0.0
+        lastFramePos = travelPos
+        smoothVel = 0.0
+        squashXPos = 1.0; squashXVel = 0.0
+        squashYPos = 1.0; squashYVel = 0.0
         handover = 1.0
-        squash = 0.0
-        squashModel.stop()
         travelSign = 0.0
-        travelSignEased = 0.0
         publish()
         isFlat = true
     }
@@ -118,11 +160,13 @@ class GlassPillMotion(
     fun startDrag() {
         dragging = true
         isDraggingNow = true
+        pressing = false
         travelActive = false
         lifted = !reduceMotion
         travelSign = 0.0
         dragFollow = travelPos
         dragTarget = travelPos
+        lastFramePos = travelPos
         travelVel = 0.0
         isFlat = false
         start()
@@ -135,8 +179,10 @@ class GlassPillMotion(
     fun release(next: Int) {
         if (!dragging) return
         val from = dragFollow
+        val releaseVel = smoothVel
         dragging = false
         isDraggingNow = false
+        pressing = false
         index = next
         if (reduceMotion) {
             snapTo(next)
@@ -144,7 +190,7 @@ class GlassPillMotion(
         }
         travelActive = true
         travelPos = from
-        travelVel = 0.0
+        travelVel = releaseVel.coerceIn(-12.0, 12.0)
         travelFrom = from
         travelTarget = next.toDouble()
         travelSign = signOfTravel(travelTarget - travelFrom)
@@ -159,9 +205,9 @@ class GlassPillMotion(
             try {
                 while (true) {
                     val now = withFrameNanos { it }
-                    val dt = if (last < 0) 0.0 else (now - last) / 1e9
+                    val dt = if (last < 0) 0.0 else ((now - last) / 1e9).coerceAtMost(0.05)
                     last = now
-                    if (!tick(dt, now / 1e9)) break
+                    if (!tick(dt)) break
                 }
             } finally {
                 running = false
@@ -169,7 +215,7 @@ class GlassPillMotion(
         }
     }
 
-    private fun tick(dt: Double, now: Double): Boolean {
+    private fun tick(dt: Double): Boolean {
         var travelSettled = true
         if (travelActive) {
             val scale = stiffnessScale.toDouble().coerceAtLeast(0.4)
@@ -183,7 +229,7 @@ class GlassPillMotion(
             )
             travelPos = r.first
             travelVel = r.second
-            travelSettled = abs(travelPos - travelTarget) < 0.003 && abs(travelVel) < 0.05
+            travelSettled = abs(travelPos - travelTarget) < 0.002 && abs(travelVel) < 0.04
             if (travelSettled) {
                 travelPos = travelTarget
                 travelVel = 0.0
@@ -198,51 +244,65 @@ class GlassPillMotion(
             }
         }
 
-        if (!dragging && (travelSettled || travelProgress() >= HANDOVER_START)) {
+        if (!dragging && !pressing && (travelSettled || travelProgress() >= HANDOVER_START)) {
             lifted = false
         }
         val liftTarget = if (lifted) 1.0 else 0.0
-        stepLift(liftXPos, liftXVel, liftTarget, dt, LIFT_STIFFNESS, LIFT_DAMPING_X).let {
+        val liftScale = stiffnessScale.toDouble().coerceAtLeast(0.4)
+        stepLift(liftXPos, liftXVel, liftTarget, dt, LIFT_STIFFNESS * liftScale, LIFT_DAMPING_X * sqrt(liftScale)).let {
             liftXPos = it.first; liftXVel = it.second
         }
-        stepLift(liftYPos, liftYVel, liftTarget, dt, LIFT_STIFFNESS, LIFT_DAMPING_Y).let {
+        stepLift(liftYPos, liftYVel, liftTarget, dt, LIFT_STIFFNESS * liftScale, LIFT_DAMPING_Y * sqrt(liftScale)).let {
             liftYPos = it.first; liftYVel = it.second
         }
-        stepLift(liftPos, liftVel, liftTarget, dt, MATERIAL_STIFFNESS, MATERIAL_DAMPING).let {
+        stepLift(liftPos, liftVel, liftTarget, dt, LIFT_STIFFNESS * liftScale, LIFT_DAMPING_X * sqrt(liftScale)).let {
             liftPos = it.first; liftVel = it.second
         }
         val liftSettled = !lifted && liftXPos == 0.0 && liftYPos == 0.0 && liftPos == 0.0
 
-        if (travelActive && travelSettled && liftSettled && !dragging) {
+        if (travelActive && travelSettled && liftSettled && !dragging && !pressing) {
             travelActive = false
         }
 
-        val frac = if (dragging) dragFollow else travelPos
-        if (stepDp > 0f) {
-            if (!squashModel.isTracking) squashModel.start()
-            squash = squashModel.track(frac * stepDp, now, dt)
-            if (travelSignEased == 0.0) {
-                travelSignEased = travelSign
-            } else if (travelSignEased != travelSign) {
-                travelSignEased += (travelSign - travelSignEased) * (1 - exp(-dt / SIGN_TAU))
-                if (abs(travelSign - travelSignEased) < 0.01) travelSignEased = travelSign
-            }
-            val key = travelSignEased
-            if (key != 0.0) squash = squash * (1 - abs(key)) - key * abs(squash)
+        val currentPos = if (dragging) dragFollow else travelPos
+        val rawVel = if (dt > 1e-4) (currentPos - lastFramePos) / dt else 0.0
+        lastFramePos = currentPos
+        val velAlpha = if (dt > 0.0) (1.0 - exp(-dt / VELOCITY_TAU)) else 1.0
+        smoothVel += (rawVel - smoothVel) * velAlpha
+        if (!dragging && travelSettled && abs(smoothVel) < 0.01) smoothVel = 0.0
+
+        val targetSquashX: Double
+        val targetSquashY: Double
+        if (reduceMotion) {
+            targetSquashX = 1.0
+            targetSquashY = 1.0
+        } else {
+            val vFactor = tanh(abs(smoothVel) * 0.45)
+            targetSquashX = 1.0 + 0.14 * vFactor
+            targetSquashY = 1.0 - 0.09 * vFactor
         }
+        stepLift(squashXPos, squashXVel, targetSquashX, dt, SQUASH_STIFFNESS, SQUASH_DAMPING).let {
+            squashXPos = it.first; squashXVel = it.second
+        }
+        stepLift(squashYPos, squashYVel, targetSquashY, dt, SQUASH_STIFFNESS, SQUASH_DAMPING).let {
+            squashYPos = it.first; squashYVel = it.second
+        }
+        val squashSettled = abs(squashXPos - 1.0) < 0.001 &&
+            abs(squashYPos - 1.0) < 0.001 &&
+            abs(squashXVel) < 0.01 &&
+            abs(squashYVel) < 0.01
 
         val handoverTarget = if (lifted) 0.0 else 1.0
         val tau = if (handoverTarget > handover) HANDOVER_TAU else GLASS_RETURN_TAU
         handover += (handoverTarget - handover) * (1 - exp(-dt / tau))
         if (abs(handoverTarget - handover) < 0.002) handover = handoverTarget
 
-        val settled = !travelActive && !dragging && liftSettled &&
-            abs(squash) < 0.0005 && handover >= 1.0
+        val settled = !travelActive && !dragging && !pressing && liftSettled && squashSettled && handover >= 1.0
         if (settled) {
-            squashModel.stop()
-            squash = 0.0
+            smoothVel = 0.0
+            squashXPos = 1.0; squashXVel = 0.0
+            squashYPos = 1.0; squashYVel = 0.0
             travelSign = 0.0
-            travelSignEased = 0.0
         }
         publish()
         isFlat = settled
@@ -251,10 +311,14 @@ class GlassPillMotion(
 
     private fun publish() {
         position = (if (dragging) dragFollow else travelPos).toFloat()
+        lift = liftPos.coerceIn(0.0, 1.0).toFloat()
         liftX = liftXPos.toFloat()
         liftY = liftYPos.toFloat()
         material = liftPos.coerceIn(0.0, 1.0).toFloat()
-        deviation = squash.toFloat()
+        dragVelocity = smoothVel.toFloat()
+        squashScaleX = squashXPos.toFloat().coerceIn(0.88f, 1.22f)
+        squashScaleY = squashYPos.toFloat().coerceIn(0.84f, 1.12f)
+        deviation = (squashScaleX - 1f)
         glassPresence = (1 - handover).coerceIn(0.0, 1.0).toFloat()
     }
 
@@ -269,25 +333,28 @@ class GlassPillMotion(
     fun liveSize(rest: Size, liftedSize: Size): Size {
         val w = rest.width + (liftedSize.width - rest.width) * liftX
         val h = rest.height + (liftedSize.height - rest.height) * liftY
-        val stretchX = (1f + deviation).coerceIn(0.92f, 1.12f)
-        val squashY = (1f - deviation * 0.55f).coerceIn(0.94f, 1.06f)
-        return Size(w * stretchX, h * squashY)
+        return Size(w, h)
     }
 
     private companion object {
-        // Bouncy iOS 26 / Kyant0 droplet spring: stiffness = 520, dampingRatio ≈ 0.72
-        const val TRAVEL_STIFFNESS = 520.0
-        const val TRAVEL_DAMPING = 32.8
-        const val LIFT_STIFFNESS = 620.0
-        const val LIFT_DAMPING_X = 36.0
-        const val LIFT_DAMPING_Y = 38.0
-        const val MATERIAL_STIFFNESS = 1000.0
-        const val MATERIAL_DAMPING = 63.3
-        const val HANDOVER_START = 0.84
+        // UIKit-measured iOS 26 travel spring: dampingRatio = 0.68, stiffness = 380
+        const val TRAVEL_STIFFNESS = 380.0
+        val TRAVEL_DAMPING = 2.0 * 0.68 * sqrt(TRAVEL_STIFFNESS)
+
+        // UIKit-measured iOS 26 lift / settle spring: dampingRatio = 0.62, stiffness = 460
+        const val LIFT_STIFFNESS = 460.0
+        val LIFT_DAMPING_X = 2.0 * 0.62 * sqrt(LIFT_STIFFNESS)
+        val LIFT_DAMPING_Y = 2.0 * 0.62 * sqrt(LIFT_STIFFNESS)
+
+        // Damped spring rebound for velocity squash/stretch returning to (1f, 1f)
+        const val SQUASH_STIFFNESS = 420.0
+        val SQUASH_DAMPING = 2.0 * 0.60 * sqrt(SQUASH_STIFFNESS)
+
+        const val HANDOVER_START = 0.86
         const val HANDOVER_TAU = 0.045
-        const val GLASS_RETURN_TAU = 0.025
-        const val FOLLOW_TAU = 0.022
-        const val SIGN_TAU = 0.25
+        const val GLASS_RETURN_TAU = 0.022
+        const val FOLLOW_TAU = 0.016
+        const val VELOCITY_TAU = 0.032
 
         fun springStep(
             x: Double, vel: Double, target: Double, dt: Double,
@@ -313,65 +380,5 @@ class GlassPillMotion(
             val r = springStep(x, vel, target, dt, stiffness, damping)
             return if (abs(r.first - target) < 0.0008 && abs(r.second) < 0.01) target to 0.0 else r
         }
-    }
-}
-
-private class PillSquashModel {
-    private val history = ArrayList<Pair<Double, Double>>()
-    var isTracking = false
-        private set
-    private var value = 0.0
-
-    fun start() {
-        history.clear()
-        value = 0.0
-        isTracking = true
-    }
-
-    fun stop() {
-        isTracking = false
-        history.clear()
-        value = 0.0
-    }
-
-    fun track(x: Double, now: Double, dt: Double): Double {
-        if (!isTracking) return value
-        history.add(x to now)
-        val cutoff = now - SAMPLE_WINDOW
-        history.removeAll { it.second < cutoff }
-        val raw = (averageAcceleration() * SENSITIVITY).coerceIn(-MAX_DEFORMATION, MAX_DEFORMATION)
-        val ease = (dt / RESPONSE_TIME).coerceIn(0.0, 1.0)
-        value += (raw - value) * ease
-        return value
-    }
-
-    private fun averageAcceleration(): Double {
-        if (history.size < 3) return 0.0
-        val velocities = ArrayList<Pair<Double, Double>>(history.size)
-        for (i in 1 until history.size) {
-            val dt = history[i].second - history[i - 1].second
-            if (dt <= 0) continue
-            velocities.add(
-                (history[i].first - history[i - 1].first) / dt to
-                    (history[i].second + history[i - 1].second) / 2,
-            )
-        }
-        if (velocities.size < 2) return 0.0
-        var total = 0.0
-        var count = 0
-        for (i in 1 until velocities.size) {
-            val dt = velocities[i].second - velocities[i - 1].second
-            if (dt <= 0) continue
-            total += (velocities[i].first - velocities[i - 1].first) / dt
-            count++
-        }
-        return if (count == 0) 0.0 else total / count
-    }
-
-    private companion object {
-        const val SAMPLE_WINDOW = 0.20
-        const val SENSITIVITY = 0.00011
-        const val MAX_DEFORMATION = 0.18
-        const val RESPONSE_TIME = 0.11
     }
 }

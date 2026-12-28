@@ -106,7 +106,6 @@ import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
-import com.example.ui.theme.LiquidGlassEngine
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LiquidGlassSettings
 import com.example.ui.theme.WallpaperScreen
@@ -134,7 +133,7 @@ private enum class ColorDialogType {
 }
 
 private fun GlassStyle.displayLabel(): String = when (this) {
-    GlassStyle.LIQUID -> "Liquid Glass"
+    GlassStyle.LIQUID -> "Kyant0 Liquid Glass"
     GlassStyle.BLUR -> "Blur only"
     GlassStyle.TRANSPARENT -> "Transparent"
 }
@@ -203,7 +202,7 @@ fun LiquidGlassSettingsScreen(
     val scrollState = rememberScrollState()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
     val largeTitleTopPadding = rememberIosLargeTitleContentTopPadding()
-    val pageTitle = if (showAdvancedPage) "Advanced Glass" else "Liquid Glass"
+    val pageTitle = if (showAdvancedPage) "Advanced Kyant0 Glass" else "Kyant0 Liquid Glass"
 
     Box(
         modifier = modifier
@@ -270,128 +269,45 @@ fun LiquidGlassSettingsScreen(
                 if (!showAdvancedPage) {
                     val haptics = rememberHaptics()
                     val useGlassEngineToggles = isGlassSupported() && LiquidGlassScopePreferences.controlsAndSlidersEnabled
-                    SettingsGroupTitle(
-                        title = "Liquid Glass Engine",
-                        secondaryLabelColor = secondaryLabelColor,
-                    )
                     SettingsGroupCard(cardFill = cardFill, isDark = isDark, isAmoled = isAmoled) {
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            val trackShape = RoundedCornerShape(14.dp)
-                            val trackBg = if (isDark) {
-                                Color.White.copy(alpha = 0.08f)
-                            } else {
-                                Color.Black.copy(alpha = 0.06f)
-                            }
-                            Row(
+                            Text(
+                                text = "Kyant0 Liquid Glass",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = labelColor,
+                                modifier = Modifier.weight(1f),
+                            )
+                            val chipShape = RoundedCornerShape(percent = 50)
+                            val chipBg = accentColor.copy(alpha = if (isDark) 0.18f else 0.12f)
+                            val chipBorder = accentColor.copy(alpha = if (isDark) 0.55f else 0.42f)
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(trackShape)
-                                    .background(trackBg, trackShape)
-                                    .padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                LiquidGlassEngine.entries.forEach { engine ->
-                                    val selected = liveConfig.glassEngine == engine
-                                    val pillShape = RoundedCornerShape(10.dp)
-                                    val pillBg by animateColorAsState(
-                                        targetValue = if (selected) {
-                                            accentColor.copy(alpha = if (isDark) 0.28f else 0.16f)
-                                        } else {
-                                            Color.Transparent
-                                        },
-                                        animationSpec = tween(180),
-                                        label = "GlassEnginePillBg",
-                                    )
-                                    val pillBorder = if (selected) {
-                                        accentColor.copy(alpha = if (isDark) 0.78f else 0.65f)
-                                    } else {
-                                        Color.Transparent
+                                    .minimumInteractiveComponentSize()
+                                    .clip(chipShape)
+                                    .background(chipBg, chipShape)
+                                    .border(0.75.dp, chipBorder, chipShape)
+                                    .clickable {
+                                        haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                        LiquidGlassSettings.resetAll(isDark = isDark, context = context)
                                     }
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .clip(pillShape)
-                                            .background(pillBg, pillShape)
-                                            .border(
-                                                width = if (selected) 1.dp else 0.dp,
-                                                color = pillBorder,
-                                                shape = pillShape,
-                                            )
-                                            .clickable {
-                                                if (!selected) {
-                                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                                    LiquidGlassSettings.setGlassEngine(context, engine)
-                                                }
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 8.dp)
-                                            .testTag("lg_engine_option_${engine.id}"),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                    ) {
-                                        Text(
-                                            text = engine.label,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (selected) accentColor else labelColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                        Text(
-                                            text = if (engine == LiquidGlassEngine.CURRENT_GLASS) "Option 1" else "Option 2",
-                                            fontSize = 10.5.sp,
-                                            color = if (selected) accentColor.copy(alpha = 0.85f) else secondaryLabelColor,
-                                            maxLines = 1,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .testTag("btn_apply_kyant0_defaults"),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = liveConfig.glassEngine.subtitle,
-                                    fontSize = 12.sp,
-                                    color = secondaryLabelColor,
-                                    modifier = Modifier.weight(1f),
+                                    text = "Apply Kyant0 Defaults",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accentColor,
+                                    maxLines = 1,
                                 )
-                                val chipShape = RoundedCornerShape(percent = 50)
-                                val chipBg = accentColor.copy(alpha = if (isDark) 0.18f else 0.12f)
-                                val chipBorder = accentColor.copy(alpha = if (isDark) 0.55f else 0.42f)
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(chipShape)
-                                        .background(chipBg, chipShape)
-                                        .border(0.75.dp, chipBorder, chipShape)
-                                        .clickable {
-                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
-                                            LiquidGlassSettings.resetAll(isDark = isDark, context = context)
-                                            LiquidGlassSettings.setGlassEngine(context, LiquidGlassEngine.KYANT0_LIQUID_GLASS)
-                                        }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                        .testTag("btn_apply_kyant0_defaults"),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = "Apply Kyant0 Defaults",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = accentColor,
-                                        maxLines = 1,
-                                    )
-                                }
                             }
                         }
                         SettingsRowDivider(separatorColor = separatorColor)
@@ -531,9 +447,9 @@ fun LiquidGlassSettingsScreen(
                         )
                     }
 
-                    // 4. Dedicated "Liquid Glass Control" section (quick presets + 6 BaagBaan Boi areas)
+                    // 4. Dedicated "Kyant0 Liquid Glass Control" section (quick presets + 6 BaagBaan Boi areas)
                     SettingsGroupTitle(
-                        title = "Liquid Glass Control",
+                        title = "Kyant0 Liquid Glass Control",
                         secondaryLabelColor = secondaryLabelColor,
                     )
                     Row(
@@ -1755,7 +1671,7 @@ private fun GlassValueDialog(
  * Glass style dialog (row j):
  * Rounded 28dp, card fill colour, 24dp padding.
  * Title "Glass style", 16dp spacer.
- * Three rows (48dp min height): "Liquid Glass", "Blur only", "Transparent".
+ * Three rows (48dp min height): "Kyant0 Liquid Glass", "Blur only", "Transparent".
  * Selected row is semibold with a check icon in accent on the right.
  * Tapping a row selects it and closes the dialog.
  * "Cancel" at the bottom right in accent.

@@ -18,16 +18,6 @@ enum class GlassStyle {
     TRANSPARENT
 }
 
-enum class LiquidGlassEngine(val id: String, val label: String, val subtitle: String) {
-    CURRENT_GLASS("current", "Current Glass", "Default BaagBaan tuned glass"),
-    KYANT0_LIQUID_GLASS("kyant0", "Kyant0 Liquid Glass", "High-clarity optical lens & dispersion");
-
-    companion object {
-        fun fromId(id: String?): LiquidGlassEngine =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: KYANT0_LIQUID_GLASS
-    }
-}
-
 @Immutable
 data class LiquidGlassConfig(
     val vibrancy: Float,
@@ -48,7 +38,6 @@ data class LiquidGlassConfig(
     val glassTextColor: Color,
     val navBarGlassEnabled: Boolean,
     val chatGlassEnabled: Boolean,
-    val glassEngine: LiquidGlassEngine = LiquidGlassEngine.KYANT0_LIQUID_GLASS,
     val glassTextMagnifierEnabled: Boolean = true
 ) {
     val normalCaptureScale: Float
@@ -91,7 +80,6 @@ object LiquidGlassSettings {
     private const val KEY_GLASS_TEXT_COLOR = "glass_text_color"
     private const val KEY_NAV_BAR_GLASS_ENABLED = "nav_bar_glass_enabled"
     private const val KEY_CHAT_GLASS_ENABLED = "chat_glass_enabled"
-    const val KEY_GLASS_ENGINE = "glass_engine"
     const val KEY_GLASS_TEXT_MAGNIFIER = "glass_text_magnifier_enabled"
 
     const val DEFAULT_VIBRANCY = 1.0f
@@ -112,7 +100,6 @@ object LiquidGlassSettings {
     const val DEFAULT_GLASS_TEXT_COLOR = 0
     const val DEFAULT_NAV_BAR_GLASS_ENABLED = true
     const val DEFAULT_CHAT_GLASS_ENABLED = true
-    val DEFAULT_GLASS_ENGINE = LiquidGlassEngine.KYANT0_LIQUID_GLASS
     const val DEFAULT_GLASS_TEXT_MAGNIFIER = true
 
     const val DARK_SURFACE_TINT_ARGB = 0xFF171717.toInt()
@@ -150,7 +137,6 @@ object LiquidGlassSettings {
         GLASS_TEXT_COLOR,
         NAV_BAR_GLASS_ENABLED,
         CHAT_GLASS_ENABLED,
-        GLASS_ENGINE,
         GLASS_TEXT_MAGNIFIER
     }
 
@@ -175,7 +161,6 @@ object LiquidGlassSettings {
     private var _glassTextColor by mutableIntStateOf(DEFAULT_GLASS_TEXT_COLOR)
     private var _navBarGlassEnabled by mutableStateOf(DEFAULT_NAV_BAR_GLASS_ENABLED)
     private var _chatGlassEnabled by mutableStateOf(DEFAULT_CHAT_GLASS_ENABLED)
-    private var _glassEngine by mutableStateOf(DEFAULT_GLASS_ENGINE)
     private var _glassTextMagnifierEnabled by mutableStateOf(DEFAULT_GLASS_TEXT_MAGNIFIER)
 
     var vibrancy: Float
@@ -312,13 +297,6 @@ object LiquidGlassSettings {
             saveBoolean(KEY_CHAT_GLASS_ENABLED, value)
         }
 
-    var glassEngine: LiquidGlassEngine
-        get() = _glassEngine
-        set(value) {
-            _glassEngine = value
-            saveString(KEY_GLASS_ENGINE, value.id)
-        }
-
     var glassTextMagnifierEnabled: Boolean
         get() = _glassTextMagnifierEnabled
         set(value) {
@@ -355,7 +333,6 @@ object LiquidGlassSettings {
         _glassTextColor = prefs.getInt(KEY_GLASS_TEXT_COLOR, DEFAULT_GLASS_TEXT_COLOR)
         _navBarGlassEnabled = prefs.getBoolean(KEY_NAV_BAR_GLASS_ENABLED, DEFAULT_NAV_BAR_GLASS_ENABLED)
         _chatGlassEnabled = prefs.getBoolean(KEY_CHAT_GLASS_ENABLED, DEFAULT_CHAT_GLASS_ENABLED)
-        _glassEngine = LiquidGlassEngine.fromId(prefs.getString(KEY_GLASS_ENGINE, DEFAULT_GLASS_ENGINE.id))
         _glassTextMagnifierEnabled = prefs.getBoolean(KEY_GLASS_TEXT_MAGNIFIER, DEFAULT_GLASS_TEXT_MAGNIFIER)
     }
 
@@ -475,11 +452,6 @@ object LiquidGlassSettings {
         chatGlassEnabled = value
     }
 
-    fun setGlassEngine(context: Context, engine: LiquidGlassEngine) {
-        ensureContext(context)
-        glassEngine = engine
-    }
-
     fun setGlassTextMagnifierEnabled(context: Context, enabled: Boolean) {
         ensureContext(context)
         glassTextMagnifierEnabled = enabled
@@ -527,7 +499,6 @@ object LiquidGlassSettings {
             Field.GLASS_TEXT_COLOR -> glassTextColor = DEFAULT_GLASS_TEXT_COLOR
             Field.NAV_BAR_GLASS_ENABLED -> navBarGlassEnabled = DEFAULT_NAV_BAR_GLASS_ENABLED
             Field.CHAT_GLASS_ENABLED -> chatGlassEnabled = DEFAULT_CHAT_GLASS_ENABLED
-            Field.GLASS_ENGINE -> glassEngine = DEFAULT_GLASS_ENGINE
             Field.GLASS_TEXT_MAGNIFIER -> glassTextMagnifierEnabled = DEFAULT_GLASS_TEXT_MAGNIFIER
         }
     }
@@ -588,7 +559,6 @@ object LiquidGlassSettings {
             glassTextColor = resolvedGlassText,
             navBarGlassEnabled = navBarGlassEnabled,
             chatGlassEnabled = chatGlassEnabled,
-            glassEngine = glassEngine,
             glassTextMagnifierEnabled = glassTextMagnifierEnabled
         )
     }

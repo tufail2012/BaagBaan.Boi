@@ -1,11 +1,11 @@
 /*
- * Glass rendering for the bottom nav bar and app-wide glass surfaces on top
- * of the vendored Kyant0/backdrop v2.0.0 source (Apache-2.0) that lives in
+ * Glass rendering for the bottom nav bar and app-wide glass surfaces routed
+ * unconditionally through the canonical Kyant0 Liquid Glass engine on top of
+ * the vendored Kyant0/backdrop v2.0.0 source (Apache-2.0) in
  * com.example.ui.components.backdrop.
  */
 package com.example.ui.components
 
-import android.os.Build
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,21 +16,10 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.backdrop.backdrops.LayerBackdrop
-import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.blur
-import com.example.ui.components.backdrop.effects.colorControls
-import com.example.ui.components.backdrop.effects.lens
-import com.example.ui.components.backdrop.highlight.Highlight
-import com.example.ui.components.backdrop.highlight.HighlightStyle
-import com.example.ui.components.backdrop.shadow.Shadow
-import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassArea
-import com.example.ui.theme.LiquidGlassEngine
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalLiquidGlassConfig
@@ -47,8 +36,8 @@ internal val LocalNavGlassExport = compositionLocalOf<LayerBackdrop?> { null }
 internal val NavGlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
 
 /**
- * Renders this composable as a liquid glass surface sampling [backdrop], reading
- * all optical and material parameters from [LocalLiquidGlassConfig].
+ * Renders this composable as a Kyant0 Liquid Glass surface sampling [backdrop],
+ * reading all optical and material parameters from [LocalLiquidGlassConfig].
  *
  * [shape] must be a [CornerBasedShape] - the lens effect throws otherwise.
  */
@@ -73,94 +62,16 @@ fun Modifier.navLiquidGlass(
             .border(0.75.dp, flatBorder, shape)
     }
     val config = LocalLiquidGlassConfig.current
-    if (LiquidGlassPreference.enabled &&
-        !MaterialLookPreference.enabled &&
-        LiquidGlassScopePreferences.isEnabled(area) &&
-        config.glassEngine == LiquidGlassEngine.KYANT0_LIQUID_GLASS
-    ) {
-        return this.kyant0LiquidGlassVendored(
-            shape = shape,
-            backdrop = backdrop,
-            config = config,
-            isMenu = isMenu,
-            area = area
-        )
+    val resolvedConfig = if (maxSurfaceOpacity < 1f) {
+        config.copy(surfaceOpacity = config.surfaceOpacity.coerceIn(0f, maxSurfaceOpacity.coerceIn(0f, 1f)))
+    } else {
+        config
     }
-    val surfaceColor = config.surfaceTintColor.copy(
-        alpha = config.surfaceOpacity.coerceIn(0f, maxSurfaceOpacity.coerceIn(0f, 1f))
-    )
-
-    if (config.glassStyle == GlassStyle.TRANSPARENT) {
-        return this
-            .clip(shape)
-            .background(surfaceColor, shape)
-    }
-
-    val density = LocalDensity.current
-    val rawBlurPx = with(density) { config.blurRadius.dp.toPx() }
-    val clampedRawPx = mochyClampedBlurPx(rawBlurPx)
-
-    val exportedBackdrop = LocalNavGlassExport.current
-    val mochyScale = mochyBackdropScale(clampedRawPx)
-    val isCardsArea = area == LiquidGlassArea.RECORDS_AND_CARDS
-    val captureScale = when {
-        isCardsArea -> mochyScale.coerceAtMost(0.5f)
-        isMenu -> config.menuBackdropResolution.coerceIn(0.25f, 1.0f).coerceAtMost(mochyScale)
-        else -> mochyScale
-    }
-    val saturation = config.backdropSaturation
-    val blurPx = clampedRawPx * captureScale
-    val lensHeightPx = with(density) { config.lensRefractionHeightDp.dp.toPx() } * captureScale
-    val lensAmountPx = with(density) { config.lensRefractionAmountDp.dp.toPx() } * captureScale
-    val isLiquid = config.glassStyle == GlassStyle.LIQUID
-    val isBlurStyle = config.glassStyle == GlassStyle.BLUR
-    val clampedHighlightAlpha = config.highlightOpacity.coerceIn(0f, 1f)
-
-    return drawBackdrop(
+    return this.kyant0LiquidGlassVendored(
+        shape = shape,
         backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            colorControls(saturation = saturation)
-            if (blurPx > 0.5f) {
-                blur(radius = blurPx, edgeTreatment = TileMode.Clamp)
-            }
-            if (isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                lens(
-                    refractionHeight = lensHeightPx,
-                    refractionAmount = lensAmountPx,
-                    depthEffect = if (isCardsArea) false else config.depthEffect,
-                    chromaticAberration = config.chromaticAberration,
-                )
-            }
-        },
-        highlight = if (isLiquid && clampedHighlightAlpha > 0f) {
-            {
-                Highlight(
-                    alpha = clampedHighlightAlpha,
-                    style = HighlightStyle.Default(color = config.highlightColor)
-                )
-            }
-        } else {
-            null
-        },
-        shadow = if (isLiquid) {
-            {
-                if (isCardsArea) {
-                    Shadow(radius = 8.dp, color = Color.Black.copy(alpha = 0.08f))
-                } else {
-                    Shadow.Default
-                }
-            }
-        } else {
-            null
-        },
-        onDrawSurface = {
-            drawRect(color = surfaceColor, size = size)
-            if (isBlurStyle) {
-                drawRect(brush = FrostGrainBrush, alpha = 0.035f, size = size)
-            }
-        },
-        exportedBackdrop = if (isCardsArea) null else exportedBackdrop,
-        backdropScale = captureScale,
+        config = resolvedConfig,
+        isMenu = isMenu,
+        area = area
     )
 }

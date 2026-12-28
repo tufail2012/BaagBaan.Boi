@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.ui.animation.IosMotion
 import com.example.ui.theme.DisplayPreferences
-import com.example.ui.theme.LiquidGlassEngine
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
@@ -42,8 +41,7 @@ import com.example.ui.theme.MaterialLookPreference
  *   `IconButton`, ripples, and parent scrolling continue to work identically.
  * - Automatically disables itself in Material 3 Expressive mode, Pure Flat mode,
  *   when app animations are disabled, or when system reduced motion is enabled.
- * - Honors both Option 1 (`Current Glass`) and Option 2 (`Kyant0 Liquid Glass`),
- *   boosting the touch highlight rim glint by +18% under Option 2.
+ * - Honors `Kyant0 Liquid Glass`, boosting the touch highlight rim glint by +18%.
  */
 fun Modifier.interactiveLiquidPress(
     shape: Shape = RoundedCornerShape(percent = 50),
@@ -63,7 +61,7 @@ fun Modifier.interactiveLiquidPress(
     if (!active) return@composed this
 
     val isDark = isAppInDarkMode() || isAppInAmoledMode()
-    val isKyantCrystal = config.glassEngine == LiquidGlassEngine.KYANT0_LIQUID_GLASS
+    val isKyantCrystal = true
     val resolvedMaxScale = if (isWidePill) 1.035f else maxScale
     val basePeakAlpha = if (isDark) 0.26f else 0.38f
     val peakAlpha = (basePeakAlpha * if (isKyantCrystal) 1.18f else 1.0f).coerceIn(0f, 0.65f)

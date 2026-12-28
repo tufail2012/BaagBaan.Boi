@@ -327,7 +327,7 @@ fun AppearanceProfilesSubPage(
                                     Text(
                                         text = if (hasSavedCustom && savedCustom != null) {
                                             val styleSummary = when {
-                                                savedCustom.liquidGlassEnabled -> "Liquid Glass"
+                                                savedCustom.liquidGlassEnabled -> "Kyant0 Liquid Glass"
                                                 savedCustom.materialLookEnabled -> "Material 3"
                                                 else -> "Pure Flat"
                                             }

@@ -6,22 +6,17 @@
 package com.example.ui.components
 
 import android.os.Build
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -35,13 +30,12 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import com.example.ui.components.backdrop.drawBackdrop
+import com.example.ui.components.backdrop.effects.blur
 import com.example.ui.components.backdrop.effects.lens
 import com.example.ui.components.backdrop.highlight.Highlight
 import com.example.ui.components.backdrop.highlight.HighlightStyle
 import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
-import com.example.ui.theme.LiquidGlassEngine
-import com.example.ui.theme.LiquidGlassSettings
 import com.example.ui.theme.LocalLiquidGlassConfig
 import kotlin.math.roundToInt
 
@@ -95,9 +89,11 @@ internal fun FlatSelectionPill(
 }
 
 /**
- * The lifted pill: a lens over the tab bar that refracts the bar's own glass
- * and its tab row, drawn above both with a flat accent-color tint and no
- * border, specular highlight, or shadow.
+ * The lifted pill: a clear crystal iOS 26 magnifying lens over the tab bar that
+ * refracts `barGlass` and the tab row with dynamic convex lens bending, light
+ * optical blur (so icons & text labels stay razor-sharp), chromatic dispersion,
+ * directional specular rim, and soft elevation while lifted (`lift > 0.05f`),
+ * settling smoothly back to the clean resting pill at rest.
  */
 @Composable
 internal fun GlassSelectionPill(
@@ -110,57 +106,71 @@ internal fun GlassSelectionPill(
 ) {
     val config = LocalLiquidGlassConfig.current
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
-    val isKyantCrystal = config.glassEngine == LiquidGlassEngine.KYANT0_LIQUID_GLASS
     val tintColor = fillColor.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.18f)
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
     val shape = remember { RoundedCornerShape(percent = 50) }
-    val backdrop = remember(page, barGlass, tabRow, tintColor) {
+    val liftAmount = motion.lift.coerceIn(0f, 1f)
+    val isLiftedLens = liftAmount > 0.05f
+
+    val backdrop = remember(page, barGlass, tabRow, tintColor, motion) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
-            tintColor
+            val l = motion.lift.coerceIn(0f, 1f)
+            tintColor.copy(alpha = tintColor.alpha * (1f - l * 0.72f))
         }
     }
-    val baseLensHeight = PILL_LENS_HEIGHT * (config.lensHeight / LiquidGlassSettings.DEFAULT_LENS_HEIGHT)
-    val baseLensAmount = PILL_LENS_AMOUNT * (config.lensAmount / LiquidGlassSettings.DEFAULT_LENS_AMOUNT)
-    val lensHeight = if (isKyantCrystal) baseLensHeight * 1.28f else baseLensHeight
-    val lensAmount = if (isKyantCrystal) baseLensAmount * 1.48f else baseLensAmount
-    val dragLiftScale = if (motion.isDraggingNow) 1.05f else 1f
 
     Box(
         modifier
             .graphicsLayer {
-                scaleX = dragLiftScale
-                scaleY = dragLiftScale
+                scaleX = motion.squashScaleX
+                scaleY = motion.squashScaleY
             }
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { shape },
                 effects = {
-                    if (isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (isLiftedLens && isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val activeLift = motion.lift.coerceIn(0f, 1f)
+                        val blurPx = (1.5.dp * activeLift).toPx()
+                        if (blurPx > 0.25f) {
+                            blur(radius = blurPx, edgeTreatment = TileMode.Clamp)
+                        }
                         lens(
-                            refractionHeight = lensHeight.toPx() * motion.glassPresence,
-                            refractionAmount = lensAmount.toPx() * motion.material,
-                            depthEffect = if (isKyantCrystal) true else config.depthEffect,
-                            chromaticAberration = if (isKyantCrystal) true else config.chromaticAberration,
+                            refractionHeight = (14.dp * activeLift).toPx(),
+                            refractionAmount = (28.dp * activeLift).toPx(),
+                            depthEffect = true,
+                            chromaticAberration = true,
                         )
                     }
                 },
-                highlight = null,
-                shadow = null,
+                highlight = if (isLiftedLens && isLiquid) {
+                    {
+                        Highlight(
+                            width = 1.dp,
+                            alpha = (0.72f * motion.lift.coerceIn(0f, 1f)).coerceIn(0f, 1f),
+                            style = HighlightStyle.Default(color = config.highlightColor)
+                        )
+                    }
+                } else {
+                    null
+                },
+                shadow = if (isLiftedLens && isLiquid) {
+                    {
+                        val activeLift = motion.lift.coerceIn(0f, 1f)
+                        PILL_SHADOW.copy(alpha = (0.34f * activeLift).coerceIn(0f, 0.34f))
+                    }
+                } else {
+                    null
+                },
             ),
     )
 }
 
-/** The rim and its shadow are gone by the time the hand-off is 55% through. */
-private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
-
-private val PILL_LENS_HEIGHT = 12.dp
-private val PILL_LENS_AMOUNT = 14.dp
-
 private val PILL_SHADOW = Shadow(
     radius = 12.dp,
-    offset = DpOffset(0.dp, 2.dp),
-    color = Color.Black.copy(alpha = 0.3f),
+    offset = DpOffset(0.dp, 3.dp),
+    color = Color.Black.copy(alpha = 0.34f),
 )
 
 /**
