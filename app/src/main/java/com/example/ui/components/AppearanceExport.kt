@@ -53,7 +53,6 @@ object AppearanceExport {
     const val KEY_DIALOG_ANIMATIONS_ENABLED = "dialogAnimationsEnabled"
     const val KEY_KEYSTROKE_PULSE_ENABLED = "keystrokePulseEnabled"
     const val KEY_FIELD_LIQUID_CUTOUT = "fieldLiquidCutoutEnabled"
-    const val KEY_CAMERA_METABALL = "cameraMetaballEnabled"
     // Phase 2
     const val KEY_CUSTOM_ACCENT_ARGB = "customAccentArgb"
     const val KEY_NAV_SHOW_LABELS = "navShowLabels"
@@ -109,8 +108,7 @@ object AppearanceExport {
         val receiptTemplateStyle: ReceiptTemplateStyle,
         val headerStyle: HeaderStyle = HeaderStyle.SPLIT_ISLAND,
         val navBarStyle: NavBarStyle = NavBarStyle.CLASSIC_PILL,
-        val fieldLiquidCutoutEnabled: Boolean = true,
-        val cameraMetaballEnabled: Boolean = true
+        val fieldLiquidCutoutEnabled: Boolean = true
     )
 
     sealed class ParseResult {
@@ -170,7 +168,6 @@ object AppearanceExport {
         json.put(KEY_HEADER_STYLE, DisplayPreferences.headerStyle.id)
         json.put(KEY_NAV_BAR_STYLE, DisplayPreferences.navBarStyle.id)
         json.put(KEY_FIELD_LIQUID_CUTOUT, DisplayPreferences.fieldLiquidCutoutEnabled)
-        json.put(KEY_CAMERA_METABALL, DisplayPreferences.cameraMetaballEnabled)
         return json.toString(2)
     }
 
@@ -266,8 +263,7 @@ object AppearanceExport {
             receiptTemplateStyle = ReceiptTemplateStyle.fromId(optNonBlankString(json, KEY_RECEIPT_TEMPLATE_STYLE)),
             headerStyle = HeaderStyle.fromId(optNonBlankString(json, KEY_HEADER_STYLE)),
             navBarStyle = NavBarStyle.fromId(optNonBlankString(json, KEY_NAV_BAR_STYLE)),
-            fieldLiquidCutoutEnabled = json.optBoolean(KEY_FIELD_LIQUID_CUTOUT, true),
-            cameraMetaballEnabled = json.optBoolean(KEY_CAMERA_METABALL, true)
+            fieldLiquidCutoutEnabled = json.optBoolean(KEY_FIELD_LIQUID_CUTOUT, true)
         )
         return ParseResult.Success(parsed)
     }
@@ -323,7 +319,6 @@ object AppearanceExport {
         DisplayPreferences.setHeaderStyle(context, look.headerStyle)
         DisplayPreferences.setNavBarStyle(context, look.navBarStyle)
         DisplayPreferences.setFieldLiquidCutoutEnabled(context, look.fieldLiquidCutoutEnabled)
-        DisplayPreferences.setCameraMetaballEnabled(context, look.cameraMetaballEnabled)
     }
 
     private fun optNonBlankString(json: JSONObject, key: String): String? {

@@ -6,10 +6,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -210,30 +214,63 @@ class MainActivity : FragmentActivity() {
                         }
                         androidx.compose.runtime.mutableStateOf(shouldShow)
                     }
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        AgriCropMainScreen(
-                            viewModel = cropViewModel,
-                            attendanceViewModel = attendanceViewModel,
-                            notificationViewModel = notificationViewModel,
-                            appLockManager = appLockManager,
-                            payFlowViewModel = payFlowViewModel
-                        )
-                        com.example.ui.components.AmbientScreenEffectOverlay(
-                            effect = com.example.ui.theme.DisplayPreferences.ambientScreenEffect,
-                            intensity = com.example.ui.theme.DisplayPreferences.ambientEffectIntensity,
-                            isDark = effectiveIsDark
-                        )
-                        if (showLaunchOverlay) {
-                            com.example.ui.components.BaagBaanLaunchOverlay(
-                                themeMode = themeMode,
-                                accentColor = accentColor,
-                                isDark = effectiveIsDark,
-                                isAmoled = effectiveIsAmoled,
-                                onFinished = {
-                                    hasShownLaunchOverlayThisProcess = true
-                                    showLaunchOverlay = false
-                                }
+                    val rootBgColor = if (effectiveIsAmoled) {
+                        androidx.compose.ui.graphics.Color.Black
+                    } else {
+                        androidx.compose.material3.MaterialTheme.colorScheme.background
+                    }
+                    val rootDialogOnDraw: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit =
+                        androidx.compose.runtime.remember(rootBgColor) {
+                            {
+                                drawRect(rootBgColor)
+                                drawContent()
+                            }
+                        }
+                    val rootDialogBackdrop = rememberLayerBackdrop(onDraw = rootDialogOnDraw)
+                    val inWindowDialogHost = androidx.compose.runtime.remember {
+                        com.example.ui.components.InWindowDialogHostState()
+                    }
+                    CompositionLocalProvider(
+                        com.example.ui.components.LocalInWindowDialogHost provides inWindowDialogHost,
+                        com.example.ui.components.LocalRootDialogBackdrop provides rootDialogBackdrop
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .layerBackdrop(rootDialogBackdrop)
+                            ) {
+                                AgriCropMainScreen(
+                                    viewModel = cropViewModel,
+                                    attendanceViewModel = attendanceViewModel,
+                                    notificationViewModel = notificationViewModel,
+                                    appLockManager = appLockManager,
+                                    payFlowViewModel = payFlowViewModel
+                                )
+                                com.example.ui.components.AmbientScreenEffectOverlay(
+                                    effect = com.example.ui.theme.DisplayPreferences.ambientScreenEffect,
+                                    intensity = com.example.ui.theme.DisplayPreferences.ambientEffectIntensity,
+                                    isDark = effectiveIsDark
+                                )
+                            }
+                            com.example.ui.components.InWindowDialogOverlayHost(
+                                hostState = inWindowDialogHost,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .zIndex(100f)
                             )
+                            if (showLaunchOverlay) {
+                                com.example.ui.components.BaagBaanLaunchOverlay(
+                                    themeMode = themeMode,
+                                    accentColor = accentColor,
+                                    isDark = effectiveIsDark,
+                                    isAmoled = effectiveIsAmoled,
+                                    onFinished = {
+                                        hasShownLaunchOverlayThisProcess = true
+                                        showLaunchOverlay = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }

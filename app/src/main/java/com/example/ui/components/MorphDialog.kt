@@ -19,10 +19,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -30,10 +30,14 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -56,18 +61,61 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.example.ui.animation.IosMotion
+import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.DisplayPreferences
-import com.example.ui.theme.GlassStyle
+import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.appDialogShape
-import dev.chrisbanes.haze.HazeState
+import java.util.UUID
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 private const val MORPH_DIALOG_START_SCALE = 0.12f
+
+data class InWindowDialogEntry(
+    val id: String,
+    val content: @Composable () -> Unit,
+)
+
+@Stable
+class InWindowDialogHostState {
+    val entries = mutableStateListOf<InWindowDialogEntry>()
+
+    fun upsert(id: String, content: @Composable () -> Unit) {
+        val existingIdx = entries.indexOfFirst { it.id == id }
+        if (existingIdx >= 0) {
+            entries[existingIdx] = InWindowDialogEntry(id = id, content = content)
+        } else {
+            entries.add(InWindowDialogEntry(id = id, content = content))
+        }
+    }
+
+    fun remove(id: String) {
+        entries.removeAll { it.id == id }
+    }
+}
+
+val LocalInWindowDialogHost = compositionLocalOf<InWindowDialogHostState?> { null }
+val LocalRootDialogBackdrop = compositionLocalOf<Backdrop?> { null }
+
+@Composable
+fun InWindowDialogOverlayHost(
+    hostState: InWindowDialogHostState,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        hostState.entries.forEach { entry ->
+            key(entry.id) {
+                entry.content()
+            }
+        }
+    }
+}
 
 val LocalMorphDialogRequestClose = compositionLocalOf<((() -> Unit)?) -> Unit> {
     { after -> after?.invoke() }
@@ -86,14 +134,19 @@ fun MorphDialog(
     // Skip dialog open and close animations when global or dialog animations are disabled.
     val skipDialogAnim = reduceMotion || !DisplayPreferences.animationsEnabled || !DisplayPreferences.dialogAnimationsEnabled
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    val currentModifier by rememberUpdatedState(modifier)
+    val currentProperties by rememberUpdatedState(properties)
+    val currentContent by rememberUpdatedState(content)
 
     var closeRequested by remember { mutableStateOf(false) }
     var pendingAfterClose by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val requestClose: ((() -> Unit)?) -> Unit = { after ->
-        if (!closeRequested) {
-            haptics.play(Haptic.Tap)
-            pendingAfterClose = after
-            closeRequested = true
+    val requestClose: ((() -> Unit)?) -> Unit = remember(haptics) {
+        { after ->
+            if (!closeRequested) {
+                haptics.play(Haptic.Tap)
+                pendingAfterClose = after
+                closeRequested = true
+            }
         }
     }
     val finishClose: () -> Unit = {
@@ -168,24 +221,84 @@ fun MorphDialog(
         }
     }
 
+    val scrimAlpha = DisplayPreferences.dialogScrimAlpha.coerceIn(
+        DisplayPreferences.MIN_DIALOG_SCRIM_ALPHA,
+        DisplayPreferences.MAX_DIALOG_SCRIM_ALPHA
+    )
+    val blurBehindEnabled = isGlassSupported() &&
+        LiquidGlassPreference.enabled &&
+        !MaterialLookPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS)
+
+    val inWindowHost = LocalInWindowDialogHost.current
+    val isAlreadyInSeparateWindow = (LocalView.current.parent as? DialogWindowProvider) != null
+
+    if (inWindowHost != null && !isAlreadyInSeparateWindow) {
+        val entryId = remember { UUID.randomUUID().toString() }
+        val scrimAlphaForGlass = if (blurBehindEnabled) 0.34f else scrimAlpha
+        val currentScrimAlpha by rememberUpdatedState(scrimAlphaForGlass)
+        val currentSkipAnim by rememberUpdatedState(skipDialogAnim)
+
+        DisposableEffect(inWindowHost, entryId) {
+            inWindowHost.upsert(entryId) {
+                CompositionLocalProvider(LocalMorphDialogRequestClose provides requestClose) {
+                    BackHandler(enabled = currentProperties.dismissOnBackPress && !closeRequested) {
+                        requestClose(null)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawBehind {
+                                val a = if (currentSkipAnim) 1f else alpha.value
+                                drawRect(Color.Black.copy(alpha = (currentScrimAlpha * a).coerceIn(0f, 1f)))
+                            }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    if (currentProperties.dismissOnClickOutside) {
+                                        requestClose(null)
+                                    }
+                                },
+                            )
+                            .imePadding(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = currentModifier
+                                .graphicsLayer {
+                                    this.scaleX = if (currentSkipAnim) 1f else scaleX.value
+                                    this.scaleY = if (currentSkipAnim) 1f else scaleY.value
+                                    this.alpha = if (currentSkipAnim) 1f else alpha.value
+                                    this.transformOrigin = TransformOrigin.Center
+                                }
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {},
+                                ),
+                        ) {
+                            currentContent()
+                        }
+                    }
+                }
+            }
+            onDispose {
+                inWindowHost.remove(entryId)
+            }
+        }
+        return
+    }
+
     Dialog(
         onDismissRequest = {
             requestClose(null)
         },
         properties = properties,
     ) {
-        val scrimAlpha = DisplayPreferences.dialogScrimAlpha.coerceIn(
-            DisplayPreferences.MIN_DIALOG_SCRIM_ALPHA,
-            DisplayPreferences.MAX_DIALOG_SCRIM_ALPHA
-        )
-        val glassConfig = com.example.ui.theme.LocalLiquidGlassConfig.current
+        val glassConfig = LocalLiquidGlassConfig.current
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val blurBehindEnabled = isGlassSupported() &&
-            LiquidGlassPreference.enabled &&
-            !com.example.ui.theme.MaterialLookPreference.enabled &&
-            com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
-                com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
-            )
         SideEffect {
             if (dialogWindow != null) {
                 dialogWindow.setDimAmount(if (blurBehindEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.38f else scrimAlpha)
@@ -267,17 +380,19 @@ fun MorphAlertDialog(
     val isAmoled = isAppInAmoledMode()
     val cornerShape: CornerBasedShape = (shape as? CornerBasedShape) ?: appDialogShape()
 
-    val isMaterialLook = com.example.ui.theme.MaterialLookPreference.enabled
-    val menusGlassEnabled = com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
-        com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
-    )
+    val isMaterialLook = MaterialLookPreference.enabled
+    val menusGlassEnabled = LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.MENUS_AND_DIALOGS)
     val glassEnabled = isGlassSupported() && LiquidGlassPreference.enabled && !isMaterialLook && menusGlassEnabled
 
-    val glassConfig = com.example.ui.theme.LocalLiquidGlassConfig.current
+    val rootBackdrop = LocalRootDialogBackdrop.current
+    val isAlreadyInSeparateWindow = (LocalView.current.parent as? DialogWindowProvider) != null
+    val useRealBackdropGlass = glassEnabled && rootBackdrop != null && !isAlreadyInSeparateWindow
+
+    val glassConfig = LocalLiquidGlassConfig.current
     val supportsWindowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    // Self-contained translucent Liquid Glass fill paired with API 31+ native FLAG_BLUR_BEHIND window blur.
-    // On API < 31 (no native cross-window blur), fall back to a safe 92% frosted fill so dialogs stay legible.
+    // Fallback frosted fill only used when rendering inside a separate Dialog window (e.g., over ModalBottomSheet)
+    // or in Compose Preview where rootBackdrop is unavailable.
     val baseGlassTint = if (glassConfig.surfaceTintColor != Color.Unspecified && glassConfig.surfaceTintColor.alpha > 0f) {
         glassConfig.surfaceTintColor.copy(alpha = 1f)
     } else when {
@@ -343,20 +458,6 @@ fun MorphAlertDialog(
         alpha = if (isDark || isAmoled) 0.45f else 0.65f
     )
 
-    val dialogGlassModifier = if (glassEnabled) {
-        Modifier
-            .clip(cornerShape)
-            .background(frostedFillColor, cornerShape)
-            .background(specularSheenBrush, cornerShape)
-            .border(1.25.dp, glassRimBrush, cornerShape)
-    } else {
-        // Material 3 Soft Blur / Pure Flat / MENUS_AND_DIALOGS scope OFF
-        Modifier
-            .clip(cornerShape)
-            .background(solidContainerColor, cornerShape)
-            .border(0.75.dp, solidBorderColor, cornerShape)
-    }
-
     val effectiveContainerColor = if (glassEnabled) Color.Transparent else solidContainerColor
     val effectiveTonalElevation = if (glassEnabled || isAmoled) 0.dp else tonalElevation
 
@@ -380,6 +481,23 @@ fun MorphAlertDialog(
         onDismissRequest = onDismissRequest,
         properties = properties,
     ) {
+        val dialogGlassModifier = when {
+            useRealBackdropGlass -> Modifier.navLiquidGlass(
+                shape = cornerShape,
+                backdrop = rootBackdrop,
+                isMenu = true,
+                area = LiquidGlassArea.MENUS_AND_DIALOGS
+            )
+            glassEnabled -> Modifier
+                .clip(cornerShape)
+                .background(frostedFillColor, cornerShape)
+                .background(specularSheenBrush, cornerShape)
+                .border(1.25.dp, glassRimBrush, cornerShape)
+            else -> Modifier
+                .clip(cornerShape)
+                .background(solidContainerColor, cornerShape)
+                .border(0.75.dp, solidBorderColor, cornerShape)
+        }
         Surface(
             modifier = modifier
                 .padding(horizontal = 24.dp)

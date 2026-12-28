@@ -200,7 +200,6 @@ fun MotionFeelSubPage(
     val keystrokePulseEnabled = DisplayPreferences.keystrokePulseEnabled
     val activeTypingAnimStyle = DisplayPreferences.typingAnimationStyle
     val fieldLiquidCutoutEnabled = DisplayPreferences.fieldLiquidCutoutEnabled
-    val cameraMetaballEnabled = DisplayPreferences.cameraMetaballEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
     var draftSpeed by remember { mutableFloatStateOf(committedSpeed) }
@@ -901,46 +900,6 @@ fun MotionFeelSubPage(
                             null
                         },
                         testTag = "field_liquid_cutout_row",
-                        modifier = Modifier.alpha(perAreaAlpha)
-                    )
-
-                    SettingsInsetDivider()
-
-                    SettingsInsetRow(
-                        icon = Icons.Default.WaterDrop,
-                        tileColor = Color(0xFF6366F1),
-                        title = "Camera cutout metaball",
-                        subtitle = if (cameraMetaballEnabled) {
-                            "Liquid drop pill & avatar merge with front camera on scroll"
-                        } else {
-                            "Keep scroll pill and avatar separate from camera"
-                        },
-                        trailingContent = {
-                            GlassRefractToggle(
-                                checked = cameraMetaballEnabled,
-                                onCheckedChange = if (animationsEnabled) {
-                                    { enabled ->
-                                        DisplayPreferences.setCameraMetaballEnabled(context, enabled)
-                                    }
-                                } else {
-                                    null
-                                },
-                                enabled = animationsEnabled,
-                                modifier = Modifier.testTag("camera_metaball_switch"),
-                                description = "Camera cutout metaball animation",
-                                activeColor = currentAccentColor,
-                                backdrop = controlsBackdrop
-                            )
-                        },
-                        onClick = if (animationsEnabled) {
-                            {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                DisplayPreferences.setCameraMetaballEnabled(context, !cameraMetaballEnabled)
-                            }
-                        } else {
-                            null
-                        },
-                        testTag = "camera_metaball_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
 

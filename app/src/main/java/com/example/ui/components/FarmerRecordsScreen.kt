@@ -1239,48 +1239,30 @@ fun FarmerRecordsScreen(
                 )
             }
 
-            // Scroll to Top quick action: Camera cutout liquid metaball pill (or classic bottom pill when disabled)
+            // Scroll to Top quick action button (centered above bottom nav bar)
             val showScrollToTop by remember {
                 derivedStateOf { listState.firstVisibleItemIndex > 2 }
             }
-            val useCameraMetaball = DisplayPreferences.cameraMetaballEnabled
-            if (useCameraMetaball) {
-                CameraCutoutScrollTopMetaball(
-                    visible = !inSelectionMode && !isRecordsSearchExpanded && showScrollToTop,
-                    count = displayedRecords.size,
-                    accentColor = paletteColor,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
+            AnimatedVisibility(
+                visible = !inSelectionMode && !isRecordsSearchExpanded && showScrollToTop,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp)
+                    .zIndex(8f)
+            ) {
+                FloatingRecordsScrollToTopButton(
                     onClick = {
                         coroutineScope.launch { listState.animateScrollToItem(0) }
                     },
-                    testTag = "crop_scroll_to_top_btn",
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .zIndex(15f)
+                    accentColor = paletteColor,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = fabEffectiveBackdrop,
+                    hazeState = effectiveHazeState,
+                    testTag = "crop_scroll_to_top_btn"
                 )
-            } else {
-                AnimatedVisibility(
-                    visible = !inSelectionMode && !isRecordsSearchExpanded && showScrollToTop,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 96.dp)
-                        .zIndex(8f)
-                ) {
-                    FloatingRecordsScrollToTopButton(
-                        onClick = {
-                            coroutineScope.launch { listState.animateScrollToItem(0) }
-                        },
-                        accentColor = paletteColor,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        backdrop = fabEffectiveBackdrop,
-                        hazeState = effectiveHazeState,
-                        testTag = "crop_scroll_to_top_btn"
-                    )
-                }
             }
 
             // Floating 4-second Undo Delete Snackbar

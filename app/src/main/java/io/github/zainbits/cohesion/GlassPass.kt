@@ -495,7 +495,7 @@ half4 main(float2 xy) {
 
     // Pebble shading (diffuse): the more the surface turns away from the light overhead, the more it takes on the
     // edge colour (grey on a light theme, a light sheen on a dark one).
-    half pe = half(steep * mix(smoothstep(-0.2, 1.0, dot(n, uGEdgeLight)), 0.45, uGEven) * 0.45) * uGEdge.a;
+    half pe = half(steep * mix(smoothstep(-0.2, 1.0, dot(n, uGEdgeLight)), 0.45, uGEven) * 0.12) * uGEdge.a;
     c = c * (1.0 - pe) + half4(uGEdge.rgb, 1.0) * pe;
 
     // Anti-aliased border: the part of the pixel outside the shape gets the shadow.

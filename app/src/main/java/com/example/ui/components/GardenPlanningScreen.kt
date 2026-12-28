@@ -4275,52 +4275,32 @@ fun GardenPlanningRecordsTab(
                 )
             }
 
-            // Scroll to Top quick action: Camera cutout liquid metaball pill (or classic bottom pill when disabled)
+            // Scroll to Top quick action button (centered above bottom nav bar)
             val showScrollToTop by remember {
                 derivedStateOf { lazyListState.firstVisibleItemIndex > 2 }
             }
-            val useCameraMetaball = DisplayPreferences.cameraMetaballEnabled
-            if (useCameraMetaball) {
-                CameraCutoutScrollTopMetaball(
-                    visible = !inSelectionMode && !isRecordsSearchExpanded && showScrollToTop,
-                    count = displayedEntries.size,
-                    accentColor = paletteAccent,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
+            AnimatedVisibility(
+                visible = !inSelectionMode && !isRecordsSearchExpanded && showScrollToTop,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp)
+                    .zIndex(8f)
+            ) {
+                FloatingRecordsScrollToTopButton(
                     onClick = {
                         scope.launch {
                             lazyListState.animateScrollToItem(0)
                         }
                     },
-                    testTag = "garden_scroll_to_top_btn",
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .zIndex(15f)
+                    accentColor = paletteAccent,
+                    isDark = isDark,
+                    isAmoled = isAmoled,
+                    backdrop = fabEffectiveBackdrop,
+                    hazeState = effectiveHazeState,
+                    testTag = "garden_scroll_to_top_btn"
                 )
-            } else {
-                AnimatedVisibility(
-                    visible = !inSelectionMode && !isRecordsSearchExpanded && showScrollToTop,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 96.dp)
-                        .zIndex(8f)
-                ) {
-                    FloatingRecordsScrollToTopButton(
-                        onClick = {
-                            scope.launch {
-                                lazyListState.animateScrollToItem(0)
-                            }
-                        },
-                        accentColor = paletteAccent,
-                        isDark = isDark,
-                        isAmoled = isAmoled,
-                        backdrop = fabEffectiveBackdrop,
-                        hazeState = effectiveHazeState,
-                        testTag = "garden_scroll_to_top_btn"
-                    )
-                }
             }
 
             // Floating 4-second Undo Delete Snackbar
@@ -7218,28 +7198,6 @@ fun GardenBookingRecordDetailDialog(
                     isAmoled = isAmoled,
                     backButtonTestTag = "close_detail_dialog",
                     modifier = Modifier.align(Alignment.TopCenter)
-                )
-
-                // Farmer initials avatar pulling into front-camera cutout on scroll
-                val gardenAvatarInitials = remember(currentEntry.farmerName) {
-                    extractFarmerInitials(currentEntry.farmerName)
-                }
-                val gardenAvatarScrollProgress = remember(listState) {
-                    {
-                        if (listState.firstVisibleItemIndex > 0) 1f
-                        else (listState.firstVisibleItemScrollOffset / 180f).coerceIn(0f, 1f)
-                    }
-                }
-                CameraCutoutAvatarMetaball(
-                    initials = gardenAvatarInitials,
-                    scrollProgressProvider = gardenAvatarScrollProgress,
-                    accentColor = paletteAccent,
-                    isDark = isDark,
-                    isAmoled = isAmoled,
-                    testTag = "garden_detail_avatar_metaball",
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .zIndex(12f)
                 )
 
                 // Floating Bottom Glass Action Dock above navigationBarsPadding()
