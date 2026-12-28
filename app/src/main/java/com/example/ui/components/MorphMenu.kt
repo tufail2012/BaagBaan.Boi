@@ -769,6 +769,7 @@ private fun MorphPanel(
     val alpha = remember { Animatable(0f) }
     val cornerProgress = remember { Animatable(0f) }
     val contentAlpha = remember { Animatable(0f) }
+    val contentScale = remember { Animatable(0.94f) }
     val contentOffsetY = remember(initialContentOffsetYPx) { Animatable(initialContentOffsetYPx) }
     val cornerShapeCache = remember {
         object {
@@ -785,6 +786,7 @@ private fun MorphPanel(
                 alpha.snapTo(0f)
                 cornerProgress.snapTo(0f)
                 contentAlpha.snapTo(0f)
+                contentScale.snapTo(0.94f)
                 contentOffsetY.snapTo(initialContentOffsetYPx)
                 return@LaunchedEffect
             }
@@ -794,6 +796,7 @@ private fun MorphPanel(
                 alpha.snapTo(1f)
                 cornerProgress.snapTo(1f)
                 contentAlpha.snapTo(1f)
+                contentScale.snapTo(1f)
                 contentOffsetY.snapTo(0f)
             } else {
                 scaleX.snapTo(MORPH_BLOB_SCALE)
@@ -801,6 +804,7 @@ private fun MorphPanel(
                 alpha.snapTo(0f)
                 cornerProgress.snapTo(0f)
                 contentAlpha.snapTo(0f)
+                contentScale.snapTo(0.94f)
                 contentOffsetY.snapTo(initialContentOffsetYPx)
                 // Fire subtle press-release lift on trigger in sync with launch.
                 currentOnOpenImpact?.invoke()
@@ -808,39 +812,47 @@ private fun MorphPanel(
                     launch {
                         alpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 95),
+                            animationSpec = tween(durationMillis = 75),
                         )
                     }
                     launch {
                         scaleX.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.68f, stiffness = 620f),
+                            animationSpec = spring(dampingRatio = 0.64f, stiffness = 580f),
                         )
                     }
                     launch {
                         scaleY.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f),
+                            animationSpec = spring(dampingRatio = 0.66f, stiffness = 480f),
                         )
                     }
                     launch {
                         cornerProgress.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.74f, stiffness = 460f),
+                            animationSpec = spring(dampingRatio = 0.70f, stiffness = 500f),
                         )
                     }
                     launch {
                         contentAlpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 135, delayMillis = 50),
+                            animationSpec = tween(durationMillis = 110, delayMillis = 35),
                         )
                     }
                     launch {
-                        delay(50L)
-                        contentOffsetY.animateTo(
-                            targetValue = 0f,
-                            animationSpec = spring(dampingRatio = 0.76f, stiffness = 480f),
-                        )
+                        delay(35L)
+                        launch {
+                            contentOffsetY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+                            )
+                        }
+                        launch {
+                            contentScale.animateTo(
+                                targetValue = 1f,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+                            )
+                        }
                     }
                 }
             }
@@ -851,55 +863,62 @@ private fun MorphPanel(
                 alpha.snapTo(0f)
                 cornerProgress.snapTo(0f)
                 contentAlpha.snapTo(0f)
+                contentScale.snapTo(0.94f)
                 contentOffsetY.snapTo(initialContentOffsetYPx)
                 isMeasured = false
                 currentOnCloseFinished()
             } else {
                 coroutineScope {
-                    // Synchronize trigger button jelly recoil with the blob impact frame (~90ms).
+                    // Synchronize trigger button jelly recoil with the blob impact frame (~70ms).
                     if (currentOnCloseImpact != null) {
                         launch {
-                            delay(90L)
+                            delay(70L)
                             currentOnCloseImpact?.invoke()
                         }
                     }
                     launch {
                         contentAlpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(durationMillis = 65, delayMillis = 0),
+                            animationSpec = tween(durationMillis = 55, delayMillis = 0),
                         )
                     }
                     launch {
                         contentOffsetY.animateTo(
                             targetValue = exitContentOffsetYPx,
-                            animationSpec = tween(durationMillis = 65, delayMillis = 0),
+                            animationSpec = tween(durationMillis = 55, delayMillis = 0),
+                        )
+                    }
+                    launch {
+                        contentScale.animateTo(
+                            targetValue = 0.96f,
+                            animationSpec = tween(durationMillis = 55, delayMillis = 0),
                         )
                     }
                     launch {
                         // Pinch horizontally slightly faster into trigger width.
                         scaleX.animateTo(
                             targetValue = MORPH_BLOB_SCALE,
-                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 780f),
+                            animationSpec = spring(dampingRatio = 0.96f, stiffness = 820f),
                         )
                     }
                     launch {
                         // Follow slightly behind vertically like a retracting droplet.
                         scaleY.animateTo(
                             targetValue = MORPH_BLOB_SCALE,
-                            animationSpec = spring(dampingRatio = 0.84f, stiffness = 560f),
+                            animationSpec = spring(dampingRatio = 0.94f, stiffness = 700f),
                         )
                     }
                     launch {
                         cornerProgress.animateTo(
                             targetValue = 0f,
-                            animationSpec = spring(dampingRatio = 0.86f, stiffness = 620f),
+                            animationSpec = spring(dampingRatio = 0.95f, stiffness = 740f),
                         )
                     }
                     launch {
                         // Keep the shrinking glass blob solid until right as it absorbs into the trigger.
                         alpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(durationMillis = 85, delayMillis = 105),
+                            animationSpec = tween(durationMillis = 70, delayMillis = 55),
                         )
                     }
                 }
@@ -1099,11 +1118,18 @@ private fun MorphPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
+                    val resolvedContentScale = when {
+                        !isMeasured -> 0.94f
+                        skipAnim && expanded -> 1f
+                        else -> contentScale.value
+                    }
                     this.alpha = when {
                         !isMeasured -> 0f
                         skipAnim && expanded -> 1f
                         else -> contentAlpha.value
                     }
+                    this.scaleX = resolvedContentScale
+                    this.scaleY = resolvedContentScale
                     this.translationY = when {
                         !isMeasured -> initialContentOffsetYPx
                         skipAnim && expanded -> 0f

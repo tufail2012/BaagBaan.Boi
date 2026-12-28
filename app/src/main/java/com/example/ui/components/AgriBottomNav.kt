@@ -209,9 +209,8 @@ fun AgriBottomNav(
         isDarkOrAmoled = isDark || isAmoled
     )
     val useGlass = navGlassEnabled && glassBackdrop != null && isGlassSupported()
-    val kyantActiveBlue = if (isDark || isAmoled) Color(0xFF0091FF) else Color(0xFF0088FF)
-    val selectedTabColor = if (useGlass) kyantActiveBlue else resolvedAccent
-    val selectedLabelColor = if (useGlass) kyantActiveBlue else resolvedAccent
+    val selectedTabColor = resolvedAccent
+    val selectedLabelColor = resolvedAccent
     val unselectedColor = if (isDark || isAmoled) Color.White else Color.Black
     val indicatorColor = resolvedAccent
 

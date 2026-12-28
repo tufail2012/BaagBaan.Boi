@@ -173,19 +173,19 @@ fun MorphDialog(
                     launch {
                         alpha.animateTo(
                             targetValue = 1f,
-                            animationSpec = tween(durationMillis = 90),
+                            animationSpec = tween(durationMillis = 80),
                         )
                     }
                     launch {
                         scaleX.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 700f),
+                            animationSpec = spring(dampingRatio = 0.68f, stiffness = 620f),
                         )
                     }
                     launch {
                         scaleY.animateTo(
                             targetValue = 1f,
-                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
                         )
                     }
                 }
@@ -199,19 +199,19 @@ fun MorphDialog(
                     launch {
                         scaleX.animateTo(
                             targetValue = MORPH_DIALOG_START_SCALE,
-                            animationSpec = spring(dampingRatio = 1f, stiffness = 900f),
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 980f),
                         )
                     }
                     launch {
                         scaleY.animateTo(
                             targetValue = MORPH_DIALOG_START_SCALE,
-                            animationSpec = spring(dampingRatio = 1f, stiffness = 900f),
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 980f),
                         )
                     }
                     launch {
                         alpha.animateTo(
                             targetValue = 0f,
-                            animationSpec = tween(durationMillis = 140, delayMillis = 40),
+                            animationSpec = tween(durationMillis = 110, delayMillis = 25),
                         )
                     }
                 }
