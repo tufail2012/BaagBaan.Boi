@@ -81,10 +81,9 @@ internal fun Modifier.kyant0LiquidGlassVendored(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            if (config.vibrancy > 0.01f) {
+            if (abs(config.vibrancy - 1.0f) <= 0.05f) {
                 vibrancy()
-            }
-            if (abs(config.vibrancy - 1.0f) > 0.05f) {
+            } else if (config.vibrancy > 0.01f) {
                 colorControls(saturation = config.backdropSaturation)
             }
             if (blurPx > 0.5f) {
