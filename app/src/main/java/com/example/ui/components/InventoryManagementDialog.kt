@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -120,7 +121,7 @@ private fun Modifier.inventoryGlass(
     cornerRadius: Dp = 16.dp,
     accentColor: Color,
     isDark: Boolean,
-    shape: RoundedCornerShape = appCardShape()
+    shape: CornerBasedShape = appCardShape()
 ): Modifier {
     val backdrop = LocalInventoryBackdrop.current
     val isAmoled = isAppInAmoledMode()

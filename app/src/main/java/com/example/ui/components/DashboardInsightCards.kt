@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -1018,7 +1019,7 @@ private fun DeliveryKpiPill(
     value: String,
     subLabel: String,
     tint: Color,
-    shape: RoundedCornerShape,
+    shape: CornerBasedShape,
     isDarkOrAmoled: Boolean,
     modifier: Modifier = Modifier
 ) {

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -45,8 +46,18 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.animation.IosMotion
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.components.backdrop.backdrops.layerBackdrop
+import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.example.ui.components.backdrop.drawBackdrop
+import com.example.ui.components.backdrop.effects.blur
+import com.example.ui.components.backdrop.effects.lens
+import com.example.ui.components.backdrop.highlight.Highlight
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
+import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -116,10 +127,19 @@ fun GlassToggle(
         }
     }
 
+    val useGlassThumb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        LiquidGlassPreference.enabled &&
+        !MaterialLookPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(LiquidGlassArea.CONTROLS_AND_SLIDERS) &&
+        !skipMotion
+    val trackBackdrop = if (useGlassThumb) rememberLayerBackdrop() else null
+
     val pressAmount by animateFloatAsState(
         targetValue = if (interactive && (isPressed || dragging)) 1f else 0f,
         animationSpec = if (skipMotion) {
             snap<Float>()
+        } else if (useGlassThumb) {
+            spring<Float>(dampingRatio = 0.68f, stiffness = 480f, visibilityThreshold = 0.001f)
         } else {
             spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium)
         },
@@ -170,52 +190,99 @@ fun GlassToggle(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier
-                .size(width = TRACK_WIDTH, height = TRACK_HEIGHT)
-                .drawBehind {
-                    val fraction = progress.value.coerceIn(0f, 1f)
-                    val radius = CornerRadius(size.height / 2f)
-                    val fill = lerp(inactiveColor, activeColor, fraction)
-
-                    // Base fill
-                    drawRoundRect(color = fill, cornerRadius = radius)
-
-                    // Glass highlight across the top half
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
-                            startY = 0f,
-                            endY = size.height * 0.75f,
-                        ),
-                        cornerRadius = radius,
-                    )
-
-                    // Rim
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = 0.28f),
-                        cornerRadius = radius,
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-                },
+            modifier = Modifier.size(width = TRACK_WIDTH, height = TRACK_HEIGHT),
             contentAlignment = Alignment.CenterStart,
         ) {
+            // Track sits as a sibling under the thumb so recording it into trackBackdrop is non-cyclic.
             Box(
                 modifier = Modifier
-                    .offset { IntOffset((padPx + travelPx * progress.value.coerceIn(0f, 1f)).roundToInt(), 0) }
-                    .size(THUMB_SIZE)
-                    .graphicsLayer {
-                        scaleX = 1f + (4f / 26f) * pressAmount
-                        scaleY = 1f - 0.04f * pressAmount
-                    }
-                    .shadow(elevation = 4.dp, shape = CircleShape)
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Color.White, Color(0xFFEDEDF0)),
-                        ),
-                        shape = CircleShape,
-                    )
-                    .border(width = 0.6.dp, color = Color.White.copy(alpha = 0.8f), shape = CircleShape),
+                    .matchParentSize()
+                    .then(if (trackBackdrop != null) Modifier.layerBackdrop(trackBackdrop) else Modifier)
+                    .drawBehind {
+                        val fraction = progress.value.coerceIn(0f, 1f)
+                        val radius = CornerRadius(size.height / 2f)
+                        val fill = lerp(inactiveColor, activeColor, fraction)
+
+                        // Base fill
+                        drawRoundRect(color = fill, cornerRadius = radius)
+
+                        // Glass highlight across the top half
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
+                                startY = 0f,
+                                endY = size.height * 0.75f,
+                            ),
+                            cornerRadius = radius,
+                        )
+
+                        // Rim
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.28f),
+                            cornerRadius = radius,
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                    },
             )
+
+            if (trackBackdrop != null) {
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset((padPx + travelPx * progress.value.coerceIn(0f, 1f)).roundToInt(), 0) }
+                        .size(THUMB_SIZE)
+                        .shadow(elevation = 4.dp, shape = CircleShape)
+                        .drawBackdrop(
+                            backdrop = trackBackdrop,
+                            shape = { CircleShape },
+                            effects = {
+                                val p = pressAmount.coerceIn(0f, 1f)
+                                val blurRadius = 2.dp.toPx() * (1f - p)
+                                if (blurRadius > 0f) {
+                                    blur(blurRadius)
+                                }
+                                if (p > 0.01f) {
+                                    lens(
+                                        refractionHeight = (10.dp * p).toPx(),
+                                        refractionAmount = (18.dp * p).toPx(),
+                                        depthEffect = true,
+                                        chromaticAberration = true,
+                                    )
+                                }
+                            },
+                            highlight = {
+                                val p = pressAmount.coerceIn(0f, 1f)
+                                if (p > 0.01f) Highlight.Default.copy(alpha = p) else null
+                            },
+                            layerBlock = {
+                                val p = pressAmount.coerceIn(0f, 1f)
+                                scaleX = 1f + 0.16f * p
+                                scaleY = 1f + 0.12f * p
+                            },
+                            onDrawSurface = {
+                                val p = pressAmount.coerceIn(0f, 1f)
+                                drawRect(Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f)))
+                            },
+                        ),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset((padPx + travelPx * progress.value.coerceIn(0f, 1f)).roundToInt(), 0) }
+                        .size(THUMB_SIZE)
+                        .graphicsLayer {
+                            scaleX = 1f + (4f / 26f) * pressAmount
+                            scaleY = 1f - 0.04f * pressAmount
+                        }
+                        .shadow(elevation = 4.dp, shape = CircleShape)
+                        .background(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.White, Color(0xFFEDEDF0)),
+                            ),
+                            shape = CircleShape,
+                        )
+                        .border(width = 0.6.dp, color = Color.White.copy(alpha = 0.8f), shape = CircleShape),
+                )
+            }
         }
     }
 }

@@ -15,7 +15,10 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ColorMatrixColorFilter
 import com.example.ui.components.backdrop.BackdropEffectScope
 import com.example.ui.components.backdrop.internal.ColorFilterEffect
+import com.example.ui.components.backdrop.internal.RuntimeShaderEffect
 import com.example.ui.components.backdrop.isRenderEffectSupported
+import com.example.ui.components.backdrop.isRuntimeShaderSupported
+import kotlin.math.pow
 
 fun BackdropEffectScope.colorFilter(colorFilter: ColorFilter) {
     if (!isRenderEffectSupported()) return
@@ -51,6 +54,50 @@ private val VibrantColorFilter = colorControlsColorFilter(saturation = 1.5f)
 
 fun BackdropEffectScope.vibrancy() {
     colorFilter(VibrantColorFilter)
+}
+
+/**
+ * Adjusts exposure in photographic stops ([ev]) by scaling RGB channels by `2^ev`.
+ */
+fun BackdropEffectScope.exposure(ev: Float) {
+    if (!ev.isFinite() || ev == 0f) return
+    val gain = 2f.pow(ev)
+    val colorMatrix = ColorMatrix(
+        floatArrayOf(
+            gain, 0f, 0f, 0f, 0f,
+            0f, gain, 0f, 0f, 0f,
+            0f, 0f, gain, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+    colorFilter(ColorMatrixColorFilter(colorMatrix))
+}
+
+private const val GammaShaderString = """
+    uniform shader content;
+    uniform float gamma;
+
+    half4 main(float2 coord) {
+        half4 c = content.eval(coord);
+        if (c.a <= 0.0) {
+            return c;
+        }
+        float3 unpremul = max(float3(c.rgb) / float(c.a), float3(0.0));
+        float3 corrected = pow(unpremul, float3(gamma));
+        return half4(half3(corrected) * c.a, c.a);
+    }
+"""
+
+/**
+ * Applies a gamma power curve on API 33+ via AGSL [RuntimeShaderEffect] (no-op below API 33).
+ */
+fun BackdropEffectScope.gamma(power: Float) {
+    if (!isRuntimeShaderSupported() || !power.isFinite() || power == 1f) return
+    val safeGamma = power.coerceAtLeast(0.001f)
+    val shader = obtainRuntimeShader("Gamma", GammaShaderString).apply {
+        setFloatUniform("gamma", safeGamma)
+    }
+    effect(RuntimeShaderEffect(shader, "content"))
 }
 
 private fun colorControlsColorFilter(

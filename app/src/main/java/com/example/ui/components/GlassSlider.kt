@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -53,7 +54,7 @@ import kotlin.math.abs
 private val SLIDER_TOUCH_HEIGHT = 48.dp
 private val SLIDER_TRACK_HEIGHT = 6.dp
 private val SLIDER_LENS_HEIGHT = 10.dp
-private val SLIDER_LENS_AMOUNT = 14.dp
+private val SLIDER_LENS_AMOUNT = 18.dp
 private const val SLIDER_VELOCITY_DIVISOR = 10f
 private const val SLIDER_TRACK_SCALE_MAX = 1f
 
@@ -105,9 +106,12 @@ fun GlassSlider(
         reduceMotion = reduceMotion,
     )
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
-    val glassSupported = isGlassSupported() && com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
-        com.example.ui.theme.LiquidGlassArea.CONTROLS_AND_SLIDERS
-    )
+    val glassSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        isGlassSupported() &&
+        !reduceMotion &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(
+            com.example.ui.theme.LiquidGlassArea.CONTROLS_AND_SLIDERS
+        )
     val trackBackdrop = rememberLayerBackdrop()
     val vendoredBackdrop = backdrop
 

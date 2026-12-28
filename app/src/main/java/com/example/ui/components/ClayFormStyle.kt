@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val CLAY_CARD_SHAPE: RoundedCornerShape
+val CLAY_CARD_SHAPE: CornerBasedShape
     @Composable get() = appCardShape()
 val CLAY_FIELD_SHAPE: RoundedCornerShape
     @Composable get() = appInputShape()

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -793,8 +794,8 @@ private fun ReceiptLetterheadPreviewCard(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    cardShape: RoundedCornerShape,
-    mediumShape: RoundedCornerShape,
+    cardShape: CornerBasedShape,
+    mediumShape: CornerBasedShape,
     secondaryText: Color
 ) {
     val containerColor = when {
@@ -991,7 +992,7 @@ private fun BusinessInfoSectionCard(
     accentColor: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    cardShape: RoundedCornerShape,
+    cardShape: CornerBasedShape,
     secondaryText: Color,
     content: @Composable ColumnScope.() -> Unit
 ) {

@@ -72,8 +72,8 @@ internal class GlassDragThumbState(
 
     val pressSpec: AnimationSpec<Float>
         get() = if (reduceMotion) snap() else spring(
-            dampingRatio = 1.0f,
-            stiffness = 1000f,
+            dampingRatio = 0.68f,
+            stiffness = 480f,
             visibilityThreshold = 0.001f,
         )
 
@@ -301,23 +301,22 @@ internal fun BoxScope.GlassDragThumb(
                 shape = { capsuleShape },
                 effects = {
                     val p = state.pressProgress.value.coerceIn(0f, 1f)
-                    blur(8f.dp.toPx() * (1f - p))
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val blurRadius = 2.dp.toPx() * (1f - p)
+                    if (blurRadius > 0f) {
+                        blur(blurRadius)
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && p > 0.01f) {
                         lens(
-                            refractionHeight = lensHeight.toPx() * p,
-                            refractionAmount = lensAmount.toPx() * p,
-                            depthEffect = false,
+                            refractionHeight = (lensHeight * p).toPx(),
+                            refractionAmount = (lensAmount * p).toPx(),
+                            depthEffect = true,
                             chromaticAberration = true,
                         )
                     }
                 },
                 highlight = {
                     val p = state.pressProgress.value.coerceIn(0f, 1f)
-                    Highlight.Ambient.copy(
-                        width = Highlight.Ambient.width / 1.5f,
-                        blurRadius = Highlight.Ambient.blurRadius / 1.5f,
-                        alpha = p,
-                    )
+                    if (p > 0.01f) Highlight.Default.copy(alpha = p) else null
                 },
                 shadow = {
                     Shadow(
@@ -333,10 +332,11 @@ internal fun BoxScope.GlassDragThumb(
                     )
                 },
                 layerBlock = {
+                    val p = state.pressProgress.value.coerceIn(0f, 1f)
                     val rawV = if (reduceMotion || velocityDivisor <= 0f) 0f else state.velocity.value / velocityDivisor
                     val v = if (rawV.isFinite()) rawV else 0f
-                    val sx = state.scaleX.value / (1f - (v * 0.75f).coerceIn(-0.2f, 0.2f))
-                    val sy = state.scaleY.value * (1f - (v * 0.25f).coerceIn(-0.2f, 0.2f))
+                    val sx = (1f + 0.16f * p) / (1f - (v * 0.75f).coerceIn(-0.2f, 0.2f))
+                    val sy = (1f + 0.12f * p) * (1f - (v * 0.25f).coerceIn(-0.2f, 0.2f))
                     this.scaleX = if (sx.isFinite()) sx else 1f
                     this.scaleY = if (sy.isFinite()) sy else 1f
                     val ltrOffset = translationX(state.value.value.coerceIn(0f, 1f))
@@ -347,7 +347,7 @@ internal fun BoxScope.GlassDragThumb(
                 },
                 onDrawSurface = {
                     val p = state.pressProgress.value.coerceIn(0f, 1f)
-                    drawRect(Color.White.copy(alpha = (1f - p).coerceIn(0f, 1f)))
+                    drawRect(Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f)))
                 },
             ),
     )

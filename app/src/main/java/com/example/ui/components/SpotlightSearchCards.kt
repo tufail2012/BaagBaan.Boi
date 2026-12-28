@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
@@ -320,7 +321,7 @@ private fun DiscoveryTokenChip(
     tint: Color,
     isDark: Boolean,
     isAmoled: Boolean,
-    shape: RoundedCornerShape,
+    shape: CornerBasedShape,
     onClick: () -> Unit,
     testTag: String
 ) {

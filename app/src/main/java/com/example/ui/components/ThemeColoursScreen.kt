@@ -683,7 +683,7 @@ fun ThemeColoursContent(
                 )
 
                 VisualStyleTile(
-                    title = "Kyant0 Liquid Glass",
+                    title = "Liquid Glass",
                     subtitle = "Refractive glass & specular rim",
                     icon = Icons.Default.BlurOn,
                     isSelected = isLiquidGlass,
@@ -706,7 +706,7 @@ fun ThemeColoursContent(
             SettingsInsetRow(
                 icon = Icons.Default.Tune,
                 tileColor = Color(0xFF007AFF),
-                title = "Kyant0 Liquid Glass Settings",
+                title = "Liquid Glass Settings",
                 trailingValue = "",
                 onClick = onOpenLiquidGlassSettings,
                 testTag = "liquid_glass_settings_row"

@@ -3,6 +3,7 @@ package com.example.ui.theme
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -122,10 +123,24 @@ fun cardShadowElevationDp(softDefault: Dp, strongFallback: Dp = softDefault * 1.
 }
 
 @Composable
-fun appCardShape(): RoundedCornerShape = RoundedCornerShape(LocalAppCardCornerDp.current)
+fun appCardShape(): CornerBasedShape {
+    val radius = LocalAppCardCornerDp.current
+    return if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled) {
+        ContinuousRoundedShape(radius, smoothing = 0.60f)
+    } else {
+        RoundedCornerShape(radius)
+    }
+}
 
 @Composable
-fun appMediumShape(): RoundedCornerShape = RoundedCornerShape((LocalAppCardCornerDp.current * 0.72f).coerceIn(6.dp, 24.dp))
+fun appMediumShape(): CornerBasedShape {
+    val radius = (LocalAppCardCornerDp.current * 0.72f).coerceIn(6.dp, 24.dp)
+    return if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled) {
+        ContinuousRoundedShape(radius, smoothing = 0.60f)
+    } else {
+        RoundedCornerShape(radius)
+    }
+}
 
 @Composable
 fun appInputShape(): RoundedCornerShape = RoundedCornerShape((LocalAppCardCornerDp.current * 0.62f).coerceIn(6.dp, 20.dp))
@@ -134,7 +149,14 @@ fun appInputShape(): RoundedCornerShape = RoundedCornerShape((LocalAppCardCorner
 fun appSmallShape(): RoundedCornerShape = RoundedCornerShape((LocalAppCardCornerDp.current * 0.45f).coerceIn(4.dp, 14.dp))
 
 @Composable
-fun appDialogShape(): RoundedCornerShape = RoundedCornerShape((LocalAppCardCornerDp.current * 1.05f).coerceIn(10.dp, 34.dp))
+fun appDialogShape(): CornerBasedShape {
+    val radius = (LocalAppCardCornerDp.current * 1.05f).coerceIn(10.dp, 34.dp)
+    return if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled) {
+        ContinuousRoundedShape(radius, smoothing = 0.60f)
+    } else {
+        RoundedCornerShape(radius)
+    }
+}
 
 private val StandardMaterialShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
@@ -449,6 +471,13 @@ fun MyApplicationTheme(
             extraLarge = RoundedCornerShape(28.dp)
         )
         useStandardShapes -> StandardMaterialShapes
+        LiquidGlassPreference.enabled -> Shapes(
+            extraSmall = ContinuousRoundedShape((smallCornerDp * 0.6f).coerceAtLeast(4.dp), smoothing = 0.60f),
+            small = ContinuousRoundedShape(smallCornerDp, smoothing = 0.60f),
+            medium = ContinuousRoundedShape(mediumCornerDp, smoothing = 0.60f),
+            large = ContinuousRoundedShape(cardCornerDp, smoothing = 0.60f),
+            extraLarge = ContinuousRoundedShape((cardCornerDp * 1.05f).coerceIn(10.dp, 34.dp), smoothing = 0.60f)
+        )
         else -> Shapes(
             extraSmall = RoundedCornerShape((smallCornerDp * 0.6f).coerceAtLeast(4.dp)),
             small = RoundedCornerShape(smallCornerDp),

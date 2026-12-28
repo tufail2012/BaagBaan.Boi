@@ -63,6 +63,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -2114,7 +2115,7 @@ fun ContactDetailsDialog(
     detailListState.rememberScrollHapticFeedback()
     val isDetailCollapsed by rememberIsLargeTitleCollapsed(detailListState)
 
-    val cardModifier: @Composable (RoundedCornerShape) -> Modifier = { shape ->
+    val cardModifier: @Composable (CornerBasedShape) -> Modifier = { shape ->
         Modifier
             .fillMaxWidth()
             .clip(shape)

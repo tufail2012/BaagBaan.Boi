@@ -133,7 +133,7 @@ private enum class ColorDialogType {
 }
 
 private fun GlassStyle.displayLabel(): String = when (this) {
-    GlassStyle.LIQUID -> "Kyant0 Liquid Glass"
+    GlassStyle.LIQUID -> "Liquid Glass"
     GlassStyle.BLUR -> "Blur only"
     GlassStyle.TRANSPARENT -> "Transparent"
 }
@@ -202,7 +202,7 @@ fun LiquidGlassSettingsScreen(
     val scrollState = rememberScrollState()
     val isLargeTitleCollapsed by rememberIsLargeTitleCollapsed(scrollState)
     val largeTitleTopPadding = rememberIosLargeTitleContentTopPadding()
-    val pageTitle = if (showAdvancedPage) "Advanced Kyant0 Glass" else "Kyant0 Liquid Glass"
+    val pageTitle = if (showAdvancedPage) "Advanced Glass" else "Liquid Glass"
 
     Box(
         modifier = modifier
@@ -278,7 +278,7 @@ fun LiquidGlassSettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "Kyant0 Liquid Glass",
+                                text = "Liquid Glass",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = labelColor,
@@ -302,7 +302,7 @@ fun LiquidGlassSettingsScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "Apply Kyant0 Defaults",
+                                    text = "Reset to Defaults",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = accentColor,
@@ -447,9 +447,9 @@ fun LiquidGlassSettingsScreen(
                         )
                     }
 
-                    // 4. Dedicated "Kyant0 Liquid Glass Control" section (quick presets + 6 BaagBaan Boi areas)
+                    // 4. Dedicated "Liquid Glass Control" section (quick presets + 6 BaagBaan Boi areas)
                     SettingsGroupTitle(
-                        title = "Kyant0 Liquid Glass Control",
+                        title = "Liquid Glass Control",
                         secondaryLabelColor = secondaryLabelColor,
                     )
                     Row(
@@ -1671,7 +1671,7 @@ private fun GlassValueDialog(
  * Glass style dialog (row j):
  * Rounded 28dp, card fill colour, 24dp padding.
  * Title "Glass style", 16dp spacer.
- * Three rows (48dp min height): "Kyant0 Liquid Glass", "Blur only", "Transparent".
+ * Three rows (48dp min height): "Liquid Glass", "Blur only", "Transparent".
  * Selected row is semibold with a check icon in accent on the right.
  * Tapping a row selects it and closes the dialog.
  * "Cancel" at the bottom right in accent.

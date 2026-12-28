@@ -37,6 +37,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -690,7 +691,7 @@ private fun OnboardingGlassCard(
     isAmoled: Boolean,
     backdrop: Backdrop,
     borderBrush: Brush,
-    shape: RoundedCornerShape,
+    shape: CornerBasedShape,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     accentColor: Color = MaterialTheme.colorScheme.primary,
@@ -769,7 +770,7 @@ private fun StepLookAndThemePage(
     accentColor: Color,
     backdrop: Backdrop,
     borderBrush: Brush,
-    cardShape: RoundedCornerShape,
+    cardShape: CornerBasedShape,
     onSelectVisualStyle: (Int) -> Unit,
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onTogglePureBlack: (Boolean) -> Unit,
@@ -833,7 +834,7 @@ private fun StepLookAndThemePage(
             )
 
             VisualStyleChoiceCard(
-                title = "Kyant0 Liquid Glass",
+                title = "Liquid Glass",
                 subtitle = "Optical frosted refraction",
                 badge = "Recommended",
                 icon = Icons.Default.BlurOn,
@@ -1074,7 +1075,7 @@ private fun VisualStyleChoiceCard(
     accentColor: Color,
     backdrop: Backdrop,
     borderBrush: Brush,
-    shape: RoundedCornerShape,
+    shape: CornerBasedShape,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -1192,7 +1193,7 @@ private fun StepHapticsAndSoundPage(
     accentColor: Color,
     backdrop: Backdrop,
     borderBrush: Brush,
-    cardShape: RoundedCornerShape,
+    cardShape: CornerBasedShape,
     onToggleMasterHaptics: (Boolean) -> Unit,
     onSelectHapticStyle: (HapticStyle) -> Unit,
     onSelectTouchSound: (TouchSoundPreset) -> Unit
@@ -1474,7 +1475,7 @@ private fun StepPermissionsPage(
     accentColor: Color,
     backdrop: Backdrop,
     borderBrush: Brush,
-    cardShape: RoundedCornerShape,
+    cardShape: CornerBasedShape,
     onRequestPermission: (OnboardingPermKind) -> Unit
 ) {
     val emeraldColor = if (isDark || isAmoled) Color(0xFF34D399) else Color(0xFF059669)
