@@ -79,7 +79,7 @@ internal fun adaptiveGlassPillAccent(
     if (accent.luminance() < 0.32f) lerp(accent, Color.White, 0.28f) else accent
 }
 
-/** The resting active pill: adaptive soft-white in Dark/AMOLED, soft-dark slate in Light mode. */
+/** The resting active pill: flat tint in the section's accent color, with no border, shadow, or gradient. */
 @Composable
 internal fun FlatSelectionPill(
     color: Color,
@@ -87,38 +87,17 @@ internal fun FlatSelectionPill(
 ) {
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val shape = remember { RoundedCornerShape(percent = 50) }
-    val fillColor = if (isDarkOrAmoled) {
-        Color.White.copy(alpha = 0.86f)
-    } else {
-        Color(0xFF0F172A).copy(alpha = 0.86f)
-    }
-    val rimColor = if (isDarkOrAmoled) {
-        Color.White.copy(alpha = 0.95f)
-    } else {
-        Color.White.copy(alpha = 0.18f)
-    }
-    val shadowColor = if (isDarkOrAmoled) {
-        Color.Black.copy(alpha = 0.22f)
-    } else {
-        Color.Black.copy(alpha = 0.18f)
-    }
+    val fillColor = color.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.18f)
 
     Box(
-        modifier
-            .shadow(
-                elevation = 2.dp,
-                shape = shape,
-                spotColor = shadowColor,
-                ambientColor = shadowColor
-            )
-            .background(color = fillColor, shape = shape)
-            .border(width = 0.5.dp, color = rimColor, shape = shape)
+        modifier.background(color = fillColor, shape = shape)
     )
 }
 
 /**
  * The lifted pill: a lens over the tab bar that refracts the bar's own glass
- * and its tab row, drawn above both and free to stand past the bar's edges.
+ * and its tab row, drawn above both with a flat accent-color tint and no
+ * border, specular highlight, or shadow.
  */
 @Composable
 internal fun GlassSelectionPill(
@@ -132,24 +111,13 @@ internal fun GlassSelectionPill(
     val config = LocalLiquidGlassConfig.current
     val isDarkOrAmoled = isAppInDarkMode() || isAppInAmoledMode()
     val isKyantCrystal = config.glassEngine == LiquidGlassEngine.KYANT0_LIQUID_GLASS
-    // Match FlatSelectionPill fill identically so tab switches never flash grey or wrong tint.
-    val restWashColor = if (isDarkOrAmoled) {
-        Color.White.copy(alpha = if (isKyantCrystal) 0.72f else 0.86f)
-    } else {
-        Color(0xFF0F172A).copy(alpha = if (isKyantCrystal) 0.72f else 0.86f)
-    }
-    val highlightColor = config.highlightColor
-    val highlightOpacity = if (isKyantCrystal) {
-        (config.highlightOpacity * 1.35f).coerceIn(0.45f, 1.0f)
-    } else {
-        config.highlightOpacity
-    }
+    val tintColor = fillColor.copy(alpha = if (isDarkOrAmoled) 0.26f else 0.18f)
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
     val shape = remember { RoundedCornerShape(percent = 50) }
-    val backdrop = remember(page, barGlass, tabRow, restWashColor) {
+    val backdrop = remember(page, barGlass, tabRow, tintColor) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
-            restWashColor.copy(alpha = restWashColor.alpha * (1f - motion.material))
+            tintColor
         }
     }
     val baseLensHeight = PILL_LENS_HEIGHT * (config.lensHeight / LiquidGlassSettings.DEFAULT_LENS_HEIGHT)
@@ -177,30 +145,8 @@ internal fun GlassSelectionPill(
                         )
                     }
                 },
-                highlight = {
-                    val alpha = if (isLiquid) {
-                        motion.material * rimOf(motion.glassPresence) * highlightOpacity
-                    } else {
-                        0f
-                    }
-                    if (alpha > 0f) {
-                        Highlight(
-                            width = if (isKyantCrystal) 1.25.dp else 0.75.dp,
-                            alpha = alpha,
-                            style = HighlightStyle.Default(color = highlightColor)
-                        )
-                    } else {
-                        null
-                    }
-                },
-                shadow = {
-                    val alpha = if (isLiquid) {
-                        motion.material * rimOf(motion.glassPresence)
-                    } else {
-                        0f
-                    }
-                    if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
-                },
+                highlight = null,
+                shadow = null,
             ),
     )
 }

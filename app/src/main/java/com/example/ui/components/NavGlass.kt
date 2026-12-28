@@ -57,7 +57,8 @@ fun Modifier.navLiquidGlass(
     shape: CornerBasedShape,
     backdrop: Backdrop,
     isMenu: Boolean = false,
-    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER
+    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER,
+    maxSurfaceOpacity: Float = 1f
 ): Modifier {
     if (LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && !LiquidGlassScopePreferences.isEnabled(area)) {
         val flatBg = if (isAppInAmoledMode()) {
@@ -85,7 +86,9 @@ fun Modifier.navLiquidGlass(
             area = area
         )
     }
-    val surfaceColor = config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 1f))
+    val surfaceColor = config.surfaceTintColor.copy(
+        alpha = config.surfaceOpacity.coerceIn(0f, maxSurfaceOpacity.coerceIn(0f, 1f))
+    )
 
     if (config.glassStyle == GlassStyle.TRANSPARENT) {
         return this

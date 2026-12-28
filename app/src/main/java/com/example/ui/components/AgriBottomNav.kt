@@ -194,7 +194,7 @@ fun AgriBottomNav(
         com.example.ui.theme.LiquidGlassScopePreferences.navAndHeaderEnabled &&
         !isMaterialLook &&
         !isPureFlat
-    val showLabels = DisplayPreferences.navShowLabels
+    val showLabels = false
     val indicatorStyle = DisplayPreferences.navIndicatorStyle
     val navBarStyle = DisplayPreferences.navBarStyle
     val resolvedAccent = accentColor ?: MaterialTheme.colorScheme.primary
@@ -204,22 +204,9 @@ fun AgriBottomNav(
         accent = resolvedAccent,
         isDarkOrAmoled = isDark || isAmoled
     )
-    val selectedTabColor = if (indicatorStyle != NavIndicatorStyle.PILL) {
-        resolvedAccent
-    } else {
-        pillActiveAccent
-    }
-    val selectedLabelColor = if (indicatorStyle != NavIndicatorStyle.PILL) {
-        resolvedAccent
-    } else {
-        pillActiveAccent
-    }
-    val fontVisibility = com.example.ui.theme.LocalFontVisibilityLevel.current
-    val unselectedColor = if (isDark || isAmoled) {
-        Color.White.copy(alpha = com.example.ui.theme.boostMutedAlpha(0.65f, fontVisibility))
-    } else {
-        Color(0xFF0F172A).copy(alpha = com.example.ui.theme.boostMutedAlpha(0.58f, fontVisibility))
-    }
+    val selectedTabColor = resolvedAccent
+    val selectedLabelColor = resolvedAccent
+    val unselectedColor = if (isDark || isAmoled) Color.White else Color.Black
     val indicatorColor = resolvedAccent
 
     val useGlass = navGlassEnabled && glassBackdrop != null && isGlassSupported()
@@ -576,11 +563,17 @@ private fun rememberNavBarContainerModifier(
                 .background(flatNavBg, pillShape)
                 .border(0.75.dp, flatNavBorder, pillShape)
         } else if (useGlass && glassBackdrop != null) {
-            Modifier.navLiquidGlass(shape = pillShape, backdrop = glassBackdrop)
+            Modifier.navLiquidGlass(
+                shape = pillShape,
+                backdrop = glassBackdrop,
+                maxSurfaceOpacity = if (isDark || isAmoled) 0.24f else 0.28f
+            )
         } else {
+            val flatNavBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+            val flatNavBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             Modifier
-                .hazeEffect(state = hazeState, style = HazeMaterials.regular(containerColor))
-                .border(0.5.dp, Color.White.copy(alpha = 0.10f), pillShape)
+                .background(flatNavBg, pillShape)
+                .border(0.75.dp, flatNavBorder, pillShape)
         }
     )
 
