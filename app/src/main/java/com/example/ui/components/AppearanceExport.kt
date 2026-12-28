@@ -54,6 +54,7 @@ object AppearanceExport {
     const val KEY_KEYSTROKE_PULSE_ENABLED = "keystrokePulseEnabled"
     const val KEY_FIELD_LIQUID_CUTOUT = "fieldLiquidCutoutEnabled"
     const val KEY_BORDER_BEAM = "borderBeamEnabled"
+    const val KEY_KRAFT_EFFECTS = "kraftEffectsEnabled"
     // Phase 2
     const val KEY_CUSTOM_ACCENT_ARGB = "customAccentArgb"
     const val KEY_NAV_SHOW_LABELS = "navShowLabels"
@@ -110,7 +111,8 @@ object AppearanceExport {
         val headerStyle: HeaderStyle = HeaderStyle.SPLIT_ISLAND,
         val navBarStyle: NavBarStyle = NavBarStyle.CLASSIC_PILL,
         val fieldLiquidCutoutEnabled: Boolean = true,
-        val borderBeamEnabled: Boolean = true
+        val borderBeamEnabled: Boolean = true,
+        val kraftEffectsEnabled: Boolean = true
     )
 
     sealed class ParseResult {
@@ -171,6 +173,7 @@ object AppearanceExport {
         json.put(KEY_NAV_BAR_STYLE, DisplayPreferences.navBarStyle.id)
         json.put(KEY_FIELD_LIQUID_CUTOUT, DisplayPreferences.fieldLiquidCutoutEnabled)
         json.put(KEY_BORDER_BEAM, DisplayPreferences.borderBeamEnabled)
+        json.put(KEY_KRAFT_EFFECTS, DisplayPreferences.kraftEffectsEnabled)
         return json.toString(2)
     }
 
@@ -267,7 +270,8 @@ object AppearanceExport {
             headerStyle = HeaderStyle.fromId(optNonBlankString(json, KEY_HEADER_STYLE)),
             navBarStyle = NavBarStyle.fromId(optNonBlankString(json, KEY_NAV_BAR_STYLE)),
             fieldLiquidCutoutEnabled = json.optBoolean(KEY_FIELD_LIQUID_CUTOUT, true),
-            borderBeamEnabled = json.optBoolean(KEY_BORDER_BEAM, true)
+            borderBeamEnabled = json.optBoolean(KEY_BORDER_BEAM, true),
+            kraftEffectsEnabled = json.optBoolean(KEY_KRAFT_EFFECTS, true)
         )
         return ParseResult.Success(parsed)
     }
@@ -324,6 +328,7 @@ object AppearanceExport {
         DisplayPreferences.setNavBarStyle(context, look.navBarStyle)
         DisplayPreferences.setFieldLiquidCutoutEnabled(context, look.fieldLiquidCutoutEnabled)
         DisplayPreferences.setBorderBeamEnabled(context, look.borderBeamEnabled)
+        DisplayPreferences.setKraftEffectsEnabled(context, look.kraftEffectsEnabled)
     }
 
     private fun optNonBlankString(json: JSONObject, key: String): String? {

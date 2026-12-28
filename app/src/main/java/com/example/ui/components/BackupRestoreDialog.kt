@@ -800,11 +800,20 @@ fun BackupRestoreDialog(
                                 .testTag("sync_google_drive_now_button")
                         ) {
                             if (isLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp
-                                )
+                                if (com.example.ui.theme.DisplayPreferences.kraftEffectsEnabled) {
+                                    KraftThinkingOrb(
+                                        size = 32.dp,
+                                        primaryColor = Color.White,
+                                        secondaryColor = MaterialTheme.colorScheme.tertiary,
+                                        active = isLoading
+                                    )
+                                } else {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = Color.White,
+                                        strokeWidth = 2.dp
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "Backing up...",
@@ -1020,11 +1029,20 @@ fun BackupRestoreDialog(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.Center
                                         ) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(18.dp),
-                                                color = accentColor,
-                                                strokeWidth = 2.dp
-                                            )
+                                            if (com.example.ui.theme.DisplayPreferences.kraftEffectsEnabled) {
+                                                KraftThinkingOrb(
+                                                    size = 32.dp,
+                                                    primaryColor = MaterialTheme.colorScheme.primary,
+                                                    secondaryColor = MaterialTheme.colorScheme.tertiary,
+                                                    active = true
+                                                )
+                                            } else {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(18.dp),
+                                                    color = accentColor,
+                                                    strokeWidth = 2.dp
+                                                )
+                                            }
                                             Spacer(modifier = Modifier.width(10.dp))
                                             Text("Loading Drive snapshots...", fontSize = 13.sp, color = secondaryText)
                                         }
@@ -1528,7 +1546,16 @@ fun BackupRestoreDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        CircularProgressIndicator(color = accentColor, strokeWidth = 2.5.dp)
+                        if (com.example.ui.theme.DisplayPreferences.kraftEffectsEnabled) {
+                            KraftThinkingOrb(
+                                size = 32.dp,
+                                primaryColor = MaterialTheme.colorScheme.primary,
+                                secondaryColor = MaterialTheme.colorScheme.tertiary,
+                                active = isLoading
+                            )
+                        } else {
+                            CircularProgressIndicator(color = accentColor, strokeWidth = 2.5.dp)
+                        }
                         Text(
                             text = loadingMessage,
                             fontSize = 13.5.sp,

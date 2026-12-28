@@ -453,6 +453,7 @@ object DisplayPreferences {
     private const val KEY_TYPING_ANIMATION_STYLE = "typing_animation_style"
     private const val KEY_FIELD_LIQUID_CUTOUT = "field_liquid_cutout_enabled"
     private const val KEY_BORDER_BEAM = "border_beam_enabled"
+    private const val KEY_KRAFT_EFFECTS = "kraft_effects_enabled"
     private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
     private const val KEY_NAV_SHOW_LABELS = "nav_show_labels"
     private const val KEY_NAV_INDICATOR_STYLE = "nav_indicator_style"
@@ -596,6 +597,9 @@ object DisplayPreferences {
     var borderBeamEnabled by mutableStateOf(true)
         private set
 
+    var kraftEffectsEnabled by mutableStateOf(true)
+        private set
+
     var customAccentArgb by mutableStateOf(0)
         private set
 
@@ -723,6 +727,7 @@ object DisplayPreferences {
         )
         fieldLiquidCutoutEnabled = prefs.getBoolean(KEY_FIELD_LIQUID_CUTOUT, true)
         borderBeamEnabled = prefs.getBoolean(KEY_BORDER_BEAM, true)
+        kraftEffectsEnabled = prefs.getBoolean(KEY_KRAFT_EFFECTS, true)
         customAccentArgb = prefs.getInt(KEY_CUSTOM_ACCENT_ARGB, 0)
         navShowLabels = prefs.getBoolean(KEY_NAV_SHOW_LABELS, true)
         navIndicatorStyle = NavIndicatorStyle.fromId(
@@ -1068,6 +1073,15 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_BORDER_BEAM, enabled)
+            .apply()
+    }
+
+    fun setKraftEffectsEnabled(context: Context, enabled: Boolean) {
+        kraftEffectsEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_KRAFT_EFFECTS, enabled)
             .apply()
     }
 

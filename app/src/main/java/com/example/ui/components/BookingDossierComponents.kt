@@ -397,10 +397,22 @@ fun WalletBookingHeroPassCard(
 
                 Spacer(modifier = Modifier.width(6.dp))
 
+                val isSheenStatus = statusLabel.equals("Paid", ignoreCase = true) ||
+                    statusLabel.equals("Fully Paid", ignoreCase = true) ||
+                    statusLabel.equals("Settled", ignoreCase = true)
                 Surface(
                     shape = RoundedCornerShape(percent = 50),
                     color = statusBg,
-                    border = BorderStroke(0.75.dp, statusFg.copy(alpha = if (isDarkOrAmoled) 0.40f else 0.28f))
+                    border = BorderStroke(0.75.dp, statusFg.copy(alpha = if (isDarkOrAmoled) 0.40f else 0.28f)),
+                    modifier = if (isSheenStatus) {
+                        Modifier.liquidMetalSheen(
+                            enabled = true,
+                            baseTint = Color(0xFF10B981),
+                            intensity = 0.65f
+                        )
+                    } else {
+                        Modifier
+                    }
                 ) {
                     Text(
                         text = statusLabel,
@@ -557,7 +569,12 @@ fun WalletBookingHeroPassCard(
                         if (isSettled) {
                             Surface(
                                 shape = RoundedCornerShape(percent = 50),
-                                color = emerald.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)
+                                color = emerald.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f),
+                                modifier = Modifier.liquidMetalSheen(
+                                    enabled = true,
+                                    baseTint = Color(0xFF10B981),
+                                    intensity = 0.65f
+                                )
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,

@@ -202,6 +202,7 @@ fun MotionFeelSubPage(
     val activeTypingAnimStyle = DisplayPreferences.typingAnimationStyle
     val fieldLiquidCutoutEnabled = DisplayPreferences.fieldLiquidCutoutEnabled
     val borderBeamEnabled = DisplayPreferences.borderBeamEnabled
+    val kraftEffectsEnabled = DisplayPreferences.kraftEffectsEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
     var draftSpeed by remember { mutableFloatStateOf(committedSpeed) }
@@ -942,6 +943,46 @@ fun MotionFeelSubPage(
                             null
                         },
                         testTag = "border_beam_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.WaterDrop,
+                        tileColor = Color(0xFF10B981),
+                        title = "Liquid metal & sync orbs",
+                        subtitle = if (kraftEffectsEnabled) {
+                            "Metallic sheen on Paid badges and fluid orbs during backup/sync"
+                        } else {
+                            "Standard badges and progress spinner during backup/sync"
+                        },
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = kraftEffectsEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setKraftEffectsEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("kraft_effects_switch"),
+                                description = "Liquid metal and sync orbs animation",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setKraftEffectsEnabled(context, !kraftEffectsEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "kraft_effects_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
 

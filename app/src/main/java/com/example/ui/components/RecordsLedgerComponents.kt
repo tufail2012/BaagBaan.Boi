@@ -859,14 +859,33 @@ internal fun CompactFarmerRecordRow(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
                         )
                     }
-                } else {
+                } else if (record.isCancelled) {
                     Text(
-                        text = if (record.isCancelled) "Cancelled" else "Settled",
+                        text = "Cancelled",
                         fontSize = 10.sp,
                         fontWeight = boostTextWeight(FontWeight.SemiBold, visLevel),
                         color = statusColor,
                         maxLines = 1
                     )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = Color(0xFF10B981).copy(alpha = if (isDark) 0.20f else 0.12f),
+                        modifier = Modifier.liquidMetalSheen(
+                            enabled = true,
+                            baseTint = Color(0xFF10B981),
+                            intensity = 0.62f
+                        )
+                    ) {
+                        Text(
+                            text = "Settled",
+                            fontSize = 9.5.sp,
+                            fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
+                            color = if (isDark) Color(0xFF34D399) else Color(0xFF059669),
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                        )
+                    }
                 }
             }
         }
