@@ -1497,6 +1497,7 @@ fun AccordionInputField(
                         cursorBrush = SolidColor(sectionAccentColor.copy(alpha = cursorAlpha)),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .glassTextMagnifier()
                             .typingGlyphOverlay(glyphState)
                             .onFocusChanged { isFocused = it.isFocused }
                             .bringIntoViewOnFocus()
@@ -2229,6 +2230,7 @@ fun InsetSerialRow(
                 cursorBrush = SolidColor(accentColor),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .glassTextMagnifier(enabled = !isSerialLocked)
                     .typingGlyphOverlay(glyphState)
                     .onFocusChanged { isFocused = it.isFocused }
                     .testTag(inputTestTag),
@@ -2430,6 +2432,7 @@ fun InsetTextInputRow(
                         cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .glassTextMagnifier()
                             .typingGlyphOverlay(glyphState)
                             .onFocusChanged { focusState ->
                                 if (!isFocused && focusState.isFocused) {
@@ -2610,6 +2613,7 @@ fun InsetTextInputRow(
                         cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .glassTextMagnifier()
                             .typingGlyphOverlay(glyphState)
                             .onFocusChanged { focusState ->
                                 if (!isFocused && focusState.isFocused) {
@@ -2810,6 +2814,7 @@ fun InsetNumericValueRow(
                     cursorBrush = SolidColor(accentColor.copy(alpha = cursorAlpha)),
                     modifier = Modifier
                         .weight(1f, fill = true)
+                        .glassTextMagnifier()
                         .typingGlyphOverlay(glyphState)
                         .onFocusChanged { isFocused = it.isFocused }
                         .bringIntoViewOnFocus()
@@ -3370,7 +3375,9 @@ fun VarietySaplingAgeSelectorRow(
                     label = { Text("Sapling Age") },
                     placeholder = { Text("e.g. 1.5 Years, Knip Tree") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassTextMagnifier()
                 )
             },
             confirmButton = {
@@ -3477,6 +3484,7 @@ fun CompactInsetNumericCell(
                 cursorBrush = SolidColor(accentColor),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .glassTextMagnifier()
                     .typingGlyphOverlay(glyphState)
                     .onFocusChanged { isFocused = it.isFocused }
                     .bringIntoViewOnFocus()

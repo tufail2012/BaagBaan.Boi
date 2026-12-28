@@ -267,6 +267,7 @@ fun SearchBarWithStatusFilter(
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .glassTextMagnifier()
                             .testTag("${testTagPrefix}_input")
                     )
                 }
@@ -1175,6 +1176,7 @@ fun FloatingRecordsAddAndSearchControls(
                                     cursorBrush = SolidColor(accentColor),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .glassTextMagnifier()
                                         .focusRequester(focusRequester)
                                         .onFocusChanged { isSearchFocused = it.isFocused }
                                         .testTag("${testTagPrefix}_input")

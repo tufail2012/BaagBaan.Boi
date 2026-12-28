@@ -227,37 +227,55 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     val rootDialogBackdrop = rememberLayerBackdrop(onDraw = rootDialogOnDraw)
+                    val magnifierBackdrop = rememberLayerBackdrop(onDraw = rootDialogOnDraw)
                     val inWindowDialogHost = androidx.compose.runtime.remember {
                         com.example.ui.components.InWindowDialogHostState()
                     }
+                    val glassMagnifierController = androidx.compose.runtime.remember {
+                        com.example.ui.components.GlassMagnifierController()
+                    }
                     CompositionLocalProvider(
                         com.example.ui.components.LocalInWindowDialogHost provides inWindowDialogHost,
-                        com.example.ui.components.LocalRootDialogBackdrop provides rootDialogBackdrop
+                        com.example.ui.components.LocalRootDialogBackdrop provides rootDialogBackdrop,
+                        com.example.ui.components.LocalGlassMagnifierController provides glassMagnifierController
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .layerBackdrop(rootDialogBackdrop)
+                                    .layerBackdrop(magnifierBackdrop)
                             ) {
-                                AgriCropMainScreen(
-                                    viewModel = cropViewModel,
-                                    attendanceViewModel = attendanceViewModel,
-                                    notificationViewModel = notificationViewModel,
-                                    appLockManager = appLockManager,
-                                    payFlowViewModel = payFlowViewModel
-                                )
-                                com.example.ui.components.AmbientScreenEffectOverlay(
-                                    effect = com.example.ui.theme.DisplayPreferences.ambientScreenEffect,
-                                    intensity = com.example.ui.theme.DisplayPreferences.ambientEffectIntensity,
-                                    isDark = effectiveIsDark
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .layerBackdrop(rootDialogBackdrop)
+                                ) {
+                                    AgriCropMainScreen(
+                                        viewModel = cropViewModel,
+                                        attendanceViewModel = attendanceViewModel,
+                                        notificationViewModel = notificationViewModel,
+                                        appLockManager = appLockManager,
+                                        payFlowViewModel = payFlowViewModel
+                                    )
+                                    com.example.ui.components.AmbientScreenEffectOverlay(
+                                        effect = com.example.ui.theme.DisplayPreferences.ambientScreenEffect,
+                                        intensity = com.example.ui.theme.DisplayPreferences.ambientEffectIntensity,
+                                        isDark = effectiveIsDark
+                                    )
+                                }
+                                com.example.ui.components.InWindowDialogOverlayHost(
+                                    hostState = inWindowDialogHost,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .zIndex(100f)
                                 )
                             }
-                            com.example.ui.components.InWindowDialogOverlayHost(
-                                hostState = inWindowDialogHost,
+                            com.example.ui.components.GlassTextMagnifierOverlay(
+                                controller = glassMagnifierController,
+                                backdrop = magnifierBackdrop,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .zIndex(100f)
+                                    .zIndex(200f)
                             )
                             if (showLaunchOverlay) {
                                 com.example.ui.components.BaagBaanLaunchOverlay(

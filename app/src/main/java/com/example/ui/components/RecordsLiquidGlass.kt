@@ -77,6 +77,20 @@ fun Modifier.recordsLiquidGlass(
             .background(customSurfaceTint ?: flatBg, cornerShape)
             .border(0.75.dp, flatBorder, cornerShape)
     }
+    val config = com.example.ui.theme.LocalLiquidGlassConfig.current
+    if (com.example.ui.theme.LiquidGlassPreference.enabled &&
+        !com.example.ui.theme.MaterialLookPreference.enabled &&
+        com.example.ui.theme.LiquidGlassScopePreferences.isEnabled(area) &&
+        config.glassEngine == com.example.ui.theme.LiquidGlassEngine.KYANT0_LIQUID_GLASS
+    ) {
+        return this.kyant0LiquidGlass(
+            shape = cornerShape,
+            backdrop = backdrop,
+            config = config,
+            isMenu = false,
+            area = area
+        )
+    }
     return this.liquidGlassNav(shape = cornerShape, backdrop = backdrop, area = area)
 }
 

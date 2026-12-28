@@ -1782,6 +1782,7 @@ fun DossierQuickPayDialog(
                     colors = elevatedInputFieldColors(isDark = isDarkOrAmoled, accentColor = accentColor),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .glassTextMagnifier()
                         .onFocusChanged { amountFieldFocused = it.isFocused }
                         .borderBeam(
                             active = amountFieldFocused,

@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,8 +101,12 @@ import dev.chrisbanes.haze.hazeSource
 import com.example.ui.components.security.LocalSettingsGlassBackdrop
 import com.example.ui.components.security.LocalWallpaperScreen
 import com.example.ui.components.security.settingsLiquidGlassSurface
+import com.example.ui.haptics.Haptic
+import com.example.ui.haptics.rememberHaptics
 import com.example.ui.theme.GlassStyle
+import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassEngine
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LiquidGlassSettings
 import com.example.ui.theme.WallpaperScreen
@@ -261,6 +266,143 @@ fun LiquidGlassSettingsScreen(
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                if (!showAdvancedPage) {
+                    val haptics = rememberHaptics()
+                    val useGlassEngineToggles = isGlassSupported() && LiquidGlassScopePreferences.controlsAndSlidersEnabled
+                    SettingsGroupTitle(
+                        title = "Liquid Glass Engine",
+                        secondaryLabelColor = secondaryLabelColor,
+                    )
+                    SettingsGroupCard(cardFill = cardFill, isDark = isDark, isAmoled = isAmoled) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            val trackShape = RoundedCornerShape(14.dp)
+                            val trackBg = if (isDark) {
+                                Color.White.copy(alpha = 0.08f)
+                            } else {
+                                Color.Black.copy(alpha = 0.06f)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(trackShape)
+                                    .background(trackBg, trackShape)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                LiquidGlassEngine.entries.forEach { engine ->
+                                    val selected = liveConfig.glassEngine == engine
+                                    val pillShape = RoundedCornerShape(10.dp)
+                                    val pillBg by animateColorAsState(
+                                        targetValue = if (selected) {
+                                            accentColor.copy(alpha = if (isDark) 0.28f else 0.16f)
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                        animationSpec = tween(180),
+                                        label = "GlassEnginePillBg",
+                                    )
+                                    val pillBorder = if (selected) {
+                                        accentColor.copy(alpha = if (isDark) 0.78f else 0.65f)
+                                    } else {
+                                        Color.Transparent
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clip(pillShape)
+                                            .background(pillBg, pillShape)
+                                            .border(
+                                                width = if (selected) 1.dp else 0.dp,
+                                                color = pillBorder,
+                                                shape = pillShape,
+                                            )
+                                            .clickable {
+                                                if (!selected) {
+                                                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                                                    LiquidGlassSettings.setGlassEngine(context, engine)
+                                                }
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                                            .testTag("lg_engine_option_${engine.id}"),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Text(
+                                            text = engine.label,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (selected) accentColor else labelColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Text(
+                                            text = if (engine == LiquidGlassEngine.CURRENT_GLASS) "Option 1" else "Option 2",
+                                            fontSize = 10.5.sp,
+                                            color = if (selected) accentColor.copy(alpha = 0.85f) else secondaryLabelColor,
+                                            maxLines = 1,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = liveConfig.glassEngine.subtitle,
+                                fontSize = 12.sp,
+                                color = secondaryLabelColor,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                        }
+                        SettingsRowDivider(separatorColor = separatorColor)
+                        SettingsRow(
+                            icon = Icons.Default.ZoomIn,
+                            title = "Glass Text Magnifier",
+                            subtitle = "iOS-style liquid glass loupe while dragging text cursor",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                val next = !liveConfig.glassTextMagnifierEnabled
+                                haptics.play(Haptic.Select, HapticArea.TYPING_AND_INPUTS)
+                                LiquidGlassSettings.setGlassTextMagnifierEnabled(context, next)
+                            },
+                            testTag = "row_glass_text_magnifier",
+                            trailing = {
+                                if (useGlassEngineToggles) {
+                                    GlassRefractToggle(
+                                        checked = liveConfig.glassTextMagnifierEnabled,
+                                        onCheckedChange = {
+                                            haptics.play(Haptic.Select, HapticArea.TYPING_AND_INPUTS)
+                                            LiquidGlassSettings.setGlassTextMagnifierEnabled(context, it)
+                                        },
+                                        description = "Glass Text Magnifier",
+                                        activeColor = accentColor,
+                                        backdrop = pageKyantBackdrop,
+                                        modifier = Modifier.testTag("toggle_glass_text_magnifier"),
+                                    )
+                                } else {
+                                    IosSwitch(
+                                        checked = liveConfig.glassTextMagnifierEnabled,
+                                        isDark = isDark,
+                                        onCheckedChange = {
+                                            haptics.play(Haptic.Select, HapticArea.TYPING_AND_INPUTS)
+                                            LiquidGlassSettings.setGlassTextMagnifierEnabled(context, it)
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
 
                 // 2. Blur strength row: "Blur strength" on the left (titleMedium),
                 // value "${blurRadius.roundToInt()}%" on the right (secondary label).

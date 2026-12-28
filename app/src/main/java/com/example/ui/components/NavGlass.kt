@@ -30,6 +30,7 @@ import com.example.ui.components.backdrop.highlight.HighlightStyle
 import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassArea
+import com.example.ui.theme.LiquidGlassEngine
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.LocalLiquidGlassConfig
@@ -71,6 +72,19 @@ fun Modifier.navLiquidGlass(
             .border(0.75.dp, flatBorder, shape)
     }
     val config = LocalLiquidGlassConfig.current
+    if (LiquidGlassPreference.enabled &&
+        !MaterialLookPreference.enabled &&
+        LiquidGlassScopePreferences.isEnabled(area) &&
+        config.glassEngine == LiquidGlassEngine.KYANT0_LIQUID_GLASS
+    ) {
+        return this.kyant0LiquidGlassVendored(
+            shape = shape,
+            backdrop = backdrop,
+            config = config,
+            isMenu = isMenu,
+            area = area
+        )
+    }
     val surfaceColor = config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 1f))
 
     if (config.glassStyle == GlassStyle.TRANSPARENT) {

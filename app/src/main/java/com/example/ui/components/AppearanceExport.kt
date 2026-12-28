@@ -10,7 +10,9 @@ import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.FontVisibilityLevel
 import com.example.ui.theme.HeaderStyle
 import com.example.ui.theme.InputFieldStyleOption
+import com.example.ui.theme.LiquidGlassEngine
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassSettings
 import com.example.ui.theme.MaterialLookPreference
 import com.example.ui.theme.MotionStyle
 import com.example.ui.theme.NavBarStyle
@@ -56,6 +58,8 @@ object AppearanceExport {
     const val KEY_BORDER_BEAM = "borderBeamEnabled"
     const val KEY_KRAFT_EFFECTS = "kraftEffectsEnabled"
     const val KEY_RUBBER_TEXT = "rubberTextEnabled"
+    const val KEY_GLASS_ENGINE = LiquidGlassSettings.KEY_GLASS_ENGINE
+    const val KEY_GLASS_TEXT_MAGNIFIER = LiquidGlassSettings.KEY_GLASS_TEXT_MAGNIFIER
     // Phase 2
     const val KEY_CUSTOM_ACCENT_ARGB = "customAccentArgb"
     const val KEY_NAV_SHOW_LABELS = "navShowLabels"
@@ -114,7 +118,9 @@ object AppearanceExport {
         val fieldLiquidCutoutEnabled: Boolean = true,
         val borderBeamEnabled: Boolean = true,
         val kraftEffectsEnabled: Boolean = true,
-        val rubberTextEnabled: Boolean = true
+        val rubberTextEnabled: Boolean = true,
+        val glassEngine: LiquidGlassEngine = LiquidGlassEngine.CURRENT_GLASS,
+        val glassTextMagnifierEnabled: Boolean = true
     )
 
     sealed class ParseResult {
@@ -177,6 +183,8 @@ object AppearanceExport {
         json.put(KEY_BORDER_BEAM, DisplayPreferences.borderBeamEnabled)
         json.put(KEY_KRAFT_EFFECTS, DisplayPreferences.kraftEffectsEnabled)
         json.put(KEY_RUBBER_TEXT, DisplayPreferences.rubberTextEnabled)
+        json.put(KEY_GLASS_ENGINE, LiquidGlassSettings.glassEngine.id)
+        json.put(KEY_GLASS_TEXT_MAGNIFIER, LiquidGlassSettings.glassTextMagnifierEnabled)
         return json.toString(2)
     }
 
@@ -275,7 +283,9 @@ object AppearanceExport {
             fieldLiquidCutoutEnabled = json.optBoolean(KEY_FIELD_LIQUID_CUTOUT, true),
             borderBeamEnabled = json.optBoolean(KEY_BORDER_BEAM, true),
             kraftEffectsEnabled = json.optBoolean(KEY_KRAFT_EFFECTS, true),
-            rubberTextEnabled = json.optBoolean(KEY_RUBBER_TEXT, true)
+            rubberTextEnabled = json.optBoolean(KEY_RUBBER_TEXT, true),
+            glassEngine = LiquidGlassEngine.fromId(optNonBlankString(json, KEY_GLASS_ENGINE)),
+            glassTextMagnifierEnabled = json.optBoolean(KEY_GLASS_TEXT_MAGNIFIER, true)
         )
         return ParseResult.Success(parsed)
     }
@@ -334,6 +344,8 @@ object AppearanceExport {
         DisplayPreferences.setBorderBeamEnabled(context, look.borderBeamEnabled)
         DisplayPreferences.setKraftEffectsEnabled(context, look.kraftEffectsEnabled)
         DisplayPreferences.setRubberTextEnabled(context, look.rubberTextEnabled)
+        LiquidGlassSettings.setGlassEngine(context, look.glassEngine)
+        LiquidGlassSettings.setGlassTextMagnifierEnabled(context, look.glassTextMagnifierEnabled)
     }
 
     private fun optNonBlankString(json: JSONObject, key: String): String? {

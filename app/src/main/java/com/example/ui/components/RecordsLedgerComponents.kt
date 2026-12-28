@@ -1026,6 +1026,7 @@ internal fun QuickPayRecordDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .glassTextMagnifier()
                         .onFocusChanged { amountFieldFocused = it.isFocused }
                         .borderBeam(
                             active = amountFieldFocused,
@@ -1189,6 +1190,7 @@ internal fun PaymentModeInputSection(
             },
             modifier = Modifier
                 .fillMaxWidth()
+                .glassTextMagnifier()
                 .testTag(fieldTestTag)
         )
 
