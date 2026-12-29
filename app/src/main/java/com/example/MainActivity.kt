@@ -88,6 +88,7 @@ class MainActivity : FragmentActivity() {
         handleWidgetPaymentIntent(intent)
         handleSeasonalIntent(intent)
         handleInventoryIntent(intent)
+        handleOrchardWidgetActionIntent(intent)
 
         com.example.data.SeasonalTaskRepository.startListening(this)
 
@@ -323,6 +324,7 @@ class MainActivity : FragmentActivity() {
         handleWidgetPaymentIntent(intent)
         handleSeasonalIntent(intent)
         handleInventoryIntent(intent)
+        handleOrchardWidgetActionIntent(intent)
     }
 
     private fun handleWidgetPaymentIntent(intent: android.content.Intent?) {
@@ -355,12 +357,27 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private fun handleOrchardWidgetActionIntent(intent: android.content.Intent?) {
+        if (intent == null) return
+        val extraAction = intent.getStringExtra("widget_action")?.trim()?.lowercase()
+        val uriAction = if (intent.data?.scheme == "baagbaanboi" && intent.data?.host == "widget") {
+            intent.data?.path?.trim('/')?.lowercase()
+        } else {
+            null
+        }
+        val resolvedAction = extraAction?.takeIf { it.isNotEmpty() } ?: uriAction
+        if (resolvedAction == "new_entry" || resolvedAction == "records" || resolvedAction == "payflow") {
+            cropViewModel?.requestWidgetAction(resolvedAction)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (::appLockManager.isInitialized) {
             appLockManager.applySecureWindowFlag(this)
         }
         com.example.ui.theme.DisplayPreferences.applyRefreshRate(this)
+        com.example.widget.PendingPaymentsWidgetUpdater.triggerUpdate(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

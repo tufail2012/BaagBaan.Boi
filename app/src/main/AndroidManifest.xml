@@ -120,6 +120,19 @@
                     android:host="payments" />
             </intent-filter>
 
+            <!-- Deep link intent filter for BaagBaan Quick Summary widget actions -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="com.baagbaan.boi.ACTION_WIDGET_new_entry" />
+                <action android:name="com.baagbaan.boi.ACTION_WIDGET_records" />
+                <action android:name="com.baagbaan.boi.ACTION_WIDGET_payflow" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="baagbaanboi"
+                    android:host="widget" />
+            </intent-filter>
+
             <!-- Deep link intent filter for Seasonal Reminders -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />

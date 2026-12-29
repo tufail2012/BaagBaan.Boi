@@ -215,6 +215,47 @@ fun AgriCropMainScreen(
         MessageTemplateRepository.startListening(context)
     }
 
+    val pendingWidgetAction by viewModel.pendingWidgetAction.collectAsState()
+    LaunchedEffect(pendingWidgetAction, currentUser) {
+        val action = pendingWidgetAction ?: return@LaunchedEffect
+        if (currentUser == null) return@LaunchedEffect
+        isSettingsActive = false
+        isAccountSettingsActive = false
+        isMessageTemplatesActive = false
+        isAttendanceActive = false
+        isDashboardActive = false
+        isGardenPlanningActive = false
+        showBusinessInfoDialog = false
+        showContactDirectoryDialog = false
+        showInventoryDialog = false
+        viewModel.dismissInventoryManagement()
+        showPaymentRemindersDialog = false
+        viewModel.dismissPaymentReminders()
+        showSeasonalRemindersDialog = false
+        viewModel.dismissSeasonalReminders()
+        showThemePreferencesDialog = false
+        viewModel.closeGlobalSearch()
+        when (action) {
+            "records" -> {
+                isPayFlowActive = false
+                payFlowInitialPartyId = null
+                viewModel.setViewMode(1)
+                gardenPlanningViewModel.selectedTabIndex.value = 1
+            }
+            "payflow" -> {
+                payFlowInitialPartyId = null
+                isPayFlowActive = true
+            }
+            "new_entry" -> {
+                isPayFlowActive = false
+                payFlowInitialPartyId = null
+                viewModel.setViewMode(0)
+                gardenPlanningViewModel.resetToNewEntry()
+            }
+        }
+        viewModel.clearWidgetAction()
+    }
+
     val notifications by (notificationViewModel?.notifications?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
     val unreadCount by (notificationViewModel?.unreadCount?.collectAsState() ?: remember { mutableStateOf(0) })
 

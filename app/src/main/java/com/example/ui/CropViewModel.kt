@@ -242,6 +242,17 @@ class CropViewModel(
         _selectedDetailGardenEntry.value = null
     }
 
+    private val _pendingWidgetAction = MutableStateFlow<String?>(null)
+    val pendingWidgetAction: StateFlow<String?> = _pendingWidgetAction.asStateFlow()
+
+    fun requestWidgetAction(action: String) {
+        _pendingWidgetAction.value = action
+    }
+
+    fun clearWidgetAction() {
+        _pendingWidgetAction.value = null
+    }
+
     fun handleDeepLinkUri(uri: android.net.Uri?, onInvalid: ((String) -> Unit)? = null) {
         if (uri == null) return
         if (uri.scheme == "baagbaanboi" && (uri.host == "payments" || uri.host == "payment_reminders" || uri.path == "/payments")) {

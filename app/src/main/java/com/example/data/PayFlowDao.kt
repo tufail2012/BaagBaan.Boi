@@ -15,6 +15,9 @@ interface PayFlowDao {
     @Query("SELECT * FROM payflow_transactions ORDER BY dateMillis DESC, createdAt DESC")
     fun getAllTransactions(): Flow<List<PayFlowTransaction>>
 
+    @Query("SELECT * FROM payflow_transactions ORDER BY dateMillis DESC, createdAt DESC")
+    suspend fun getAllTransactionsList(): List<PayFlowTransaction>
+
     @Query("SELECT * FROM payflow_transactions WHERE partyId = :partyId ORDER BY dateMillis DESC, createdAt DESC")
     fun getTransactionsForParty(partyId: String): Flow<List<PayFlowTransaction>>
 

@@ -3,6 +3,7 @@ package com.example.widget
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -19,7 +20,6 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
@@ -38,7 +38,6 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.example.MainActivity
 import com.example.R
 import com.example.data.AppDatabase
@@ -48,87 +47,124 @@ import com.example.data.PayFlowTransaction
 import com.example.data.PayFlowTxType
 import com.example.data.calculateRemainingBalance
 import com.example.util.SafeFirebase
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
 
 class OrchardSummaryWidget : GlanceAppWidget() {
 
-    override val sizeMode: SizeMode = SizeMode.Exact
+    override val sizeMode: SizeMode = SizeMode.Single
+
+    private data class SummarySnapshot(
+        val isSignedIn: Boolean,
+        val totalBookings: Int = 0,
+        val pendingBalance: Double = 0.0,
+        val payFlowReceivable: Double = 0.0
+    )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val authUser = try {
-            SafeFirebase.getAuth(context)?.currentUser
-        } catch (_: Exception) {
-            null
-        }
+        val snapshot = withContext(Dispatchers.IO) {
+            withTimeoutOrNull(4_000L) {
+                val authUser = try {
+                    SafeFirebase.getAuth(context)?.currentUser
+                } catch (_: Throwable) {
+                    null
+                }
 
-        if (authUser == null) {
+                if (authUser == null) {
+                    return@withTimeoutOrNull SummarySnapshot(isSignedIn = false)
+                }
+
+                val db = try {
+                    AppDatabase.getDatabase(context)
+                } catch (_: Throwable) {
+                    return@withTimeoutOrNull SummarySnapshot(isSignedIn = true)
+                }
+
+                val cropRecords = try {
+                    db.cropRecordDao().getAllRecordsList()
+                } catch (_: Throwable) {
+                    emptyList<CropRecord>()
+                }
+
+                val gardenEntries = try {
+                    db.gardenPlanningDao().getAllEntriesList()
+                } catch (_: Throwable) {
+                    emptyList<GardenPlanningEntry>()
+                }
+
+                val payFlowTxs = try {
+                    db.payFlowDao().getAllTransactionsList()
+                } catch (_: Throwable) {
+                    emptyList<PayFlowTransaction>()
+                }
+
+                val totalBookings = cropRecords.size + gardenEntries.size
+
+                var pendingBalance = 0.0
+                cropRecords.forEach { crop ->
+                    val remDue = crop.calculateRemainingBalance()
+                    if (!crop.paymentStatus.equals("Fully Paid", ignoreCase = true) && remDue > 0.01) {
+                        pendingBalance += remDue
+                    }
+                }
+                gardenEntries.forEach { garden ->
+                    val remDue = (garden.totalCost - garden.amountPaid).coerceAtLeast(0.0)
+                    if (!garden.paymentStatus.equals("Fully Paid", ignoreCase = true) && remDue > 0.01) {
+                        pendingBalance += remDue
+                    }
+                }
+
+                var totalGave = 0.0
+                var totalGot = 0.0
+                payFlowTxs.forEach { tx ->
+                    when {
+                        tx.type.equals(PayFlowTxType.GAVE, ignoreCase = true) -> totalGave += tx.amount
+                        tx.type.equals(PayFlowTxType.GOT, ignoreCase = true) -> totalGot += tx.amount
+                    }
+                }
+
+                SummarySnapshot(
+                    isSignedIn = true,
+                    totalBookings = totalBookings,
+                    pendingBalance = pendingBalance,
+                    payFlowReceivable = totalGave - totalGot
+                )
+            }
+        } ?: SummarySnapshot(isSignedIn = true)
+
+        if (!snapshot.isSignedIn) {
             provideContent {
                 SignedOutSummaryContent(context)
             }
             return
         }
 
-        val db = AppDatabase.getDatabase(context)
-
-        val cropRecords = try {
-            db.cropRecordDao().getAllRecordsList()
-        } catch (_: Exception) {
-            emptyList<CropRecord>()
-        }
-
-        val gardenEntries = try {
-            db.gardenPlanningDao().getAllEntriesList()
-        } catch (_: Exception) {
-            emptyList<GardenPlanningEntry>()
-        }
-
-        val payFlowTxs = try {
-            db.payFlowDao().getAllTransactions().first()
-        } catch (_: Exception) {
-            emptyList<PayFlowTransaction>()
-        }
-
-        val totalBookings = cropRecords.size + gardenEntries.size
-
-        var pendingBalance = 0.0
-        cropRecords.forEach { crop ->
-            val remDue = crop.calculateRemainingBalance()
-            if (!crop.paymentStatus.equals("Fully Paid", ignoreCase = true) && remDue > 0.01) {
-                pendingBalance += remDue
-            }
-        }
-        gardenEntries.forEach { garden ->
-            val remDue = (garden.totalCost - garden.amountPaid).coerceAtLeast(0.0)
-            if (!garden.paymentStatus.equals("Fully Paid", ignoreCase = true) && remDue > 0.01) {
-                pendingBalance += remDue
-            }
-        }
-
-        var totalGave = 0.0
-        var totalGot = 0.0
-        payFlowTxs.forEach { tx ->
-            when {
-                tx.type.equals(PayFlowTxType.GAVE, ignoreCase = true) -> totalGave += tx.amount
-                tx.type.equals(PayFlowTxType.GOT, ignoreCase = true) -> totalGot += tx.amount
-            }
-        }
-        val payFlowReceivable = totalGave - totalGot
-
-        val formattedPending = formatCompactInr(pendingBalance)
-        val formattedReceivable = formatCompactInr(payFlowReceivable)
+        val formattedPending = formatCompactInr(snapshot.pendingBalance)
+        val formattedReceivable = formatCompactInr(snapshot.payFlowReceivable)
 
         provideContent {
             OrchardSummaryContent(
                 context = context,
-                totalBookings = totalBookings,
+                totalBookings = snapshot.totalBookings,
                 formattedPending = formattedPending,
                 formattedReceivable = formattedReceivable,
-                isReceivablePositive = payFlowReceivable > 0.01
+                isReceivablePositive = snapshot.payFlowReceivable > 0.01
             )
         }
+    }
+
+    override fun onCompositionError(
+        context: Context,
+        glanceId: GlanceId,
+        appWidgetId: Int,
+        throwable: Throwable
+    ) {
+        Log.e("OrchardSummaryWidget", "Widget composition error", throwable)
+        super.onCompositionError(context, glanceId, appWidgetId, throwable)
     }
 
     @Composable
@@ -145,7 +181,6 @@ class OrchardSummaryWidget : GlanceAppWidget() {
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(ImageProvider(R.drawable.widget_liquid_glass_bg))
-                .cornerRadius(28.dp)
                 .clickable(actionStartActivity(openAppIntent))
                 .padding(16.dp),
             contentAlignment = Alignment.Center
@@ -156,11 +191,9 @@ class OrchardSummaryWidget : GlanceAppWidget() {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
-                        provider = ImageProvider(R.mipmap.ic_launcher),
+                        provider = ImageProvider(R.drawable.ic_apple_logo),
                         contentDescription = "BaagBaan Boi",
-                        modifier = GlanceModifier
-                            .size(28.dp)
-                            .cornerRadius(8.dp)
+                        modifier = GlanceModifier.size(28.dp)
                     )
                     Spacer(modifier = GlanceModifier.width(8.dp))
                     Text(
@@ -186,7 +219,6 @@ class OrchardSummaryWidget : GlanceAppWidget() {
                 Box(
                     modifier = GlanceModifier
                         .background(ImageProvider(R.drawable.widget_liquid_glass_pill))
-                        .cornerRadius(999.dp)
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -231,7 +263,6 @@ class OrchardSummaryWidget : GlanceAppWidget() {
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(ImageProvider(R.drawable.widget_liquid_glass_bg))
-                .cornerRadius(28.dp)
                 .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
             // Header Row
@@ -240,11 +271,9 @@ class OrchardSummaryWidget : GlanceAppWidget() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
-                    provider = ImageProvider(R.mipmap.ic_launcher),
+                    provider = ImageProvider(R.drawable.ic_apple_logo),
                     contentDescription = "BaagBaan Boi",
-                    modifier = GlanceModifier
-                        .size(28.dp)
-                        .cornerRadius(8.dp)
+                    modifier = GlanceModifier.size(28.dp)
                 )
                 Spacer(modifier = GlanceModifier.width(8.dp))
                 Column(modifier = GlanceModifier.defaultWeight()) {
@@ -271,14 +300,15 @@ class OrchardSummaryWidget : GlanceAppWidget() {
                     modifier = GlanceModifier
                         .size(32.dp)
                         .background(ImageProvider(R.drawable.widget_liquid_glass_pill))
-                        .cornerRadius(999.dp)
                         .clickable(actionRunCallback<RefreshOrchardSummaryAction>()),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_widget_refresh),
                         contentDescription = "Refresh summary",
-                        colorFilter = ColorFilter.tint(secondaryText),
+                        colorFilter = ColorFilter.tint(
+                            androidx.glance.unit.ColorProvider(Color(0xFF64748B))
+                        ),
                         modifier = GlanceModifier.size(16.dp)
                     )
                 }
@@ -353,14 +383,13 @@ class OrchardSummaryWidget : GlanceAppWidget() {
     private fun KpiGlassTile(
         label: String,
         value: String,
-        valueColor: ColorProvider,
-        labelColor: ColorProvider,
+        valueColor: androidx.glance.unit.ColorProvider,
+        labelColor: androidx.glance.unit.ColorProvider,
         modifier: GlanceModifier = GlanceModifier
     ) {
         Column(
             modifier = modifier
                 .background(ImageProvider(R.drawable.widget_liquid_glass_tile))
-                .cornerRadius(18.dp)
                 .padding(horizontal = 8.dp, vertical = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically
@@ -392,7 +421,7 @@ class OrchardSummaryWidget : GlanceAppWidget() {
     @Composable
     private fun QuickActionGlassPill(
         label: String,
-        textColor: ColorProvider,
+        textColor: androidx.glance.unit.ColorProvider,
         intent: Intent,
         modifier: GlanceModifier = GlanceModifier
     ) {
@@ -400,7 +429,6 @@ class OrchardSummaryWidget : GlanceAppWidget() {
             modifier = modifier
                 .height(32.dp)
                 .background(ImageProvider(R.drawable.widget_liquid_glass_pill))
-                .cornerRadius(999.dp)
                 .clickable(actionStartActivity(intent))
                 .padding(horizontal = 6.dp),
             contentAlignment = Alignment.Center
