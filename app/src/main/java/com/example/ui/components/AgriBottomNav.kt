@@ -5,6 +5,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -45,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,7 +106,9 @@ import io.github.zainbits.meniscus.MeniscusNavBar
 import io.github.zainbits.meniscus.MeniscusNavBarDefaults
 import io.github.zainbits.meniscus.MeniscusNavItem
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 data class AgriNavItem(
     val title: String,
@@ -321,6 +325,14 @@ fun AgriBottomNav(
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
+    val panelOffsetAnim = remember { Animatable(0f) }
+    val interactiveHighlight = remember(coroutineScope) { LiquidInteractiveHighlight(coroutineScope) }
+    val panelOffsetPx by remember(density) {
+        derivedStateOf {
+            val fraction = (panelOffsetAnim.value / rowSize.width.coerceAtLeast(1).toFloat()).coerceIn(-1f, 1f)
+            with(density) { 4.dp.toPx() * sign(fraction) * EaseOut.transform(abs(fraction)) }
+        }
+    }
 
     val tabSpacingPx = with(density) { TAB_SPACING.toPx() }
     val tabWidthPx = if (rowSize.width > 0) (rowSize.width - tabSpacingPx * (n - 1)) / n else 0f
@@ -391,11 +403,15 @@ fun AgriBottomNav(
             .padding(horizontal = BAR_GUTTER)
             .padding(bottom = 2.dp)
             .fillMaxWidth()
+            .graphicsLayer { translationX = panelOffsetPx }
     ) {
         // The bar's glass is exported for the lens to refract.
         CompositionLocalProvider(LocalNavGlassExport provides barGlass) {
             Box(
-                modifier = containerModifier.padding(PILL_INSET)
+                modifier = containerModifier
+                    .then(interactiveHighlight.passiveGestureModifier(useGlass))
+                    .then(interactiveHighlight.drawModifier(isDark = isDark || isAmoled, enabled = useGlass))
+                    .padding(PILL_INSET)
             ) {
                 if (indicatorStyle == NavIndicatorStyle.PILL && showPill && (!useGlass || motion.isFlat)) {
                     FlatSelectionPill(
@@ -442,12 +458,21 @@ fun AgriBottomNav(
                             detectHorizontalDragGestures(
                                 onDragStart = {
                                     totalDrag = 0f
+                                    coroutineScope.launch { panelOffsetAnim.snapTo(0f) }
                                     motion.startDrag()
                                 },
-                                onDragCancel = { motion.release(currentSelectedIndex) },
+                                onDragCancel = {
+                                    coroutineScope.launch {
+                                        panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
+                                    }
+                                    motion.release(currentSelectedIndex)
+                                },
                                 onDragEnd = {
+                                    coroutineScope.launch {
+                                        panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
+                                    }
                                     val ratio = totalDrag / tabStepPx
-                                    val shift = if (kotlin.math.abs(ratio) > 0.30f) {
+                                    val shift = if (abs(ratio) > 0.30f) {
                                         ratio.roundToInt()
                                     } else {
                                         0
@@ -460,6 +485,7 @@ fun AgriBottomNav(
                                 },
                                 onHorizontalDrag = { _, delta ->
                                     totalDrag += delta * direction
+                                    coroutineScope.launch { panelOffsetAnim.snapTo(panelOffsetAnim.value + delta) }
                                     val dragOffset = when {
                                         totalDrag > 0 && currentSelectedIndex == n - 1 -> totalDrag * 0.25f
                                         totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
@@ -622,6 +648,16 @@ private fun ExpressiveExpandNavBar(
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
     val tabStepPx = if (rowSize.width > 0) rowSize.width.toFloat() / n else 0f
+    val coroutineScope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val panelOffsetAnim = remember { Animatable(0f) }
+    val interactiveHighlight = remember(coroutineScope) { LiquidInteractiveHighlight(coroutineScope) }
+    val panelOffsetPx by remember(density) {
+        derivedStateOf {
+            val fraction = (panelOffsetAnim.value / rowSize.width.coerceAtLeast(1).toFloat()).coerceIn(-1f, 1f)
+            with(density) { 4.dp.toPx() * sign(fraction) * EaseOut.transform(abs(fraction)) }
+        }
+    }
 
     val activeFill = if (useGlass) {
         val config = LocalLiquidGlassConfig.current
@@ -656,9 +692,13 @@ private fun ExpressiveExpandNavBar(
             .padding(horizontal = BAR_GUTTER)
             .padding(bottom = 2.dp)
             .fillMaxWidth()
+            .graphicsLayer { translationX = panelOffsetPx }
     ) {
         Box(
-            modifier = containerModifier.padding(PILL_INSET)
+            modifier = containerModifier
+                .then(interactiveHighlight.passiveGestureModifier(useGlass))
+                .then(interactiveHighlight.drawModifier(isDark = isDarkOrAmoled, enabled = useGlass))
+                .padding(PILL_INSET)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -671,8 +711,19 @@ private fun ExpressiveExpandNavBar(
                         val direction = if (isRtl) -1f else 1f
                         var totalDrag = 0f
                         detectHorizontalDragGestures(
-                            onDragStart = { totalDrag = 0f },
+                            onDragStart = {
+                                totalDrag = 0f
+                                coroutineScope.launch { panelOffsetAnim.snapTo(0f) }
+                            },
+                            onDragCancel = {
+                                coroutineScope.launch {
+                                    panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
+                                }
+                            },
                             onDragEnd = {
+                                coroutineScope.launch {
+                                    panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
+                                }
                                 val ratio = totalDrag / tabStepPx
                                 val shift = when {
                                     ratio > 0.35f -> maxOf(1, ratio.roundToInt())
@@ -687,6 +738,7 @@ private fun ExpressiveExpandNavBar(
                             },
                             onHorizontalDrag = { _, delta ->
                                 totalDrag += delta * direction
+                                coroutineScope.launch { panelOffsetAnim.snapTo(panelOffsetAnim.value + delta) }
                                 val approximateTab = (currentSelectedIndex + totalDrag / tabStepPx)
                                     .coerceIn(0f, (n - 1).toFloat())
                                     .roundToInt()
@@ -950,6 +1002,14 @@ private fun LiquidMorphNavBar(
     val navVis = com.example.ui.theme.LocalFontVisibilityLevel.current
     val density = LocalDensity.current
     val liftYPx = with(density) { (-1.5).dp.toPx() }
+    val panelOffsetAnim = remember { Animatable(0f) }
+    val interactiveHighlight = remember(coroutineScope) { LiquidInteractiveHighlight(coroutineScope) }
+    val panelOffsetPx by remember(density) {
+        derivedStateOf {
+            val fraction = (panelOffsetAnim.value / rowSize.width.coerceAtLeast(1).toFloat()).coerceIn(-1f, 1f)
+            with(density) { 4.dp.toPx() * sign(fraction) * EaseOut.transform(abs(fraction)) }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -957,9 +1017,13 @@ private fun LiquidMorphNavBar(
             .padding(horizontal = BAR_GUTTER)
             .padding(bottom = 2.dp)
             .fillMaxWidth()
+            .graphicsLayer { translationX = panelOffsetPx }
     ) {
         Box(
-            modifier = containerModifier.padding(PILL_INSET)
+            modifier = containerModifier
+                .then(interactiveHighlight.passiveGestureModifier(useGlass))
+                .then(interactiveHighlight.drawModifier(isDark = isDarkOrAmoled, enabled = useGlass))
+                .padding(PILL_INSET)
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(TAB_SPACING),
@@ -1008,9 +1072,20 @@ private fun LiquidMorphNavBar(
                         val direction = if (isRtl) -1f else 1f
                         var totalDrag = 0f
                         detectHorizontalDragGestures(
-                            onDragStart = { totalDrag = 0f },
-                            onDragCancel = { settleTo(currentSelectedIndex) },
+                            onDragStart = {
+                                totalDrag = 0f
+                                coroutineScope.launch { panelOffsetAnim.snapTo(0f) }
+                            },
+                            onDragCancel = {
+                                coroutineScope.launch {
+                                    panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
+                                }
+                                settleTo(currentSelectedIndex)
+                            },
                             onDragEnd = {
+                                coroutineScope.launch {
+                                    panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
+                                }
                                 val ratio = totalDrag / tabStepPx
                                 val shift = when {
                                     ratio > 0.35f -> maxOf(1, ratio.roundToInt())
@@ -1025,6 +1100,7 @@ private fun LiquidMorphNavBar(
                             },
                             onHorizontalDrag = { _, delta ->
                                 totalDrag += delta * direction
+                                coroutineScope.launch { panelOffsetAnim.snapTo(panelOffsetAnim.value + delta) }
                                 val dragOffset = when {
                                     totalDrag > 0 && currentSelectedIndex == n - 1 -> totalDrag * 0.25f
                                     totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
