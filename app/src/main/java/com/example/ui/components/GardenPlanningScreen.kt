@@ -280,6 +280,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.haptics.scrollEndHaptic
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.WallpaperScreen
 import com.example.util.countedQuantity
@@ -3844,6 +3846,7 @@ fun GardenPlanningRecordsTab(
                     state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .scrollEndHaptic()
                         .iosElasticOverscroll(allowTopPull = false)
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
@@ -6795,11 +6798,14 @@ fun GardenBookingRecordDetailDialog(
                         }
                     }
 
+                val detailOverscrollTitleState = rememberIosOverscrollTitleState()
                 DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .scrollEndHaptic()
+                        .nestedScroll(detailOverscrollTitleState.nestedScrollConnection)
                         .iosElasticOverscroll()
                         .imePadding(),
                     contentPadding = PaddingValues(
@@ -6819,7 +6825,8 @@ fun GardenBookingRecordDetailDialog(
                                     append(" • CANCELLED")
                                 }
                             },
-                            isCollapsed = isLargeTitleCollapsed
+                            isCollapsed = isLargeTitleCollapsed,
+                            overscrollState = detailOverscrollTitleState
                         )
                     }
 

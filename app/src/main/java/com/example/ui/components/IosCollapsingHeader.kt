@@ -1,7 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -33,11 +35,16 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -46,8 +53,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import com.example.ui.animation.IosMotion
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
@@ -111,6 +121,71 @@ fun rememberIsLargeTitleCollapsed(
 }
 
 /**
+ * Lightweight zero-recomposition overscroll tracker for [IosLargeTitleBlock].
+ * [pullPx] is read strictly inside `graphicsLayer` so downward rubber-band stretch
+ * runs completely on the GPU without ever consuming scroll or blocking pull-to-refresh.
+ */
+class IosOverscrollTitleState(
+    private val scope: CoroutineScope,
+    val maxPullPx: Float
+) {
+    private val pullAnim = Animatable(0f)
+
+    val pullPx: Float
+        get() = pullAnim.value
+
+    private fun rebound() {
+        if (pullAnim.value > 0f) {
+            scope.launch {
+                pullAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f))
+            }
+        }
+    }
+
+    val nestedScrollConnection: NestedScrollConnection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (pullAnim.value > 0.5f && available.y < 0f) {
+                val next = (pullAnim.value + available.y * 0.45f).coerceAtLeast(0f)
+                scope.launch { pullAnim.snapTo(next) }
+            }
+            return Offset.Zero
+        }
+
+        override fun onPostScroll(
+            consumed: Offset,
+            available: Offset,
+            source: NestedScrollSource
+        ): Offset {
+            if (source == NestedScrollSource.UserInput && available.y > 0f && consumed.y == 0f) {
+                val next = (pullAnim.value + available.y * 0.28f).coerceIn(0f, maxPullPx)
+                scope.launch { pullAnim.snapTo(next) }
+            }
+            return Offset.Zero
+        }
+
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            rebound()
+            return Velocity.Zero
+        }
+
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+            rebound()
+            return Velocity.Zero
+        }
+    }
+}
+
+@Composable
+fun rememberIosOverscrollTitleState(maxPullDp: Dp = 28.dp): IosOverscrollTitleState {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val maxPullPx = with(density) { maxPullDp.toPx() }
+    return remember(scope, maxPullPx) {
+        IosOverscrollTitleState(scope = scope, maxPullPx = maxPullPx)
+    }
+}
+
+/**
  * iOS 27 Collapsing Large Title block placed as the first item inside a scrollable screen.
  * Driven strictly by the boolean [isCollapsed] state via `animateFloatAsState` and `graphicsLayer`
  * for locked 120fps transitions.
@@ -122,6 +197,7 @@ fun IosLargeTitleBlock(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     titleTestTag: String? = null,
+    overscrollState: IosOverscrollTitleState? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -141,8 +217,18 @@ fun IosLargeTitleBlock(
             .fillMaxWidth()
             .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)
             .graphicsLayer {
+                val rawPull = if (overscrollState != null && !skipMotion) overscrollState.pullPx else 0f
+                val progress = if (overscrollState != null && rawPull > 0f) {
+                    (rawPull / overscrollState.maxPullPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                val scale = 1f + (0.045f * progress)
+                transformOrigin = TransformOrigin(0f, 0.5f)
+                scaleX = scale
+                scaleY = scale
                 alpha = (1f - collapseProgress * 1.15f).coerceIn(0f, 1f)
-                translationY = -liftPx * collapseProgress
+                translationY = (-liftPx * collapseProgress) + (rawPull * 0.35f)
             },
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {

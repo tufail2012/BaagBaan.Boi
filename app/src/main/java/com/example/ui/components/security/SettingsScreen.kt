@@ -128,6 +128,9 @@ import com.example.ui.AppThemeMode
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.GlassRefractToggle
 import com.example.ui.components.IosLargeTitleBlock
+import com.example.ui.components.rememberIosOverscrollTitleState
+import com.example.ui.haptics.scrollEndHaptic
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.example.ui.components.LiquidGlassBottomSheet
 import com.example.ui.components.LocalAppGlassHazeState
 import com.example.ui.components.LocalLiquidSheetDragModifier
@@ -751,11 +754,14 @@ fun SettingsScreen(
                 LocalDropdownGlassBackdrop provides pageCardsKyantBackdrop,
                 LocalAppGlassHazeState provides settingsHazeState
             ) {
+            val overscrollTitleState = rememberIosOverscrollTitleState()
             DisablePlatformOverscroll {
             LazyColumn(
                 state = settingsListState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .scrollEndHaptic()
+                    .nestedScroll(overscrollTitleState.nestedScrollConnection)
                     .iosElasticOverscroll(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
@@ -771,6 +777,7 @@ fun SettingsScreen(
                         title = "Settings",
                         isCollapsed = isHeaderScrolled,
                         titleTestTag = "settings_large_title",
+                        overscrollState = overscrollTitleState,
                         modifier = Modifier.iosListEntrance(index = 0, key = "settings_title")
                     )
                 }

@@ -156,6 +156,9 @@ import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.components.FloatingLeafRefreshIndicator
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
+import com.example.ui.components.rememberIosOverscrollTitleState
+import com.example.ui.haptics.scrollEndHaptic
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.example.ui.components.MorphAlertDialog
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.adaptiveGlassPillAccent
@@ -651,6 +654,7 @@ fun PayFlowScreen(
                         showInternalIndicator = false,
                         modifier = Modifier.fillMaxSize()
                     ) {
+                        val overscrollTitleState = rememberIosOverscrollTitleState()
                         DisablePlatformOverscroll {
                             LazyColumn(
                                 state = listState,
@@ -658,6 +662,8 @@ fun PayFlowScreen(
                                     .fillMaxSize()
                                     .widthIn(max = 680.dp)
                                     .align(Alignment.TopCenter)
+                                    .scrollEndHaptic()
+                                    .nestedScroll(overscrollTitleState.nestedScrollConnection)
                                     .iosElasticOverscroll(allowTopPull = false),
                                 contentPadding = PaddingValues(
                                     start = 16.dp,
@@ -674,6 +680,7 @@ fun PayFlowScreen(
                                         subtitle = if (activeTab == 0) "Paid Out • Non-Returnable" else "Money To Receive • Recoverable",
                                         isCollapsed = isLargeTitleCollapsed,
                                         titleTestTag = "payflow_large_title",
+                                        overscrollState = overscrollTitleState,
                                         modifier = Modifier.iosListEntrance(index = 0, key = "payflow_title")
                                     )
                                 }

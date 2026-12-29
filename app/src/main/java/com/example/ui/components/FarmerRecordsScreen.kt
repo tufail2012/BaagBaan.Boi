@@ -153,6 +153,7 @@ import com.example.ui.animation.iosPressable
 import com.example.ui.animation.waterDropRipple
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.haptics.scrollEndHaptic
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
@@ -723,6 +724,7 @@ fun FarmerRecordsScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .scrollEndHaptic()
                         .iosElasticOverscroll(allowTopPull = false)
                         .graphicsLayer {
                             translationX = subTabOffsetX.value
