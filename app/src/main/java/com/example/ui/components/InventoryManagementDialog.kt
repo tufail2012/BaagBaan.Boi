@@ -979,7 +979,7 @@ fun InventoryManagementDialog(
                             db.inventoryDao().deleteItem(target)
                             firestoreSyncManager.deleteInventoryItem(target.id)
                             withContext(Dispatchers.Main) {
-                                Toast.makeText(context, "Item deleted", Toast.LENGTH_SHORT).show()
+                                LiquidGlassToastController.showSuccess("Item deleted from inventory")
                             }
                         }
                     },
@@ -1034,7 +1034,7 @@ fun InventoryManagementDialog(
                                 )
                                 withContext(Dispatchers.Main) {
                                     demandRefreshTick++
-                                    Toast.makeText(context, "Stock recalculation completed successfully", Toast.LENGTH_LONG).show()
+                                    LiquidGlassToastController.showSuccess("Stock recalculation completed")
                                     isRecalculating = false
                                     showRecalculateConfirmDialog = false
                                 }

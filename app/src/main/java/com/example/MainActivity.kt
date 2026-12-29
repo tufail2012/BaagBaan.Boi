@@ -3,14 +3,24 @@ package com.example
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -235,17 +245,39 @@ class MainActivity : FragmentActivity() {
                     val glassMagnifierController = androidx.compose.runtime.remember {
                         com.example.ui.components.GlassMagnifierController()
                     }
+                    val sheetPushBackState = androidx.compose.runtime.remember {
+                        com.example.ui.components.LiquidSheetPushBackState()
+                    }
+                    val reduceMotionRoot = androidx.compose.runtime.remember(this@MainActivity) {
+                        com.example.ui.animation.IosMotion.isReducedMotion(this@MainActivity)
+                    }
+                    val skipPushBack = reduceMotionRoot || !com.example.ui.theme.DisplayPreferences.animationsEnabled
+                    val pushBackProgress by animateFloatAsState(
+                        targetValue = if (sheetPushBackState.isActive && !skipPushBack) 1f else 0f,
+                        animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
+                        label = "SheetPushBackProgress"
+                    )
+                    val activeToastState by com.example.ui.components.LiquidGlassToastController.currentToast.collectAsState()
                     CompositionLocalProvider(
                         com.example.ui.components.LocalInWindowDialogHost provides inWindowDialogHost,
                         com.example.ui.components.LocalRootDialogBackdrop provides rootDialogBackdrop,
-                        com.example.ui.components.LocalGlassMagnifierController provides glassMagnifierController
+                        com.example.ui.components.LocalGlassMagnifierController provides glassMagnifierController,
+                        com.example.ui.components.LocalSheetPushBackState provides sheetPushBackState
                     ) {
                         val hasActiveInWindowDialog = inWindowDialogHost.entries.isNotEmpty()
                         val hasActiveMagnifier = glassMagnifierController.isVisible
+                        val hasActiveToast = activeToastState != null
+                        val pushBackFrameColor = if (pushBackProgress > 0.005f) {
+                            if (effectiveIsDark || effectiveIsAmoled) Color.Black
+                            else Color.Black.copy(alpha = 0.22f * pushBackProgress)
+                        } else {
+                            Color.Transparent
+                        }
                         Box(modifier = Modifier.fillMaxSize()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .background(pushBackFrameColor)
                                     .then(
                                         if (hasActiveMagnifier) {
                                             Modifier.layerBackdrop(magnifierBackdrop)
@@ -257,8 +289,19 @@ class MainActivity : FragmentActivity() {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
+                                        .graphicsLayer {
+                                            val scale = lerp(1f, 0.945f, pushBackProgress)
+                                            scaleX = scale
+                                            scaleY = scale
+                                            translationY = 10.dp.toPx() * pushBackProgress
+                                            transformOrigin = TransformOrigin(0.5f, 0.08f)
+                                            clip = pushBackProgress > 0.01f
+                                            if (clip) {
+                                                shape = RoundedCornerShape((26f * pushBackProgress).dp)
+                                            }
+                                        }
                                         .then(
-                                            if (hasActiveInWindowDialog) {
+                                            if (hasActiveInWindowDialog || hasActiveToast) {
                                                 Modifier.layerBackdrop(rootDialogBackdrop)
                                             } else {
                                                 Modifier
@@ -283,6 +326,11 @@ class MainActivity : FragmentActivity() {
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .zIndex(100f)
+                                )
+                                com.example.ui.components.LiquidGlassToastHost(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .zIndex(150f)
                                 )
                             }
                             com.example.ui.components.GlassTextMagnifierOverlay(

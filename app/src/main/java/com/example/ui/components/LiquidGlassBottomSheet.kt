@@ -34,11 +34,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +71,29 @@ import kotlinx.coroutines.launch
  * to their own custom capsule drag handle or header row.
  */
 val LocalLiquidSheetDragModifier = compositionLocalOf<Modifier> { Modifier }
+
+/**
+ * Lightweight ref-counted state holder tracking active in-window [LiquidGlassBottomSheet]s
+ * so the root app surface can smoothly push back with iOS 26 depth scaling.
+ */
+class LiquidSheetPushBackState {
+    private var activeCount by mutableIntStateOf(0)
+
+    val isActive: Boolean
+        get() = activeCount > 0
+
+    fun acquire() {
+        activeCount += 1
+    }
+
+    fun release() {
+        if (activeCount > 0) {
+            activeCount -= 1
+        }
+    }
+}
+
+val LocalSheetPushBackState = staticCompositionLocalOf<LiquidSheetPushBackState?> { null }
 
 /**
  * In-window Liquid Glass bottom sheet that renders inside [LocalInWindowDialogHost]
@@ -105,6 +130,13 @@ fun LiquidGlassBottomSheet(
     val topSheetShape = remember { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) }
 
     if (useLiquidSheet && inWindowHost != null && rootBackdrop != null) {
+        val pushBackState = LocalSheetPushBackState.current
+        DisposableEffect(pushBackState) {
+            pushBackState?.acquire()
+            onDispose {
+                pushBackState?.release()
+            }
+        }
         val context = LocalContext.current
         val density = LocalDensity.current
         val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }

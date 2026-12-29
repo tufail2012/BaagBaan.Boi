@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.animation.glassMaterialize
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -541,6 +542,7 @@ fun MorphAlertDialog(
                 .padding(horizontal = 24.dp)
                 .widthIn(min = 280.dp, max = 560.dp)
                 .fillMaxWidth()
+                .glassMaterialize(visible = true, initialScale = 0.94f)
                 .morphDialogGlassSurface(
                     shape = cornerShape,
                     solidFallbackColor = solidContainerColor
