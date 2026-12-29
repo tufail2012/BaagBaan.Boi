@@ -517,27 +517,30 @@ fun BackupRestoreDialog(
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
+                GlassSlideToConfirm(
+                    label = "Slide to Restore Backup",
+                    accentColor = MaterialTheme.colorScheme.error,
+                    onConfirmed = {
                         val json = pendingRestoreJson ?: ""
                         showRestoreConfirmDialog = false
                         pendingRestoreJson = null
                         executeRestore(json)
                     },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = accentColor)
-                ) {
-                    Text("Restore Now", color = Color.White, fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.testTag("confirm_restore_backup_slider")
+                )
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showRestoreConfirmDialog = false
-                    pendingRestoreJson = null
-                }) {
+                TextButton(
+                    onClick = {
+                        showRestoreConfirmDialog = false
+                        pendingRestoreJson = null
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text("Cancel")
                 }
-            }
+            },
+            stackActions = true
         )
     }
 

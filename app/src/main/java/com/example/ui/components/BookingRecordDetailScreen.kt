@@ -1103,8 +1103,11 @@ fun BookingRecordDetailDialog(
                 Text("Are you sure you want to cancel this booking on $displayCancelDate? This will restore allocated stock back to inventory and mark the booking as cancelled.") 
             },
             confirmButton = {
-                Button(
-                    onClick = {
+                GlassSlideToConfirm(
+                    label = "Slide to Cancel Booking",
+                    accentColor = MaterialTheme.colorScheme.error,
+                    enabled = !isCancelling,
+                    onConfirmed = {
                         showCancelConfirm = false
                         val dateToSave = pendingCancelDate.ifBlank { todayStr }
                         coroutineScope.launch {
@@ -1138,19 +1141,19 @@ fun BookingRecordDetailDialog(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Confirm", color = Color.White, fontWeight = FontWeight.Bold)
-                }
+                    modifier = Modifier.testTag("confirm_cancel_booking_slider")
+                )
             },
             dismissButton = {
                 TextButton(
                     onClick = { showCancelConfirm = false },
-                    enabled = !isCancelling
+                    enabled = !isCancelling,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Cancel")
                 }
-            }
+            },
+            stackActions = true
         )
     }
 

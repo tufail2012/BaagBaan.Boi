@@ -500,6 +500,7 @@ fun MorphAlertDialog(
     containerColor: Color = AlertDialogDefaults.containerColor,
     tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
+    stackActions: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val isDark = isAppInDarkMode()
@@ -592,25 +593,40 @@ fun MorphAlertDialog(
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
-                                if (up != null) {
-                                    haptics.play(Haptic.Tap)
-                                }
+                if (stackActions) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+                            ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+                                confirmButton()
+                                dismissButton?.invoke()
                             }
-                        },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
-                        ProvideTextStyle(MaterialTheme.typography.labelLarge) {
-                            dismissButton?.invoke()
-                            confirmButton()
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                                    if (up != null) {
+                                        haptics.play(Haptic.Tap)
+                                    }
+                                }
+                            },
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+                            ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+                                dismissButton?.invoke()
+                                confirmButton()
+                            }
                         }
                     }
                 }

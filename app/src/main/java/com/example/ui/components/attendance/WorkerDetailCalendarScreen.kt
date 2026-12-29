@@ -85,6 +85,7 @@ import com.example.ui.AttendanceViewModel
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.components.CountUpText
+import com.example.ui.components.GlassSlideToConfirm
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
@@ -1351,21 +1352,25 @@ fun WorkerDetailCalendarScreen(
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                GlassSlideToConfirm(
+                    label = "Slide to Settle ${formatRupees(breakdown.netPayable)}",
+                    accentColor = palette.presentColor,
+                    onConfirmed = {
                         viewModel.settleWorkerMonthSalary(worker, breakdown.netPayable, selectedMonthYear)
                         showSettleSalaryDialog = false
                     },
-                    shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier.testTag("confirm_settle_salary_button")
-                ) {
-                    Text("Confirm Settlement")
-                }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showSettleSalaryDialog = false }) { Text("Cancel") }
-            }
+                TextButton(
+                    onClick = { showSettleSalaryDialog = false },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Cancel")
+                }
+            },
+            stackActions = true
         )
     }
 
