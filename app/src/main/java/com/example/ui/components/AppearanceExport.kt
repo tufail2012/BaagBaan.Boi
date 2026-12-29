@@ -60,6 +60,7 @@ object AppearanceExport {
     const val KEY_SHARED_ELEMENT_CARD_MORPH = "sharedElementCardMorphEnabled"
     const val KEY_PROGRESSIVE_EDGE_BLUR = "progressiveEdgeBlurEnabled"
     const val KEY_GLASS_TEXT_MAGNIFIER = LiquidGlassSettings.KEY_GLASS_TEXT_MAGNIFIER
+    const val KEY_IOS27_DARK_EDGES_ENABLED = LiquidGlassSettings.KEY_IOS27_DARK_EDGES_ENABLED
     // Phase 2
     const val KEY_CUSTOM_ACCENT_ARGB = "customAccentArgb"
     const val KEY_NAV_SHOW_LABELS = "navShowLabels"
@@ -121,7 +122,8 @@ object AppearanceExport {
         val rubberTextEnabled: Boolean = true,
         val sharedElementCardMorphEnabled: Boolean = true,
         val progressiveEdgeBlurEnabled: Boolean = true,
-        val glassTextMagnifierEnabled: Boolean = true
+        val glassTextMagnifierEnabled: Boolean = true,
+        val ios27DarkEdgesEnabled: Boolean = true
     )
 
     sealed class ParseResult {
@@ -187,6 +189,7 @@ object AppearanceExport {
         json.put(KEY_SHARED_ELEMENT_CARD_MORPH, DisplayPreferences.sharedElementCardMorphEnabled)
         json.put(KEY_PROGRESSIVE_EDGE_BLUR, DisplayPreferences.progressiveEdgeBlurEnabled)
         json.put(KEY_GLASS_TEXT_MAGNIFIER, LiquidGlassSettings.glassTextMagnifierEnabled)
+        json.put(KEY_IOS27_DARK_EDGES_ENABLED, LiquidGlassSettings.ios27DarkEdgesEnabled)
         return json.toString(2)
     }
 
@@ -288,7 +291,8 @@ object AppearanceExport {
             rubberTextEnabled = json.optBoolean(KEY_RUBBER_TEXT, true),
             sharedElementCardMorphEnabled = json.optBoolean(KEY_SHARED_ELEMENT_CARD_MORPH, true),
             progressiveEdgeBlurEnabled = json.optBoolean(KEY_PROGRESSIVE_EDGE_BLUR, true),
-            glassTextMagnifierEnabled = json.optBoolean(KEY_GLASS_TEXT_MAGNIFIER, true)
+            glassTextMagnifierEnabled = json.optBoolean(KEY_GLASS_TEXT_MAGNIFIER, true),
+            ios27DarkEdgesEnabled = json.optBoolean(KEY_IOS27_DARK_EDGES_ENABLED, true)
         )
         return ParseResult.Success(parsed)
     }
@@ -350,6 +354,7 @@ object AppearanceExport {
         DisplayPreferences.setSharedElementCardMorphEnabled(context, look.sharedElementCardMorphEnabled)
         DisplayPreferences.setProgressiveEdgeBlurEnabled(context, look.progressiveEdgeBlurEnabled)
         LiquidGlassSettings.setGlassTextMagnifierEnabled(context, look.glassTextMagnifierEnabled)
+        LiquidGlassSettings.setIos27DarkEdgesEnabled(context, look.ios27DarkEdgesEnabled)
     }
 
     private fun optNonBlankString(json: JSONObject, key: String): String? {

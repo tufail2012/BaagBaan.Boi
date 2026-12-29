@@ -350,6 +350,46 @@ fun LiquidGlassSettingsScreen(
                                 }
                             },
                         )
+                        SettingsRowDivider(separatorColor = separatorColor)
+                        SettingsRow(
+                            icon = Icons.Default.Contrast,
+                            title = "iOS 27 Dark Edges",
+                            subtitle = "Subtle dark rim contrast on light backgrounds",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                val next = !liveConfig.ios27DarkEdgesEnabled
+                                haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                LiquidGlassSettings.setIos27DarkEdgesEnabled(context, next)
+                            },
+                            testTag = "row_ios27_dark_edges",
+                            trailing = {
+                                if (useGlassEngineToggles) {
+                                    GlassRefractToggle(
+                                        checked = liveConfig.ios27DarkEdgesEnabled,
+                                        onCheckedChange = {
+                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                            LiquidGlassSettings.setIos27DarkEdgesEnabled(context, it)
+                                        },
+                                        description = "iOS 27 Dark Edges",
+                                        activeColor = accentColor,
+                                        backdrop = pageKyantBackdrop,
+                                        modifier = Modifier.testTag("toggle_ios27_dark_edges"),
+                                    )
+                                } else {
+                                    IosSwitch(
+                                        checked = liveConfig.ios27DarkEdgesEnabled,
+                                        isDark = isDark,
+                                        onCheckedChange = {
+                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                            LiquidGlassSettings.setIos27DarkEdgesEnabled(context, it)
+                                        },
+                                    )
+                                }
+                            },
+                        )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                 }

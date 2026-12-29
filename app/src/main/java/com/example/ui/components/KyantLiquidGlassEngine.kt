@@ -2,10 +2,12 @@ package com.example.ui.components
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalDensity
@@ -75,7 +77,23 @@ internal fun Modifier.kyant0LiquidGlassVendored(
     val lensHeightPx = with(density) { config.lensRefractionHeightDp.coerceIn(0f, 48f).dp.toPx() } * captureScale
     val lensAmountPx = with(density) { config.lensRefractionAmountDp.coerceIn(0f, 64f).dp.toPx() } * captureScale
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
+    val isLightMode = !isAppInDarkMode() && !isAppInAmoledMode()
     val exportedBackdrop = LocalNavGlassExport.current
+    val darkEdgeModifier = if (isLiquid && isLightMode && config.ios27DarkEdgesEnabled) {
+        Modifier.border(
+            width = 0.85.dp,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.12f),
+                    Color.Black.copy(alpha = 0.06f),
+                    Color.Black.copy(alpha = 0.16f)
+                )
+            ),
+            shape = shape
+        )
+    } else {
+        Modifier
+    }
 
     return drawBackdrop(
         backdrop = backdrop,
@@ -125,5 +143,5 @@ internal fun Modifier.kyant0LiquidGlassVendored(
         },
         exportedBackdrop = if (isCardsArea) null else exportedBackdrop,
         backdropScale = captureScale
-    )
+    ).then(darkEdgeModifier)
 }
