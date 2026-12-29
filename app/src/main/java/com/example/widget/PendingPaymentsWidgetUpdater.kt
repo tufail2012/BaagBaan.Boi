@@ -27,6 +27,11 @@ object PendingPaymentsWidgetUpdater {
                     Log.d(TAG, "Updating ${glanceIds.size} widget instances...")
                     PendingPaymentsWidget().updateAll(targetContext)
                 }
+                val summaryIds = manager.getGlanceIds(OrchardSummaryWidget::class.java)
+                if (summaryIds.isNotEmpty()) {
+                    Log.d(TAG, "Updating ${summaryIds.size} summary widget instances...")
+                    OrchardSummaryWidget().updateAll(targetContext)
+                }
             } catch (e: Throwable) {
                 Log.e(TAG, "Failed to update Glance widget: ${e.message}", e)
             }

@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">BAAGBAAN BOI</string>
     <string name="widget_pending_payments_description">View pending payments, total dues, and upcoming delivery dates at a glance.</string>
+    <string name="widget_orchard_summary_description">Live BaagBaan Boi orchard bookings, pending balance, PayFlow receivables, and 1-tap quick actions.</string>
 </resources>
