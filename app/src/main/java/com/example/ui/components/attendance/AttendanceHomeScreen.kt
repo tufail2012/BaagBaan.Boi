@@ -135,6 +135,7 @@ import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.haptics.scrollEndHaptic
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
@@ -507,6 +508,7 @@ fun AttendanceHomeScreen(
                         state = attendanceHomeListState,
                         modifier = Modifier
                             .fillMaxSize()
+                            .scrollEndHaptic()
                             .iosElasticOverscroll(allowTopPull = false),
                         contentPadding = PaddingValues(
                             start = 16.dp,

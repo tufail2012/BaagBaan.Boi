@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -27,9 +28,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -63,7 +67,9 @@ fun DigitalReceiptDialog(
     absentDays: Int,
     advancePayments: List<AdvancePayment>,
     onDismiss: () -> Unit,
-    halfDayDays: Int = 0
+    halfDayDays: Int = 0,
+    monthYear: String = "",
+    onSettleSalary: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -71,7 +77,24 @@ fun DigitalReceiptDialog(
     val dailyRate = worker.dailyRate
     val effectiveDays = effectiveWorkedDays(presentDays, halfDayDays)
     val grossEarnings = effectiveDays * dailyRate
-    val totalAdvance = worker.advancePaid
+    val displayedAdvances = remember(advancePayments, monthYear) {
+        if (monthYear.isNotBlank()) {
+            advancePayments.filter { advanceMatchesYearMonth(it.date, monthYear) }
+        } else {
+            advancePayments
+        }
+    }
+    val totalAdvance = remember(worker, advancePayments, monthYear) {
+        if (monthYear.isNotBlank()) {
+            computeWorkerMonthAdvance(
+                worker = worker,
+                allWorkerAdvances = advancePayments,
+                yearMonth = monthYear
+            )
+        } else {
+            worker.advancePaid
+        }
+    }
     val remainingBalance = grossEarnings - totalAdvance
     val isOverAdvanced = remainingBalance < -0.01
     val netBalanceLabel = if (isOverAdvanced) {
@@ -79,12 +102,14 @@ fun DigitalReceiptDialog(
     } else {
         formatRupees(remainingBalance)
     }
-    val currentDateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())
+    val currentDateStr = remember(monthYear) {
+        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())
+    }
 
-    val advanceText = if (advancePayments.isNotEmpty()) {
+    val advanceText = if (displayedAdvances.isNotEmpty()) {
         buildString {
             append("\n📝 *RECORDED ADVANCE PAYMENTS*\n")
-            advancePayments.take(5).forEach { payment ->
+            displayedAdvances.take(5).forEach { payment ->
                 append("• ${payment.date}: ${formatRupees(payment.amount)}")
                 if (payment.note.isNotBlank()) append(" (${payment.note})")
                 append("\n")
@@ -324,7 +349,7 @@ fun DigitalReceiptDialog(
                             }
                         }
 
-                        if (advancePayments.isNotEmpty()) {
+                        if (displayedAdvances.isNotEmpty()) {
                             Text(
                                 text = "RECENT ADVANCE PAYMENTS",
                                 fontSize = 10.sp,
@@ -333,7 +358,7 @@ fun DigitalReceiptDialog(
                                 letterSpacing = 0.5.sp
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                advancePayments.take(5).forEach { payment ->
+                                displayedAdvances.take(5).forEach { payment ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -382,34 +407,110 @@ fun DigitalReceiptDialog(
                             .testTag("official_receipt_footer")
                     )
 
-                    Button(
-                        onClick = {
-                            haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
-                            openWorkerWhatsApp(context, worker.phoneNumber, formattedReceiptText)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("share_receipt_whatsapp_button"),
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.whatsappColor)
-                    ) {
+                    if (remainingBalance > 0.01 && onSettleSalary != null) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            ThemedIcon(
-                                imageVector = Icons.Rounded.Chat,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Share via WhatsApp",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp
-                            )
+                            OutlinedButton(
+                                onClick = {
+                                    haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                    onSettleSalary()
+                                },
+                                modifier = Modifier
+                                    .weight(0.95f)
+                                    .height(48.dp)
+                                    .testTag("receipt_settle_salary_button"),
+                                shape = RoundedCornerShape(percent = 50),
+                                border = BorderStroke(1.25.dp, palette.presentColor),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = palette.presentContainer.copy(alpha = 0.45f),
+                                    contentColor = palette.presentColor
+                                )
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = palette.presentColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Settle ${formatRupees(remainingBalance)}",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                    openWorkerWhatsApp(context, worker.phoneNumber, formattedReceiptText)
+                                },
+                                modifier = Modifier
+                                    .weight(1.05f)
+                                    .height(48.dp)
+                                    .testTag("share_receipt_whatsapp_button"),
+                                shape = RoundedCornerShape(percent = 50),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.whatsappColor)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.Chat,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = "WhatsApp",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                                openWorkerWhatsApp(context, worker.phoneNumber, formattedReceiptText)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("share_receipt_whatsapp_button"),
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.whatsappColor)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.Chat,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Share via WhatsApp",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp
+                                )
+                            }
                         }
                     }
                 }

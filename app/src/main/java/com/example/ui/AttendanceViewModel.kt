@@ -8,12 +8,13 @@ import com.example.data.AttendanceRecord
 import com.example.data.AttendanceRepository
 import com.example.data.AttendanceStatus
 import com.example.data.Worker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -176,17 +177,24 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
         }
     }
 
-    fun recordAdvancePayment(worker: Worker, amount: Double, date: String, note: String = "") {
+    fun recordAdvancePayment(
+        worker: Worker,
+        amount: Double,
+        date: String,
+        note: String = "",
+        confirmationMessage: String? = null
+    ) {
         if (amount <= 0) {
             _userMessage.value = "Please enter a valid advance amount"
             return
         }
         viewModelScope.launch {
+            val effectiveDate = date.ifBlank { getTodayString() }
             repository.insertAdvancePayment(
                 AdvancePayment(
                     workerId = worker.workerId,
                     amount = amount,
-                    date = date.ifBlank { getTodayString() },
+                    date = effectiveDate,
                     note = note
                 )
             )
@@ -196,8 +204,42 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
             if (_selectedWorker.value?.workerId == worker.workerId) {
                 _selectedWorker.value = updatedWorker
             }
-            _userMessage.value = "Advance of ₹${amount.toInt()} recorded for ${worker.name} ($date)"
+            _userMessage.value = confirmationMessage
+                ?: "Advance of ₹${amount.toInt()} recorded for ${worker.name} ($effectiveDate)"
         }
+    }
+
+    fun settleWorkerMonthSalary(worker: Worker, netPayable: Double, monthYear: String) {
+        if (netPayable <= 0.01) return
+        val settlementDate = if (monthYear == getCurrentMonthString()) {
+            getTodayString()
+        } else {
+            val lastDay = try {
+                val parts = monthYear.split("-")
+                val cal = Calendar.getInstance()
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.set(Calendar.YEAR, parts[0].toInt())
+                cal.set(Calendar.MONTH, parts[1].toInt() - 1)
+                cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+            } catch (_: Exception) {
+                28
+            }
+            "$monthYear-${lastDay.toString().padStart(2, '0')}"
+        }
+        val monthLabel = try {
+            val parsed = SimpleDateFormat("yyyy-MM", Locale.US).parse(monthYear)
+            if (parsed != null) SimpleDateFormat("MMMM yyyy", Locale.US).format(parsed) else monthYear
+        } catch (_: Exception) {
+            monthYear
+        }
+        val roundedAmount = String.format(Locale.US, "%.0f", netPayable)
+        recordAdvancePayment(
+            worker = worker,
+            amount = netPayable,
+            date = settlementDate,
+            note = "Final Salary Settlement — $monthLabel",
+            confirmationMessage = "Salary settled (₹$roundedAmount) for ${worker.name} • $monthLabel"
+        )
     }
 
     fun deleteAdvancePayment(payment: AdvancePayment) {
@@ -302,6 +344,53 @@ class AttendanceViewModel(private val repository: AttendanceRepository) : ViewMo
                 repository.deleteAttendanceForWorkerAndDate(worker.workerId, date)
             }
             _userMessage.value = "Cleared attendance for $date"
+        }
+    }
+
+    fun copyPreviousDayAttendance(
+        targetDate: String,
+        activeWorkers: List<Worker>,
+        onCopied: (Int) -> Unit = {}
+    ) {
+        if (targetDate > getTodayString()) {
+            _userMessage.value = "Cannot mark attendance for future dates"
+            return
+        }
+        if (activeWorkers.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val isoFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val previousDate = try {
+                val cal = Calendar.getInstance()
+                cal.time = isoFormat.parse(targetDate) ?: Date()
+                cal.add(Calendar.DAY_OF_MONTH, -1)
+                isoFormat.format(cal.time)
+            } catch (_: Exception) {
+                _userMessage.value = "Could not determine previous day."
+                return@launch
+            }
+            val prevRecords = repository.getAttendanceForDate(previousDate).first()
+            if (prevRecords.isEmpty()) {
+                _userMessage.value = "No attendance found for previous day to copy."
+                return@launch
+            }
+            val prevByWorker = prevRecords.associateBy { it.workerId }
+            val now = System.currentTimeMillis()
+            val copied = activeWorkers.mapNotNull { worker ->
+                val prev = prevByWorker[worker.workerId] ?: return@mapNotNull null
+                AttendanceRecord(
+                    workerId = worker.workerId,
+                    date = targetDate,
+                    status = prev.status,
+                    markedAt = now
+                )
+            }
+            if (copied.isEmpty()) {
+                _userMessage.value = "No matching worker attendance found for previous day."
+                return@launch
+            }
+            repository.insertOrUpdateAttendanceList(copied)
+            _userMessage.value = "Copied ${copied.size} statuses from previous day"
+            onCopied(copied.size)
         }
     }
 

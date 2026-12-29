@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Groups
@@ -83,6 +84,7 @@ import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.haptics.scrollEndHaptic
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.boostTextWeight
@@ -200,6 +202,32 @@ fun DailyMarkingScreen(
         }
     }
 
+    val onCopyPrevDayWithUndo: () -> Unit = {
+        if (activeWorkers.isNotEmpty()) {
+            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+            val snapshot = dateRecords.toList()
+            val targetDate = selectedDate
+            viewModel.copyPreviousDayAttendance(
+                targetDate = targetDate,
+                activeWorkers = activeWorkers,
+                onCopied = { count ->
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            message = "Copied $count statuses from previous day",
+                            actionLabel = "Undo",
+                            duration = SnackbarDuration.Short
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                            viewModel.restoreAttendanceForDate(targetDate, snapshot, activeWorkers)
+                        }
+                    }
+                }
+            )
+        }
+    }
+
     val hazeState = remember { HazeState() }
     val listState = rememberLazyListState()
     listState.rememberScrollHapticFeedback()
@@ -250,6 +278,7 @@ fun DailyMarkingScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .scrollEndHaptic()
                         .iosElasticOverscroll(allowTopPull = false),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -360,7 +389,7 @@ fun DailyMarkingScreen(
                         }
                     }
 
-                    // 2. Compact 1-Tap Bulk Actions Bar + Live Labor Cost Pill
+                    // 2. Compact 1-Tap Bulk Actions Bar (Mark All Present + Copy Prev Day)
                     item(key = "bulk_actions_bar") {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -370,7 +399,7 @@ fun DailyMarkingScreen(
                             val bulkInteraction = remember { MutableInteractionSource() }
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .weight(1.1f)
                                     .height(48.dp)
                                     .iosPressScale(
                                         interactionSource = bulkInteraction,
@@ -385,7 +414,7 @@ fun DailyMarkingScreen(
                                         enabled = activeWorkers.isNotEmpty(),
                                         onClick = onMarkAllPresentWithUndo
                                     )
-                                    .padding(horizontal = 14.dp)
+                                    .padding(horizontal = 12.dp)
                                     .testTag("mark_all_present_button"),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -397,11 +426,11 @@ fun DailyMarkingScreen(
                                         imageVector = Icons.Rounded.DoneAll,
                                         contentDescription = null,
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(17.dp)
                                     )
                                     Text(
                                         text = "Mark All Present",
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                                         color = Color.White,
                                         maxLines = 1,
@@ -410,10 +439,16 @@ fun DailyMarkingScreen(
                                 }
                             }
 
-                            // Live Labor Cost Pill
-                            Row(
+                            val copyInteraction = remember { MutableInteractionSource() }
+                            Box(
                                 modifier = Modifier
+                                    .weight(0.9f)
                                     .height(48.dp)
+                                    .iosPressScale(
+                                        interactionSource = copyInteraction,
+                                        scaleDown = 0.96f,
+                                        enabled = activeWorkers.isNotEmpty()
+                                    )
                                     .attendanceWalletCardSurface(
                                         backdrop = screenBackdrop,
                                         cornerRadius = 50.dp,
@@ -422,39 +457,41 @@ fun DailyMarkingScreen(
                                         tintAccent = accentColor,
                                         elevateSpecular = false
                                     )
-                                    .padding(horizontal = 14.dp)
-                                    .testTag("daily_labor_cost_pill"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable(
+                                        interactionSource = copyInteraction,
+                                        indication = LocalIndication.current,
+                                        enabled = activeWorkers.isNotEmpty(),
+                                        onClick = onCopyPrevDayWithUndo
+                                    )
+                                    .padding(horizontal = 12.dp)
+                                    .testTag("copy_prev_day_button"),
+                                contentAlignment = Alignment.Center
                             ) {
-                                ThemedIcon(
-                                    imageVector = Icons.Rounded.Payments,
-                                    contentDescription = null,
-                                    tint = accentColor,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = "Labor Cost",
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        lineHeight = 10.sp
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    ThemedIcon(
+                                        imageVector = Icons.Rounded.ContentCopy,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
-                                        text = formatRupees(totalLaborCost),
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        text = "Copy Prev Day",
+                                        fontSize = 12.sp,
+                                        fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
-                                        lineHeight = 15.sp
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
                     }
 
-                    // 3. Compact live status tally row
+                    // 3. Compact live status tally row + Live Labor Cost Pill
                     item(key = "live_tally_row") {
                         Row(
                             modifier = Modifier
@@ -463,20 +500,59 @@ fun DailyMarkingScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "P $presentCount  •  H $halfDayCount  •  A $absentCount",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = TextStyle(fontFeatureSettings = "tnum")
-                            )
-                            Text(
-                                text = "${activeWorkers.size - presentCount - halfDayCount - absentCount} unmarked",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = TextStyle(fontFeatureSettings = "tnum")
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "P $presentCount  •  H $halfDayCount  •  A $absentCount",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                )
+                                Text(
+                                    text = "${activeWorkers.size - presentCount - halfDayCount - absentCount} unmarked",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .attendanceWalletCardSurface(
+                                        backdrop = screenBackdrop,
+                                        cornerRadius = 50.dp,
+                                        isDark = isDark,
+                                        isAmoled = isAmoled,
+                                        tintAccent = accentColor,
+                                        elevateSpecular = false
+                                    )
+                                    .padding(horizontal = 12.dp)
+                                    .testTag("daily_labor_cost_pill"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                ThemedIcon(
+                                    imageVector = Icons.Rounded.Payments,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "Labor Cost",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = formatRupees(totalLaborCost),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                )
+                            }
                         }
                     }
 

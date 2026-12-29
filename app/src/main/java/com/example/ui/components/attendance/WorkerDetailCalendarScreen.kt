@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Chat
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -92,6 +93,7 @@ import com.example.ui.components.rememberIosLargeTitleContentTopPadding
 import com.example.ui.components.rememberIsLargeTitleCollapsed
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.haptics.scrollEndHaptic
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LocalFontVisibilityLevel
 import com.example.ui.theme.boostTextWeight
@@ -145,6 +147,7 @@ fun WorkerDetailCalendarScreen(
     var showDigitalReceipt by remember { mutableStateOf(false) }
     var showRecordAdvanceDialog by remember { mutableStateOf(false) }
     var showEditRateDialog by remember { mutableStateOf(false) }
+    var showSettleSalaryDialog by remember { mutableStateOf(false) }
     var isGeneratingPdf by remember { mutableStateOf(false) }
     var advanceToDelete by remember { mutableStateOf<AdvancePayment?>(null) }
 
@@ -189,6 +192,7 @@ fun WorkerDetailCalendarScreen(
     val remainingBalance = breakdown.netPayable
     val isOverAdvanced = breakdown.isOverAdvanced
     val overAdvancedAmount = breakdown.overAdvancedAmount
+    val isSalarySettled = breakdown.netPayable in -0.01..0.01 && breakdown.grossEarnings > 0.0
     val advanceRatio = if (totalEarnings > 0.0) {
         (advancePaid / totalEarnings).toFloat().coerceIn(0f, 1f)
     } else if (advancePaid > 0.0) {
@@ -289,6 +293,7 @@ fun WorkerDetailCalendarScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .scrollEndHaptic()
                         .iosElasticOverscroll(allowTopPull = false)
                         .imePadding(),
                     contentPadding = PaddingValues(
@@ -299,7 +304,7 @@ fun WorkerDetailCalendarScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    item(key = "large_title") {
+                    item(key = "large_title", contentType = "large_title") {
                         IosLargeTitleBlock(
                             title = worker.name,
                             subtitle = worker.phoneNumber.ifBlank { "Workforce Payroll & Calendar" },
@@ -308,7 +313,7 @@ fun WorkerDetailCalendarScreen(
                     }
 
                     // 1. Sleek 26.dp Worker Payroll Hero Card
-                    item(key = "worker_hero_card") {
+                    item(key = "worker_hero_card", contentType = "worker_hero_card") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -553,11 +558,77 @@ fun WorkerDetailCalendarScreen(
                                     style = TextStyle(fontFeatureSettings = "tnum")
                                 )
                             }
+                            // 1-Tap Settle Salary Action or Compact Emerald Settled Pill
+                            if (breakdown.netPayable > 0.01) {
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = palette.presentColor,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable {
+                                            haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
+                                            showSettleSalaryDialog = true
+                                        }
+                                        .testTag("settle_salary_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Settle Salary • ${formatRupees(breakdown.netPayable)}",
+                                            fontSize = 13.5.sp,
+                                            fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
+                                            color = Color.White,
+                                            style = TextStyle(fontFeatureSettings = "tnum"),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            } else if (isSalarySettled) {
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = palette.presentContainer,
+                                    border = BorderStroke(1.dp, palette.presentBorder),
+                                    modifier = Modifier
+                                        .align(Alignment.Start)
+                                        .testTag("salary_settled_pill")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        ThemedIcon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = palette.presentColor,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Settled",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = palette.presentColor
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
                     // 2. 4-Column iOS Circular Action Row
-                    item(key = "circular_action_row") {
+                    item(key = "circular_action_row", contentType = "circular_action_row") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -616,7 +687,7 @@ fun WorkerDetailCalendarScreen(
                     }
 
                     // 3. Polished iOS Monthly Calendar Grid (1-Tap Status Cycling)
-                    item(key = "calendar_card") {
+                    item(key = "calendar_card", contentType = "calendar_card") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -993,7 +1064,7 @@ fun WorkerDetailCalendarScreen(
                     }
 
                     // 4. Grouped Advances & Payments History Card
-                    item(key = "advances_history_card") {
+                    item(key = "advances_history_card", contentType = "advances_history_card") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1201,7 +1272,100 @@ fun WorkerDetailCalendarScreen(
             halfDayDays = halfDays,
             absentDays = absentDays,
             advancePayments = advancePayments,
+            monthYear = selectedMonthYear,
+            onSettleSalary = {
+                showDigitalReceipt = false
+                showSettleSalaryDialog = true
+            },
             onDismiss = { showDigitalReceipt = false }
+        )
+    }
+
+    if (showSettleSalaryDialog && breakdown.netPayable > 0.01) {
+        MorphAlertDialog(
+            onDismissRequest = { showSettleSalaryDialog = false },
+            title = { Text("Settle Salary?", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Record final salary settlement for ${worker.name} for $monthDisplayName?",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Worker", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(worker.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Month", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(monthDisplayName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Gross Earnings", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(formatRupees(totalEarnings), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Advances Taken", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("-${formatRupees(advancePaid)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.halfDayColor)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(0.75.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Net Payable to Settle", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = palette.presentColor)
+                            Text(
+                                text = formatRupees(breakdown.netPayable),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = palette.presentColor,
+                                style = TextStyle(fontFeatureSettings = "tnum")
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        viewModel.settleWorkerMonthSalary(worker, breakdown.netPayable, selectedMonthYear)
+                        showSettleSalaryDialog = false
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    modifier = Modifier.testTag("confirm_settle_salary_button")
+                ) {
+                    Text("Confirm Settlement")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettleSalaryDialog = false }) { Text("Cancel") }
+            }
         )
     }
 
