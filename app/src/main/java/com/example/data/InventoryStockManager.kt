@@ -7,6 +7,14 @@ import com.example.notifications.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class InventoryDemandSummary(
+    val bookedUnits: Int,
+    val activeBookingCount: Int,
+    val netAfterDemand: Int,
+    val shortageUnits: Int
+)
 
 sealed class StockValidationResult {
     data class Success(
@@ -607,6 +615,75 @@ object InventoryStockManager {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error in recalculateAllStock: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Computes live booked demand across active CropRecords and GardenPlanningEntries
+     * for each inventory item, returning net units remaining after demand and any shortage.
+     */
+    suspend fun computeDemandByItemId(
+        db: AppDatabase,
+        items: List<InventoryItem>
+    ): Map<Long, InventoryDemandSummary> = withContext(Dispatchers.IO) {
+        if (items.isEmpty()) return@withContext emptyMap()
+        try {
+            val inventoryDao = db.inventoryDao()
+            val allRecords = db.cropRecordDao().getAllRecordsList()
+            val deductibleRecords = allRecords.filter { isStockDeductible(it) }
+
+            val allGardenEntries = db.gardenPlanningDao().getAllEntriesList()
+            val activeGardenEntries = allGardenEntries.filter { entry ->
+                !entry.paymentStatus.contains("cancel", ignoreCase = true) &&
+                    !entry.paymentStatus.contains("draft", ignoreCase = true)
+            }
+
+            val bookedUnitsByItemId = mutableMapOf<Long, Int>()
+            val activeBookingCountByItemId = mutableMapOf<Long, Int>()
+
+            for (record in deductibleRecords) {
+                val matched = findMatchingInventoryItem(inventoryDao, record, preloadedItems = items)
+                if (matched != null) {
+                    val qty = record.quantity.coerceAtLeast(0)
+                    bookedUnitsByItemId[matched.id] = (bookedUnitsByItemId[matched.id] ?: 0) + qty
+                    activeBookingCountByItemId[matched.id] = (activeBookingCountByItemId[matched.id] ?: 0) + 1
+                }
+            }
+
+            for (entry in activeGardenEntries) {
+                if (entry.plantVariety.isBlank() && entry.rootStock.isBlank()) continue
+                val matched = findMatchingInventoryItem(
+                    inventoryDao = inventoryDao,
+                    serviceType = normalizeCategory("Garden Planning"),
+                    plantVariety = entry.plantVariety,
+                    rootstock = entry.rootStock,
+                    notes = entry.notes,
+                    preloadedItems = items
+                )
+                if (matched != null) {
+                    val demandUnits = (entry.totalKanalArea * entry.plantsPerKanal).toInt().coerceAtLeast(0)
+                    if (demandUnits > 0) {
+                        bookedUnitsByItemId[matched.id] = (bookedUnitsByItemId[matched.id] ?: 0) + demandUnits
+                        activeBookingCountByItemId[matched.id] = (activeBookingCountByItemId[matched.id] ?: 0) + 1
+                    }
+                }
+            }
+
+            items.associate { item ->
+                val booked = bookedUnitsByItemId[item.id] ?: 0
+                val count = activeBookingCountByItemId[item.id] ?: 0
+                val netAfterDemand = item.initialQuantity - booked
+                val shortageUnits = (booked - item.initialQuantity).coerceAtLeast(0)
+                item.id to InventoryDemandSummary(
+                    bookedUnits = booked,
+                    activeBookingCount = count,
+                    netAfterDemand = netAfterDemand,
+                    shortageUnits = shortageUnits
+                )
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in computeDemandByItemId: ${e.message}", e)
+            emptyMap()
         }
     }
 }

@@ -371,7 +371,11 @@ fun AgriCropMainScreen(
             coroutineScope.launch {
                 // Verify server session status FIRST so a remotely revoked device that was
                 // closed or offline never overwrites revoked=true back to false.
-                val isValid = DeviceSessionManager.verifyOrRefreshSession(context, activeUid)
+                val isValid = DeviceSessionManager.registerOrRefreshSession(
+                    context = context,
+                    uid = activeUid,
+                    isFreshSignIn = false
+                )
                 if (isDisposed) return@launch
                 if (!isValid) {
                     if (!hasTriggeredRevocation) {
@@ -653,7 +657,11 @@ fun AgriCropMainScreen(
                         isLoginActive = false
                         signedInUser?.uid?.let { uid ->
                             coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                DeviceSessionManager.registerOrRefreshSession(context, uid)
+                                DeviceSessionManager.registerOrRefreshSession(
+                                    context = context,
+                                    uid = uid,
+                                    isFreshSignIn = true
+                                )
                             }
                         }
                         coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {

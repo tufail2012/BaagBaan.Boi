@@ -96,64 +96,39 @@ object DeviceSessionManager {
 
     /**
      * Creates or refreshes the current install's session document in Firestore.
-     * Always clears any prior `revoked = true` state so re-signing in on a previously
-     * logged-out device starts cleanly.
-     */
-    suspend fun registerOrRefreshSession(context: Context, uid: String) {
-        if (uid.isBlank()) return
-        val db = getDb(context) ?: return
-        val deviceId = getDeviceId(context)
-        val docRef = sessionsCollection(db, uid).document(deviceId)
-        val now = System.currentTimeMillis()
-        try {
-            val existingLoginAt = try {
-                val snap = docRef.get().await()
-                if (snap.exists()) {
-                    (snap.get("loginAt") as? Number)?.toLong()?.takeIf { it > 0L }
-                } else null
-            } catch (_: Exception) {
-                null
-            }
-
-            val payload = hashMapOf<String, Any>(
-                "deviceId" to deviceId,
-                "deviceName" to getDeviceName(),
-                "androidVersion" to getAndroidVersionLabel(),
-                "appVersion" to getAppVersionLabel(context),
-                "active" to true,
-                "revoked" to false,
-                "loginAt" to (existingLoginAt ?: now),
-                "lastActiveAt" to now,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            docRef.set(payload, SetOptions.merge()).await()
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to register/refresh session: ${e.message}")
-        }
-    }
-
-    /**
-     * Checks the current session status on app startup/foreground WITHOUT overwriting
-     * a remotely revoked session (`revoked == true`).
      *
-     * Returns `true` if the session is active/valid, or `false` if another device
-     * already revoked this install while the app was closed or offline.
+     * When [isFreshSignIn] is `false` (startup/foreground refresh), checks the server first
+     * (falling back to cache when offline) and refuses to overwrite `revoked = true` back to
+     * `false` — returning `false` so the caller signs out cleanly. Only explicit new sign-ins
+     * (`isFreshSignIn = true`) or non-revoked/missing documents clear `revoked` to `false`.
      */
-    suspend fun verifyOrRefreshSession(context: Context, uid: String): Boolean {
+    suspend fun registerOrRefreshSession(
+        context: Context,
+        uid: String,
+        isFreshSignIn: Boolean = false
+    ): Boolean {
         if (uid.isBlank()) return true
         val db = getDb(context) ?: return true
         val deviceId = getDeviceId(context)
         val docRef = sessionsCollection(db, uid).document(deviceId)
         val now = System.currentTimeMillis()
         return try {
-            val snap = try {
-                docRef.get(Source.SERVER).await()
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Exception) {
-                // Fall back to default/cache only when offline or server is unreachable.
+            val snap = if (!isFreshSignIn) {
+                try {
+                    docRef.get(Source.SERVER).await()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    // Fall back to default/cache only when offline or server is unreachable.
+                    try {
+                        docRef.get().await()
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            } else {
                 try {
                     docRef.get().await()
                 } catch (ce: CancellationException) {
@@ -163,12 +138,12 @@ object DeviceSessionManager {
                 }
             }
 
-            if (snap != null && snap.exists() && snap.getBoolean("revoked") == true) {
-                // Never un-revoke a remotely logged-out device on reopen.
+            if (!isFreshSignIn && snap != null && snap.exists() && snap.getBoolean("revoked") == true) {
+                Log.w(TAG, "Current device session was remotely revoked; refusing to reactivate")
                 return false
             }
 
-            val existingLoginAt = if (snap != null && snap.exists()) {
+            val existingLoginAt = if (!isFreshSignIn && snap != null && snap.exists()) {
                 (snap.get("loginAt") as? Number)?.toLong()?.takeIf { it > 0L }
             } else null
 
@@ -188,9 +163,20 @@ object DeviceSessionManager {
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to verify/refresh session: ${e.message}")
+            Log.w(TAG, "Failed to register/refresh session: ${e.message}")
             true
         }
+    }
+
+    /**
+     * Checks the current session status on app startup/foreground WITHOUT overwriting
+     * a remotely revoked session (`revoked == true`).
+     *
+     * Returns `true` if the session is active/valid, or `false` if another device
+     * already revoked this install while the app was closed or offline.
+     */
+    suspend fun verifyOrRefreshSession(context: Context, uid: String): Boolean {
+        return registerOrRefreshSession(context = context, uid = uid, isFreshSignIn = false)
     }
 
     /**

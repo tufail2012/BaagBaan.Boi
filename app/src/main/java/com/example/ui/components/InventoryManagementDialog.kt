@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.AppDatabase
 import com.example.data.BusinessInfoRepository
 import com.example.data.FirestoreSyncManager
+import com.example.data.InventoryDemandSummary
 import com.example.data.InventoryItem
 import com.example.data.InventoryStockManager
 import com.example.ui.CropViewModel
@@ -66,6 +67,7 @@ import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosSwipeBack
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
+import com.example.ui.haptics.scrollEndHaptic
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
@@ -103,6 +105,7 @@ private enum class StockStatusFilter(val label: String) {
     ALL("All"),
     LOW("Low Stock"),
     OUT("Out of Stock"),
+    SHORTAGE("Shortage"),
     IN_STOCK("In Stock")
 }
 
@@ -264,10 +267,22 @@ fun InventoryManagementDialog(
         }
     }
 
+    var demandMap by remember { mutableStateOf<Map<Long, InventoryDemandSummary>>(emptyMap()) }
+    var demandRefreshTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(allItems, demandRefreshTick) {
+        demandMap = InventoryStockManager.computeDemandByItemId(db, allItems)
+    }
+
     // Live status counts
     val outCount = remember(allItems) { allItems.count { it.isOutOfStock() } }
     val lowCount = remember(allItems) { allItems.count { !it.isOutOfStock() && it.isLowStock() } }
     val healthyCount = remember(allItems) { allItems.count { !it.isOutOfStock() && !it.isLowStock() } }
+    val shortageCount = remember(allItems, demandMap) {
+        allItems.count { (demandMap[it.id]?.shortageUnits ?: 0) > 0 }
+    }
+    val totalBookedDemand = remember(demandMap) {
+        demandMap.values.sumOf { it.bookedUnits }
+    }
 
     val totalStockValue = remember(allItems) {
         allItems.sumOf { it.currentQuantity.coerceAtLeast(0) * it.unitPrice.coerceAtLeast(0.0) }
@@ -275,13 +290,14 @@ fun InventoryManagementDialog(
     val totalAvailableUnits = remember(allItems) { allItems.sumOf { it.currentQuantity.coerceAtLeast(0) } }
     val totalSoldUnits = remember(allItems) { allItems.sumOf { it.getItemsSold() } }
 
-    val filteredItems = remember(allItems, searchQuery, selectedStatus, selectedCategory, sortOption) {
+    val filteredItems = remember(allItems, demandMap, searchQuery, selectedStatus, selectedCategory, sortOption) {
         val query = searchQuery.trim().lowercase(Locale.ROOT)
         val filtered = allItems.filter { item ->
             val matchesStatus = when (selectedStatus) {
                 StockStatusFilter.ALL -> true
                 StockStatusFilter.LOW -> !item.isOutOfStock() && item.isLowStock()
                 StockStatusFilter.OUT -> item.isOutOfStock()
+                StockStatusFilter.SHORTAGE -> (demandMap[item.id]?.shortageUnits ?: 0) > 0
                 StockStatusFilter.IN_STOCK -> !item.isOutOfStock() && !item.isLowStock()
             }
             val matchesCategory = selectedCategory == "All" ||
@@ -435,6 +451,7 @@ fun InventoryManagementDialog(
                             state = inventoryListState,
                             modifier = Modifier
                                 .fillMaxSize()
+                                .scrollEndHaptic()
                                 .iosElasticOverscroll(allowTopPull = false, allowBottomPull = true),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             contentPadding = PaddingValues(
@@ -444,7 +461,7 @@ fun InventoryManagementDialog(
                                 bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 156.dp
                             )
                         ) {
-                            item(key = "large_title") {
+                            item(key = "large_title", contentType = "large_title") {
                                 IosLargeTitleBlock(
                                     title = "Inventory",
                                     subtitle = if (!isDataReady) "Loading catalog..." else "${allItems.size} varieties • $totalAvailableUnits units ready",
@@ -453,12 +470,14 @@ fun InventoryManagementDialog(
                             }
 
                             // 1. Flagship iOS 27 Stock Health & Value Hero Card (28.dp rounded)
-                            item(key = "hero_stock_card") {
+                            item(key = "hero_stock_card", contentType = "hero_stock_card") {
                                 StockHealthHeroCard(
                                     isDataReady = isDataReady,
                                     totalStockValue = totalStockValue,
                                     availableUnits = totalAvailableUnits,
                                     soldUnits = totalSoldUnits,
+                                    totalBookedDemand = totalBookedDemand,
+                                    shortageCount = shortageCount,
                                     healthyCount = healthyCount,
                                     lowCount = lowCount,
                                     outCount = outCount,
@@ -478,7 +497,7 @@ fun InventoryManagementDialog(
                             }
 
                             // 2. Smart Status & Category Filter Pills + Sort Cycle
-                            item(key = "filter_chips") {
+                            item(key = "filter_chips", contentType = "filter_chips") {
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -489,11 +508,16 @@ fun InventoryManagementDialog(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         contentPadding = PaddingValues(horizontal = 2.dp)
                                     ) {
-                                        items(StockStatusFilter.entries, key = { "st_${it.name}" }) { status ->
+                                        items(
+                                            StockStatusFilter.entries,
+                                            key = { "st_${it.name}" },
+                                            contentType = { "status_filter_chip" }
+                                        ) { status ->
                                             val count = when (status) {
                                                 StockStatusFilter.ALL -> allItems.size
                                                 StockStatusFilter.LOW -> lowCount
                                                 StockStatusFilter.OUT -> outCount
+                                                StockStatusFilter.SHORTAGE -> shortageCount
                                                 StockStatusFilter.IN_STOCK -> healthyCount
                                             }
                                             val isSelected = selectedStatus == status
@@ -501,10 +525,16 @@ fun InventoryManagementDialog(
                                                 StockStatusFilter.ALL -> inventoryAccent
                                                 StockStatusFilter.LOW -> InvAmber
                                                 StockStatusFilter.OUT -> InvRose
+                                                StockStatusFilter.SHORTAGE -> MaterialTheme.colorScheme.error
                                                 StockStatusFilter.IN_STOCK -> InvEmerald
                                             }
+                                            val chipLabel = if (status == StockStatusFilter.SHORTAGE && shortageCount == 0) {
+                                                status.label
+                                            } else {
+                                                "${status.label} ($count)"
+                                            }
                                             InventoryPillChip(
-                                                label = "${status.label} ($count)",
+                                                label = chipLabel,
                                                 selected = isSelected,
                                                 accent = statusAccent,
                                                 isDark = isDarkOrAmoled,
@@ -534,7 +564,7 @@ fun InventoryManagementDialog(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         contentPadding = PaddingValues(horizontal = 2.dp)
                                     ) {
-                                        item(key = "sort_cycle") {
+                                        item(key = "sort_cycle", contentType = "sort_cycle") {
                                             InventoryPillChip(
                                                 label = sortOption.label,
                                                 icon = Icons.Rounded.SwapVert,
@@ -555,7 +585,11 @@ fun InventoryManagementDialog(
                                                 modifier = Modifier.testTag("inventory_sort_pill")
                                             )
                                         }
-                                        items(INVENTORY_CATEGORIES, key = { "cat_$it" }) { cat ->
+                                        items(
+                                            INVENTORY_CATEGORIES,
+                                            key = { "cat_$it" },
+                                            contentType = { "category_filter_chip" }
+                                        ) { cat ->
                                             val isSelected = selectedCategory == cat
                                             InventoryPillChip(
                                                 label = cat,
@@ -582,11 +616,11 @@ fun InventoryManagementDialog(
 
                             // 3. Items, Loading, or Empty State
                             if (!isDataReady) {
-                                items(4, key = { "sk_$it" }) {
+                                items(4, key = { "sk_$it" }, contentType = { "skeleton_card" }) {
                                     SkeletonCard(isDark = isDark, lineCount = 3, hasActionRow = true)
                                 }
                             } else if (filteredItems.isEmpty()) {
-                                item(key = "empty_state") {
+                                item(key = "empty_state", contentType = "empty_state") {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -618,9 +652,14 @@ fun InventoryManagementDialog(
                                     }
                                 }
                             } else {
-                                items(filteredItems, key = { it.id }) { item ->
+                                items(
+                                    filteredItems,
+                                    key = { it.id },
+                                    contentType = { "inventory_item_card" }
+                                ) { item ->
                                     InventoryItemCard(
                                         item = item,
+                                        demandSummary = demandMap[item.id],
                                         isDark = isDark,
                                         onEdit = {
                                             haptics.play(Haptic.Tap, HapticArea.BUTTONS_AND_ACTIONS)
@@ -994,6 +1033,7 @@ fun InventoryManagementDialog(
                                     context = context
                                 )
                                 withContext(Dispatchers.Main) {
+                                    demandRefreshTick++
                                     Toast.makeText(context, "Stock recalculation completed successfully", Toast.LENGTH_LONG).show()
                                     isRecalculating = false
                                     showRecalculateConfirmDialog = false
@@ -1040,6 +1080,8 @@ private fun StockHealthHeroCard(
     totalStockValue: Double,
     availableUnits: Int,
     soldUnits: Int,
+    totalBookedDemand: Int,
+    shortageCount: Int,
     healthyCount: Int,
     lowCount: Int,
     outCount: Int,
@@ -1105,14 +1147,29 @@ private fun StockHealthHeroCard(
                     letterSpacing = 0.6.sp,
                     color = textSecondary
                 )
-                if (isDataReady && (outCount > 0 || lowCount > 0)) {
-                    val alertColor = if (outCount > 0) InvRose else InvAmber
+                if (isDataReady && (shortageCount > 0 || outCount > 0 || lowCount > 0)) {
+                    val alertColor = when {
+                        shortageCount > 0 -> MaterialTheme.colorScheme.error
+                        outCount > 0 -> InvRose
+                        else -> InvAmber
+                    }
+                    val alertLabel = buildString {
+                        if (shortageCount > 0) append("$shortageCount shortage")
+                        if (outCount > 0) {
+                            if (isNotEmpty()) append(" • ")
+                            append("$outCount out")
+                        }
+                        if (lowCount > 0) {
+                            if (isNotEmpty()) append(" • ")
+                            append("$lowCount low")
+                        }
+                    }
                     Surface(
                         color = alertColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.13f),
                         shape = CircleShape
                     ) {
                         Text(
-                            text = if (outCount > 0) "$outCount out • $lowCount low" else "$lowCount low stock",
+                            text = alertLabel,
                             fontSize = 11.sp,
                             fontWeight = boostTextWeight(FontWeight.Bold, fontVis),
                             color = alertColor,
@@ -1135,31 +1192,63 @@ private fun StockHealthHeroCard(
                 overflow = TextOverflow.Ellipsis
             )
 
-            // Available vs. Booked/Sold dual stat row
+            // Available vs. Booked Demand vs. Sold stat row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
                     color = InvEmerald.copy(alpha = if (isDarkOrAmoled) 0.14f else 0.09f),
                     shape = appMediumShape(),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                         Text(
-                            text = "Available Units",
-                            fontSize = 11.sp,
+                            text = "Available",
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = textSecondary
+                            color = textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = if (!isDataReady) "—" else "$availableUnits",
                             style = TextStyle(
-                                fontSize = 18.sp,
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = InvEmerald,
                                 fontFeatureSettings = "tnum"
-                            )
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+                val demandAccent = if (shortageCount > 0) MaterialTheme.colorScheme.error else InvAmber
+                Surface(
+                    color = demandAccent.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f),
+                    shape = appMediumShape(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("hero_booked_demand_stat")
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        Text(
+                            text = "Booked Demand",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (!isDataReady) "—" else "$totalBookedDemand",
+                            style = TextStyle(
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = demandAccent,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            maxLines = 1
                         )
                     }
                 }
@@ -1168,21 +1257,24 @@ private fun StockHealthHeroCard(
                     shape = appMediumShape(),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                         Text(
-                            text = "Booked / Sold",
-                            fontSize = 11.sp,
+                            text = "Sold",
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = textSecondary
+                            color = textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = if (!isDataReady) "—" else "$soldUnits",
                             style = TextStyle(
-                                fontSize = 18.sp,
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = accent,
                                 fontFeatureSettings = "tnum"
-                            )
+                            ),
+                            maxLines = 1
                         )
                     }
                 }
@@ -1444,7 +1536,8 @@ fun InventoryItemCard(
     onQuantityAdjust: (delta: Int) -> Unit,
     onCallSupplier: (String) -> Unit = {},
     inventoryAccent: Color = MaterialTheme.colorScheme.primary,
-    parsedPaletteColor: Color? = null
+    parsedPaletteColor: Color? = null,
+    demandSummary: InventoryDemandSummary? = null
 ) {
     val isOut = item.isOutOfStock()
     val isLow = !isOut && item.isLowStock()
@@ -1642,6 +1735,51 @@ fun InventoryItemCard(
                                 ),
                                 maxLines = 1
                             )
+                        }
+                    }
+
+                    // Live Booked Demand & Shortage Warning Pills
+                    if (demandSummary != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = inventoryAccent.copy(alpha = if (isDarkOrAmoled) 0.16f else 0.10f),
+                                modifier = Modifier.testTag("inventory_booked_chip_${item.id}")
+                            ) {
+                                Text(
+                                    text = "Booked: ${demandSummary.bookedUnits} units",
+                                    style = TextStyle(
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = inventoryAccent,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            if (demandSummary.shortageUnits > 0) {
+                                val errColor = MaterialTheme.colorScheme.error
+                                Surface(
+                                    shape = CircleShape,
+                                    color = errColor.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f),
+                                    modifier = Modifier.testTag("inventory_shortage_pill_${item.id}")
+                                ) {
+                                    Text(
+                                        text = "Shortage: ${demandSummary.shortageUnits}",
+                                        style = TextStyle(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = errColor,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
