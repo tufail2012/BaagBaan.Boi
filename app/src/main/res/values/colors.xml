@@ -8,4 +8,10 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="ic_launcher_background_color">#FFFFFFFF</color>
+    <color name="widget_summary_text_primary">#FF0F172A</color>
+    <color name="widget_summary_text_secondary">#FF475569</color>
+    <color name="widget_summary_emerald">#FF059669</color>
+    <color name="widget_summary_amber">#FFD97706</color>
+    <color name="widget_summary_blue">#FF2563EB</color>
+    <color name="widget_summary_pill_text">#FF0F172A</color>
 </resources>

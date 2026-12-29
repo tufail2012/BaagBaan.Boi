@@ -305,6 +305,7 @@
             android:label="BaagBaan Quick Summary">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.baagbaan.boi.ACTION_REFRESH_ORCHARD_SUMMARY" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
