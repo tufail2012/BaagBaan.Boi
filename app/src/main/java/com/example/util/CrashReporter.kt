@@ -11,7 +11,6 @@ import android.os.Build
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,9 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.BugReport
@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -425,8 +426,24 @@ object CrashReporter {
                     appendLine("Device Model: ${Build.MANUFACTURER} ${Build.MODEL}")
                     appendLine("========================================")
                 }
-                writeCrashLog(context, exitReport)
-                true
+                val existingLog = readCrashLog(context)
+                if (existingLog != null && existingLog.contains("BAAGBAAN CRASH DIAGNOSTIC REPORT")) {
+                    if (!existingLog.contains("=== FOLLOW-UP PROCESS EXIT ===")) {
+                        val followUpTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.getDefault()).format(Date(lastExit.timestamp))
+                        val followUpSummary = buildString {
+                            appendLine("=== FOLLOW-UP PROCESS EXIT ===")
+                            appendLine("Timestamp: $followUpTime")
+                            appendLine("Exit Reason: $reasonDesc")
+                            appendLine("Exit Description: ${lastExit.description ?: "None"}")
+                            appendLine("==============================")
+                        }
+                        writeCrashLog(context, existingLog.trimEnd() + "\n\n" + followUpSummary)
+                    }
+                    true
+                } else {
+                    writeCrashLog(context, exitReport)
+                    true
+                }
             } catch (t: Throwable) {
                 Log.e("LIFECYCLE_DEBUG", "Failed to inspect historical exit reasons", t)
                 false
@@ -495,11 +512,31 @@ object CrashReporter {
         }
     }
 
+    private fun compactStackTrace(
+        rawTrace: String,
+        headLines: Int = 90,
+        tailLines: Int = 40
+    ): String {
+        val lines = rawTrace.lines()
+        val total = lines.size
+        if (total <= headLines + tailLines + 10) return rawTrace
+        val omitted = total - headLines - tailLines
+        val head = lines.take(headLines)
+        val tail = lines.takeLast(tailLines)
+        return buildString {
+            head.forEach { appendLine(it) }
+            appendLine("... [$omitted repeated frames omitted] ...")
+            tail.forEachIndexed { index, line ->
+                if (index < tail.lastIndex) appendLine(line) else append(line)
+            }
+        }
+    }
+
     private fun buildCrashReport(context: Context, thread: Thread, throwable: Throwable): String {
         val sw = StringWriter()
         val pw = PrintWriter(sw)
         throwable.printStackTrace(pw)
-        val stackTrace = sw.toString()
+        val stackTrace = compactStackTrace(sw.toString())
 
         val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS z", Locale.getDefault()).format(Date())
         val exceptionClass = throwable.javaClass.name
@@ -514,7 +551,7 @@ object CrashReporter {
             val causeSw = StringWriter()
             val causePw = PrintWriter(causeSw)
             currentCause.printStackTrace(causePw)
-            causeChainBuilder.append(causeSw.toString())
+            causeChainBuilder.append(compactStackTrace(causeSw.toString()))
             causeChainBuilder.append("\n----------------------------------------\n")
             currentCause = currentCause.cause
             depth++
@@ -630,23 +667,25 @@ fun CrashDiagnosticScreen(
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF020617))
             ) {
-                val verticalScrollState = rememberScrollState()
-                val horizontalScrollState = rememberScrollState()
-                Box(
+                val listState = rememberLazyListState()
+                val logLines = remember(crashLog) { crashLog.lines() }
+                LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(12.dp)
                 ) {
-                    Text(
-                        text = crashLog,
-                        color = Color(0xFFFCA5A5),
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier
-                            .verticalScroll(verticalScrollState)
-                            .horizontalScroll(horizontalScrollState)
-                    )
+                    itemsIndexed(logLines) { _, line ->
+                        Text(
+                            text = line,
+                            color = Color(0xFFFCA5A5),
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.5.sp,
+                            fontFamily = FontFamily.Monospace,
+                            softWrap = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
 

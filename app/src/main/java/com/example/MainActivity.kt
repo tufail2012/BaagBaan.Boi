@@ -242,17 +242,20 @@ class MainActivity : FragmentActivity() {
                 val manualPalette = androidx.compose.runtime.remember(selectedPaletteId) {
                     com.example.ui.theme.getPredefinedPaletteById(selectedPaletteId)
                 }
-                val isMaterialLookEnabled = com.example.ui.theme.MaterialLookPreference.enabled
+                val usePhoneWallpaperPalette = manualPalette == null &&
+                    customAccentArgb == 0 &&
+                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
                 val effectivePaletteForTheme = androidx.compose.runtime.remember(
                     manualPalette,
-                    isMaterialLookEnabled,
+                    usePhoneWallpaperPalette,
                     accentHex,
                     selectedPaletteId,
                     customAccentArgb
                 ) {
                     when {
                         manualPalette != null -> com.example.ui.theme.resolveAppPalette(selectedPaletteId, accentHex)
-                        isMaterialLookEnabled -> null
+                        customAccentArgb != 0 -> com.example.ui.theme.resolveAppPalette(selectedPaletteId, accentHex)
+                        usePhoneWallpaperPalette -> null
                         else -> com.example.ui.theme.resolveAppPalette("apple_bloom", accentHex)
                     }
                 }
@@ -266,7 +269,8 @@ class MainActivity : FragmentActivity() {
                     themeMode = themeMode,
                     pureBlackEnabled = pureBlackEnabled,
                     accentColor = accentColor,
-                    palette = effectivePaletteForTheme
+                    palette = effectivePaletteForTheme,
+                    dynamicColor = usePhoneWallpaperPalette
                 ) {
                     com.example.ui.theme.EnsureLegibleStatusBarIcons(
                         isDark = effectiveIsDark,

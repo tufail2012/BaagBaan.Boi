@@ -28,8 +28,8 @@ internal fun DrawScope.recordLayer(
     layer: GraphicsLayer,
     size: IntSize = this.size.toIntSize(),
     block: DrawScope.() -> Unit
-) {
-    if (activeRecordDepth >= MAX_RECORD_DEPTH) return
+): Boolean {
+    if (activeRecordDepth >= MAX_RECORD_DEPTH) return false
     val density = node.requireDensity()
     activeRecordDepth++
     try {
@@ -42,6 +42,7 @@ internal fun DrawScope.recordLayer(
                 drawContext.density = prevDensity
             }
         }
+        return true
     } finally {
         activeRecordDepth--
     }

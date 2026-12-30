@@ -1156,18 +1156,28 @@ fun FarmerFormScreen(
             }
         }
 
+        val scrollGlass = LocalScrollGlassSource.current
+        val useFormPageGlassBackdrop =
+            LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && isGlassSupported()
         val newEntryPageBackdrop = rememberLayerBackdrop()
-        val floatingControlsBackdrop: Backdrop? = if (backdrop != null) {
-            rememberCombinedBackdrop(backdrop, newEntryPageBackdrop)
-        } else {
-            newEntryPageBackdrop
+        val floatingControlsBackdrop: Backdrop? = when {
+            !useFormPageGlassBackdrop -> null
+            scrollGlass != null -> scrollGlass.combined
+            backdrop != null -> rememberCombinedBackdrop(backdrop, newEntryPageBackdrop)
+            else -> newEntryPageBackdrop
         }
 
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(newEntryPageBackdrop)
+                    .then(
+                        if (useFormPageGlassBackdrop && scrollGlass == null) {
+                            Modifier.layerBackdrop(newEntryPageBackdrop)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
             CompositionLocalProvider(
                 LocalMatteStudioForm provides true,

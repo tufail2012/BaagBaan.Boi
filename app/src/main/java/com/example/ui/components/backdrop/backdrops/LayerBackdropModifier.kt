@@ -84,12 +84,16 @@ private class LayerBackdropNode(
             return
         }
         backdrop.isRecording = true
-        try {
+        val recorded = try {
             recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) { backdrop.onDraw(this@draw) }
         } finally {
             backdrop.isRecording = false
         }
-        drawLayer(backdrop.graphicsLayer)
+        if (recorded) {
+            drawLayer(backdrop.graphicsLayer)
+        } else {
+            drawContent()
+        }
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
