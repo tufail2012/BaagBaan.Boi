@@ -40,7 +40,7 @@ data class LiquidGlassConfig(
     val chatGlassEnabled: Boolean,
     val glassTextMagnifierEnabled: Boolean = true,
     val ios27DarkEdgesEnabled: Boolean = true,
-    val higGlassEngineEnabled: Boolean = false
+    val higGlassEngineEnabled: Boolean = true
 ) {
     val normalCaptureScale: Float
         get() = 1f - (blurRadius / 2.5f).coerceIn(0f, 1f) * 0.7f
@@ -90,8 +90,8 @@ object LiquidGlassSettings {
     const val DEFAULT_VIBRANCY = 1.0f
     const val DEFAULT_BLUR_RADIUS = 4.0f
     const val DEFAULT_MENU_BACKDROP_RESOLUTION = 1.0f
-    const val DEFAULT_LENS_HEIGHT = 0.34f
-    const val DEFAULT_LENS_AMOUNT = 0.67f
+    const val DEFAULT_LENS_HEIGHT = 16f / 48f
+    const val DEFAULT_LENS_AMOUNT = 32f / 48f
     const val DEFAULT_CHROMATIC_ABERRATION = true
     const val DEFAULT_DEPTH_EFFECT = true
     const val DEFAULT_SURFACE_TINT_COLOR = 0
@@ -107,7 +107,7 @@ object LiquidGlassSettings {
     const val DEFAULT_CHAT_GLASS_ENABLED = true
     const val DEFAULT_GLASS_TEXT_MAGNIFIER = true
     const val DEFAULT_IOS27_DARK_EDGES_ENABLED = true
-    const val DEFAULT_HIG_GLASS_ENGINE = false
+    const val DEFAULT_HIG_GLASS_ENGINE = true
 
     const val DARK_SURFACE_TINT_ARGB = 0xFF171717.toInt()
     const val LIGHT_SURFACE_TINT_ARGB = 0xFFFBFBFB.toInt()

@@ -42,7 +42,7 @@ float2 lensNormal(float2 p, float r, float2 halfSize) {
 }
 
 float2 lensShift(float2 p, float2 halfSize) {
-    if (lens.x <= 0.001 || lens.y <= 0.001) {
+    if (lens.x <= 0.001 || abs(lens.y) <= 0.001) {
         return float2(0.0);
     }
     float r = pickRadius(p, halfSize);
@@ -94,7 +94,7 @@ half4 main(float2 coord) {
     half4 c6 = evalClamped(base - 1.0 * d, minBound, maxBound);
 
     half r = (2.0 / 7.0) * c0.r + (2.0 / 7.0) * c1.r + (2.0 / 7.0) * c2.r + (1.0 / 7.0) * c6.r;
-    half g = 0.25 * c1.g + 0.25 * c2.g + 0.25 * c3.g + 0.25 * c4.g;
+    half g = (1.0 / 7.0) * c1.g + (2.0 / 7.0) * c2.g + (2.0 / 7.0) * c3.g + (2.0 / 7.0) * c4.g;
     half b = (1.0 / 3.0) * c4.b + (1.0 / 3.0) * c5.b + (1.0 / 3.0) * c6.b;
     half a = (c0.a + c1.a + c2.a + c3.a + c4.a + c5.a + c6.a) / 7.0;
     return half4(r, g, b, a);

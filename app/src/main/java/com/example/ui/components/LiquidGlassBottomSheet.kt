@@ -279,7 +279,8 @@ fun LiquidGlassBottomSheet(
                                 shape = topSheetShape,
                                 backdrop = currentBackdrop,
                                 isMenu = true,
-                                area = LiquidGlassArea.MENUS_AND_DIALOGS
+                                area = LiquidGlassArea.MENUS_AND_DIALOGS,
+                                isSheet = true
                             )
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },

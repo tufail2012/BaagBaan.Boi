@@ -133,7 +133,7 @@ object AppearanceExport {
         val progressiveEdgeBlurEnabled: Boolean = true,
         val glassTextMagnifierEnabled: Boolean = true,
         val ios27DarkEdgesEnabled: Boolean = true,
-        val higGlassEngineEnabled: Boolean = false
+        val higGlassEngineEnabled: Boolean = true
     )
 
     sealed class ParseResult {
@@ -312,7 +312,7 @@ object AppearanceExport {
             progressiveEdgeBlurEnabled = json.optBoolean(KEY_PROGRESSIVE_EDGE_BLUR, true),
             glassTextMagnifierEnabled = json.optBoolean(KEY_GLASS_TEXT_MAGNIFIER, true),
             ios27DarkEdgesEnabled = json.optBoolean(KEY_IOS27_DARK_EDGES_ENABLED, true),
-            higGlassEngineEnabled = json.optBoolean(KEY_HIG_GLASS_ENGINE, false)
+            higGlassEngineEnabled = json.optBoolean(KEY_HIG_GLASS_ENGINE, true)
         )
         return ParseResult.Success(parsed)
     }

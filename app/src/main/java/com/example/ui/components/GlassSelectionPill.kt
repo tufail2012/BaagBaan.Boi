@@ -114,6 +114,8 @@ internal fun GlassSelectionPill(
     val tintColor = config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0f, 1f))
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
+    val useHig = config.higGlassEngineEnabled
+    val isLightMode = !isAppInDarkMode() && !isAppInAmoledMode()
     val shape = remember { RoundedCornerShape(percent = 50) }
     val liftAmount = motion.lift.coerceIn(0f, 1f)
     val isLiftedLens = liftAmount > 0.05f
@@ -137,19 +139,30 @@ internal fun GlassSelectionPill(
                 effects = {
                     if (isLiftedLens && isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val activeLift = motion.lift.coerceIn(0f, 1f)
-                        val blurPx = (1.5.dp * activeLift).toPx()
-                        if (blurPx > 0.25f) {
-                            blur(radius = blurPx, edgeTreatment = TileMode.Clamp)
+                        if (useHig) {
+                            applyHigLensEffect(
+                                shape = shape,
+                                captureScale = 1f,
+                                lensHeightPx = (6.1.dp * activeLift).toPx(),
+                                lensAmountPx = (-3.1.dp * activeLift).toPx(),
+                                centerBias = 0f,
+                                dispersion = 1.0f,
+                            )
+                        } else {
+                            val blurPx = (1.5.dp * activeLift).toPx()
+                            if (blurPx > 0.25f) {
+                                blur(radius = blurPx, edgeTreatment = TileMode.Clamp)
+                            }
+                            lens(
+                                refractionHeight = (14.dp * activeLift).toPx(),
+                                refractionAmount = (28.dp * activeLift).toPx(),
+                                depthEffect = true,
+                                chromaticAberration = true,
+                            )
                         }
-                        lens(
-                            refractionHeight = (14.dp * activeLift).toPx(),
-                            refractionAmount = (28.dp * activeLift).toPx(),
-                            depthEffect = true,
-                            chromaticAberration = true,
-                        )
                     }
                 },
-                highlight = if (isLiftedLens && isLiquid) {
+                highlight = if (isLiftedLens && isLiquid && !useHig) {
                     {
                         Highlight(
                             width = 1.dp,
@@ -163,7 +176,25 @@ internal fun GlassSelectionPill(
                 shadow = if (isLiftedLens && isLiquid) {
                     {
                         val activeLift = motion.lift.coerceIn(0f, 1f)
-                        PILL_SHADOW.copy(alpha = (0.34f * activeLift).coerceIn(0f, 0.34f))
+                        if (useHig) {
+                            HIG_TAB_CHIP_SHADOW.copy(alpha = (0.10f * activeLift).coerceIn(0f, 0.10f))
+                        } else {
+                            PILL_SHADOW.copy(alpha = (0.34f * activeLift).coerceIn(0f, 0.34f))
+                        }
+                    }
+                } else {
+                    null
+                },
+                onDrawSurface = if (useHig && isLiftedLens && isLiquid) {
+                    {
+                        val activeLift = motion.lift.coerceIn(0f, 1f)
+                        drawHigRimStroke(
+                            shape = shape,
+                            style = HigRimStyle.LitOver,
+                            width = 1.25.dp,
+                            alpha = (0.37f * activeLift).coerceIn(0f, 0.37f),
+                            isLightSurface = isLightMode,
+                        )
                     }
                 } else {
                     null
@@ -176,6 +207,12 @@ private val PILL_SHADOW = Shadow(
     radius = 12.dp,
     offset = DpOffset(0.dp, 3.dp),
     color = Color.Black.copy(alpha = 0.34f),
+)
+
+private val HIG_TAB_CHIP_SHADOW = Shadow(
+    radius = 6.dp,
+    offset = DpOffset(0.dp, 5.dp),
+    color = Color.Black.copy(alpha = 0.10f),
 )
 
 /**

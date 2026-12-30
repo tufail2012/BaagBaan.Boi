@@ -44,14 +44,16 @@ fun Modifier.kyant0LiquidGlass(
     backdrop: Backdrop,
     config: LiquidGlassConfig = LocalLiquidGlassConfig.current,
     isMenu: Boolean = false,
-    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER
+    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER,
+    isSheet: Boolean = false
 ): Modifier = if (config.higGlassEngineEnabled) {
     this.higLiquidGlass(
         shape = shape,
         backdrop = backdrop,
         config = config,
         isMenu = isMenu,
-        area = area
+        area = area,
+        isSheet = isSheet
     )
 } else {
     this.kyant0LiquidGlassVendored(

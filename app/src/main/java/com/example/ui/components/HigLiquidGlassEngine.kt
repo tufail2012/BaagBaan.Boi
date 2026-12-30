@@ -9,14 +9,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.backdrop.Backdrop
@@ -32,11 +36,117 @@ import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassConfig
+import com.example.ui.theme.LiquidGlassSettings
 import kotlin.math.abs
+
+internal enum class HigRimStyle {
+    Lit,
+    Flat,
+    LitOver,
+    Ambient
+}
+
+private data class HigSurfacePreset(
+    val saturation: Float,
+    val brightness: Float,
+    val blurDp: Float,
+    val lensDepthDp: Float,
+    val lensAmountDp: Float,
+    val centerBias: Float,
+    val rimWidth: Dp,
+    val rimStyle: HigRimStyle,
+    val rimAlphaLight: Float,
+    val rimAlphaDark: Float,
+    val shadow: Shadow
+)
+
+private val TAB_BAR_PRESET = HigSurfacePreset(
+    saturation = 1.5f,
+    brightness = 0f,
+    blurDp = 2.0f,
+    lensDepthDp = 24.0f,
+    lensAmountDp = 24.0f,
+    centerBias = 0f,
+    rimWidth = 0.5.dp,
+    rimStyle = HigRimStyle.Lit,
+    rimAlphaLight = 0.50f,
+    rimAlphaDark = 0.42f,
+    shadow = Shadow(
+        radius = 13.dp,
+        offset = DpOffset(0.dp, 10.dp),
+        color = Color.Black.copy(alpha = 0.105f)
+    )
+)
+
+private val PANEL_PRESET = HigSurfacePreset(
+    saturation = 1.5f,
+    brightness = 0f,
+    blurDp = 4.0f,
+    lensDepthDp = 16.0f,
+    lensAmountDp = 32.0f,
+    centerBias = 0f,
+    rimWidth = 0.5.dp,
+    rimStyle = HigRimStyle.Flat,
+    rimAlphaLight = 0.36f,
+    rimAlphaDark = 0.28f,
+    shadow = Shadow(
+        radius = 12.dp,
+        offset = DpOffset(0.dp, 4.dp),
+        color = Color.Black.copy(alpha = 0.09f)
+    )
+)
+
+private val SHEET_PANEL_PRESET = HigSurfacePreset(
+    saturation = 1.87f,
+    brightness = 0f,
+    blurDp = 9.5f,
+    lensDepthDp = 16.0f,
+    lensAmountDp = 32.0f,
+    centerBias = 0f,
+    rimWidth = 0.5.dp,
+    rimStyle = HigRimStyle.Flat,
+    rimAlphaLight = 0.38f,
+    rimAlphaDark = 0.30f,
+    shadow = Shadow(
+        radius = 24.dp,
+        offset = DpOffset(0.dp, 4.dp),
+        color = Color.Black.copy(alpha = 0.10f)
+    )
+)
+
+private fun dialogPreset(isLightMode: Boolean) = HigSurfacePreset(
+    saturation = 1.5f,
+    brightness = if (isLightMode) 0.2f else 0.0f,
+    blurDp = if (isLightMode) 16.0f else 8.0f,
+    lensDepthDp = 24.0f,
+    lensAmountDp = 48.0f,
+    centerBias = 1.0f,
+    rimWidth = 0.5.dp,
+    rimStyle = HigRimStyle.Lit,
+    rimAlphaLight = 0.50f,
+    rimAlphaDark = 0.42f,
+    shadow = Shadow(
+        radius = 24.dp,
+        offset = DpOffset(0.dp, 4.dp),
+        color = Color.Black.copy(alpha = 0.10f)
+    )
+)
+
+private fun resolveHigPreset(
+    area: LiquidGlassArea,
+    isMenu: Boolean,
+    isSheet: Boolean,
+    isLightMode: Boolean
+): HigSurfacePreset = when {
+    isSheet -> SHEET_PANEL_PRESET
+    isMenu || area == LiquidGlassArea.MENUS_AND_DIALOGS -> dialogPreset(isLightMode)
+    area == LiquidGlassArea.RECORDS_AND_CARDS -> PANEL_PRESET
+    else -> TAB_BAR_PRESET
+}
 
 /**
  * Standalone switchable iOS 26 HIG Liquid Glass engine built on pure Kotlin +
- * [HIG_LENS_SHADER_SOURCE] (7-tap spectral prism dispersion + 45° dual-tone rim lighting).
+ * [HIG_LENS_SHADER_SOURCE] (7-tap spectral prism dispersion + calibrated 0.5dp rim lighting).
  *
  * Uses the existing non-cyclic `drawBackdrop` pipeline so every screen, dialog,
  * menu, bottom sheet, and bottom navigation bar switches live without rewiring backdrops.
@@ -47,7 +157,8 @@ internal fun Modifier.higLiquidGlass(
     backdrop: Backdrop,
     config: LiquidGlassConfig,
     isMenu: Boolean = false,
-    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER
+    area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER,
+    isSheet: Boolean = false
 ): Modifier {
     val surfaceColor = config.surfaceTintColor.copy(alpha = config.surfaceOpacity.coerceIn(0f, 0.85f))
 
@@ -58,12 +169,9 @@ internal fun Modifier.higLiquidGlass(
     }
 
     val density = LocalDensity.current
-    val isCardsArea = area == LiquidGlassArea.RECORDS_AND_CARDS
+    val isCardsArea = area == LiquidGlassArea.RECORDS_AND_CARDS && !isSheet
     val captureScale = if (isCardsArea) 0.85f else 1.0f
 
-    val blurPx = with(density) { config.blurRadius.coerceIn(0f, 32f).dp.toPx() } * captureScale
-    val lensHeightPx = with(density) { config.lensRefractionHeightDp.coerceIn(0f, 48f).dp.toPx() } * captureScale
-    val lensAmountPx = with(density) { config.lensRefractionAmountDp.coerceIn(0f, 64f).dp.toPx() } * captureScale
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
     val isLightMode = !isAppInDarkMode() && !isAppInAmoledMode()
     val isLightSurface = if (config.surfaceOpacity > 0.15f) {
@@ -71,46 +179,65 @@ internal fun Modifier.higLiquidGlass(
     } else {
         isLightMode
     }
+
+    val preset = resolveHigPreset(
+        area = area,
+        isMenu = isMenu,
+        isSheet = isSheet,
+        isLightMode = isLightMode
+    )
+
+    val blurScale = config.blurRadius.coerceIn(0f, 32f) / LiquidGlassSettings.DEFAULT_BLUR_RADIUS
+    val lensHeightScale = config.lensHeight.coerceIn(0f, 2f) / LiquidGlassSettings.DEFAULT_LENS_HEIGHT
+    val lensAmountScale = config.lensAmount.coerceIn(0f, 2f) / LiquidGlassSettings.DEFAULT_LENS_AMOUNT
+
+    val resolvedBlurDp = (preset.blurDp * blurScale).coerceIn(0f, 32f)
+    val resolvedLensHeightDp = (preset.lensDepthDp * lensHeightScale).coerceIn(0f, 48f)
+    val resolvedLensAmountDp = (preset.lensAmountDp * lensAmountScale).coerceIn(0f, 64f)
+    val resolvedSaturation = (1f + (preset.saturation - 1f) * config.vibrancy.coerceIn(0f, 2f)).coerceIn(0f, 3f)
+    val resolvedCenterBias = if (config.depthEffect) preset.centerBias else 0f
+
+    val defaultHighlightAlpha = LiquidGlassSettings.defaultHighlightOpacity(isDark = !isLightSurface)
+    val highlightScale = if (defaultHighlightAlpha > 0f) {
+        (config.highlightOpacity / defaultHighlightAlpha).coerceIn(0f, 1.5f)
+    } else {
+        1f
+    }
+    val baseRimAlpha = if (isLightSurface) preset.rimAlphaLight else preset.rimAlphaDark
+    val resolvedRimAlpha = (baseRimAlpha * highlightScale).coerceIn(0f, 0.85f)
+
+    val blurPx = with(density) { resolvedBlurDp.dp.toPx() } * captureScale
+    val lensHeightPx = with(density) { resolvedLensHeightDp.dp.toPx() } * captureScale
+    val lensAmountPx = with(density) { resolvedLensAmountDp.dp.toPx() } * captureScale
     val exportedBackdrop = LocalNavGlassExport.current
 
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            if (abs(config.vibrancy - 1.0f) <= 0.05f) {
+            if (preset.brightness == 0f && abs(resolvedSaturation - 1.5f) <= 0.01f) {
                 vibrancy()
-            } else if (config.vibrancy > 0.01f) {
-                colorControls(saturation = config.backdropSaturation)
+            } else if (preset.brightness != 0f || abs(resolvedSaturation - 1f) > 0.01f) {
+                colorControls(brightness = preset.brightness, saturation = resolvedSaturation)
             }
             if (blurPx > 0.5f) {
                 blur(radius = blurPx, edgeTreatment = TileMode.Clamp)
             }
-            if (isLiquid &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                isRuntimeShaderSupported() &&
-                lensHeightPx > 0.5f &&
-                lensAmountPx > 0.5f
-            ) {
-                applyHigLensShader(
+            if (isLiquid) {
+                applyHigLensEffect(
                     shape = shape,
                     captureScale = captureScale,
                     lensHeightPx = lensHeightPx,
                     lensAmountPx = lensAmountPx,
-                    depthEffect = config.depthEffect,
-                    chromaticAberration = config.chromaticAberration
+                    centerBias = resolvedCenterBias,
+                    dispersion = if (config.chromaticAberration) 1.0f else 0f
                 )
             }
         },
         highlight = null,
         innerShadow = null,
         shadow = if (isLiquid) {
-            {
-                if (isCardsArea) {
-                    Shadow(radius = 8.dp, color = Color.Black.copy(alpha = 0.08f))
-                } else {
-                    Shadow.Default
-                }
-            }
+            { preset.shadow }
         } else {
             null
         },
@@ -118,61 +245,15 @@ internal fun Modifier.higLiquidGlass(
             drawRect(color = surfaceColor, size = size)
 
             if (isLiquid && size.width > 2f && size.height > 2f) {
-                val strokePx = (if (isLightSurface) 1.15.dp else 1.0.dp).toPx()
-                val insetPx = strokePx * 0.5f
-                val insetSize = Size(
-                    width = (size.width - strokePx).coerceAtLeast(0f),
-                    height = (size.height - strokePx).coerceAtLeast(0f)
+                drawHigRimStroke(
+                    shape = shape,
+                    style = preset.rimStyle,
+                    width = preset.rimWidth,
+                    alpha = resolvedRimAlpha,
+                    isLightSurface = isLightSurface,
+                    highlightColor = config.highlightColor,
+                    drawDarkEdge = isLightSurface && config.ios27DarkEdgesEnabled
                 )
-                if (insetSize.width > 0f && insetSize.height > 0f) {
-                    val rimBrush = Brush.linearGradient(
-                        colors = if (isLightSurface) {
-                            listOf(
-                                Color.White.copy(alpha = (0.72f * config.highlightOpacity).coerceIn(0f, 0.85f)),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.14f)
-                            )
-                        } else {
-                            listOf(
-                                config.highlightColor.copy(alpha = (0.45f * config.highlightOpacity).coerceIn(0f, 0.65f)),
-                                Color.White.copy(alpha = 0.06f),
-                                Color.White.copy(alpha = (0.18f * config.highlightOpacity).coerceIn(0f, 0.28f))
-                            )
-                        },
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height)
-                    )
-                    inset(left = insetPx, top = insetPx, right = insetPx, bottom = insetPx) {
-                        drawOutline(
-                            outline = shape.createOutline(insetSize, layoutDirection, this),
-                            brush = rimBrush,
-                            style = Stroke(width = strokePx)
-                        )
-                    }
-
-                    if (isLightSurface && config.ios27DarkEdgesEnabled) {
-                        val outerStrokePx = 0.6.dp.toPx()
-                        val outerInsetPx = outerStrokePx * 0.5f
-                        val outerSize = Size(
-                            width = (size.width - outerStrokePx).coerceAtLeast(0f),
-                            height = (size.height - outerStrokePx).coerceAtLeast(0f)
-                        )
-                        if (outerSize.width > 0f && outerSize.height > 0f) {
-                            inset(
-                                left = outerInsetPx,
-                                top = outerInsetPx,
-                                right = outerInsetPx,
-                                bottom = outerInsetPx
-                            ) {
-                                drawOutline(
-                                    outline = shape.createOutline(outerSize, layoutDirection, this),
-                                    color = Color.Black.copy(alpha = 0.08f),
-                                    style = Stroke(width = outerStrokePx)
-                                )
-                            }
-                        }
-                    }
-                }
             }
         },
         exportedBackdrop = if (isCardsArea) null else exportedBackdrop,
@@ -180,15 +261,129 @@ internal fun Modifier.higLiquidGlass(
     )
 }
 
-private fun BackdropEffectScope.applyHigLensShader(
+internal fun DrawScope.drawHigRimStroke(
     shape: CornerBasedShape,
-    captureScale: Float,
+    style: HigRimStyle,
+    width: Dp,
+    alpha: Float,
+    isLightSurface: Boolean,
+    highlightColor: Color = Color.White,
+    drawDarkEdge: Boolean = false
+) {
+    if (size.width <= 2f || size.height <= 2f || alpha <= 0.005f) return
+
+    val strokePx = width.toPx()
+    val insetPx = strokePx * 0.5f
+    val insetSize = Size(
+        width = (size.width - strokePx).coerceAtLeast(0f),
+        height = (size.height - strokePx).coerceAtLeast(0f)
+    )
+    if (insetSize.width <= 0f || insetSize.height <= 0f) return
+
+    val clampedAlpha = alpha.coerceIn(0f, 1f)
+    inset(left = insetPx, top = insetPx, right = insetPx, bottom = insetPx) {
+        val outline = shape.createOutline(insetSize, layoutDirection, this)
+        when (style) {
+            HigRimStyle.Lit -> {
+                val rimBrush = Brush.linearGradient(
+                    colors = if (isLightSurface) {
+                        listOf(
+                            Color.White.copy(alpha = clampedAlpha),
+                            Color.Transparent,
+                            Color.White.copy(alpha = (clampedAlpha * 0.25f).coerceIn(0f, 1f))
+                        )
+                    } else {
+                        listOf(
+                            highlightColor.copy(alpha = clampedAlpha),
+                            Color.White.copy(alpha = (clampedAlpha * 0.14f).coerceIn(0f, 1f)),
+                            Color.White.copy(alpha = (clampedAlpha * 0.42f).coerceIn(0f, 1f))
+                        )
+                    },
+                    start = Offset.Zero,
+                    end = Offset(insetSize.width, insetSize.height)
+                )
+                drawOutline(
+                    outline = outline,
+                    brush = rimBrush,
+                    style = Stroke(width = strokePx)
+                )
+            }
+
+            HigRimStyle.LitOver -> {
+                val rimBrush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = clampedAlpha),
+                        Color.White.copy(alpha = (clampedAlpha * 0.18f).coerceIn(0f, 1f)),
+                        Color.White.copy(alpha = (clampedAlpha * 0.65f).coerceIn(0f, 1f))
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(insetSize.width, insetSize.height)
+                )
+                drawOutline(
+                    outline = outline,
+                    brush = rimBrush,
+                    style = Stroke(width = strokePx),
+                    blendMode = BlendMode.SrcOver
+                )
+            }
+
+            HigRimStyle.Flat -> {
+                val color = if (isLightSurface) {
+                    Color.White.copy(alpha = clampedAlpha)
+                } else {
+                    highlightColor.copy(alpha = clampedAlpha)
+                }
+                drawOutline(
+                    outline = outline,
+                    color = color,
+                    style = Stroke(width = strokePx)
+                )
+            }
+
+            HigRimStyle.Ambient -> {
+                drawOutline(
+                    outline = outline,
+                    color = Color.White.copy(alpha = clampedAlpha),
+                    style = Stroke(width = strokePx)
+                )
+            }
+        }
+    }
+
+    if (drawDarkEdge && isLightSurface) {
+        val outerStrokePx = 0.5.dp.toPx()
+        val outerInsetPx = outerStrokePx * 0.5f
+        val outerSize = Size(
+            width = (size.width - outerStrokePx).coerceAtLeast(0f),
+            height = (size.height - outerStrokePx).coerceAtLeast(0f)
+        )
+        if (outerSize.width > 0f && outerSize.height > 0f) {
+            inset(
+                left = outerInsetPx,
+                top = outerInsetPx,
+                right = outerInsetPx,
+                bottom = outerInsetPx
+            ) {
+                drawOutline(
+                    outline = shape.createOutline(outerSize, layoutDirection, this),
+                    color = Color.Black.copy(alpha = 0.08f),
+                    style = Stroke(width = outerStrokePx)
+                )
+            }
+        }
+    }
+}
+
+internal fun BackdropEffectScope.applyHigLensEffect(
+    shape: CornerBasedShape,
+    captureScale: Float = 1f,
     lensHeightPx: Float,
     lensAmountPx: Float,
-    depthEffect: Boolean,
-    chromaticAberration: Boolean
+    centerBias: Float = 0f,
+    dispersion: Float = 1.0f
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    if (!isRuntimeShaderSupported()) return
     if (size == Size.Unspecified ||
         !size.width.isFinite() ||
         !size.height.isFinite() ||
@@ -197,10 +392,11 @@ private fun BackdropEffectScope.applyHigLensShader(
     ) {
         return
     }
-    if (!lensHeightPx.isFinite() || !lensAmountPx.isFinite()) return
+    if (!lensHeightPx.isFinite() || !lensAmountPx.isFinite() || !centerBias.isFinite() || !dispersion.isFinite()) return
+    if (lensHeightPx <= 0.5f || abs(lensAmountPx) <= 0.01f) return
 
     if (padding > 0f) {
-        padding = (padding - lensHeightPx).coerceAtLeast(0f)
+        padding = (padding - abs(lensHeightPx)).coerceAtLeast(0f)
     }
 
     val maxRadius = size.minDimension / 2f
@@ -232,8 +428,8 @@ private fun BackdropEffectScope.applyHigLensShader(
         setFloatUniform("size", size.width, size.height)
         setFloatUniform("offset", -padding, -padding)
         setFloatUniform("cornerRadii", cornerRadii)
-        setFloatUniform("lens", lensHeightPx, lensAmountPx, if (depthEffect) 0.45f else 0f)
-        setFloatUniform("dispersion", if (chromaticAberration) 1.0f else 0f)
+        setFloatUniform("lens", lensHeightPx, lensAmountPx, centerBias)
+        setFloatUniform("dispersion", dispersion.coerceIn(0f, 2f))
     }
     effect(RuntimeShaderEffect(shader, "content"))
 }

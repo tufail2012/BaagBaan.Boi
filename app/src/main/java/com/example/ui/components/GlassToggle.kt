@@ -57,8 +57,10 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.roundToInt
 
 private val TOUCH_WIDTH = 56.dp
@@ -127,6 +129,8 @@ fun GlassToggle(
         }
     }
 
+    val glassConfig = LocalLiquidGlassConfig.current
+    val useHig = glassConfig.higGlassEngineEnabled
     val useGlassThumb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         LiquidGlassPreference.enabled &&
         !MaterialLookPreference.enabled &&
@@ -241,17 +245,32 @@ fun GlassToggle(
                                     blur(blurRadius)
                                 }
                                 if (p > 0.01f) {
-                                    lens(
-                                        refractionHeight = (10.dp * p).toPx(),
-                                        refractionAmount = (18.dp * p).toPx(),
-                                        depthEffect = true,
-                                        chromaticAberration = true,
-                                    )
+                                    if (useHig) {
+                                        applyHigLensEffect(
+                                            shape = CircleShape,
+                                            captureScale = 1f,
+                                            lensHeightPx = ((5f * PI.toFloat()).dp * p).toPx(),
+                                            lensAmountPx = ((7f * PI.toFloat()).dp * p).toPx(),
+                                            centerBias = 0f,
+                                            dispersion = 1.0f,
+                                        )
+                                    } else {
+                                        lens(
+                                            refractionHeight = (10.dp * p).toPx(),
+                                            refractionAmount = (18.dp * p).toPx(),
+                                            depthEffect = true,
+                                            chromaticAberration = true,
+                                        )
+                                    }
                                 }
                             },
-                            highlight = {
-                                val p = pressAmount.coerceIn(0f, 1f)
-                                if (p > 0.01f) Highlight.Default.copy(alpha = p) else null
+                            highlight = if (useHig) {
+                                null
+                            } else {
+                                {
+                                    val p = pressAmount.coerceIn(0f, 1f)
+                                    if (p > 0.01f) Highlight.Default.copy(alpha = p) else null
+                                }
                             },
                             layerBlock = {
                                 val p = pressAmount.coerceIn(0f, 1f)
@@ -261,6 +280,15 @@ fun GlassToggle(
                             onDrawSurface = {
                                 val p = pressAmount.coerceIn(0f, 1f)
                                 drawRect(Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f)))
+                                if (useHig && p > 0.01f) {
+                                    drawHigRimStroke(
+                                        shape = CircleShape,
+                                        style = HigRimStyle.Ambient,
+                                        width = 0.5.dp,
+                                        alpha = 0.42f * p,
+                                        isLightSurface = false,
+                                    )
+                                }
                             },
                         ),
                 )
