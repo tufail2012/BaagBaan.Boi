@@ -525,7 +525,7 @@ fun MotionFeelSubPage(
 
                         Text(
                             text = when (activeStyle) {
-                                MotionStyle.EXPRESSIVE -> "Bouncy, fluid spring overshoot inspired by iOS physics"
+                                MotionStyle.EXPRESSIVE -> "Bouncy, fluid spring overshoot with elastic physics"
                                 MotionStyle.SNAPPY -> "Ultra-fast, crisp utility motion for rapid data entry"
                                 MotionStyle.GENTLE -> "Calm, silky critically damped glide across screens"
                             },
@@ -1187,7 +1187,7 @@ fun MotionFeelSubPage(
                         icon = Icons.Default.Animation,
                         tileColor = Color(0xFF06B6D4),
                         title = "Elastic Card Overscroll",
-                        subtitle = "iOS-style staggered rubber-band gap between cards when pulling past list edges",
+                        subtitle = "Staggered rubber-band gap between cards when pulling past list edges",
                         trailingContent = {
                             GlassRefractToggle(
                                 checked = squishyCardOverscrollEnabled,

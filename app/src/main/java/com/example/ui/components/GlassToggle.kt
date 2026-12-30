@@ -50,14 +50,11 @@ import com.example.ui.components.backdrop.backdrops.layerBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.example.ui.components.backdrop.drawBackdrop
 import com.example.ui.components.backdrop.effects.blur
-import com.example.ui.components.backdrop.effects.lens
-import com.example.ui.components.backdrop.highlight.Highlight
 import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -129,8 +126,6 @@ fun GlassToggle(
         }
     }
 
-    val glassConfig = LocalLiquidGlassConfig.current
-    val useHig = glassConfig.higGlassEngineEnabled
     val useGlassThumb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         LiquidGlassPreference.enabled &&
         !MaterialLookPreference.enabled &&
@@ -245,33 +240,17 @@ fun GlassToggle(
                                     blur(blurRadius)
                                 }
                                 if (p > 0.01f) {
-                                    if (useHig) {
-                                        applyHigLensEffect(
-                                            shape = CircleShape,
-                                            captureScale = 1f,
-                                            lensHeightPx = ((5f * PI.toFloat()).dp * p).toPx(),
-                                            lensAmountPx = ((7f * PI.toFloat()).dp * p).toPx(),
-                                            centerBias = 0f,
-                                            dispersion = 1.0f,
-                                        )
-                                    } else {
-                                        lens(
-                                            refractionHeight = (10.dp * p).toPx(),
-                                            refractionAmount = (18.dp * p).toPx(),
-                                            depthEffect = true,
-                                            chromaticAberration = true,
-                                        )
-                                    }
+                                    applyHigLensEffect(
+                                        shape = CircleShape,
+                                        captureScale = 1f,
+                                        lensHeightPx = ((5f * PI.toFloat()).dp * p).toPx(),
+                                        lensAmountPx = ((7f * PI.toFloat()).dp * p).toPx(),
+                                        centerBias = 0f,
+                                        dispersion = 1.0f,
+                                    )
                                 }
                             },
-                            highlight = if (useHig) {
-                                null
-                            } else {
-                                {
-                                    val p = pressAmount.coerceIn(0f, 1f)
-                                    if (p > 0.01f) Highlight.Default.copy(alpha = p) else null
-                                }
-                            },
+                            highlight = null,
                             layerBlock = {
                                 val p = pressAmount.coerceIn(0f, 1f)
                                 scaleX = 1f + 0.16f * p
@@ -280,7 +259,7 @@ fun GlassToggle(
                             onDrawSurface = {
                                 val p = pressAmount.coerceIn(0f, 1f)
                                 drawRect(Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f)))
-                                if (useHig && p > 0.01f) {
+                                if (p > 0.01f) {
                                     drawHigRimStroke(
                                         shape = CircleShape,
                                         style = HigRimStyle.Ambient,

@@ -39,11 +39,8 @@ import com.example.ui.components.backdrop.backdrops.rememberBackdrop
 import com.example.ui.components.backdrop.backdrops.rememberCombinedBackdrop
 import com.example.ui.components.backdrop.drawBackdrop
 import com.example.ui.components.backdrop.effects.blur
-import com.example.ui.components.backdrop.effects.lens
-import com.example.ui.components.backdrop.highlight.Highlight
 import com.example.ui.components.backdrop.shadow.InnerShadow
 import com.example.ui.components.backdrop.shadow.Shadow
-import com.example.ui.theme.LocalLiquidGlassConfig
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -275,8 +272,6 @@ internal fun BoxScope.GlassDragThumb(
     extraTranslationX: () -> Float = { 0f },
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val glassConfig = LocalLiquidGlassConfig.current
-    val useHig = glassConfig.higGlassEngineEnabled
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
 
     val scaledTrackBackdrop = rememberBackdrop(trackBackdrop) { drawBackdrop ->
@@ -310,33 +305,17 @@ internal fun BoxScope.GlassDragThumb(
                         blur(blurRadius)
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && p > 0.01f) {
-                        if (useHig) {
-                            applyHigLensEffect(
-                                shape = capsuleShape,
-                                captureScale = 1f,
-                                lensHeightPx = ((5f * PI.toFloat()).dp * p).toPx(),
-                                lensAmountPx = ((7f * PI.toFloat()).dp * p).toPx(),
-                                centerBias = 0f,
-                                dispersion = 1.0f,
-                            )
-                        } else {
-                            lens(
-                                refractionHeight = (lensHeight * p).toPx(),
-                                refractionAmount = (lensAmount * p).toPx(),
-                                depthEffect = true,
-                                chromaticAberration = true,
-                            )
-                        }
+                        applyHigLensEffect(
+                            shape = capsuleShape,
+                            captureScale = 1f,
+                            lensHeightPx = ((5f * PI.toFloat()).dp * p).toPx(),
+                            lensAmountPx = ((7f * PI.toFloat()).dp * p).toPx(),
+                            centerBias = 0f,
+                            dispersion = 1.0f,
+                        )
                     }
                 },
-                highlight = if (useHig) {
-                    null
-                } else {
-                    {
-                        val p = state.pressProgress.value.coerceIn(0f, 1f)
-                        if (p > 0.01f) Highlight.Default.copy(alpha = p) else null
-                    }
-                },
+                highlight = null,
                 shadow = {
                     Shadow(
                         radius = 4.dp,
@@ -367,7 +346,7 @@ internal fun BoxScope.GlassDragThumb(
                 onDrawSurface = {
                     val p = state.pressProgress.value.coerceIn(0f, 1f)
                     drawRect(Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f)))
-                    if (useHig && p > 0.01f) {
+                    if (p > 0.01f) {
                         drawHigRimStroke(
                             shape = capsuleShape,
                             style = HigRimStyle.Ambient,

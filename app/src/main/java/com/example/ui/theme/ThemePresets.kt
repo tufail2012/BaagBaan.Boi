@@ -146,7 +146,7 @@ object ThemePresets {
     val GROUPED = AppLook(
         id = "grouped",
         name = "Grouped",
-        description = "Grey grouped background, white cards, system blue. Soft rounded corners like an iOS list.",
+        description = "Grey grouped background, white cards, system blue with soft rounded corners.",
         fontFamily = AppFontFamilyOption.MODERN,
         cornerPreset = CornerRoundnessPreset.SOFT,
         motionStyle = MotionStyle.GENTLE,

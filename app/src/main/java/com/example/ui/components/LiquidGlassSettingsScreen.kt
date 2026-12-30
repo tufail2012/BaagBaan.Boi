@@ -312,49 +312,9 @@ fun LiquidGlassSettingsScreen(
                         }
                         SettingsRowDivider(separatorColor = separatorColor)
                         SettingsRow(
-                            icon = Icons.Default.AutoAwesome,
-                            title = "iOS 26 HIG Glass (New Engine)",
-                            subtitle = "Switch all glass surfaces to 7-tap spectral prism dispersion & 45° dual-tone rim lighting",
-                            accentColor = accentColor,
-                            labelColor = labelColor,
-                            secondaryLabelColor = secondaryLabelColor,
-                            isDark = isDark,
-                            onClick = {
-                                val next = !liveConfig.higGlassEngineEnabled
-                                haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
-                                LiquidGlassSettings.setHigGlassEngineEnabled(context, next)
-                            },
-                            testTag = "row_hig_glass_engine",
-                            trailing = {
-                                if (useGlassEngineToggles) {
-                                    GlassRefractToggle(
-                                        checked = liveConfig.higGlassEngineEnabled,
-                                        onCheckedChange = {
-                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
-                                            LiquidGlassSettings.setHigGlassEngineEnabled(context, it)
-                                        },
-                                        description = "iOS 26 HIG Glass (New Engine)",
-                                        activeColor = accentColor,
-                                        backdrop = pageKyantBackdrop,
-                                        modifier = Modifier.testTag("toggle_hig_glass_engine"),
-                                    )
-                                } else {
-                                    IosSwitch(
-                                        checked = liveConfig.higGlassEngineEnabled,
-                                        isDark = isDark,
-                                        onCheckedChange = {
-                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
-                                            LiquidGlassSettings.setHigGlassEngineEnabled(context, it)
-                                        },
-                                    )
-                                }
-                            },
-                        )
-                        SettingsRowDivider(separatorColor = separatorColor)
-                        SettingsRow(
                             icon = Icons.Default.ZoomIn,
                             title = "Glass Text Magnifier",
-                            subtitle = "iOS-style liquid glass loupe while dragging text cursor",
+                            subtitle = "Liquid glass loupe while dragging text cursor",
                             accentColor = accentColor,
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
@@ -393,7 +353,7 @@ fun LiquidGlassSettingsScreen(
                         SettingsRowDivider(separatorColor = separatorColor)
                         SettingsRow(
                             icon = Icons.Default.Contrast,
-                            title = "iOS 27 Dark Edges",
+                            title = "Dark Glass Edges",
                             subtitle = "Subtle dark rim contrast on light backgrounds",
                             accentColor = accentColor,
                             labelColor = labelColor,
@@ -413,7 +373,7 @@ fun LiquidGlassSettingsScreen(
                                             haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
                                             LiquidGlassSettings.setIos27DarkEdgesEnabled(context, it)
                                         },
-                                        description = "iOS 27 Dark Edges",
+                                        description = "Dark Glass Edges",
                                         activeColor = accentColor,
                                         backdrop = pageKyantBackdrop,
                                         modifier = Modifier.testTag("toggle_ios27_dark_edges"),

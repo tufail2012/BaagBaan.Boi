@@ -1,7 +1,9 @@
+// Optical lens shader and surface presets adapted from teddcmphig (Apache License 2.0).
 package com.example.ui.components
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
@@ -145,11 +147,11 @@ private fun resolveHigPreset(
 }
 
 /**
- * Standalone switchable iOS 26 HIG Liquid Glass engine built on pure Kotlin +
- * [HIG_LENS_SHADER_SOURCE] (7-tap spectral prism dispersion + calibrated 0.5dp rim lighting).
+ * 7-tap spectral Liquid Glass engine built on pure Kotlin +
+ * [HIG_LENS_SHADER_SOURCE] (chromatic prism dispersion + calibrated 0.5dp rim lighting).
  *
- * Uses the existing non-cyclic `drawBackdrop` pipeline so every screen, dialog,
- * menu, bottom sheet, and bottom navigation bar switches live without rewiring backdrops.
+ * Uses the existing non-cyclic `drawBackdrop` pipeline across every screen, dialog,
+ * menu, bottom sheet, and floating bottom navigation bar.
  */
 @Composable
 internal fun Modifier.higLiquidGlass(
@@ -210,6 +212,22 @@ internal fun Modifier.higLiquidGlass(
     val lensHeightPx = with(density) { resolvedLensHeightDp.dp.toPx() } * captureScale
     val lensAmountPx = with(density) { resolvedLensAmountDp.dp.toPx() } * captureScale
     val exportedBackdrop = LocalNavGlassExport.current
+    val showDarkEdge = isLiquid && isLightMode && config.ios27DarkEdgesEnabled
+    val darkEdgeModifier = if (showDarkEdge) {
+        Modifier.border(
+            width = 0.85.dp,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.14f),
+                    Color.Black.copy(alpha = 0.07f),
+                    Color.Black.copy(alpha = 0.18f)
+                )
+            ),
+            shape = shape
+        )
+    } else {
+        Modifier
+    }
 
     return drawBackdrop(
         backdrop = backdrop,
@@ -252,13 +270,13 @@ internal fun Modifier.higLiquidGlass(
                     alpha = resolvedRimAlpha,
                     isLightSurface = isLightSurface,
                     highlightColor = config.highlightColor,
-                    drawDarkEdge = isLightSurface && config.ios27DarkEdgesEnabled
+                    extraInset = if (showDarkEdge) 0.85.dp else 0.dp
                 )
             }
         },
         exportedBackdrop = if (isCardsArea) null else exportedBackdrop,
         backdropScale = captureScale
-    )
+    ).then(darkEdgeModifier)
 }
 
 internal fun DrawScope.drawHigRimStroke(
@@ -268,15 +286,16 @@ internal fun DrawScope.drawHigRimStroke(
     alpha: Float,
     isLightSurface: Boolean,
     highlightColor: Color = Color.White,
-    drawDarkEdge: Boolean = false
+    extraInset: Dp = 0.dp
 ) {
     if (size.width <= 2f || size.height <= 2f || alpha <= 0.005f) return
 
     val strokePx = width.toPx()
-    val insetPx = strokePx * 0.5f
+    val extraInsetPx = extraInset.toPx()
+    val insetPx = strokePx * 0.5f + extraInsetPx
     val insetSize = Size(
-        width = (size.width - strokePx).coerceAtLeast(0f),
-        height = (size.height - strokePx).coerceAtLeast(0f)
+        width = (size.width - strokePx - extraInsetPx * 2f).coerceAtLeast(0f),
+        height = (size.height - strokePx - extraInsetPx * 2f).coerceAtLeast(0f)
     )
     if (insetSize.width <= 0f || insetSize.height <= 0f) return
 
@@ -345,29 +364,6 @@ internal fun DrawScope.drawHigRimStroke(
                     outline = outline,
                     color = Color.White.copy(alpha = clampedAlpha),
                     style = Stroke(width = strokePx)
-                )
-            }
-        }
-    }
-
-    if (drawDarkEdge && isLightSurface) {
-        val outerStrokePx = 0.5.dp.toPx()
-        val outerInsetPx = outerStrokePx * 0.5f
-        val outerSize = Size(
-            width = (size.width - outerStrokePx).coerceAtLeast(0f),
-            height = (size.height - outerStrokePx).coerceAtLeast(0f)
-        )
-        if (outerSize.width > 0f && outerSize.height > 0f) {
-            inset(
-                left = outerInsetPx,
-                top = outerInsetPx,
-                right = outerInsetPx,
-                bottom = outerInsetPx
-            ) {
-                drawOutline(
-                    outline = shape.createOutline(outerSize, layoutDirection, this),
-                    color = Color.Black.copy(alpha = 0.08f),
-                    style = Stroke(width = outerStrokePx)
                 )
             }
         }

@@ -59,9 +59,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -125,6 +127,8 @@ private val TAB_ICON_LABEL_GAP = 2.dp
 private val TAB_SPACING = 0.dp
 private val BAR_GUTTER = 12.dp
 private val GESTURE_BAR_FLOOR = 15.dp
+private const val TAB_MAGNIFY_SCALE = 1.15f
+private const val PLATTER_BREATHE_SCALE = 1.018f
 
 private val navBarInsets: WindowInsets
     @Composable get() = WindowInsets.navigationBars.union(WindowInsets(bottom = GESTURE_BAR_FLOOR))
@@ -325,6 +329,39 @@ fun AgriBottomNav(
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
+    var isNavPressed by remember { mutableStateOf(false) }
+    var isNavDragging by remember { mutableStateOf(false) }
+    val isLensActive = (isNavPressed || isNavDragging) && !skipMotion && !isPureFlat
+    val lensProgress = remember { Animatable(0f) }
+    val pressGlowProgress = remember { Animatable(0f) }
+    LaunchedEffect(isLensActive, skipMotion) {
+        if (skipMotion || isPureFlat) {
+            lensProgress.snapTo(0f)
+            pressGlowProgress.snapTo(0f)
+        } else {
+            launch {
+                lensProgress.animateTo(
+                    targetValue = if (isLensActive) 1f else 0f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f, visibilityThreshold = 0.001f)
+                )
+            }
+            launch {
+                pressGlowProgress.animateTo(
+                    targetValue = if (isLensActive) 1f else 0f,
+                    animationSpec = spring(dampingRatio = 0.80f, stiffness = 360f, visibilityThreshold = 0.001f)
+                )
+            }
+        }
+    }
+    val hoveredTabIndex by remember(selectedIndex, n) {
+        derivedStateOf {
+            if (isNavPressed || isNavDragging) {
+                motion.position.coerceIn(0f, (n - 1).toFloat()).roundToInt()
+            } else {
+                selectedIndex
+            }
+        }
+    }
     val panelOffsetAnim = remember { Animatable(0f) }
     val interactiveHighlight = remember(coroutineScope) { LiquidInteractiveHighlight(coroutineScope) }
     val panelOffsetPx by remember(density) {
@@ -403,14 +440,42 @@ fun AgriBottomNav(
             .padding(horizontal = BAR_GUTTER)
             .padding(bottom = 2.dp)
             .fillMaxWidth()
-            .graphicsLayer { translationX = panelOffsetPx }
+            .graphicsLayer {
+                translationX = panelOffsetPx
+                val breathe = if (skipMotion || isPureFlat) 1f else 1f + (PLATTER_BREATHE_SCALE - 1f) * lensProgress.value
+                scaleX = breathe
+                scaleY = breathe
+            }
     ) {
         // The bar's glass is exported for the lens to refract.
         CompositionLocalProvider(LocalNavGlassExport provides barGlass) {
             Box(
                 modifier = containerModifier
-                    .then(interactiveHighlight.passiveGestureModifier(useGlass))
-                    .then(interactiveHighlight.drawModifier(isDark = isDark || isAmoled, enabled = useGlass))
+                    .drawWithContent {
+                        drawContent()
+                        val glowP = pressGlowProgress.value
+                        if (useGlass && glowP > 0.005f && size.width > 0f && size.height > 0f) {
+                            val pillX = (pillCenterInRow(motion.position).x + padPx).coerceIn(0f, size.width)
+                            val center = Offset(pillX, size.height * 0.5f)
+                            val radius = size.height * 1.35f
+                            val isDarkOrAmoled = isDark || isAmoled
+                            val peakAlpha = (if (isDarkOrAmoled) 0.25f else 0.18f) * glowP
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = peakAlpha),
+                                        Color.White.copy(alpha = peakAlpha * 0.35f),
+                                        Color.Transparent
+                                    ),
+                                    center = center,
+                                    radius = radius
+                                ),
+                                radius = radius,
+                                center = center,
+                                blendMode = if (isDarkOrAmoled) BlendMode.Screen else BlendMode.SrcOver
+                            )
+                        }
+                    }
                     .padding(PILL_INSET)
             ) {
                 if (indicatorStyle == NavIndicatorStyle.PILL && showPill && (!useGlass || motion.isFlat)) {
@@ -428,6 +493,9 @@ fun AgriBottomNav(
 
                 NavTabRow(
                     selectedIndex = selectedIndex,
+                    hoveredIndex = hoveredTabIndex,
+                    lensPosition = { motion.position },
+                    lensProgress = { lensProgress.value },
                     navItems = navItems,
                     useGlass = useGlass,
                     tabRow = tabRow,
@@ -444,8 +512,10 @@ fun AgriBottomNav(
                         .pointerInput(motion) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                isNavPressed = true
                                 motion.beginPress()
                                 waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                                isNavPressed = false
                                 motion.endPress()
                             }
                         }
@@ -458,16 +528,19 @@ fun AgriBottomNav(
                             detectHorizontalDragGestures(
                                 onDragStart = {
                                     totalDrag = 0f
+                                    isNavDragging = true
                                     coroutineScope.launch { panelOffsetAnim.snapTo(0f) }
                                     motion.startDrag()
                                 },
                                 onDragCancel = {
+                                    isNavDragging = false
                                     coroutineScope.launch {
                                         panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
                                     }
                                     motion.release(currentSelectedIndex)
                                 },
                                 onDragEnd = {
+                                    isNavDragging = false
                                     coroutineScope.launch {
                                         panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
                                     }
@@ -491,13 +564,15 @@ fun AgriBottomNav(
                                         totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
                                         else -> totalDrag
                                     }
-                                    motion.dragTo(currentSelectedIndex + dragOffset / tabStepPx)
+                                    val livePos = (currentSelectedIndex + dragOffset / tabStepPx)
+                                        .coerceIn(-0.22f, (n - 1) + 0.22f)
+                                    motion.dragTo(livePos)
 
-                                    val approximateTab = (currentSelectedIndex + dragOffset / tabStepPx)
+                                    val approximateTab = livePos
                                         .coerceIn(0f, (n - 1).toFloat())
                                         .roundToInt()
                                     if (approximateTab != lastHapticTab) {
-                                        haptics.play(Haptic.Tap, HapticArea.NAV_AND_PILLS)
+                                        haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
                                         lastHapticTab = approximateTab
                                     }
                                 }
@@ -1226,6 +1301,9 @@ private data class PagerDragSnapshot(
 @Composable
 private fun NavTabRow(
     selectedIndex: Int,
+    hoveredIndex: Int = selectedIndex,
+    lensPosition: () -> Float = { selectedIndex.toFloat() },
+    lensProgress: () -> Float = { 0f },
     navItems: List<AgriNavItem>,
     useGlass: Boolean,
     tabRow: com.example.ui.components.backdrop.backdrops.LayerBackdrop,
@@ -1251,8 +1329,9 @@ private fun NavTabRow(
     ) {
         navItems.forEachIndexed { index, item ->
             val isSelected = index == selectedIndex
-            val iconTint = if (isSelected) selectedColor else unselectedColor
-            val labelTint = if (isSelected) selectedLabelColor else unselectedColor
+            val isHovered = index == hoveredIndex
+            val iconTint = if (isHovered) selectedColor else unselectedColor
+            val labelTint = if (isHovered) selectedLabelColor else unselectedColor
             val iconScale by animateFloatAsState(
                 targetValue = if (isSelected) 1.05f else 1f,
                 animationSpec = glassSpec,
@@ -1272,16 +1351,26 @@ private fun NavTabRow(
                         interactionSource = remember { MutableInteractionSource() }
                     )
                     .padding(vertical = TAB_VERTICAL_PADDING)
+                    .graphicsLayer {
+                        val p = lensProgress().coerceIn(0f, 1f)
+                        val dist = abs(lensPosition() - index.toFloat())
+                        val hoverFactor = (1f - dist).coerceIn(0f, 1f)
+                        val magScale = 1f + (TAB_MAGNIFY_SCALE - 1f) * p * hoverFactor
+                        scaleX = magScale
+                        scaleY = magScale
+                    }
             ) {
                 Box(
                     modifier = Modifier.graphicsLayer {
-                        val combinedScale = if (isSelected) iconScale * popScale.value else 1f
-                        scaleX = combinedScale
-                        scaleY = combinedScale
+                        val p = lensProgress().coerceIn(0f, 1f)
+                        val baseScale = if (isSelected) iconScale * popScale.value else 1f
+                        val settledScale = baseScale + (1f - baseScale) * p
+                        scaleX = settledScale
+                        scaleY = settledScale
                     }
                 ) {
                     Icon(
-                        imageVector = if (isSelected) item.selectedIcon else item.icon,
+                        imageVector = if (isHovered) item.selectedIcon else item.icon,
                         contentDescription = item.title,
                         tint = iconTint,
                         modifier = Modifier.size(22.dp)
@@ -1295,7 +1384,7 @@ private fun NavTabRow(
                             fontSize = 10.sp,
                             lineHeight = 12.sp,
                             fontWeight = com.example.ui.theme.boostTextWeight(
-                                if (isSelected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                                if (isHovered) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
                                 navVis
                             ),
                             letterSpacing = (-0.2).sp

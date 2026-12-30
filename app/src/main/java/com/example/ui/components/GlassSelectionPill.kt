@@ -16,7 +16,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -30,10 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.backdrop.backdrops.LayerBackdrop
 import com.example.ui.components.backdrop.drawBackdrop
-import com.example.ui.components.backdrop.effects.blur
-import com.example.ui.components.backdrop.effects.lens
-import com.example.ui.components.backdrop.highlight.Highlight
-import com.example.ui.components.backdrop.highlight.HighlightStyle
 import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LocalLiquidGlassConfig
@@ -114,7 +109,6 @@ internal fun GlassSelectionPill(
     val tintColor = config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0f, 1f))
     val isLiquid = config.glassStyle == GlassStyle.LIQUID
 
-    val useHig = config.higGlassEngineEnabled
     val isLightMode = !isAppInDarkMode() && !isAppInAmoledMode()
     val shape = remember { RoundedCornerShape(percent = 50) }
     val liftAmount = motion.lift.coerceIn(0f, 1f)
@@ -139,53 +133,26 @@ internal fun GlassSelectionPill(
                 effects = {
                     if (isLiftedLens && isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val activeLift = motion.lift.coerceIn(0f, 1f)
-                        if (useHig) {
-                            applyHigLensEffect(
-                                shape = shape,
-                                captureScale = 1f,
-                                lensHeightPx = (6.1.dp * activeLift).toPx(),
-                                lensAmountPx = (-3.1.dp * activeLift).toPx(),
-                                centerBias = 0f,
-                                dispersion = 1.0f,
-                            )
-                        } else {
-                            val blurPx = (1.5.dp * activeLift).toPx()
-                            if (blurPx > 0.25f) {
-                                blur(radius = blurPx, edgeTreatment = TileMode.Clamp)
-                            }
-                            lens(
-                                refractionHeight = (14.dp * activeLift).toPx(),
-                                refractionAmount = (28.dp * activeLift).toPx(),
-                                depthEffect = true,
-                                chromaticAberration = true,
-                            )
-                        }
-                    }
-                },
-                highlight = if (isLiftedLens && isLiquid && !useHig) {
-                    {
-                        Highlight(
-                            width = 1.dp,
-                            alpha = (0.72f * motion.lift.coerceIn(0f, 1f)).coerceIn(0f, 1f),
-                            style = HighlightStyle.Default(color = config.highlightColor)
+                        applyHigLensEffect(
+                            shape = shape,
+                            captureScale = 1f,
+                            lensHeightPx = (6.1.dp * activeLift).toPx(),
+                            lensAmountPx = (-3.1.dp * activeLift).toPx(),
+                            centerBias = 0f,
+                            dispersion = 1.0f,
                         )
                     }
-                } else {
-                    null
                 },
+                highlight = null,
                 shadow = if (isLiftedLens && isLiquid) {
                     {
                         val activeLift = motion.lift.coerceIn(0f, 1f)
-                        if (useHig) {
-                            HIG_TAB_CHIP_SHADOW.copy(alpha = (0.10f * activeLift).coerceIn(0f, 0.10f))
-                        } else {
-                            PILL_SHADOW.copy(alpha = (0.34f * activeLift).coerceIn(0f, 0.34f))
-                        }
+                        HIG_TAB_CHIP_SHADOW.copy(alpha = (0.10f * activeLift).coerceIn(0f, 0.10f))
                     }
                 } else {
                     null
                 },
-                onDrawSurface = if (useHig && isLiftedLens && isLiquid) {
+                onDrawSurface = if (isLiftedLens && isLiquid) {
                     {
                         val activeLift = motion.lift.coerceIn(0f, 1f)
                         drawHigRimStroke(
@@ -202,12 +169,6 @@ internal fun GlassSelectionPill(
             ),
     )
 }
-
-private val PILL_SHADOW = Shadow(
-    radius = 12.dp,
-    offset = DpOffset(0.dp, 3.dp),
-    color = Color.Black.copy(alpha = 0.34f),
-)
 
 private val HIG_TAB_CHIP_SHADOW = Shadow(
     radius = 6.dp,

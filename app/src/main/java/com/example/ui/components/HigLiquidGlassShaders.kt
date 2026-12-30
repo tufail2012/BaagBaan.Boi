@@ -1,7 +1,8 @@
+// Optical lens shader and surface presets adapted from teddcmphig (Apache License 2.0).
 package com.example.ui.components
 
 /**
- * Pure Kotlin AGSL shader source for the switchable iOS 26 HIG Liquid Glass engine.
+ * Pure Kotlin AGSL shader source for the 7-tap spectral Liquid Glass engine.
  *
  * Implements smooth rounded-rectangle SDF lens normals, edge-clamped convex refraction,
  * optional radial depth bias, and 7-tap spectral prism chromatic dispersion on API 33+.

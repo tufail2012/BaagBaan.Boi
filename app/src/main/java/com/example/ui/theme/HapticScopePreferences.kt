@@ -16,7 +16,7 @@ enum class HapticArea {
 }
 
 enum class HapticStyle(val displayName: String, val subtitle: String) {
-    TAPTIC_CRISP("iOS Taptic Crisp", "Sharp, precise micro-clicks"),
+    TAPTIC_CRISP("Taptic Crisp", "Sharp, precise micro-clicks"),
     SOFT_VELVET("Soft Velvet", "Gentle, cushioned light ticks"),
     MECHANICAL_THOCK("Mechanical Thock", "Firm, punchy tactile snap"),
     ORGANIC_PULSE("Organic Pulse", "Warm resonant beat");
@@ -30,7 +30,7 @@ enum class HapticStyle(val displayName: String, val subtitle: String) {
 enum class TouchSoundPreset(val displayName: String, val subtitle: String) {
     NONE("Off", "Silent taps"),
     LIQUID_DROP("Liquid Drop", "Soft glassy water droplet pop"),
-    IOS_POP("iOS Soft Pop", "Crisp subtle keyboard pop"),
+    IOS_POP("Soft Pop", "Crisp subtle keyboard pop"),
     MECHANICAL_CLICK("Mechanical Click", "Tight switch click + thock"),
     ORCHARD_WOOD("Orchard Wood", "Warm wooden marimba tick");
 
