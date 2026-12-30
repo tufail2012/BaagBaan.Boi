@@ -53,6 +53,8 @@ class LayerBackdrop internal constructor(
 
     internal var isRecording: Boolean = false
 
+    private var isSampling: Boolean = false
+
     private var inverseLayerScope: InverseLayerScope? = null
 
     override fun DrawScope.drawBackdrop(
@@ -60,26 +62,31 @@ class LayerBackdrop internal constructor(
         coordinates: LayoutCoordinates?,
         layerBlock: (GraphicsLayerScope.() -> Unit)?
     ) {
-        if (isRecording) return
+        if (isRecording || isSampling) return
         val coordinates = coordinates?.takeIf { it.isAttached } ?: return
         val layerCoordinates = layerCoordinates?.takeIf { it.isAttached } ?: return
-        withTransform({
-            if (layerBlock != null) {
-                with(obtainInverseLayerScope()) { inverseTransform(density, layerBlock) }
-            }
-            val offset =
-                try {
-                    layerCoordinates.localPositionOf(coordinates)
-                } catch (_: Exception) {
-                    try {
-                        coordinates.positionOnScreen() - layerCoordinates.positionOnScreen()
-                    } catch (_: Exception) {
-                        coordinates.positionInWindow() - layerCoordinates.positionInWindow()
-                    }
+        isSampling = true
+        try {
+            withTransform({
+                if (layerBlock != null) {
+                    with(obtainInverseLayerScope()) { inverseTransform(density, layerBlock) }
                 }
-            translate(-offset.x, -offset.y)
-        }) {
-            drawLayer(graphicsLayer)
+                val offset =
+                    try {
+                        layerCoordinates.localPositionOf(coordinates)
+                    } catch (_: Exception) {
+                        try {
+                            coordinates.positionOnScreen() - layerCoordinates.positionOnScreen()
+                        } catch (_: Exception) {
+                            coordinates.positionInWindow() - layerCoordinates.positionInWindow()
+                        }
+                    }
+                translate(-offset.x, -offset.y)
+            }) {
+                drawLayer(graphicsLayer)
+            }
+        } finally {
+            isSampling = false
         }
     }
 

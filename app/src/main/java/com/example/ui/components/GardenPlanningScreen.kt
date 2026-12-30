@@ -524,6 +524,8 @@ fun GardenPlanningScreen(
 
     val fallbackHazeState = remember { HazeState() }
     val effectiveHazeState = hazeState ?: fallbackHazeState
+    val hasParentHazeSource = LocalAppGlassHazeState.current != null
+    val useLiquidGlassGarden = LiquidGlassPreference.enabled && !MaterialLookPreference.enabled && isGlassSupported()
 
     CompositionLocalProvider(LocalAppGlassHazeState provides effectiveHazeState) {
         Surface(
@@ -533,7 +535,13 @@ fun GardenPlanningScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (showHeader) Modifier.hazeSource(state = effectiveHazeState) else Modifier)
+                    .then(
+                        if (showHeader && !useLiquidGlassGarden && !hasParentHazeSource) {
+                            Modifier.hazeSource(state = effectiveHazeState)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 // Consistent Main App Header
                 if (showHeader) {

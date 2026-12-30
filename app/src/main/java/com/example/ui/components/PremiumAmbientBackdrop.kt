@@ -190,7 +190,7 @@ fun PremiumGlassAmbientBackdrop(
     }
 
     // Clean flat solid fallback using active theme palette background when custom wallpaper is off.
-    val isAmoled = isAppInAmoledMode()
-    val solidBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val effectiveAmoled = isAmoled || isAppInAmoledMode()
+    val solidBg = if (effectiveAmoled) Color.Black else MaterialTheme.colorScheme.background
     Box(modifier = modifier.fillMaxSize().background(solidBg))
 }

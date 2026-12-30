@@ -1226,12 +1226,24 @@ fun AgriCropMainScreen(
                                 LocalDropdownGlassBackdrop provides profileMenuBackdrop,
                                 com.example.ui.components.LocalFloatingRefreshOverlay provides floatingRefreshOverlay
                             ) {
+                                val useLiquidGlassBackdrop = com.example.ui.theme.LiquidGlassPreference.enabled &&
+                                    !com.example.ui.theme.MaterialLookPreference.enabled &&
+                                    com.example.ui.components.isGlassSupported()
+                                val isPureFlatBackdrop = !com.example.ui.theme.LiquidGlassPreference.enabled &&
+                                    !com.example.ui.theme.MaterialLookPreference.enabled
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .onGloballyPositioned { coords -> navBackdropCoordinates.value = coords }
-                                        .hazeSource(state = hazeState)
-                                        .layerBackdrop(navGlassBackdrop)
+                                        .then(
+                                            if (useLiquidGlassBackdrop) {
+                                                Modifier.layerBackdrop(navGlassBackdrop)
+                                            } else if (!com.example.ui.theme.MaterialLookPreference.enabled && !isPureFlatBackdrop) {
+                                                Modifier.hazeSource(state = hazeState)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                         .then(
                                             if (useMeniscusGlass && meniscusGlassBackdrop != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                                                 Modifier
@@ -1258,7 +1270,7 @@ fun AgriCropMainScreen(
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .layerBackdrop(recordsBackdrop)
+                                                .then(if (useLiquidGlassBackdrop) Modifier.layerBackdrop(recordsBackdrop) else Modifier)
                                         ) {
                                             val currentTabCategory = mainTabs.getOrElse(pagerState.currentPage) { "Local Plants" }
                                             val isCurrentTabGarden = currentTabCategory.equals("Garden Planning", ignoreCase = true)

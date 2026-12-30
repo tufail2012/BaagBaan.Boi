@@ -289,6 +289,10 @@ private class DrawBackdropNode(
 
     private var padding by mutableFloatStateOf(0f)
 
+    private var isDrawing: Boolean = false
+
+    private var isExporting: Boolean = false
+
     private val recordBackdropBlock: (DrawScope.() -> Unit) = {
         val canvas = drawContext.canvas
         val padding = padding
@@ -373,27 +377,45 @@ private class DrawBackdropNode(
     }
 
     override fun ContentDrawScope.draw() {
+        if (isDrawing) {
+            drawContent()
+            return
+        }
         if (size.width <= 0f || size.height <= 0f || !size.width.isFinite() || !size.height.isFinite()) {
             drawContent()
             return
         }
-        if (effectScope.update(this, backdropScale)) {
-            observeEffects()
-        }
-
-        onDrawBehind?.invoke(this)
-        drawBackdropLayer()
-        onDrawSurface?.invoke(this)
-        drawContent()
-        onDrawFront?.invoke(this)
-
-        exportedBackdrop?.graphicsLayer?.let { layer ->
-            recordLayer(this@DrawBackdropNode, layer) {
-                onDrawBehind?.invoke(this)
-                drawRecordedBackdrop()
-                onDrawSurface?.invoke(this)
-                onDrawFront?.invoke(this)
+        isDrawing = true
+        try {
+            if (effectScope.update(this, backdropScale)) {
+                observeEffects()
             }
+
+            onDrawBehind?.invoke(this)
+            drawBackdropLayer()
+            onDrawSurface?.invoke(this)
+            drawContent()
+            onDrawFront?.invoke(this)
+
+            val exported = exportedBackdrop
+            val exportedLayer = exported?.graphicsLayer
+            if (exported != null && exportedLayer != null && !isExporting && !exported.isRecording) {
+                isExporting = true
+                exported.isRecording = true
+                try {
+                    recordLayer(this@DrawBackdropNode, exportedLayer) {
+                        onDrawBehind?.invoke(this)
+                        drawRecordedBackdrop()
+                        onDrawSurface?.invoke(this)
+                        onDrawFront?.invoke(this)
+                    }
+                } finally {
+                    exported.isRecording = false
+                    isExporting = false
+                }
+            }
+        } finally {
+            isDrawing = false
         }
     }
 

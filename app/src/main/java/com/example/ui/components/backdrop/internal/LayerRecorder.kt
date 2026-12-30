@@ -16,6 +16,9 @@ import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toIntSize
 
+private const val MAX_RECORD_DEPTH = 3
+private var activeRecordDepth: Int = 0
+
 // Vendored change: the upstream declaration used an experimental Kotlin context
 // parameter (`context(node: DelegatableNode)`), which would require enabling
 // -Xcontext-parameters for the whole app module; the node is an explicit
@@ -26,14 +29,20 @@ internal fun DrawScope.recordLayer(
     size: IntSize = this.size.toIntSize(),
     block: DrawScope.() -> Unit
 ) {
+    if (activeRecordDepth >= MAX_RECORD_DEPTH) return
     val density = node.requireDensity()
-    layer.record(size) {
-        val prevDensity = drawContext.density
-        drawContext.density = density
-        try {
-            this.block()
-        } finally {
-            drawContext.density = prevDensity
+    activeRecordDepth++
+    try {
+        layer.record(size) {
+            val prevDensity = drawContext.density
+            drawContext.density = density
+            try {
+                this.block()
+            } finally {
+                drawContext.density = prevDensity
+            }
         }
+    } finally {
+        activeRecordDepth--
     }
 }

@@ -984,7 +984,7 @@ fun isAppInDarkMode(): Boolean {
 fun isAppInAmoledMode(): Boolean {
     val bg = MaterialTheme.colorScheme.background
     val surface = MaterialTheme.colorScheme.surface
-    return bg == Color.Black || bg == Color(0xFF000000) || (surface.luminance() < 0.04f && bg.luminance() < 0.04f)
+    return bg == Color.Black || (bg.luminance() < 0.001f && surface.luminance() < 0.001f)
 }
 
 /**
