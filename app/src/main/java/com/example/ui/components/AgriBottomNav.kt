@@ -66,7 +66,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -103,7 +102,10 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import com.slaviboy.liquidglass.backdrop.LiquidGlassBackdrop
 import com.slaviboy.liquidglass.config.GlassColorScheme
+import com.slaviboy.liquidglass.config.GlassShadowStyle
+import com.slaviboy.liquidglass.config.GlassVariant
 import com.slaviboy.liquidglass.config.LiquidGlassSettings as SlaviboyGlassSettings
+import com.slaviboy.liquidglass.config.LiquidGlassStyle
 import com.slaviboy.liquidglass.tabbar.LiquidGlassTabBar
 import com.slaviboy.liquidglass.tabbar.LiquidGlassTabBarDefaults
 import com.slaviboy.liquidglass.tabbar.LiquidGlassTabItem
@@ -271,34 +273,6 @@ fun AgriBottomNav(
                 skipMotion = skipMotion,
                 stiffnessScale = stiffnessScale,
                 isRtl = isRtl,
-                haptics = haptics,
-                onCategorySelected = onCategorySelected,
-                modifier = modifier
-            )
-            return
-        }
-        NavBarStyle.LIQUID_MORPH -> {
-            LiquidMorphNavBar(
-                navItems = navItems,
-                selectedIndex = selectedIndex,
-                currentSelectedIndex = currentSelectedIndex,
-                pillShape = pillShape,
-                tabShape = tabShape,
-                containerModifier = containerModifier,
-                resolvedAccent = resolvedAccent,
-                pillActiveAccent = pillActiveAccent,
-                selectedColor = selectedTabColor,
-                selectedLabelColor = selectedLabelColor,
-                unselectedColor = unselectedColor,
-                showLabels = showLabels,
-                useGlass = useGlass,
-                isMaterialLook = isMaterialLook,
-                isDark = isDark,
-                isAmoled = isAmoled,
-                skipMotion = skipMotion,
-                stiffnessScale = stiffnessScale,
-                isRtl = isRtl,
-                pagerState = pagerState,
                 haptics = haptics,
                 onCategorySelected = onCategorySelected,
                 modifier = modifier
@@ -971,353 +945,6 @@ private fun ExpressiveExpandNavBar(
     }
 }
 
-/**
- * Style C — Liquid Morph: 120fps zero-recomposition draw-phase split-spring liquid droplet
- * indicator with volume-conserving stretch squash and squash-and-bounce icon reveal.
- */
-@Composable
-private fun LiquidMorphNavBar(
-    navItems: List<AgriNavItem>,
-    selectedIndex: Int,
-    currentSelectedIndex: Int,
-    pillShape: RoundedCornerShape,
-    tabShape: RoundedCornerShape,
-    containerModifier: Modifier,
-    resolvedAccent: Color,
-    pillActiveAccent: Color,
-    selectedColor: Color,
-    selectedLabelColor: Color,
-    unselectedColor: Color,
-    showLabels: Boolean,
-    useGlass: Boolean,
-    isMaterialLook: Boolean,
-    isDark: Boolean,
-    isAmoled: Boolean,
-    skipMotion: Boolean,
-    stiffnessScale: Float,
-    isRtl: Boolean,
-    pagerState: PagerState?,
-    haptics: com.example.ui.haptics.Haptics,
-    onCategorySelected: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val n = navItems.size
-    val isDarkOrAmoled = isDark || isAmoled
-    val coroutineScope = rememberCoroutineScope()
-    val leadingEdge = remember { Animatable(selectedIndex.toFloat()) }
-    val trailingEdge = remember { Animatable((selectedIndex + 1).toFloat()) }
-    var prevIndex by remember { mutableIntStateOf(selectedIndex) }
-    var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
-    var rowSize by remember { mutableStateOf(IntSize.Zero) }
-    val tabStepPx = if (rowSize.width > 0) rowSize.width.toFloat() / n else 0f
-
-    val fastSpec: AnimationSpec<Float> = if (skipMotion) {
-        snap()
-    } else {
-        spring(dampingRatio = 0.72f, stiffness = (620f * stiffnessScale).coerceIn(260f, 1600f))
-    }
-    val slowSpec: AnimationSpec<Float> = if (skipMotion) {
-        snap()
-    } else {
-        spring(dampingRatio = 0.78f, stiffness = (270f * stiffnessScale).coerceIn(140f, 900f))
-    }
-
-    fun settleTo(targetIndex: Int) {
-        val targetLead = targetIndex.toFloat()
-        val targetTrail = (targetIndex + 1).toFloat()
-        val movingForward = targetIndex > prevIndex
-        val movingBackward = targetIndex < prevIndex
-        prevIndex = targetIndex
-        coroutineScope.launch {
-            if (skipMotion) {
-                leadingEdge.snapTo(targetLead)
-            } else {
-                val spec = when {
-                    movingBackward -> fastSpec
-                    movingForward -> slowSpec
-                    else -> fastSpec
-                }
-                leadingEdge.animateTo(targetLead, spec)
-            }
-        }
-        coroutineScope.launch {
-            if (skipMotion) {
-                trailingEdge.snapTo(targetTrail)
-            } else {
-                val spec = when {
-                    movingForward -> fastSpec
-                    movingBackward -> slowSpec
-                    else -> fastSpec
-                }
-                trailingEdge.animateTo(targetTrail, spec)
-            }
-        }
-    }
-
-    LaunchedEffect(selectedIndex) {
-        lastHapticTab = selectedIndex
-        settleTo(selectedIndex)
-    }
-
-    // Sync live finger swipes from HorizontalPager into the droplet edges.
-    if (pagerState != null) {
-        val isPagerDragged by pagerState.interactionSource.collectIsDraggedAsState()
-        val currentIsPagerDragged by rememberUpdatedState(isPagerDragged)
-        LaunchedEffect(pagerState) {
-            var swiping = false
-            snapshotFlow {
-                PagerDragSnapshot(
-                    scrolling = pagerState.isScrollInProgress,
-                    page = pagerState.currentPage,
-                    offsetFraction = pagerState.currentPageOffsetFraction,
-                    dragged = currentIsPagerDragged
-                )
-            }.collect { snap ->
-                val nowSwiping = snap.scrolling && snap.offsetFraction != 0f
-                if (nowSwiping && !swiping && snap.dragged) {
-                    swiping = true
-                }
-                if (swiping && nowSwiping) {
-                    val pos = (snap.page + snap.offsetFraction).coerceIn(0f, (n - 1).toFloat())
-                    leadingEdge.snapTo(pos)
-                    trailingEdge.snapTo(pos + 1f)
-                } else if (swiping) {
-                    swiping = false
-                    settleTo(snap.page.coerceIn(0, n - 1))
-                }
-            }
-        }
-    }
-
-    val dropletFill = if (useGlass) {
-        val config = LocalLiquidGlassConfig.current
-        config.selectionPillColor.copy(alpha = config.selectionPillOpacity.coerceIn(0f, 1f))
-    } else if (isMaterialLook) {
-        resolvedAccent.copy(alpha = if (isDarkOrAmoled) 0.24f else 0.16f)
-    } else {
-        resolvedAccent.copy(alpha = if (isDarkOrAmoled) 0.22f else 0.14f)
-    }
-    val dropletBorder = if (useGlass || isMaterialLook) {
-        Color.White.copy(alpha = if (isDarkOrAmoled) 0.28f else 0.45f)
-    } else {
-        resolvedAccent.copy(alpha = 0.35f)
-    }
-    val navVis = com.example.ui.theme.LocalFontVisibilityLevel.current
-    val density = LocalDensity.current
-    val liftYPx = with(density) { (-1.5).dp.toPx() }
-    val panelOffsetAnim = remember { Animatable(0f) }
-    val interactiveHighlight = remember(coroutineScope) { LiquidInteractiveHighlight(coroutineScope) }
-    val panelOffsetPx by remember(density) {
-        derivedStateOf {
-            val fraction = (panelOffsetAnim.value / rowSize.width.coerceAtLeast(1).toFloat()).coerceIn(-1f, 1f)
-            with(density) { 4.dp.toPx() * sign(fraction) * EaseOut.transform(abs(fraction)) }
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .windowInsetsPadding(navBarInsets)
-            .padding(horizontal = BAR_GUTTER)
-            .padding(bottom = 2.dp)
-            .fillMaxWidth()
-            .graphicsLayer { translationX = panelOffsetPx }
-    ) {
-        Box(
-            modifier = containerModifier
-                .then(interactiveHighlight.passiveGestureModifier(useGlass))
-                .then(interactiveHighlight.drawModifier(isDark = isDarkOrAmoled, enabled = useGlass))
-                .padding(PILL_INSET)
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(TAB_SPACING),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { rowSize = it }
-                    .drawBehind {
-                        // Read Animatable edge values strictly inside drawBehind for zero recompositions.
-                        val step = size.width / n.toFloat()
-                        if (step <= 0f || size.height <= 0f) return@drawBehind
-                        val leadVal = leadingEdge.value
-                        val trailVal = trailingEdge.value
-                        val minEdge = minOf(leadVal, trailVal)
-                        val maxEdge = maxOf(leadVal, trailVal)
-                        val rawLeft = minEdge * step
-                        val rawRight = maxEdge * step
-                        val left = if (isRtl) size.width - rawRight else rawLeft
-                        val right = if (isRtl) size.width - rawLeft else rawRight
-                        val widthPx = (right - left).coerceAtLeast(step * 0.6f)
-                        val stretch = (maxEdge - minEdge).coerceAtLeast(1f)
-                        val squashFrac = if (stretch > 1.05f) {
-                            ((stretch - 1.05f) * 0.18f).coerceIn(0f, 0.12f)
-                        } else {
-                            0f
-                        }
-                        val pillH = size.height * (1f - squashFrac)
-                        val top = (size.height - pillH) * 0.5f
-                        val cornerR = pillH * 0.5f
-
-                        drawRoundRect(
-                            color = dropletFill,
-                            topLeft = Offset(left, top),
-                            size = Size(widthPx, pillH),
-                            cornerRadius = CornerRadius(cornerR, cornerR)
-                        )
-                        drawRoundRect(
-                            color = dropletBorder,
-                            topLeft = Offset(left, top),
-                            size = Size(widthPx, pillH),
-                            cornerRadius = CornerRadius(cornerR, cornerR),
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-                    }
-                    .pointerInput(n, tabStepPx, currentSelectedIndex, isRtl) {
-                        if (tabStepPx <= 0f) return@pointerInput
-                        val direction = if (isRtl) -1f else 1f
-                        var totalDrag = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                totalDrag = 0f
-                                coroutineScope.launch { panelOffsetAnim.snapTo(0f) }
-                            },
-                            onDragCancel = {
-                                coroutineScope.launch {
-                                    panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
-                                }
-                                settleTo(currentSelectedIndex)
-                            },
-                            onDragEnd = {
-                                coroutineScope.launch {
-                                    panelOffsetAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
-                                }
-                                val ratio = totalDrag / tabStepPx
-                                val shift = when {
-                                    ratio > 0.35f -> maxOf(1, ratio.roundToInt())
-                                    ratio < -0.35f -> minOf(-1, ratio.roundToInt())
-                                    else -> 0
-                                }
-                                val newIndex = (currentSelectedIndex + shift).coerceIn(0, n - 1)
-                                settleTo(newIndex)
-                                if (newIndex != currentSelectedIndex) {
-                                    onCategorySelected(navItems[newIndex].serviceCategory)
-                                }
-                            },
-                            onHorizontalDrag = { _, delta ->
-                                totalDrag += delta * direction
-                                coroutineScope.launch { panelOffsetAnim.snapTo(panelOffsetAnim.value + delta) }
-                                val dragOffset = when {
-                                    totalDrag > 0 && currentSelectedIndex == n - 1 -> totalDrag * 0.25f
-                                    totalDrag < 0 && currentSelectedIndex == 0 -> totalDrag * 0.25f
-                                    else -> totalDrag
-                                }
-                                val livePos = (currentSelectedIndex + dragOffset / tabStepPx)
-                                    .coerceIn(-0.15f, (n - 1) + 0.15f)
-                                coroutineScope.launch {
-                                    leadingEdge.snapTo(livePos)
-                                    trailingEdge.snapTo(livePos + 1f)
-                                }
-                                val approximateTab = livePos.coerceIn(0f, (n - 1).toFloat()).roundToInt()
-                                if (approximateTab != lastHapticTab) {
-                                    haptics.play(Haptic.Tick, HapticArea.NAV_AND_PILLS)
-                                    lastHapticTab = approximateTab
-                                }
-                            }
-                        )
-                    }
-            ) {
-                navItems.forEachIndexed { index, item ->
-                    val isSelected = index == selectedIndex
-                    val iconScaleX = remember { Animatable(if (isSelected) 1.04f else 1f) }
-                    val iconScaleY = remember { Animatable(if (isSelected) 1.04f else 1f) }
-                    val iconTransY = remember { Animatable(if (isSelected) liftYPx else 0f) }
-
-                    LaunchedEffect(isSelected, skipMotion) {
-                        if (skipMotion) {
-                            iconScaleX.snapTo(if (isSelected) 1.04f else 1f)
-                            iconScaleY.snapTo(if (isSelected) 1.04f else 1f)
-                            iconTransY.snapTo(if (isSelected) liftYPx else 0f)
-                        } else if (isSelected) {
-                            launch { iconTransY.animateTo(liftYPx, spring(dampingRatio = 0.68f, stiffness = 520f)) }
-                            launch {
-                                iconScaleX.animateTo(1.18f, tween(70))
-                                iconScaleX.animateTo(0.94f, tween(90))
-                                iconScaleX.animateTo(1.04f, spring(dampingRatio = 0.6f, stiffness = 520f))
-                            }
-                            launch {
-                                iconScaleY.animateTo(0.86f, tween(70))
-                                iconScaleY.animateTo(1.12f, tween(90))
-                                iconScaleY.animateTo(1.04f, spring(dampingRatio = 0.6f, stiffness = 520f))
-                            }
-                        } else {
-                            launch { iconTransY.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f)) }
-                            launch { iconScaleX.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 420f)) }
-                            launch { iconScaleY.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 420f)) }
-                        }
-                    }
-
-                    val iconTint = if (isSelected) pillActiveAccent.takeIf { useGlass || isDarkOrAmoled } ?: selectedColor else unselectedColor
-                    val labelTint = if (isSelected) selectedLabelColor else unselectedColor
-
-                    Column(
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag(item.testTag)
-                            .clip(tabShape)
-                            .clickable(
-                                onClick = {
-                                    settleTo(index)
-                                    if (index != currentSelectedIndex) {
-                                        lastHapticTab = index
-                                        haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
-                                    }
-                                    onCategorySelected(item.serviceCategory)
-                                },
-                                indication = LocalIndication.current,
-                                interactionSource = remember { MutableInteractionSource() }
-                            )
-                            .padding(vertical = TAB_VERTICAL_PADDING)
-                    ) {
-                        Box(
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = iconScaleX.value
-                                scaleY = iconScaleY.value
-                                translationY = iconTransY.value
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (isSelected) item.selectedIcon else item.icon,
-                                contentDescription = item.title,
-                                tint = iconTint,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        if (showLabels) {
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    fontWeight = com.example.ui.theme.boostTextWeight(
-                                        if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        navVis
-                                    ),
-                                    letterSpacing = (-0.2).sp
-                                ),
-                                color = labelTint,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 2.dp, end = 2.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 private data class PagerDragSnapshot(
     val scrolling: Boolean,
     val page: Int,
@@ -1630,16 +1257,42 @@ private fun PrismGlassAgriBottomNav(
             }
         }
 
-        val glassColorScheme = if (isDark || isAmoled) GlassColorScheme.Dark else GlassColorScheme.Light
-        val prismSettings = remember(glassColorScheme) {
-            SlaviboyGlassSettings(
-                colorScheme = glassColorScheme,
-                haptics = false
-            )
+        val isDarkOrAmoled = isDark || isAmoled
+        val prismSettings = remember(isDarkOrAmoled) {
+            if (isDarkOrAmoled) {
+                SlaviboyGlassSettings(
+                    colorScheme = GlassColorScheme.Dark,
+                    haptics = false
+                )
+            } else {
+                // Regular avoids the Clear variant's 35% backdrop darkening over bright pages.
+                SlaviboyGlassSettings(
+                    variant = GlassVariant.Regular,
+                    colorScheme = GlassColorScheme.Light,
+                    haptics = false
+                )
+            }
+        }
+        val prismStyle = remember(isDarkOrAmoled) {
+            if (isDarkOrAmoled) {
+                LiquidGlassStyle()
+            } else {
+                LiquidGlassStyle(
+                    frost = 1.2f,
+                    tintColor = Color.White,
+                    tintIntensity = 0.18f,
+                    shadow = GlassShadowStyle(offsetY = 4.dp, radius = 14.dp, alpha = 0.05f),
+                    lensShadow = GlassShadowStyle(offsetY = 3.dp, radius = 6.dp, alpha = 0.04f)
+                )
+            }
         }
         val prismColors = LiquidGlassTabBarDefaults.colors(
             selectedContentColor = resolvedAccent,
-            unselectedContentColor = unselectedColor.copy(alpha = 0.78f)
+            unselectedContentColor = if (isDarkOrAmoled) {
+                unselectedColor.copy(alpha = 0.78f)
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+            }
         )
         val prismDimensions = LiquidGlassTabBarDefaults.dimensions(
             horizontalMargin = BAR_GUTTER,
@@ -1651,6 +1304,7 @@ private fun PrismGlassAgriBottomNav(
             backdrop = prismBackdrop,
             modifier = modifier.testTag("prism_glass_bottom_nav"),
             state = tabBarState,
+            style = prismStyle,
             settings = prismSettings,
             colors = prismColors,
             dimensions = prismDimensions,
