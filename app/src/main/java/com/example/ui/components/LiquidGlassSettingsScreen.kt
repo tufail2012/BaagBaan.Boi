@@ -295,13 +295,13 @@ fun LiquidGlassSettingsScreen(
                                     .clip(chipShape)
                                     .background(chipBg, chipShape)
                                     .border(0.75.dp, chipBorder, chipShape)
-                                    .clickable {
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
                                         haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
-                                        runCatching {
-                                            LiquidGlassSettings.resetAll(isDark = isDark, context = context)
-                                        }.onSuccess {
-                                            Toast.makeText(context, "Liquid Glass reset to defaults", Toast.LENGTH_SHORT).show()
-                                        }
+                                        LiquidGlassSettings.resetAll(isDark = isDark, context = context)
+                                        Toast.makeText(context, "Liquid Glass reset to defaults", Toast.LENGTH_SHORT).show()
                                     }
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                                     .testTag("btn_apply_kyant0_defaults"),
