@@ -189,12 +189,18 @@ object CrashReporter {
         return null
     }
 
-    private fun markHistoricalExitProcessed(context: Context, timestamp: Long) {
+    private val exitCheckLock = Any()
+
+    private fun markHistoricalExitProcessed(context: Context, timestamp: Long, commitSync: Boolean = false) {
         try {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putLong(KEY_LAST_EXIT_TIMESTAMP, timestamp)
-                .apply()
+            if (commitSync) {
+                editor.commit()
+            } else {
+                editor.apply()
+            }
         } catch (_: Throwable) {
         }
     }
@@ -282,99 +288,159 @@ object CrashReporter {
     }
 
     /**
-     * Checks Android 11+ historical process exit reasons for process kills or native crashes (SIGSEGV/RenderThread).
+     * Synchronously checks Android 11+ historical process exit reasons and writes a diagnostic
+     * report if the most recent unprocessed exit was an ANR, native crash, signal kill, or
+     * uncaught Java/Kotlin crash without an existing crash_log.txt.
+     *
+     * @return true if a new abnormal exit diagnostic report was captured and written.
+     */
+    fun captureRecentAbnormalExitSync(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        synchronized(exitCheckLock) {
+            return try {
+                val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                val exitReasons = activityManager?.getHistoricalProcessExitReasons(context.packageName, 0, 3)
+                val lastExit = exitReasons?.firstOrNull() ?: return false
+
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val lastProcessedTimestamp = prefs.getLong(KEY_LAST_EXIT_TIMESTAMP, 0L)
+                if (lastExit.timestamp <= lastProcessedTimestamp) {
+                    return false
+                }
+                markHistoricalExitProcessed(context, lastExit.timestamp, commitSync = true)
+
+                val reasonDesc = when (lastExit.reason) {
+                    ApplicationExitInfo.REASON_CRASH -> "CRASH (Java/Kotlin uncaught exception)"
+                    ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE (Native signal/SIGSEGV/SIGBUS/RenderNode)"
+                    ApplicationExitInfo.REASON_ANR -> "ANR (Application Not Responding)"
+                    ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY (Killed by Low Memory Killer)"
+                    ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED (Killed by OS signal)"
+                    ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
+                    ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
+                    ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
+                    else -> "Reason Code: ${lastExit.reason}"
+                }
+                Log.d("LIFECYCLE_DEBUG", "Previous Process Exit: $reasonDesc, status=${lastExit.status}, desc=${lastExit.description}")
+
+                val isAnr = lastExit.reason == ApplicationExitInfo.REASON_ANR
+                val isNativeOrSignal = lastExit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                    lastExit.reason == ApplicationExitInfo.REASON_SIGNALED
+                val isUnloggedJavaCrash = lastExit.reason == ApplicationExitInfo.REASON_CRASH && !hasCrashLog(context)
+
+                if (!isAnr && !isNativeOrSignal && !isUnloggedJavaCrash) {
+                    return false
+                }
+
+                var readableTrace: String? = null
+                var traceFilePath: String? = null
+                var traceByteCount = 0L
+
+                try {
+                    lastExit.traceInputStream?.use { input ->
+                        if (isAnr || isUnloggedJavaCrash) {
+                            val maxBytes = 24_000
+                            val buffer = ByteArray(maxBytes)
+                            var offset = 0
+                            while (offset < maxBytes) {
+                                val read = input.read(buffer, offset, maxBytes - offset)
+                                if (read <= 0) break
+                                offset += read
+                            }
+                            if (offset > 0) {
+                                traceByteCount = offset.toLong()
+                                readableTrace = String(buffer, 0, offset, Charsets.UTF_8)
+                            }
+                        } else if (isNativeOrSignal) {
+                            val traceFile = File(context.filesDir, "crash_trace.bin")
+                            var totalBytes = 0L
+                            val headerBuffer = java.io.ByteArrayOutputStream()
+                            val chunk = ByteArray(4096)
+                            FileOutputStream(traceFile, false).use { fos ->
+                                while (true) {
+                                    val read = input.read(chunk)
+                                    if (read <= 0) break
+                                    fos.write(chunk, 0, read)
+                                    if (headerBuffer.size() < 2048) {
+                                        val copyLen = minOf(read, 2048 - headerBuffer.size())
+                                        headerBuffer.write(chunk, 0, copyLen)
+                                    }
+                                    totalBytes += read
+                                }
+                                fos.flush()
+                                fos.fd.sync()
+                            }
+                            traceByteCount = totalBytes
+                            traceFilePath = traceFile.absolutePath
+                            val headerBytes = headerBuffer.toByteArray()
+                            if (headerBytes.isNotEmpty()) {
+                                val printableCount = headerBytes.count { b ->
+                                    val c = b.toInt() and 0xFF
+                                    c == 9 || c == 10 || c == 13 || c in 32..126
+                                }
+                                if (printableCount * 100 / headerBytes.size >= 70) {
+                                    readableTrace = String(headerBytes, Charsets.UTF_8).trim()
+                                }
+                            }
+                        }
+                    }
+                } catch (traceErr: Throwable) {
+                    Log.e("LIFECYCLE_DEBUG", "Failed to read exit trace stream", traceErr)
+                }
+
+                val logcatTail: String? = if (isUnloggedJavaCrash) {
+                    captureFatalLogcatTail()
+                } else {
+                    null
+                }
+
+                val exitReport = buildString {
+                    appendLine("========================================")
+                    appendLine("BAAGBAAN PROCESS EXIT DIAGNOSTIC")
+                    appendLine("========================================")
+                    appendLine("Timestamp: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.getDefault()).format(Date(lastExit.timestamp))}")
+                    appendLine("Exit Reason: $reasonDesc")
+                    appendLine("Exit Status: ${lastExit.status}")
+                    appendLine("Exit Description: ${lastExit.description ?: "None"}")
+                    appendLine("Process Importance: ${lastExit.importance}")
+                    appendLine("PSS Memory: ${lastExit.pss} kB, RSS: ${lastExit.rss} kB")
+                    if (!readableTrace.isNullOrBlank()) {
+                        appendLine()
+                        appendLine(if (isNativeOrSignal) "Native Trace Header Preview:" else "Captured Trace:")
+                        appendLine(readableTrace)
+                    }
+                    if (!traceFilePath.isNullOrBlank()) {
+                        appendLine()
+                        appendLine("Native Trace / Tombstone ($traceByteCount bytes):")
+                        appendLine(traceFilePath)
+                    }
+                    if (!logcatTail.isNullOrBlank()) {
+                        appendLine()
+                        appendLine("Captured Logcat Tail:")
+                        appendLine(logcatTail)
+                    }
+                    appendLine()
+                    appendLine("Android Version: ${Build.VERSION.RELEASE}")
+                    appendLine("SDK Version: ${Build.VERSION.SDK_INT}")
+                    appendLine("App Version: ${getAppVersion(context)}")
+                    appendLine("Device Model: ${Build.MANUFACTURER} ${Build.MODEL}")
+                    appendLine("========================================")
+                }
+                writeCrashLog(context, exitReport)
+                true
+            } catch (t: Throwable) {
+                Log.e("LIFECYCLE_DEBUG", "Failed to inspect historical exit reasons", t)
+                false
+            }
+        }
+    }
+
+    /**
+     * Checks Android 11+ historical process exit reasons for process kills, ANRs, or native crashes.
      */
     fun checkHistoricalExitReasons(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Thread({
-                try {
-                    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-                    val exitReasons = activityManager?.getHistoricalProcessExitReasons(context.packageName, 0, 3)
-                    val lastExit = exitReasons?.firstOrNull()
-
-                    if (lastExit != null) {
-                        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                        val lastProcessedTimestamp = prefs.getLong(KEY_LAST_EXIT_TIMESTAMP, 0L)
-                        if (lastExit.timestamp <= lastProcessedTimestamp) {
-                            return@Thread
-                        }
-                        markHistoricalExitProcessed(context, lastExit.timestamp)
-
-                        val reasonDesc = when (lastExit.reason) {
-                            ApplicationExitInfo.REASON_CRASH -> "CRASH (Java/Kotlin uncaught exception)"
-                            ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE (Native signal/SIGSEGV/SIGBUS/RenderNode)"
-                            ApplicationExitInfo.REASON_ANR -> "ANR (Application Not Responding)"
-                            ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY (Killed by Low Memory Killer)"
-                            ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED (Killed by OS signal)"
-                            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
-                            ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
-                            ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
-                            else -> "Reason Code: ${lastExit.reason}"
-                        }
-                        Log.d("LIFECYCLE_DEBUG", "Previous Process Exit: $reasonDesc, status=${lastExit.status}, desc=${lastExit.description}")
-
-                        // If previous exit was a native crash or abnormal termination and no crash log was written by Java handler
-                        if ((lastExit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
-                             lastExit.reason == ApplicationExitInfo.REASON_SIGNALED ||
-                             (lastExit.reason == ApplicationExitInfo.REASON_CRASH && !hasCrashLog(context)))) {
-                            var readableTrace: String? = null
-                            val traceFilePath: String? = try {
-                                lastExit.traceInputStream?.use { input ->
-                                    val bytes = input.readBytes()
-                                    if (lastExit.reason == ApplicationExitInfo.REASON_CRASH && bytes.isNotEmpty()) {
-                                        readableTrace = String(bytes, Charsets.UTF_8).take(16000)
-                                    }
-                                    val traceFile = File(context.filesDir, "crash_trace.bin")
-                                    traceFile.writeBytes(bytes)
-                                    traceFile.absolutePath
-                                }
-                            } catch (_: Throwable) {
-                                null
-                            }
-
-                            val logcatTail: String? = if (lastExit.reason == ApplicationExitInfo.REASON_CRASH && !hasCrashLog(context)) {
-                                captureFatalLogcatTail()
-                            } else {
-                                null
-                            }
-
-                            val exitReport = buildString {
-                                appendLine("========================================")
-                                appendLine("BAAGBAAN PROCESS EXIT DIAGNOSTIC")
-                                appendLine("========================================")
-                                appendLine("Timestamp: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.getDefault()).format(Date(lastExit.timestamp))}")
-                                appendLine("Exit Reason: $reasonDesc")
-                                appendLine("Exit Status: ${lastExit.status}")
-                                appendLine("Exit Description: ${lastExit.description ?: "None"}")
-                                appendLine("Process Importance: ${lastExit.importance}")
-                                appendLine("PSS Memory: ${lastExit.pss} kB, RSS: ${lastExit.rss} kB")
-                                if (!readableTrace.isNullOrBlank()) {
-                                    appendLine()
-                                    appendLine("Captured Stack Trace:")
-                                    appendLine(readableTrace)
-                                } else if (!traceFilePath.isNullOrBlank()) {
-                                    appendLine()
-                                    appendLine("Native Trace / Tombstone:")
-                                    appendLine(traceFilePath)
-                                }
-                                if (!logcatTail.isNullOrBlank()) {
-                                    appendLine()
-                                    appendLine("Captured Logcat Tail:")
-                                    appendLine(logcatTail)
-                                }
-                                appendLine()
-                                appendLine("Android Version: ${Build.VERSION.RELEASE}")
-                                appendLine("SDK Version: ${Build.VERSION.SDK_INT}")
-                                appendLine("App Version: ${getAppVersion(context)}")
-                                appendLine("Device Model: ${Build.MANUFACTURER} ${Build.MODEL}")
-                                appendLine("========================================")
-                            }
-                            writeCrashLog(context, exitReport)
-                        }
-                    }
-                } catch (t: Throwable) {
-                    Log.e("LIFECYCLE_DEBUG", "Failed to inspect historical exit reasons", t)
-                }
+                captureRecentAbnormalExitSync(context)
             }, "HistoricalExitChecker").start()
         }
     }

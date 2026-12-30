@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -32,7 +33,6 @@ import com.example.ui.components.backdrop.effects.blur
 import com.example.ui.components.backdrop.effects.colorControls
 import com.example.ui.components.backdrop.effects.effect
 import com.example.ui.components.backdrop.effects.vibrancy
-import com.example.ui.components.backdrop.internal.RuntimeShaderEffect
 import com.example.ui.components.backdrop.isRuntimeShaderSupported
 import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
@@ -438,14 +438,17 @@ internal fun BackdropEffectScope.applyHigLensEffect(
     )
 
     runCatching {
-        val shader = obtainRuntimeShader("HigLensShader", HIG_LENS_SHADER_SOURCE)
-        shader.apply {
+        val shader = android.graphics.RuntimeShader(HIG_LENS_SHADER_SOURCE).apply {
             setFloatUniform("size", size.width, size.height)
             setFloatUniform("offset", -padding, -padding)
             setFloatUniform("cornerRadii", cornerRadii)
             setFloatUniform("lens", lensHeightPx, lensAmountPx, centerBias)
             setFloatUniform("dispersion", dispersion.coerceIn(0f, 2f))
         }
-        effect(RuntimeShaderEffect(shader, "content"))
+        effect(
+            android.graphics.RenderEffect
+                .createRuntimeShaderEffect(shader, "content")
+                .asComposeRenderEffect()
+        )
     }
 }

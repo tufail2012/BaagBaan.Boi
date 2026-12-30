@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -295,7 +296,11 @@ fun LiquidGlassSettingsScreen(
                                     .border(0.75.dp, chipBorder, chipShape)
                                     .clickable {
                                         haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
-                                        LiquidGlassSettings.resetAll(isDark = isDark, context = context)
+                                        runCatching {
+                                            LiquidGlassSettings.resetAll(isDark = isDark, context = context)
+                                        }.onSuccess {
+                                            Toast.makeText(context, "Liquid Glass reset to defaults", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                                     .testTag("btn_apply_kyant0_defaults"),

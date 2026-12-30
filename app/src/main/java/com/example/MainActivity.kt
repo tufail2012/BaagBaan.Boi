@@ -143,37 +143,52 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        // Rapid-crash loop detector: if >= 2 consecutive launches crashed within 6s,
-        // reset Liquid Glass settings to a safe BLUR fallback so the app always opens.
+        // Synchronously capture any recent ANR, native crash, signal kill, or unlogged crash
+        // BEFORE reading crash_log.txt so CrashDiagnosticScreen shows on Frame 1.
+        val capturedAbnormalExit = runCatching {
+            com.example.util.CrashReporter.captureRecentAbnormalExitSync(this)
+        }.getOrDefault(false)
+
+        // Rapid-crash loop detector: trigger Safe Mode (Pure Flat, zero backdrop/RenderEffect
+        // overhead) immediately after an abnormal exit or interrupted launch (<6s).
         val safetyPrefs = applicationContext.getSharedPreferences("startup_safety_prefs", android.content.Context.MODE_PRIVATE)
         val previousQuickCrashes = safetyPrefs.getInt("consecutive_quick_crashes", 0)
-        if (previousQuickCrashes >= 2) {
+        if (capturedAbnormalExit || previousQuickCrashes >= 1) {
             runCatching {
-                com.example.ui.theme.LiquidGlassSettings.resetAll(isDark = false, context = applicationContext)
-                com.example.ui.theme.LiquidGlassSettings.setGlassStyle(applicationContext, com.example.ui.theme.GlassStyle.BLUR)
+                com.example.ui.theme.LiquidGlassPreference.setEnabled(applicationContext, false)
             }
-            runCatching {
-                val existing = com.example.util.CrashReporter.readCrashLog(this)
-                val note = buildString {
-                    appendLine("=== AUTO-RECOVERY TRIGGERED ===")
-                    appendLine("Detected $previousQuickCrashes consecutive rapid crashes (<6s).")
-                    appendLine("Liquid Glass settings were safely reset to defaults (Blur fallback).")
-                    appendLine("You can re-enable Liquid Glass anytime in Appearance settings.")
-                    if (!existing.isNullOrBlank()) {
-                        appendLine()
-                        append(existing)
+            if (!capturedAbnormalExit && previousQuickCrashes >= 1) {
+                runCatching {
+                    val existing = com.example.util.CrashReporter.readCrashLog(this)
+                    if (existing.isNullOrBlank()) {
+                        val note = buildString {
+                            appendLine("=== SAFE MODE ACTIVATED ===")
+                            appendLine("Detected an interrupted launch ($previousQuickCrashes quick exit(s) under 6s).")
+                            appendLine("Safe Mode (Pure Flat) was enabled to bypass Liquid Glass shaders and backdrop effects.")
+                            appendLine("You can re-enable Liquid Glass anytime in Appearance settings.")
+                        }
+                        com.example.util.CrashReporter.writeCrashLog(this, note)
                     }
                 }
-                com.example.util.CrashReporter.writeCrashLog(this, note)
             }
         }
-        safetyPrefs.edit()
-            .putInt("consecutive_quick_crashes", previousQuickCrashes + 1)
-            .apply()
 
         val initialCrashLog = runCatching {
             com.example.util.CrashReporter.readCrashLog(this)
         }.getOrNull()
+
+        if (initialCrashLog != null) {
+            runCatching {
+                com.example.ui.theme.LiquidGlassPreference.setEnabled(applicationContext, false)
+            }
+            safetyPrefs.edit()
+                .putInt("consecutive_quick_crashes", 0)
+                .apply()
+        } else {
+            safetyPrefs.edit()
+                .putInt("consecutive_quick_crashes", previousQuickCrashes + 1)
+                .apply()
+        }
 
         setContent {
             var activeCrashLog by androidx.compose.runtime.remember {
@@ -195,9 +210,13 @@ class MainActivity : FragmentActivity() {
                     crashLog = crashLogSnapshot,
                     onResetGlassSettings = {
                         runCatching {
-                            com.example.ui.theme.LiquidGlassSettings.resetAll(isDark = false, context = applicationContext)
+                            com.example.ui.theme.LiquidGlassPreference.setEnabled(applicationContext, false)
+                            com.example.ui.theme.LiquidGlassSettings.resetPrefsAndDefaultsNoSnapshot(
+                                context = applicationContext,
+                                isDark = false
+                            )
                         }
-                        safetyPrefs.edit().putInt("consecutive_quick_crashes", 0).apply()
+                        safetyPrefs.edit().putInt("consecutive_quick_crashes", 0).commit()
                         com.example.util.CrashReporter.clearCrashLog(this@MainActivity)
                         activeCrashLog = null
                     },
