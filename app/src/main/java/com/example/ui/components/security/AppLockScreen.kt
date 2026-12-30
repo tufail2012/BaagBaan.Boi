@@ -193,13 +193,13 @@ fun AppLockScreen(
     val isAmoled = isAppInAmoledMode()
     val accentColor = MaterialTheme.colorScheme.primary
 
-    val pageBg = if (isDark || isAmoled) Color.Black else Color(0xFFF2F2F7)
-    val primaryText = if (isDark || isAmoled) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-    val secondaryText = if (isDark || isAmoled) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val emblemBg = if (isDark || isAmoled) Color.White.copy(alpha = 0.10f) else accentColor.copy(alpha = 0.10f)
-    val emblemBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.22f) else accentColor.copy(alpha = 0.24f)
-    val pillBg = if (isDark || isAmoled) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.90f)
-    val pillBorder = if (isDark || isAmoled) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f)
+    val pageBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+    val primaryText = MaterialTheme.colorScheme.onBackground
+    val secondaryText = MaterialTheme.colorScheme.onSurfaceVariant
+    val emblemBg = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark || isAmoled) 0.55f else 0.72f)
+    val emblemBorder = accentColor.copy(alpha = if (isDark || isAmoled) 0.34f else 0.24f)
+    val pillBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val pillBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.45f else 0.55f)
 
     var enteredPin by remember { mutableStateOf("") }
     var enteredPassword by remember { mutableStateOf("") }

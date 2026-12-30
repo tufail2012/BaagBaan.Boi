@@ -406,9 +406,10 @@ internal fun RecordsLedgerControlsStrip(
 ) {
     val haptics = rememberHaptics()
     val visLevel = LocalFontVisibilityLevel.current
-    val chips = remember(statusCounts) {
+    val secondaryChipColor = MaterialTheme.colorScheme.secondary
+    val chips = remember(statusCounts, isDark, secondaryChipColor) {
         buildList {
-            add(Triple("All Records", "All (${statusCounts.all})", accentColor))
+            add(Triple("All Records", "All (${statusCounts.all})", secondaryChipColor))
             add(Triple("Pending", "Pending (${statusCounts.pending})", if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)))
             add(Triple("Advance Paid", "Advance (${statusCounts.advance})", if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)))
             add(Triple("Fully Paid", "Paid (${statusCounts.paid})", if (isDark) Color(0xFF34D399) else Color(0xFF059669)))
@@ -419,26 +420,10 @@ internal fun RecordsLedgerControlsStrip(
         }
     }
 
-    val calmInactiveBg = when {
-        isAmoled -> Color(0xFF141416)
-        isDark -> Color.White.copy(alpha = 0.07f)
-        else -> Color.Black.copy(alpha = 0.04f)
-    }
-    val calmInactiveBorder = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.14f)
-    } else {
-        Color.Black.copy(alpha = 0.10f)
-    }
-    val calmInactiveFg = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.84f)
-    } else {
-        Color(0xFF1E293B)
-    }
-    val calmInactiveIconTint = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.65f)
-    } else {
-        Color(0xFF475569)
-    }
+    val calmInactiveBg = MaterialTheme.colorScheme.surfaceContainer
+    val calmInactiveBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.55f else 0.70f)
+    val calmInactiveFg = MaterialTheme.colorScheme.onSurfaceVariant
+    val calmInactiveIconTint = MaterialTheme.colorScheme.onSurfaceVariant
 
     LazyRow(
         modifier = modifier.fillMaxWidth(),
@@ -446,13 +431,13 @@ internal fun RecordsLedgerControlsStrip(
         verticalAlignment = Alignment.CenterVertically,
         contentPadding = PaddingValues(horizontal = 2.dp)
     ) {
-        // 1. Sort Cycle Pill (calm when at default SERIAL_DESC, highlighted when changed)
+        // 1. Sort Cycle Pill (calm when at default SERIAL_DESC, highlighted with Secondary when changed)
         item(key = "records_sort_cycle_pill") {
             val isSortActive = sortOrder != RecordsSortOrder.SERIAL_DESC
-            val sortBg = if (isSortActive) accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f) else calmInactiveBg
-            val sortBorder = if (isSortActive) accentColor.copy(alpha = 0.72f) else calmInactiveBorder
-            val sortFg = if (isSortActive) accentColor else calmInactiveFg
-            val sortIconTint = if (isSortActive) accentColor else calmInactiveIconTint
+            val sortBg = if (isSortActive) MaterialTheme.colorScheme.secondaryContainer else calmInactiveBg
+            val sortBorder = if (isSortActive) MaterialTheme.colorScheme.secondary.copy(alpha = 0.72f) else calmInactiveBorder
+            val sortFg = if (isSortActive) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveFg
+            val sortIconTint = if (isSortActive) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveIconTint
             Surface(
                 shape = RoundedCornerShape(percent = 50),
                 color = sortBg,
@@ -489,11 +474,10 @@ internal fun RecordsLedgerControlsStrip(
 
         // 2. View Density Toggle Pill
         item(key = "records_density_toggle_pill") {
-            val pillBg = if (isCompactView) accentColor else calmInactiveBg
-            val activeAccentFg = if (accentColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
-            val pillFg = if (isCompactView) activeAccentFg else calmInactiveFg
-            val pillIconTint = if (isCompactView) activeAccentFg else calmInactiveIconTint
-            val pillBorder = if (isCompactView) accentColor else calmInactiveBorder
+            val pillBg = if (isCompactView) MaterialTheme.colorScheme.secondaryContainer else calmInactiveBg
+            val pillFg = if (isCompactView) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveFg
+            val pillIconTint = if (isCompactView) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveIconTint
+            val pillBorder = if (isCompactView) MaterialTheme.colorScheme.secondary.copy(alpha = 0.72f) else calmInactiveBorder
             Surface(
                 shape = RoundedCornerShape(percent = 50),
                 color = pillBg,
@@ -533,11 +517,10 @@ internal fun RecordsLedgerControlsStrip(
             item(key = "records_village_filter_pill") {
                 var villageMenuExpanded by remember { mutableStateOf(false) }
                 val isVillageActive = !selectedVillage.isNullOrBlank()
-                val activeAccentFg = if (accentColor.luminance() > 0.55f) Color(0xFF0F172A) else Color.White
-                val pillBg = if (isVillageActive) accentColor else calmInactiveBg
-                val pillFg = if (isVillageActive) activeAccentFg else calmInactiveFg
-                val pillIconTint = if (isVillageActive) activeAccentFg else calmInactiveIconTint
-                val pillBorder = if (isVillageActive) accentColor else calmInactiveBorder
+                val pillBg = if (isVillageActive) MaterialTheme.colorScheme.secondaryContainer else calmInactiveBg
+                val pillFg = if (isVillageActive) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveFg
+                val pillIconTint = if (isVillageActive) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveIconTint
+                val pillBorder = if (isVillageActive) MaterialTheme.colorScheme.secondary.copy(alpha = 0.72f) else calmInactiveBorder
                 val villageLabel = if (isVillageActive) "Village: $selectedVillage" else "Village: All"
                 var villageAnchorBounds by remember { mutableStateOf(Rect.Zero) }
                 val villageRecoil = rememberMorphTriggerRecoilController()
@@ -805,7 +788,7 @@ internal fun CompactFarmerRecordRow(
                             text = "#${record.serialNumber}",
                             fontSize = 10.5.sp,
                             fontWeight = boostTextWeight(FontWeight.Bold, visLevel),
-                            color = paletteColor,
+                            color = MaterialTheme.colorScheme.tertiary,
                             maxLines = 1
                         )
                     }
@@ -1434,8 +1417,8 @@ internal fun FloatingMultiSelectBar(
                 Surface(
                     onClick = onExportPdfSelected,
                     shape = RoundedCornerShape(percent = 50),
-                    color = accentColor.copy(alpha = 0.15f),
-                    border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f)),
                     modifier = Modifier
                         .height(48.dp)
                         .testTag("multi_select_export_pdf_button")
@@ -1448,7 +1431,7 @@ internal fun FloatingMultiSelectBar(
                         ThemedIcon(
                             imageVector = Icons.Rounded.PictureAsPdf,
                             contentDescription = "Export selected PDF",
-                            tint = accentColor,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(4.dp))
@@ -1456,7 +1439,7 @@ internal fun FloatingMultiSelectBar(
                             text = "Export PDF",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = accentColor,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                             maxLines = 1,
                             softWrap = false
                         )

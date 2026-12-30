@@ -349,52 +349,52 @@ fun ColorScheme.toMaterial3ExpressiveScheme(
 ): ColorScheme {
     return if (isDark || isAmoled) {
         copy(
-            primaryContainer = lerp(Color(0xFF16161C), primarySeed, 0.36f),
-            onPrimaryContainer = lerp(Color.White, primarySeed, 0.12f),
-            secondaryContainer = lerp(Color(0xFF18181F), secondarySeed, 0.28f),
-            onSecondaryContainer = lerp(Color.White, secondarySeed, 0.14f),
-            tertiaryContainer = lerp(Color(0xFF18181F), tertiarySeed, 0.32f),
-            onTertiaryContainer = lerp(Color.White, tertiarySeed, 0.14f),
+            primaryContainer = lerp(Color(0xFF181B22), primarySeed, 0.30f),
+            onPrimaryContainer = lerp(primarySeed, Color.White, 0.72f),
+            secondaryContainer = lerp(Color(0xFF181B22), secondarySeed, 0.26f),
+            onSecondaryContainer = lerp(secondarySeed, Color.White, 0.75f),
+            tertiaryContainer = lerp(Color(0xFF181B22), tertiarySeed, 0.26f),
+            onTertiaryContainer = lerp(tertiarySeed, Color.White, 0.75f),
             background = if (isAmoled) Color.Black else background,
-            surface = if (isAmoled) Color.Black else surface,
-            surfaceContainerLowest = if (isAmoled) Color.Black else surfaceContainerLowest,
+            surface = if (isAmoled) Color.Black else lerp(Color(0xFF191B20), primarySeed, 0.055f),
+            surfaceContainerLowest = if (isAmoled) Color.Black else lerp(Color(0xFF0C0E12), primarySeed, 0.03f),
             surfaceContainerLow = lerp(
-                if (isAmoled) Color(0xFF0B0B0E) else Color(0xFF121318),
+                if (isAmoled) Color(0xFF0C0D10) else Color(0xFF191B20),
                 primarySeed,
-                0.045f
+                if (isAmoled) 0.04f else 0.055f
             ),
             surfaceContainer = lerp(
-                if (isAmoled) Color(0xFF121216) else Color(0xFF181920),
-                primarySeed,
-                0.07f
+                if (isAmoled) Color(0xFF14151A) else Color(0xFF20232A),
+                secondarySeed,
+                if (isAmoled) 0.055f else 0.065f
             ),
             surfaceContainerHigh = lerp(
-                if (isAmoled) Color(0xFF1A1A20) else Color(0xFF21222B),
-                primarySeed,
-                0.095f
+                if (isAmoled) Color(0xFF1C1E24) else Color(0xFF282B34),
+                secondarySeed,
+                if (isAmoled) 0.07f else 0.08f
             ),
             surfaceContainerHighest = lerp(
-                if (isAmoled) Color(0xFF24242C) else Color(0xFF2B2C37),
-                primarySeed,
-                0.12f
+                if (isAmoled) Color(0xFF252730) else Color(0xFF323642),
+                secondarySeed,
+                if (isAmoled) 0.085f else 0.095f
             ),
             outlineVariant = lerp(Color(0xFF333642), primarySeed, 0.14f).copy(alpha = 0.55f)
         )
     } else {
         copy(
-            primaryContainer = lerp(Color.White, primarySeed, 0.22f),
-            onPrimaryContainer = lerp(Color(0xFF0F172A), primarySeed, 0.42f),
-            secondaryContainer = lerp(Color.White, secondarySeed, 0.18f),
-            onSecondaryContainer = lerp(Color(0xFF0F172A), secondarySeed, 0.38f),
-            tertiaryContainer = lerp(Color.White, tertiarySeed, 0.20f),
-            onTertiaryContainer = lerp(Color(0xFF0F172A), tertiarySeed, 0.40f),
-            background = lerp(Color(0xFFF6F7FA), primarySeed, 0.03f),
-            surface = lerp(Color(0xFFF6F7FA), primarySeed, 0.03f),
-            surfaceContainerLowest = Color.White,
-            surfaceContainerLow = lerp(Color(0xFFFDFDFE), primarySeed, 0.025f),
-            surfaceContainer = lerp(Color(0xFFF2F4F8), primarySeed, 0.055f),
-            surfaceContainerHigh = lerp(Color(0xFFE9ECF3), primarySeed, 0.085f),
-            surfaceContainerHighest = lerp(Color(0xFFE0E4EE), primarySeed, 0.11f),
+            primaryContainer = lerp(Color.White, primarySeed, 0.14f),
+            onPrimaryContainer = lerp(primarySeed, Color(0xFF0F172A), 0.35f),
+            secondaryContainer = lerp(Color.White, secondarySeed, 0.16f),
+            onSecondaryContainer = lerp(secondarySeed, Color(0xFF0F172A), 0.42f),
+            tertiaryContainer = lerp(Color.White, tertiarySeed, 0.16f),
+            onTertiaryContainer = lerp(tertiarySeed, Color(0xFF0F172A), 0.42f),
+            background = lerp(Color(0xFFF5F6F8), primarySeed, 0.038f),
+            surface = lerp(Color.White, primarySeed, 0.008f),
+            surfaceContainerLowest = lerp(Color.White, primarySeed, 0.008f),
+            surfaceContainerLow = lerp(Color(0xFFF7F8FA), secondarySeed, 0.045f),
+            surfaceContainer = lerp(Color(0xFFF1F3F6), secondarySeed, 0.06f),
+            surfaceContainerHigh = lerp(Color(0xFFE9ECF1), secondarySeed, 0.08f),
+            surfaceContainerHighest = lerp(Color(0xFFE0E4EB), secondarySeed, 0.10f),
             outlineVariant = lerp(Color(0xFFCBD5E1), primarySeed, 0.18f).copy(alpha = 0.65f)
         )
     }

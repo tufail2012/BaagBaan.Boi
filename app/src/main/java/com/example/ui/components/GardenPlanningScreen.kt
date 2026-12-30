@@ -4752,9 +4752,10 @@ private fun GardenLedgerControlsStrip(
 ) {
     val haptics = rememberHaptics()
     val emerald = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-    val chips = remember(statusCounts, isDark, accentColor) {
+    val secondaryChipColor = MaterialTheme.colorScheme.secondary
+    val chips = remember(statusCounts, isDark, secondaryChipColor) {
         buildList {
-            add(Triple("All Records", "All (${statusCounts.all})", accentColor))
+            add(Triple("All Records", "All (${statusCounts.all})", secondaryChipColor))
             add(Triple("Pending", "Pending (${statusCounts.pending})", if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)))
             add(Triple("Advance Paid", "Advance (${statusCounts.advance})", if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)))
             add(Triple("Fully Paid", "Paid (${statusCounts.paid})", emerald))
@@ -4766,26 +4767,10 @@ private fun GardenLedgerControlsStrip(
         }
     }
 
-    val calmInactiveBg = when {
-        isAmoled -> Color(0xFF141416)
-        isDark -> Color.White.copy(alpha = 0.07f)
-        else -> Color.Black.copy(alpha = 0.04f)
-    }
-    val calmInactiveBorder = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.14f)
-    } else {
-        Color.Black.copy(alpha = 0.10f)
-    }
-    val calmInactiveFg = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.84f)
-    } else {
-        Color(0xFF1E293B)
-    }
-    val calmInactiveIconTint = if (isDark || isAmoled) {
-        Color.White.copy(alpha = 0.65f)
-    } else {
-        Color(0xFF475569)
-    }
+    val calmInactiveBg = MaterialTheme.colorScheme.surfaceContainer
+    val calmInactiveBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.55f else 0.70f)
+    val calmInactiveFg = MaterialTheme.colorScheme.onSurfaceVariant
+    val calmInactiveIconTint = MaterialTheme.colorScheme.onSurfaceVariant
 
     LazyRow(
         modifier = modifier.fillMaxWidth(),
@@ -4793,13 +4778,13 @@ private fun GardenLedgerControlsStrip(
         verticalAlignment = Alignment.CenterVertically,
         contentPadding = PaddingValues(horizontal = 2.dp)
     ) {
-        // 1. Sort Cycle Pill (calm when at default SERIAL_DESC, highlighted when changed)
+        // 1. Sort Cycle Pill (calm when at default SERIAL_DESC, highlighted with Secondary when changed)
         item(key = "garden_sort_cycle_pill", contentType = "filter_pill") {
             val isSortActive = sortOrder != RecordsSortOrder.SERIAL_DESC
-            val sortBg = if (isSortActive) accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.14f) else calmInactiveBg
-            val sortBorder = if (isSortActive) accentColor.copy(alpha = 0.72f) else calmInactiveBorder
-            val sortFg = if (isSortActive) accentColor else calmInactiveFg
-            val sortIconTint = if (isSortActive) accentColor else calmInactiveIconTint
+            val sortBg = if (isSortActive) MaterialTheme.colorScheme.secondaryContainer else calmInactiveBg
+            val sortBorder = if (isSortActive) MaterialTheme.colorScheme.secondary.copy(alpha = 0.72f) else calmInactiveBorder
+            val sortFg = if (isSortActive) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveFg
+            val sortIconTint = if (isSortActive) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveIconTint
             Surface(
                 shape = RoundedCornerShape(percent = 50),
                 color = sortBg,
@@ -4836,10 +4821,10 @@ private fun GardenLedgerControlsStrip(
 
         // 2. View Density Toggle Pill
         item(key = "garden_density_toggle_pill", contentType = "filter_pill") {
-            val pillBg = if (isCompactView) accentColor else calmInactiveBg
-            val pillFg = if (isCompactView) Color.White else calmInactiveFg
-            val pillIconTint = if (isCompactView) Color.White else calmInactiveIconTint
-            val pillBorder = if (isCompactView) accentColor else calmInactiveBorder
+            val pillBg = if (isCompactView) MaterialTheme.colorScheme.secondaryContainer else calmInactiveBg
+            val pillFg = if (isCompactView) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveFg
+            val pillIconTint = if (isCompactView) MaterialTheme.colorScheme.onSecondaryContainer else calmInactiveIconTint
+            val pillBorder = if (isCompactView) MaterialTheme.colorScheme.secondary.copy(alpha = 0.72f) else calmInactiveBorder
             Surface(
                 shape = RoundedCornerShape(percent = 50),
                 color = pillBg,
@@ -5057,7 +5042,7 @@ private fun CompactGardenRecordRow(
                             text = "#${entry.serialNumber}",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = paletteAccent,
+                            color = MaterialTheme.colorScheme.tertiary,
                             maxLines = 1
                         )
                     }
@@ -5574,8 +5559,8 @@ private fun FloatingGardenMultiSelectBar(
                 Surface(
                     onClick = onExportPdfSelected,
                     shape = RoundedCornerShape(percent = 50),
-                    color = accentColor.copy(alpha = 0.15f),
-                    border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.42f)),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f)),
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
@@ -5589,7 +5574,7 @@ private fun FloatingGardenMultiSelectBar(
                         ThemedIcon(
                             imageVector = Icons.Rounded.PictureAsPdf,
                             contentDescription = "Export selected PDF",
-                            tint = accentColor,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(5.dp))
@@ -5597,7 +5582,7 @@ private fun FloatingGardenMultiSelectBar(
                             text = "Export PDF",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = accentColor,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                             maxLines = 1
                         )
                     }
@@ -5819,10 +5804,10 @@ private fun GardenPlanningRecordCard(
                         if (entry.serialNumber.isNotBlank()) {
                             Surface(
                                 shape = appSmallShape(),
-                                color = paletteAccent.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
                                 border = BorderStroke(
                                     0.75.dp,
-                                    paletteAccent.copy(alpha = if (isDark || isAmoled) 0.36f else 0.26f)
+                                    MaterialTheme.colorScheme.tertiary.copy(alpha = if (isDark || isAmoled) 0.42f else 0.30f)
                                 )
                             ) {
                                 HighlightedText(
@@ -5830,7 +5815,7 @@ private fun GardenPlanningRecordCard(
                                     query = searchQuery,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDark || isAmoled) Color.White else paletteAccent,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
                                     isDark = isDark,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
                                 )

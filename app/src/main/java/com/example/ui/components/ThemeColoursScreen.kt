@@ -1484,10 +1484,10 @@ private fun VisualStyleTile(
     val tileShape = appMediumShape()
     val bg by animateColorAsState(
         targetValue = when {
-            isSelected -> accentColor.copy(alpha = if (isDark) 0.20f else 0.11f)
-            isAmoled -> Color(0xFF1C1C21)
-            isDark -> Color.White.copy(alpha = 0.06f)
-            else -> Color(0xFFF2F2F7)
+            isSelected -> MaterialTheme.colorScheme.primaryContainer
+            isAmoled -> MaterialTheme.colorScheme.surfaceContainer
+            isDark -> MaterialTheme.colorScheme.surfaceContainerLow
+            else -> MaterialTheme.colorScheme.surfaceContainer
         },
         animationSpec = tween(160),
         label = "VisualStyleBg"
@@ -1624,13 +1624,13 @@ private fun PaletteCard(
     )
     val bgColor by animateColorAsState(
         targetValue = if (isSelected) {
-            activeAccent.copy(alpha = if (isDark) 0.16f else 0.09f)
+            MaterialTheme.colorScheme.primaryContainer
         } else if (isAmoled) {
-            Color(0xFF1C1C21)
+            MaterialTheme.colorScheme.surfaceContainer
         } else if (isDark) {
-            Color.White.copy(alpha = 0.05f)
+            MaterialTheme.colorScheme.surfaceContainerLow
         } else {
-            Color(0xFFF2F2F7)
+            MaterialTheme.colorScheme.surfaceContainer
         },
         animationSpec = tween(160),
         label = "PaletteBg"

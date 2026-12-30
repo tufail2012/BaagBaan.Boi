@@ -108,16 +108,12 @@ fun GlassColorPickerDialog(
     onDone: (selectedColor: Color, isResetToDefault: Boolean) -> Unit,
 ) {
     val haptics = rememberHaptics()
-    val dialogBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
-    val labelColor = if (isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
-    val secondaryLabelColor = if (isDark) {
-        Color(0xFFEBEBF5).copy(alpha = 0.60f)
-    } else {
-        Color(0xFF3C3C43).copy(alpha = 0.60f)
-    }
-    val separatorColor = if (isDark) Color(0xFF38383A) else Color(0xFFC6C6C8)
-    val segmentedTrackColor = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
-    val segmentedSelectedColor = if (isDark) Color(0xFF48484A) else Color(0xFFFFFFFF)
+    val dialogBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val secondaryLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val separatorColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.65f)
+    val segmentedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val segmentedSelectedColor = if (isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLowest
 
     val initialHsv = remember(initialColor) { colorToHsvTriple(initialColor) }
     var hue by remember { mutableFloatStateOf(initialHsv.first) }

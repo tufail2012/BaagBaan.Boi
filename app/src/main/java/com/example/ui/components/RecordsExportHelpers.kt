@@ -2145,7 +2145,7 @@ internal fun ActiveFilterSummaryStrip(
                 shape = stripShape,
                 isDark = isDark,
                 isAmoled = isAmoled,
-                activeBorderColor = accentColor.copy(alpha = 0.35f),
+                activeBorderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
                 activeBorderWidthDp = 0.85f
             )
             .padding(horizontal = 10.dp, vertical = 7.dp)
@@ -2169,8 +2169,8 @@ internal fun ActiveFilterSummaryStrip(
             Spacer(Modifier.width(8.dp))
             Surface(
                 shape = CircleShape,
-                color = accentColor.copy(alpha = if (isDark || isAmoled) 0.22f else 0.12f),
-                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.38f)),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.42f)),
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable {
@@ -2183,7 +2183,7 @@ internal fun ActiveFilterSummaryStrip(
                     text = "× Clear All",
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = accentColor,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                 )
@@ -2196,8 +2196,8 @@ internal fun ActiveFilterSummaryStrip(
             items(chips, key = { "${testTagPrefix}_af_${it.key}" }) { chip ->
                 Surface(
                     shape = CircleShape,
-                    color = accentColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.10f),
-                    border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.32f)),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.36f)),
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable {
@@ -2215,13 +2215,13 @@ internal fun ActiveFilterSummaryStrip(
                             text = chip.label,
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                             maxLines = 1
                         )
                         ThemedIcon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Remove ${chip.label} filter",
-                            tint = accentColor,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(12.dp)
                         )
                     }

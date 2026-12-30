@@ -166,24 +166,23 @@ fun Modifier.settingsLiquidGlassSurface(
 }
 
 /**
- * Shared flat grouped page background matching iOS 26 inset-grouped aesthetic.
+ * Shared flat grouped page background aligned with the active Material 3 color palette.
  */
 @Composable
 fun settingsPageBackgroundColor(isDark: Boolean, isAmoled: Boolean): Color = when {
     isAmoled -> Color.Black
-    isDark -> Color.Black
-    else -> Color(0xFFF2F2F7)
+    else -> MaterialTheme.colorScheme.background
 }
 
 /**
- * Shared flat inset-grouped card surface color.
+ * Shared flat inset-grouped card surface color aligned with active palette tonal roles.
  */
 @Composable
 fun settingsGroupSurfaceColor(isDark: Boolean, isAmoled: Boolean): Color {
     val solid = when {
-        isAmoled -> Color(0xFF141416)
-        isDark -> Color(0xFF1C1C1E)
-        else -> Color.White
+        isAmoled -> MaterialTheme.colorScheme.surfaceContainer
+        isDark -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
     val screen = LocalWallpaperScreen.current ?: return solid
     return wallpaperLegibleCardColor(

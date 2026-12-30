@@ -45,8 +45,8 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 val LocalAppGlassHazeState = compositionLocalOf<HazeState?> { null }
 
 /**
- * Clean flat default page background matching SettingsScreen:
- * Color.Black in Dark/AMOLED modes and Color(0xFFF2F2F7) in Light mode.
+ * Clean flat default page background aligned with the active Material 3 palette:
+ * Color.Black in AMOLED mode and MaterialTheme.colorScheme.background otherwise.
  * Keeps a lightweight [hazeSource] background layer so existing Haze and
  * Liquid Glass surfaces continue to sample cleanly with zero Canvas overdraw.
  */
@@ -60,9 +60,8 @@ fun DynamicPatternedLiquidBackground(
 ) {
     val fallbackHazeState = remember { HazeState() }
     val effectiveHazeState = hazeState ?: LocalAppGlassHazeState.current ?: fallbackHazeState
-    val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    val solidBg = if (isDark || isAmoled) Color.Black else Color(0xFFF2F2F7)
+    val solidBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
 
     Box(
         modifier = modifier

@@ -240,7 +240,7 @@ fun Modifier.material3SoftBlurSurface(
     val effectiveLightAlpha = lightAlpha.coerceIn(0f, 1f)
     val effectiveDarkAlpha = darkAlpha.coerceIn(0f, 1f)
     val surfaceTint = if (isDarkOrAmoled) {
-        val darkBase = if (isAmoled) Color.Black else Color(0xFF131313)
+        val darkBase = if (isAmoled) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow
         darkBase.copy(alpha = effectiveDarkAlpha)
     } else {
         lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.72f)
@@ -292,7 +292,7 @@ fun Modifier.material3SoftBlurSurface(
             .then(borderModifier)
     }
     val fallbackTint = if (isDarkOrAmoled) {
-        (if (isAmoled) Color.Black else Color(0xFF131313))
+        (if (isAmoled) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow)
             .copy(alpha = maxOf(effectiveDarkAlpha, 0.88f))
     } else {
         lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.78f)

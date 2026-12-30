@@ -424,14 +424,14 @@ fun Studio2LiveBookingPassCard(
                         text = "#${serialNumber.ifBlank { "NEW" }}",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = primaryAccent,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                         modifier = Modifier
                             .clip(serialChipShape)
-                            .background(primaryAccent.copy(alpha = if (isDark) 0.16f else 0.10f))
-                            .border(0.75.dp, primaryAccent.copy(alpha = 0.34f), serialChipShape)
+                            .background(MaterialTheme.colorScheme.tertiaryContainer)
+                            .border(0.75.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.36f), serialChipShape)
                             .padding(horizontal = 9.dp, vertical = 4.dp)
                     )
 

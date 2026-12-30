@@ -165,21 +165,21 @@ fun LiquidGlassSettingsScreen(
     val context = LocalContext.current
     val isAmoled = isAppInAmoledMode()
     val wpActive = isWallpaperActiveFor(WallpaperScreen.APPEARANCE, isDark = isDark, isAmoled = isAmoled)
-    val screenBg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F7)
+    val screenBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val paintBg = if (wpActive) Color.Transparent else screenBg
     val cardFill = wallpaperLegibleCardColor(
         screen = WallpaperScreen.APPEARANCE,
-        solidFallback = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF),
+        solidFallback = when {
+            isAmoled -> MaterialTheme.colorScheme.surfaceContainer
+            isDark -> MaterialTheme.colorScheme.surfaceContainerLow
+            else -> MaterialTheme.colorScheme.surfaceContainerLowest
+        },
         isDark = isDark,
         isAmoled = isAmoled
     )
-    val labelColor = if (isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
-    val secondaryLabelColor = if (isDark) {
-        Color(0xFFEBEBF5).copy(alpha = 0.60f)
-    } else {
-        Color(0xFF3C3C43).copy(alpha = 0.60f)
-    }
-    val separatorColor = if (isDark) Color(0xFF38383A) else Color(0xFFC6C6C8)
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val secondaryLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val separatorColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark || isAmoled) 0.55f else 0.65f)
 
     val liveConfig = LiquidGlassSettings.resolveConfig(isDark)
 

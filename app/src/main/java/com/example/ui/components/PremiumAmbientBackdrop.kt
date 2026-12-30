@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -188,7 +189,8 @@ fun PremiumGlassAmbientBackdrop(
         }
     }
 
-    // Clean flat solid fallback matching SettingsScreen when custom wallpaper is off or disabled for this screen.
-    val solidBg = if (dark) Color.Black else Color(0xFFF2F2F7)
+    // Clean flat solid fallback using active theme palette background when custom wallpaper is off.
+    val isAmoled = isAppInAmoledMode()
+    val solidBg = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     Box(modifier = modifier.fillMaxSize().background(solidBg))
 }

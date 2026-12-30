@@ -312,7 +312,7 @@ fun Modifier.bookingDetailLiquidGlass(
             .border(0.75.dp, rimBrush, shape)
     }
 
-    val fallbackBg = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val fallbackBg = if (isAmoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh
     val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     return this
         .clip(shape)
@@ -1534,7 +1534,7 @@ fun BookingRecordDetailDialog(
                                         com.example.ui.theme.LiquidGlassArea.MENUS_AND_DIALOGS
                                     ) -> Modifier
                                     .background(
-                                        color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        color = if (isAmoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                         shape = popupShape
                                     )
                                     .border(

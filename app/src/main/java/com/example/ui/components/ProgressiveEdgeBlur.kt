@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -74,10 +75,10 @@ fun ProgressiveScrollEdgeScrim(
 
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
-    val baseVeilColor = if (isDark || isAmoled) {
-        Color.Black.copy(alpha = 0.28f)
-    } else {
-        Color(0xFFF2F2F7).copy(alpha = 0.45f)
+    val baseVeilColor = when {
+        isAmoled -> Color.Black.copy(alpha = 0.28f)
+        isDark -> MaterialTheme.colorScheme.background.copy(alpha = 0.34f)
+        else -> MaterialTheme.colorScheme.background.copy(alpha = 0.48f)
     }
 
     val veilBrush = remember(edge, baseVeilColor) {

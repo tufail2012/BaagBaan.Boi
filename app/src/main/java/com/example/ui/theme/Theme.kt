@@ -217,27 +217,35 @@ fun MyApplicationTheme(
         }
         isAmoled -> {
             val amoledBg = Color.Black
+            val isNeutralTwo = effectivePalette.isTwoColor
+            val amoledLow = if (isNeutralTwo) Color(0xFF0D0D0F) else lerp(Color(0xFF0C0D10), effectivePrimary, 0.04f)
+            val amoledContainer = if (isNeutralTwo) Color(0xFF141417) else lerp(Color(0xFF14151A), effectiveSecondary, 0.055f)
+            val amoledHigh = if (isNeutralTwo) Color(0xFF1C1C21) else lerp(Color(0xFF1C1E24), effectiveSecondary, 0.07f)
+            val amoledHighest = if (isNeutralTwo) Color(0xFF25252B) else lerp(Color(0xFF252730), effectiveSecondary, 0.085f)
+            val amoledPrimaryContainer = lerp(Color(0xFF181B22), effectivePrimary, 0.30f)
+            val amoledSecondaryContainer = lerp(Color(0xFF181B22), effectiveSecondary, 0.26f)
+            val amoledTertiaryContainer = lerp(Color(0xFF181B22), effectiveTertiary, 0.26f)
             darkColorScheme(
                 primary = effectivePrimary,
                 onPrimary = getContrastingOnColor(effectivePrimary),
-                primaryContainer = effectivePrimary.copy(alpha = 0.25f),
-                onPrimaryContainer = Color.White,
+                primaryContainer = amoledPrimaryContainer,
+                onPrimaryContainer = lerp(effectivePrimary, Color.White, 0.72f),
                 secondary = effectiveSecondary,
                 onSecondary = getContrastingOnColor(effectiveSecondary),
-                secondaryContainer = effectiveSecondary.copy(alpha = 0.18f),
-                onSecondaryContainer = Color.White,
+                secondaryContainer = amoledSecondaryContainer,
+                onSecondaryContainer = lerp(effectiveSecondary, Color.White, 0.75f),
                 tertiary = effectiveTertiary,
                 onTertiary = getContrastingOnColor(effectiveTertiary),
-                tertiaryContainer = effectiveTertiary.copy(alpha = 0.20f),
-                onTertiaryContainer = Color.White,
+                tertiaryContainer = amoledTertiaryContainer,
+                onTertiaryContainer = lerp(effectiveTertiary, Color.White, 0.75f),
                 background = amoledBg,
                 surface = amoledBg,
-                surfaceVariant = if (effectivePalette.isTwoColor) Color(0xFF161619) else lerp(Color(0xFF141418), effectiveSecondary, 0.10f),
+                surfaceVariant = amoledHigh,
                 surfaceContainerLowest = Color.Black,
-                surfaceContainerLow = Color(0xFF0A0A0C),
-                surfaceContainer = Color(0xFF111114),
-                surfaceContainerHigh = Color(0xFF18181C),
-                surfaceContainerHighest = Color(0xFF222228),
+                surfaceContainerLow = amoledLow,
+                surfaceContainer = amoledContainer,
+                surfaceContainerHigh = amoledHigh,
+                surfaceContainerHighest = amoledHighest,
                 onBackground = effectivePalette.getNeutralTextColor(isDark = true),
                 onSurface = effectivePalette.getNeutralTextColor(isDark = true),
                 onSurfaceVariant = effectivePalette.getNeutralMutedTextColor(isDark = true),
@@ -246,31 +254,38 @@ fun MyApplicationTheme(
             )
         }
         isDark -> {
-            val darkBg = getAppDimBackgroundColor(effectivePrimary, isDark = true, isAmoled = false)
             val isNeutralTwo = effectivePalette.isTwoColor
-            val darkSurface = if (isNeutralTwo) Color(0xFF141416) else lerp(Color(0xFF151519), effectivePrimary, 0.035f)
-            val darkSurfaceVariant = if (isNeutralTwo) Color(0xFF27272A) else lerp(Color(0xFF222227), effectiveSecondary, 0.09f)
-            val darkContainerLowest = if (isNeutralTwo) Color(0xFF0C0C0E) else lerp(Color(0xFF0D0D10), effectivePrimary, 0.02f)
-            val darkContainerLow = if (isNeutralTwo) Color(0xFF141416) else lerp(Color(0xFF151519), effectivePrimary, 0.035f)
-            val darkContainer = if (isNeutralTwo) Color(0xFF1C1C1F) else lerp(Color(0xFF1C1C22), effectivePrimary, 0.05f)
-            val darkContainerHigh = if (isNeutralTwo) Color(0xFF26262A) else lerp(Color(0xFF25252C), effectivePrimary, 0.065f)
-            val darkContainerHighest = if (isNeutralTwo) Color(0xFF323237) else lerp(Color(0xFF303039), effectivePrimary, 0.08f)
+            val darkBg = getAppDimBackgroundColor(
+                accentColor = effectivePrimary,
+                isDark = true,
+                isAmoled = false,
+                isNeutral = isNeutralTwo
+            )
+            val darkSurface = if (isNeutralTwo) Color(0xFF18181B) else lerp(Color(0xFF191B20), effectivePrimary, 0.055f)
+            val darkContainerLowest = if (isNeutralTwo) Color(0xFF0C0D10) else lerp(Color(0xFF0C0E12), effectivePrimary, 0.03f)
+            val darkContainerLow = darkSurface
+            val darkContainer = if (isNeutralTwo) Color(0xFF1F2024) else lerp(Color(0xFF20232A), effectiveSecondary, 0.065f)
+            val darkContainerHigh = if (isNeutralTwo) Color(0xFF27282E) else lerp(Color(0xFF282B34), effectiveSecondary, 0.08f)
+            val darkContainerHighest = if (isNeutralTwo) Color(0xFF31323A) else lerp(Color(0xFF323642), effectiveSecondary, 0.095f)
+            val darkPrimaryContainer = lerp(Color(0xFF181B22), effectivePrimary, 0.30f)
+            val darkSecondaryContainer = lerp(Color(0xFF181B22), effectiveSecondary, 0.26f)
+            val darkTertiaryContainer = lerp(Color(0xFF181B22), effectiveTertiary, 0.26f)
             darkColorScheme(
                 primary = effectivePrimary,
                 onPrimary = getContrastingOnColor(effectivePrimary),
-                primaryContainer = effectivePrimary.copy(alpha = 0.25f),
-                onPrimaryContainer = Color.White,
+                primaryContainer = darkPrimaryContainer,
+                onPrimaryContainer = lerp(effectivePrimary, Color.White, 0.72f),
                 secondary = effectiveSecondary,
                 onSecondary = getContrastingOnColor(effectiveSecondary),
-                secondaryContainer = effectiveSecondary.copy(alpha = 0.18f),
-                onSecondaryContainer = Color.White,
+                secondaryContainer = darkSecondaryContainer,
+                onSecondaryContainer = lerp(effectiveSecondary, Color.White, 0.75f),
                 tertiary = effectiveTertiary,
                 onTertiary = getContrastingOnColor(effectiveTertiary),
-                tertiaryContainer = effectiveTertiary.copy(alpha = 0.20f),
-                onTertiaryContainer = Color.White,
+                tertiaryContainer = darkTertiaryContainer,
+                onTertiaryContainer = lerp(effectiveTertiary, Color.White, 0.75f),
                 background = darkBg,
                 surface = darkSurface,
-                surfaceVariant = darkSurfaceVariant,
+                surfaceVariant = darkContainerHigh,
                 surfaceContainerLowest = darkContainerLowest,
                 surfaceContainerLow = darkContainerLow,
                 surfaceContainer = darkContainer,
@@ -284,31 +299,38 @@ fun MyApplicationTheme(
             )
         }
         else -> {
-            val lightBg = getAppDimBackgroundColor(effectivePrimary, isDark = false, isAmoled = false)
             val isNeutralTwo = effectivePalette.isTwoColor
-            val lightSurfaceVariant = if (isNeutralTwo) Color(0xFFF4F4F5) else lerp(Color(0xFFF4F5F7), effectiveSecondary, 0.08f)
-            val lightContainerLowest = Color.White
-            val lightContainerLow = if (isNeutralTwo) Color(0xFFFAFAFA) else lerp(Color(0xFFFAFAFC), effectivePrimary, 0.02f)
-            val lightContainer = if (isNeutralTwo) Color(0xFFF4F4F5) else lerp(Color(0xFFF3F4F6), effectivePrimary, 0.035f)
-            val lightContainerHigh = if (isNeutralTwo) Color(0xFFE4E4E7) else lerp(Color(0xFFEAECEF), effectivePrimary, 0.048f)
-            val lightContainerHighest = if (isNeutralTwo) Color(0xFFD4D4D8) else lerp(Color(0xFFDFE3E8), effectivePrimary, 0.06f)
+            val lightBg = getAppDimBackgroundColor(
+                accentColor = effectivePrimary,
+                isDark = false,
+                isAmoled = false,
+                isNeutral = isNeutralTwo
+            )
+            val lightSurface = if (isNeutralTwo) Color.White else lerp(Color.White, effectivePrimary, 0.008f)
+            val lightContainerLow = if (isNeutralTwo) Color(0xFFF7F8FA) else lerp(Color(0xFFF7F8FA), effectiveSecondary, 0.045f)
+            val lightContainer = if (isNeutralTwo) Color(0xFFF1F3F6) else lerp(Color(0xFFF1F3F6), effectiveSecondary, 0.06f)
+            val lightContainerHigh = if (isNeutralTwo) Color(0xFFE9ECF1) else lerp(Color(0xFFE9ECF1), effectiveSecondary, 0.08f)
+            val lightContainerHighest = if (isNeutralTwo) Color(0xFFE0E4EB) else lerp(Color(0xFFE0E4EB), effectiveSecondary, 0.10f)
+            val lightPrimaryContainer = lerp(Color.White, effectivePrimary, 0.14f)
+            val lightSecondaryContainer = lerp(Color.White, effectiveSecondary, 0.16f)
+            val lightTertiaryContainer = lerp(Color.White, effectiveTertiary, 0.16f)
             lightColorScheme(
                 primary = effectivePrimary,
                 onPrimary = getContrastingOnColor(effectivePrimary),
-                primaryContainer = effectivePrimary.copy(alpha = 0.12f),
-                onPrimaryContainer = effectivePrimary,
+                primaryContainer = lightPrimaryContainer,
+                onPrimaryContainer = lerp(effectivePrimary, Color(0xFF0F172A), 0.35f),
                 secondary = effectiveSecondary,
                 onSecondary = getContrastingOnColor(effectiveSecondary),
-                secondaryContainer = effectiveSecondary.copy(alpha = 0.14f),
-                onSecondaryContainer = Color(0xFF1E293B),
+                secondaryContainer = lightSecondaryContainer,
+                onSecondaryContainer = lerp(effectiveSecondary, Color(0xFF0F172A), 0.42f),
                 tertiary = effectiveTertiary,
                 onTertiary = getContrastingOnColor(effectiveTertiary),
-                tertiaryContainer = effectiveTertiary.copy(alpha = 0.15f),
-                onTertiaryContainer = Color(0xFF1E293B),
+                tertiaryContainer = lightTertiaryContainer,
+                onTertiaryContainer = lerp(effectiveTertiary, Color(0xFF0F172A), 0.42f),
                 background = lightBg,
-                surface = Color.White,
-                surfaceVariant = lightSurfaceVariant,
-                surfaceContainerLowest = lightContainerLowest,
+                surface = lightSurface,
+                surfaceVariant = lightContainer,
+                surfaceContainerLowest = lightSurface,
                 surfaceContainerLow = lightContainerLow,
                 surfaceContainer = lightContainer,
                 surfaceContainerHigh = lightContainerHigh,
@@ -333,21 +355,55 @@ fun MyApplicationTheme(
 
     val effectiveColorScheme = if (activeLookColors != null) {
         val lookAccent = Color(activeLookColors.accentArgb)
-        val lookBg = Color(activeLookColors.backgroundArgb)
-        val lookSurface = Color(activeLookColors.surfaceArgb)
+        val lookSecondary = lerp(lookAccent, Color(activeLookColors.onSurfaceArgb), if (isDark) 0.22f else 0.18f)
+        val lookTertiary = lerp(lookAccent, if (isDark) Color(0xFF38BDF8) else Color(0xFF0F766E), 0.28f)
+        val lookBg = if (isAmoled) Color.Black else Color(activeLookColors.backgroundArgb)
+        val lookSurface = if (isAmoled) Color.Black else Color(activeLookColors.surfaceArgb)
         val lookOnSurface = Color(activeLookColors.onSurfaceArgb)
         val lookSecondaryText = Color(activeLookColors.secondaryTextArgb)
         val lookOutline = Color(activeLookColors.outlineArgb)
-        val containerShiftTarget = if (isDark) Color.White else Color.Black
-        val lookContainerLowest = if (isDark) lerp(lookBg, Color.Black, 0.25f) else lookSurface
-        val lookContainerLow = lookSurface
-        val lookContainerHigh = lerp(lookSurface, containerShiftTarget, if (isDark) 0.06f else 0.04f)
-        val lookContainerHighest = lerp(lookSurface, containerShiftTarget, if (isDark) 0.11f else 0.08f)
+        val lookContainerLowest = if (isAmoled) {
+            Color.Black
+        } else if (isDark) {
+            lerp(lookBg, Color.Black, 0.25f)
+        } else {
+            lookSurface
+        }
+        val lookContainerLow = if (isAmoled) lerp(Color(0xFF0C0D10), lookAccent, 0.04f) else lookSurface
+        val lookContainer = if (isAmoled) {
+            lerp(Color(0xFF14151A), lookSecondary, 0.055f)
+        } else if (isDark) {
+            lerp(lookSurface, Color.White, 0.04f)
+        } else {
+            lerp(lookSurface, Color.Black, 0.03f)
+        }
+        val lookContainerHigh = if (isAmoled) {
+            lerp(Color(0xFF1C1E24), lookSecondary, 0.07f)
+        } else if (isDark) {
+            lerp(lookSurface, Color.White, 0.075f)
+        } else {
+            lerp(lookSurface, Color.Black, 0.055f)
+        }
+        val lookContainerHighest = if (isAmoled) {
+            lerp(Color(0xFF252730), lookSecondary, 0.085f)
+        } else if (isDark) {
+            lerp(lookSurface, Color.White, 0.115f)
+        } else {
+            lerp(lookSurface, Color.Black, 0.085f)
+        }
         colorScheme.copy(
             primary = lookAccent,
             onPrimary = getContrastingOnColor(lookAccent),
-            primaryContainer = lookAccent.copy(alpha = if (isDark) 0.24f else 0.14f),
-            onPrimaryContainer = if (isDark) Color.White else lookAccent,
+            primaryContainer = if (isDark || isAmoled) lerp(Color(0xFF181B22), lookAccent, 0.30f) else lerp(Color.White, lookAccent, 0.14f),
+            onPrimaryContainer = if (isDark || isAmoled) lerp(lookAccent, Color.White, 0.72f) else lerp(lookAccent, Color(0xFF0F172A), 0.35f),
+            secondary = lookSecondary,
+            onSecondary = getContrastingOnColor(lookSecondary),
+            secondaryContainer = if (isDark || isAmoled) lerp(Color(0xFF181B22), lookSecondary, 0.26f) else lerp(Color.White, lookSecondary, 0.16f),
+            onSecondaryContainer = if (isDark || isAmoled) lerp(lookSecondary, Color.White, 0.75f) else lerp(lookSecondary, Color(0xFF0F172A), 0.42f),
+            tertiary = lookTertiary,
+            onTertiary = getContrastingOnColor(lookTertiary),
+            tertiaryContainer = if (isDark || isAmoled) lerp(Color(0xFF181B22), lookTertiary, 0.26f) else lerp(Color.White, lookTertiary, 0.16f),
+            onTertiaryContainer = if (isDark || isAmoled) lerp(lookTertiary, Color.White, 0.75f) else lerp(lookTertiary, Color(0xFF0F172A), 0.42f),
             background = lookBg,
             onBackground = lookOnSurface,
             surface = lookSurface,
@@ -356,7 +412,7 @@ fun MyApplicationTheme(
             onSurfaceVariant = lookSecondaryText,
             surfaceContainerLowest = lookContainerLowest,
             surfaceContainerLow = lookContainerLow,
-            surfaceContainer = lookSurface,
+            surfaceContainer = lookContainer,
             surfaceContainerHigh = lookContainerHigh,
             surfaceContainerHighest = lookContainerHighest,
             outline = lookOutline,

@@ -3,6 +3,7 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 
 val AgriRedPrimary = Color(0xFFD32F2F)
 val AgriRedLight = Color(0xFFFFEBEE)
@@ -43,37 +44,53 @@ fun getSectionAccentColor(
 }
 
 /**
- * Returns the clean flat default page background matching SettingsScreen:
- * Color.Black in Dark/AMOLED modes and Color(0xFFF2F2F7) in Light mode.
+ * Returns the clean solid page background harmonized with [accentColor]:
+ * - Pure Black AMOLED (`isAmoled == true`): ALWAYS pitch-black `Color.Black`.
+ * - Standard Dark Mode (`isDark && !isAmoled`): Rich charcoal subtly tinted with [accentColor] (neutral: `#101114`).
+ * - Light Mode (`!isDark && !isAmoled`): Clean airy canvas subtly harmonized with [accentColor] (neutral: `#F2F2F7`).
  */
-@Suppress("UNUSED_PARAMETER")
 fun getAppDimBackgroundColor(
     accentColor: Color,
     isDark: Boolean,
-    isAmoled: Boolean = false
-): Color = if (isDark || isAmoled) Color.Black else Color(0xFFF2F2F7)
+    isAmoled: Boolean = false,
+    isNeutral: Boolean = false
+): Color = when {
+    isAmoled -> Color.Black
+    isDark -> if (isNeutral) Color(0xFF101114) else lerp(Color(0xFF101216), accentColor, 0.05f)
+    else -> if (isNeutral) Color(0xFFF2F2F7) else lerp(Color(0xFFF5F6F8), accentColor, 0.038f)
+}
 
 /**
- * Returns a clean solid background brush matching SettingsScreen:
- * Color.Black in Dark/AMOLED modes and Color(0xFFF2F2F7) in Light mode.
+ * Returns a clean solid background brush harmonized with [accentColor] (zero gradients).
  */
-@Suppress("UNUSED_PARAMETER")
 fun getAppDimBackgroundBrush(
     accentColor: Color,
     isDark: Boolean,
-    isAmoled: Boolean = false
-): Brush = SolidColor(if (isDark || isAmoled) Color.Black else Color(0xFFF2F2F7))
+    isAmoled: Boolean = false,
+    isNeutral: Boolean = false
+): Brush = SolidColor(
+    getAppDimBackgroundColor(
+        accentColor = accentColor,
+        isDark = isDark,
+        isAmoled = isAmoled,
+        isNeutral = isNeutral
+    )
+)
 
 /**
- * Returns a clean solid background brush matching SettingsScreen:
- * Color.Black in Dark/AMOLED modes and Color(0xFFF2F2F7) in Light mode.
+ * Returns a clean solid background brush harmonized with [palette] (zero gradients).
  */
-@Suppress("UNUSED_PARAMETER")
 fun getDynamicPaletteBackgroundBrush(
     palette: AppPalette,
     isDark: Boolean,
     isAmoled: Boolean = false
-): Brush = SolidColor(if (isDark || isAmoled) Color.Black else Color(0xFFF2F2F7))
+): Brush = SolidColor(
+    when {
+        isAmoled -> Color.Black
+        isDark -> if (palette.isTwoColor) Color(0xFF101114) else lerp(Color(0xFF101216), palette.getPrimary(true, false), 0.045f)
+        else -> if (palette.isTwoColor) Color(0xFFF2F2F7) else lerp(Color(0xFFF5F6F8), palette.getPrimary(false, false), 0.038f)
+    }
+)
 
 val AgriBackground = Color(0xFFF8F9FA)
 val AgriSurface = Color(0xFFFFFFFF)

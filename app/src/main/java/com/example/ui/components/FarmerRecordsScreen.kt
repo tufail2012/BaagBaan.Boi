@@ -2061,10 +2061,10 @@ private fun FarmerRecordCard(
                             if (record.serialNumber.isNotBlank()) {
                                 Surface(
                                     shape = appSmallShape(),
-                                    color = paletteColor.copy(alpha = if (isDark || isAmoled) 0.18f else 0.11f),
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
                                     border = BorderStroke(
                                         0.75.dp,
-                                        paletteColor.copy(alpha = if (isDark || isAmoled) 0.36f else 0.26f)
+                                        MaterialTheme.colorScheme.tertiary.copy(alpha = if (isDark || isAmoled) 0.42f else 0.30f)
                                     )
                                 ) {
                                     HighlightedText(
@@ -2072,7 +2072,7 @@ private fun FarmerRecordCard(
                                         query = searchQuery,
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isDark || isAmoled) Color.White else paletteColor,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
                                         isDark = isDark,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
                                     )

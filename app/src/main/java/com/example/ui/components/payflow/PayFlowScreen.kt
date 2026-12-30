@@ -267,9 +267,11 @@ internal fun Modifier.payFlowFloatingHeaderSurface(
                 else -> {
                     Modifier
                         .background(
-                            color = if (isAmoled) Color(0xFF141416)
-                            else if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh
-                            else Color.White,
+                            color = when {
+                                isAmoled -> MaterialTheme.colorScheme.surfaceContainer
+                                isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                else -> MaterialTheme.colorScheme.surfaceContainerLowest
+                            },
                             shape = headerShape
                         )
                         .border(
@@ -1237,7 +1239,7 @@ fun PayFlowScreen(
                             .glassEdge(shape, LiquidGlassArea.NAV_AND_HEADER)
                         else -> Modifier
                             .background(
-                                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = if (isAmoled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = shape
                             )
                             .border(

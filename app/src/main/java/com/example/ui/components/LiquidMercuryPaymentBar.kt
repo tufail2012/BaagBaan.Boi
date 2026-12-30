@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -51,10 +52,11 @@ fun LiquidMercuryPaymentBar(
     }
     val shouldAnimate = DisplayPreferences.paymentBarAnimationEnabled && !reduceMotion
 
+    val tertiaryHighlight = MaterialTheme.colorScheme.tertiary
     val resolvedTrackColor = when {
         trackColor != Color.Unspecified -> trackColor
-        isDark || isAmoled -> Color.White.copy(alpha = 0.12f)
-        else -> Color.Black.copy(alpha = 0.08f)
+        isDark || isAmoled -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
     }
 
     val progressAnim = remember(animationKey) {
@@ -181,7 +183,8 @@ fun LiquidMercuryPaymentBar(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = 0.35f),
+                                tertiaryHighlight.copy(alpha = 0.30f),
+                                Color.White.copy(alpha = 0.38f),
                                 Color.Transparent
                             ),
                             startX = bandStartX,
@@ -201,8 +204,9 @@ fun LiquidMercuryPaymentBar(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.90f * glowAlpha),
-                            fillColor.copy(alpha = 0.45f * glowAlpha),
+                            Color.White.copy(alpha = 0.88f * glowAlpha),
+                            tertiaryHighlight.copy(alpha = 0.42f * glowAlpha),
+                            fillColor.copy(alpha = 0.25f * glowAlpha),
                             Color.Transparent
                         ),
                         center = tipCenter,

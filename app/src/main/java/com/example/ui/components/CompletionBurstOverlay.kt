@@ -95,8 +95,8 @@ class CompletionBurstController {
 val LocalCompletionBurstController = compositionLocalOf<CompletionBurstController?> { null }
 
 /**
- * Centered non-blocking ~1050ms celebration badge rendered across Liquid Glass
- * (with iOS 27 Dark Edges), Material 3 Expressive, and Pure Flat/AMOLED modes.
+ * Centered non-blocking ~1050ms celebration badge rendered across Liquid Glass,
+ * Material 3 Expressive, and Pure Flat/AMOLED modes.
  *
  * Phase 1 (0-320ms): sine-modulated liquid-rise wave fill inside a 72.dp circle + organic ring pulse.
  * Phase 2 (320-720ms): PathMeasure checkmark stroke draw + 8 radial burst dots + title/subtitle reveal.
@@ -185,8 +185,9 @@ fun CompletionBurstHost(
     val isDark = isAppInDarkMode()
     val isAmoled = isAppInAmoledMode()
     val accent = currentEvent.accentColor ?: Color(0xFF10B981)
-    val titleColor = if (isDark || isAmoled) Color.White else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (isDark || isAmoled) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onSurfaceVariant
+    val burstHighlightColor = MaterialTheme.colorScheme.tertiary
+    val titleColor = MaterialTheme.colorScheme.onSurface
+    val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
     val badgeShape = RoundedCornerShape(28.dp)
 
     Column(
@@ -227,7 +228,7 @@ fun CompletionBurstHost(
             ringPath.close()
             drawPath(
                 path = ringPath,
-                color = accent.copy(alpha = 0.24f + blobPulse.value * 0.26f),
+                color = burstHighlightColor.copy(alpha = 0.24f + blobPulse.value * 0.26f),
                 style = Stroke(width = 2.dp.toPx())
             )
 
@@ -244,7 +245,7 @@ fun CompletionBurstHost(
                         y = center.y + sin(angle).toFloat() * travelDist
                     )
                     drawCircle(
-                        color = accent.copy(alpha = dotAlpha * 0.85f),
+                        color = (if (i % 2 == 0) accent else burstHighlightColor).copy(alpha = dotAlpha * 0.85f),
                         radius = dotRadius,
                         center = dotPos
                     )

@@ -2073,8 +2073,8 @@ fun PendingPaymentRow(
                         if (item.serialNumber.isNotBlank()) {
                             InlineMetaPill(
                                 text = "#${item.serialNumber}",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                bg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.48f else 0.72f),
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                bg = MaterialTheme.colorScheme.tertiaryContainer,
                                 icon = Icons.Rounded.Tag
                             )
                         }

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -99,8 +100,8 @@ fun HighlightedText(
     highlightTextColor: Color? = null,
     onTextLayout: (TextLayoutResult) -> Unit = {}
 ) {
-    val effectiveHighlightBg = highlightColor ?: if (isDark) Color(0xFF854D0E) else Color(0xFFFEF08A)
-    val effectiveHighlightText = highlightTextColor ?: if (isDark) Color(0xFFFEF08A) else Color(0xFF713F12)
+    val effectiveHighlightBg = highlightColor ?: MaterialTheme.colorScheme.tertiaryContainer
+    val effectiveHighlightText = highlightTextColor ?: MaterialTheme.colorScheme.onTertiaryContainer
 
     val annotatedString = buildHighlightedAnnotatedString(
         text = text,
@@ -112,7 +113,7 @@ fun HighlightedText(
             color = effectiveHighlightText,
             textDecoration = TextDecoration.None
         ),
-        isDark = isDark
+        isDark = false
     )
 
     Text(

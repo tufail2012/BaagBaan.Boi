@@ -324,13 +324,17 @@ fun InventoryManagementDialog(
 
     val inventoryIsAmoled = isAppInAmoledMode()
     val isDarkOrAmoled = isDark || inventoryIsAmoled
-    val textPrimary = if (isDarkOrAmoled) Color.White else Color(0xFF0F172A)
-    val textSecondary = if (isDarkOrAmoled) Color(0xFFCBD5E1) else Color(0xFF475569)
-    val fallbackCardColor = if (inventoryIsAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val textPrimary = MaterialTheme.colorScheme.onSurface
+    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val fallbackCardColor = when {
+        inventoryIsAmoled -> MaterialTheme.colorScheme.surfaceContainer
+        isDark -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> MaterialTheme.colorScheme.surfaceContainerLowest
+    }
     val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     val inventoryAccent = parsedPaletteColor ?: MaterialTheme.colorScheme.primary
-    val materialInvBg = if (isDark || inventoryIsAmoled) Color.Black else Color(0xFFF2F2F7)
+    val materialInvBg = if (inventoryIsAmoled) Color.Black else MaterialTheme.colorScheme.background
 
     val inventoryBgBrush = remember(isDark, inventoryIsAmoled, inventoryAccent, isMaterialLookInv, materialInvBg) {
         if (isMaterialLookInv) SolidColor(materialInvBg)

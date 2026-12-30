@@ -165,8 +165,7 @@ fun AccountSettingsScreen(
         (isDark && MaterialTheme.colorScheme.background == Color(0xFF000000))
     val pageBgColor = when {
         isAmoled -> Color.Black
-        isDark -> MaterialTheme.colorScheme.background
-        else -> Color(0xFFF2F2F7)
+        else -> MaterialTheme.colorScheme.background
     }
     val isMaterialLook = MaterialLookPreference.enabled
     val isLiquidGlass = LiquidGlassPreference.enabled

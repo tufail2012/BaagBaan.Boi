@@ -978,7 +978,7 @@ fun AttendanceHomeScreen(
                         else -> Modifier
                             .clip(CircleShape)
                             .background(
-                                color = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.takeUnless { isAmoled } ?: MaterialTheme.colorScheme.surfaceContainer,
                                 shape = CircleShape
                             )
                             .border(

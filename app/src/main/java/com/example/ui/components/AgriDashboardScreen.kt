@@ -258,7 +258,7 @@ fun AgriDashboardScreen(
     val greeting = remember { timeOfDayGreeting() }
 
     // Backdrop pipeline (strictly non-cyclic: background sibling -> dashboardBackdrop; parent -> dashboardHeaderBackdrop)
-    val baseBgColor = if (isDark || isAmoled) Color.Black else Color(0xFFF2F2F7)
+    val baseBgColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
     val paintBackdrop: ContentDrawScope.() -> Unit = remember(baseBgColor) {
         {
             drawRect(baseBgColor)
@@ -624,8 +624,8 @@ fun AgriDashboardScreen(
 }
 
 /**
- * Clean flat default Dashboard background matching SettingsScreen:
- * Color.Black in Dark/AMOLED modes and Color(0xFFF2F2F7) in Light mode.
+ * Clean flat default Dashboard background aligned with the active Material 3 palette:
+ * Color.Black in AMOLED mode and MaterialTheme.colorScheme.background otherwise.
  * Preserves custom wallpaper rendering when enabled for Dashboard.
  */
 @Composable
