@@ -514,22 +514,57 @@ object CrashReporter {
 
     private fun compactStackTrace(
         rawTrace: String,
-        headLines: Int = 90,
-        tailLines: Int = 40
+        maxLines: Int = 220
     ): String {
         val lines = rawTrace.lines()
-        val total = lines.size
-        if (total <= headLines + tailLines + 10) return rawTrace
-        val omitted = total - headLines - tailLines
-        val head = lines.take(headLines)
-        val tail = lines.takeLast(tailLines)
-        return buildString {
-            head.forEach { appendLine(it) }
-            appendLine("... [$omitted repeated frames omitted] ...")
-            tail.forEachIndexed { index, line ->
-                if (index < tail.lastIndex) appendLine(line) else append(line)
+        val result = ArrayList<String>(minOf(lines.size, maxLines))
+        var i = 0
+        val n = lines.size
+        while (i < n) {
+            var collapsed = false
+            for (cycleLen in 1..4) {
+                if (i + cycleLen * 5 > n) continue
+                var repeats = 1
+                while (i + (repeats + 1) * cycleLen <= n) {
+                    var matches = true
+                    for (offset in 0 until cycleLen) {
+                        if (lines[i + offset] != lines[i + repeats * cycleLen + offset]) {
+                            matches = false
+                            break
+                        }
+                    }
+                    if (!matches) break
+                    repeats++
+                }
+                if (repeats > 4) {
+                    val keepOccurrences = 3
+                    val keepCount = keepOccurrences * cycleLen
+                    val omittedCount = (repeats - keepOccurrences) * cycleLen
+                    for (k in 0 until keepCount) {
+                        result.add(lines[i + k])
+                    }
+                    result.add("... [$omittedCount repeated frames omitted] ...")
+                    i += repeats * cycleLen
+                    collapsed = true
+                    break
+                }
+            }
+            if (!collapsed) {
+                result.add(lines[i])
+                i++
             }
         }
+        if (result.size > maxLines) {
+            val keep = (maxLines - 1).coerceAtLeast(1)
+            val omitted = result.size - keep
+            return buildString {
+                for (idx in 0 until keep) {
+                    appendLine(result[idx])
+                }
+                append("... [$omitted additional frames omitted] ...")
+            }
+        }
+        return result.joinToString("\n")
     }
 
     private fun buildCrashReport(context: Context, thread: Thread, throwable: Throwable): String {

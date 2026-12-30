@@ -43,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.data.DeviceSessionManager
 import com.google.firebase.firestore.ListenerRegistration
-import io.github.zainbits.cohesion.glassSource
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -128,8 +127,6 @@ import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.components.rememberPopupBackdrop
-import com.slaviboy.liquidglass.backdrop.liquidGlassBackdrop
-import com.slaviboy.liquidglass.backdrop.rememberLiquidGlassBackdrop
 import com.example.data.BusinessInfoRepository
 import com.example.data.MessageTemplateRepository
 import com.example.security.AppLockManager
@@ -1059,35 +1056,11 @@ fun AgriCropMainScreen(
                             .fillMaxSize()
                             .background(rootBgBrush)
                     ) {
-                    val isMeniscusStyle = DisplayPreferences.navBarStyle == com.example.ui.theme.NavBarStyle.MENISCUS &&
-                        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
-                    val useMeniscusGlass = isMeniscusStyle &&
-                        com.example.ui.theme.LiquidGlassPreference.enabled &&
-                        com.example.ui.theme.LiquidGlassScopePreferences.navAndHeaderEnabled &&
-                        !com.example.ui.theme.MaterialLookPreference.enabled
-                    val isPrismGlassStyle = DisplayPreferences.navBarStyle == com.example.ui.theme.NavBarStyle.PRISM_GLASS
-                    val usePrismGlass = isPrismGlassStyle &&
-                        com.example.ui.theme.LiquidGlassPreference.enabled &&
-                        com.example.ui.theme.LiquidGlassScopePreferences.navAndHeaderEnabled &&
-                        !com.example.ui.theme.MaterialLookPreference.enabled
-                    val prismGlassBackdrop = if (usePrismGlass) {
-                        rememberLiquidGlassBackdrop(
-                            backgroundColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
-                        )
-                    } else {
-                        null
-                    }
-
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
                         containerColor = Color.Transparent,
                         snackbarHost = { SnackbarHost(snackbarHostState) }
                     ) { _ ->
-                        MeniscusGlassHost(
-                            enabled = useMeniscusGlass,
-                            isDark = isDark,
-                            isAmoled = isAmoled
-                        ) { meniscusGlassBackdrop ->
                         Box(
                             modifier = Modifier.fillMaxSize()
                         ) {
@@ -1240,19 +1213,6 @@ fun AgriCropMainScreen(
                                                 Modifier.layerBackdrop(navGlassBackdrop)
                                             } else if (!com.example.ui.theme.MaterialLookPreference.enabled && !isPureFlatBackdrop) {
                                                 Modifier.hazeSource(state = hazeState)
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
-                                        .then(
-                                            if (useMeniscusGlass && meniscusGlassBackdrop != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                                                Modifier
-                                                    .meniscusGlassSourceApi33(meniscusGlassBackdrop)
-                                                    .background(rootBgBrush)
-                                            } else if (usePrismGlass && prismGlassBackdrop != null) {
-                                                Modifier
-                                                    .liquidGlassBackdrop(prismGlassBackdrop)
-                                                    .background(rootBgBrush)
                                             } else {
                                                 Modifier
                                             }
@@ -1592,8 +1552,6 @@ fun AgriCropMainScreen(
                                         hazeState = hazeState,
                                         accentColor = sectionAccentColor,
                                         glassBackdrop = navGlassBackdrop,
-                                        meniscusGlassBackdrop = if (useMeniscusGlass) meniscusGlassBackdrop else null,
-                                        prismBackdrop = if (usePrismGlass) prismGlassBackdrop else null,
                                         pagerState = pagerState
                                     )
                                 },
@@ -1634,7 +1592,6 @@ fun AgriCropMainScreen(
                                     .align(Alignment.BottomCenter)
                                     .zIndex(15f)
                             )
-                        }
                         }
                     }
                 }
@@ -1894,47 +1851,5 @@ data class VarietyQuantityOverlayRequest(
     val onSelectVariety: (String) -> Unit,
     val onRenameVariety: suspend (oldName: String, newName: String) -> Int
 )
-
-@Composable
-private fun MeniscusGlassHost(
-    enabled: Boolean,
-    isDark: Boolean,
-    isAmoled: Boolean,
-    content: @Composable (meniscusBackdrop: Any?) -> Unit
-) {
-    if (enabled && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-        MeniscusGlassHostApi33(
-            isDark = isDark,
-            isAmoled = isAmoled,
-            content = content
-        )
-    } else {
-        content(null)
-    }
-}
-
-@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.TIRAMISU)
-@Composable
-private fun MeniscusGlassHostApi33(
-    isDark: Boolean,
-    isAmoled: Boolean,
-    content: @Composable (meniscusBackdrop: Any?) -> Unit
-) {
-    val meniscusBackdrop = io.github.zainbits.cohesion.rememberGlassBackdrop()
-    val tint = if (isAmoled) Color(0xFF141416) else MaterialTheme.colorScheme.surfaceContainer
-    io.github.zainbits.cohesion.ProvideGlass(
-        clarity = 0.35f,
-        dark = isDark || isAmoled,
-        tint = tint
-    ) {
-        content(meniscusBackdrop)
-    }
-}
-
-@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.TIRAMISU)
-private fun Modifier.meniscusGlassSourceApi33(backdrop: Any): Modifier {
-    val glassBackdrop = backdrop as? io.github.zainbits.cohesion.GlassBackdrop ?: return this
-    return this.glassSource(glassBackdrop)
-}
 
 
