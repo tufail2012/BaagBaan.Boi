@@ -25,12 +25,15 @@ import com.example.ui.components.backdrop.Backdrop
 import com.example.ui.components.backdrop.BackdropEffectScope
 import com.example.ui.components.backdrop.drawBackdrop
 import com.example.ui.components.backdrop.effects.blur
+import com.example.ui.components.backdrop.effects.colorControls
 import com.example.ui.components.backdrop.effects.effect
 import com.example.ui.components.backdrop.isRuntimeShaderSupported
 import com.example.ui.components.backdrop.shadow.Shadow
+import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassConfig
 import com.example.ui.theme.LiquidGlassPreference
+import com.example.ui.theme.LiquidGlassSettings
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import kotlin.math.hypot
@@ -42,6 +45,7 @@ private data class OpticalFoldPreset(
     val blurRadiusDp: Float,
     val backdropSigmaDp: Float,
     val formation: Float,
+    val edgeFold: Float,
     val aberration: Float,
     val bevelDp: Float,
     val bevelPeak: Float,
@@ -49,6 +53,7 @@ private data class OpticalFoldPreset(
     val specularPow: Float,
     val counterLight: Float,
     val edgeLight: Float,
+    val hiChroma: Float,
     val innerShadow: Float,
     val legibility: Float,
     val shadow: Shadow
@@ -67,14 +72,16 @@ private fun resolveOpticalFoldPreset(
         lift = if (isDark) 35f / 255f else 0f,
         blurRadiusDp = 1.46f,
         backdropSigmaDp = 6.0f,
-        formation = 0f,
+        formation = 0.25f,
+        edgeFold = 0.35f,
         aberration = 0.07f,
         bevelDp = 1.5f,
         bevelPeak = 0.20f,
-        specular = 0.20f,
+        specular = 0.22f,
         specularPow = 6f,
         counterLight = 1f,
         edgeLight = 0.8f,
+        hiChroma = 0.45f,
         innerShadow = 0.04f,
         legibility = 0.6f,
         shadow = Shadow(
@@ -83,21 +90,23 @@ private fun resolveOpticalFoldPreset(
             color = Color.Black.copy(alpha = 0.10f)
         )
     )
-    // Menus & dialogs — exact GlassStyle.menu()
+    // Menus & dialogs — exact GlassStyle.menu() base with calibrated edge fold
     isMenu || area == LiquidGlassArea.MENUS_AND_DIALOGS -> OpticalFoldPreset(
         tintColor = if (isDark) Color.Black else Color(0xFFF1F1F1),
         tintAlpha = 0.76f,
         lift = if (isDark) 48f / 255f else 0f,
         blurRadiusDp = 0f,
         backdropSigmaDp = 9.5f,
-        formation = 0f,
+        formation = 0.20f,
+        edgeFold = 0.25f,
         aberration = 0.07f,
         bevelDp = 1.0f,
         bevelPeak = 0f,
-        specular = 0.15f,
+        specular = 0.18f,
         specularPow = 6f,
         counterLight = 1f,
         edgeLight = 1.5f,
+        hiChroma = 0.40f,
         innerShadow = 0f,
         legibility = 0.6f,
         shadow = Shadow(
@@ -106,21 +115,23 @@ private fun resolveOpticalFoldPreset(
             color = Color.Black.copy(alpha = 0.10f)
         )
     )
-    // Toolbar / nav bar / header — exact GlassStyle.toolbar(dark, tintAmount = 50f)
+    // Toolbar / nav bar / header — measured tint/lift with visible edge-folding refraction
     area == LiquidGlassArea.NAV_AND_HEADER -> OpticalFoldPreset(
         tintColor = if (isDark) Color.Black else Color.White,
         tintAlpha = if (isDark) 0.408f else 0.579f,
         lift = if (isDark) 35f / 255f else 0f,
         blurRadiusDp = 1.46f,
         backdropSigmaDp = 0f,
-        formation = 0f,
+        formation = 0.35f,
+        edgeFold = 0.55f,
         aberration = 0.07f,
         bevelDp = 1.33f,
         bevelPeak = 0.25f,
-        specular = 0.25f,
+        specular = 0.28f,
         specularPow = 6f,
         counterLight = 1f,
-        edgeLight = 0f,
+        edgeLight = 0.45f,
+        hiChroma = 0.55f,
         innerShadow = 0f,
         legibility = 0.6f,
         shadow = Shadow(
@@ -129,21 +140,23 @@ private fun resolveOpticalFoldPreset(
             color = Color.Black.copy(alpha = 0.105f)
         )
     )
-    // All other in-app glass surfaces (cards, chips, controls, pills) — exact GlassStyle.inApp(dark, tintAmount = 50f)
+    // All other in-app glass surfaces (cards, chips, controls, pills)
     else -> OpticalFoldPreset(
         tintColor = if (isDark) Color.Black else Color(0xFFF1F1F1),
         tintAlpha = if (isDark) 0.451f else 0.565f,
         lift = if (isDark) 35f / 255f else 0f,
         blurRadiusDp = 1.46f,
         backdropSigmaDp = 0f,
-        formation = 0f,
+        formation = 0.25f,
+        edgeFold = 0.35f,
         aberration = 0.07f,
         bevelDp = 1.33f,
         bevelPeak = 0.25f,
         specular = 0.25f,
         specularPow = 6f,
         counterLight = 1f,
-        edgeLight = 0f,
+        edgeLight = 0.35f,
+        hiChroma = 0.50f,
         innerShadow = 0f,
         legibility = 0.6f,
         shadow = Shadow(
@@ -155,11 +168,12 @@ private fun resolveOpticalFoldPreset(
 }
 
 /**
- * Optical Fold Liquid Glass engine using built-in measured presets per surface role.
+ * Optical Fold Liquid Glass engine using calibrated edge-bending refraction, Oklab
+ * perceptual rim highlights, and dark-mode luminance lift per surface role.
  *
- * Manual legacy sliders (`blurRadius`, `lensHeight`, `lensAmount`, `surfaceOpacity`,
- * `highlightOpacity`, `surfaceTintColor`, `vibrancy`, `glassStyle`) are intentionally
- * bypassed when this engine is active so calibrated optical fidelity applies out of the box.
+ * Out-of-the-box calibrated presets apply cleanly at default (`1.0x`) slider positions,
+ * and every [LiquidGlassConfig] setting adjusts the material live as a smooth relative
+ * multiplier around those defaults.
  */
 @Composable
 fun Modifier.opticalFoldLiquidGlass(
@@ -184,9 +198,53 @@ fun Modifier.opticalFoldLiquidGlass(
         !MaterialLookPreference.enabled &&
         config.ios27DarkEdgesEnabled
 
+    // Smooth 1.0x-centered relative multipliers derived from LiquidGlassConfig
+    val safeBlurRadius = if (config.blurRadius.isFinite()) config.blurRadius.coerceAtLeast(0f) else LiquidGlassSettings.DEFAULT_BLUR_RADIUS
+    val blurRatio = (safeBlurRadius / LiquidGlassSettings.DEFAULT_BLUR_RADIUS)
+        .let { if (it.isFinite()) it.coerceIn(0f, 3f) else 1f }
+
+    val safeLensHeight = if (config.lensHeight.isFinite()) config.lensHeight else LiquidGlassSettings.DEFAULT_LENS_HEIGHT
+    val lensBandRatio = (safeLensHeight / LiquidGlassSettings.DEFAULT_LENS_HEIGHT)
+        .let { if (it.isFinite()) it.coerceIn(0f, 2.5f) else 1f }
+
+    val safeLensAmount = if (config.lensAmount.isFinite()) config.lensAmount else LiquidGlassSettings.DEFAULT_LENS_AMOUNT
+    val lensBendRatio = (safeLensAmount / LiquidGlassSettings.DEFAULT_LENS_AMOUNT)
+        .let { if (it.isFinite()) it.coerceIn(0f, 2.5f) else 1f }
+    val effectiveFormation = (preset.formation * lensBendRatio).coerceIn(0f, 1f)
+    val effectiveEdgeFold = (preset.edgeFold * lensBendRatio).coerceIn(0f, 1.2f)
+
+    val defaultOpacityRef = if (isDarkOrAmoled) {
+        LiquidGlassSettings.DARK_SURFACE_OPACITY_RESET
+    } else {
+        LiquidGlassSettings.LIGHT_SURFACE_OPACITY_RESET
+    }
+    val safeOpacity = if (config.surfaceOpacity.isFinite()) config.surfaceOpacity else defaultOpacityRef
+    val opacityRatio = (safeOpacity / defaultOpacityRef)
+        .let { if (it.isFinite()) it.coerceIn(0f, 2.2f) else 1f }
+    val styleAlphaFactor = if (config.glassStyle == GlassStyle.TRANSPARENT) 0.35f else 1f
+    val effectiveTintAlpha = (preset.tintAlpha * opacityRatio * styleAlphaFactor).coerceIn(0.04f, 0.88f)
+
+    val defaultHighlightRef = if (isDarkOrAmoled) {
+        LiquidGlassSettings.DARK_HIGHLIGHT_OPACITY_RESET
+    } else {
+        LiquidGlassSettings.LIGHT_HIGHLIGHT_OPACITY_RESET
+    }
+    val safeHighlight = if (config.highlightOpacity.isFinite()) config.highlightOpacity else defaultHighlightRef
+    val highlightRatio = (safeHighlight / defaultHighlightRef)
+        .let { if (it.isFinite()) it.coerceIn(0f, 2.2f) else 1f }
+    val effectiveSpecular = (preset.specular * highlightRatio).coerceIn(0f, 0.90f)
+
+    val resolvedTintColor = if (LiquidGlassSettings.surfaceTintColor != 0) {
+        config.surfaceTintColor
+    } else {
+        preset.tintColor
+    }
+    val effectiveAberration = if (config.chromaticAberration) preset.aberration else 0f
+    val effectiveInnerShadow = if (config.depthEffect) maxOf(preset.innerShadow, 0.04f) else 0f
+
     // API < 33 or environments without RuntimeShader support: graceful tinted fallback
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !isRuntimeShaderSupported()) {
-        val fallbackColor = preset.tintColor.copy(alpha = preset.tintAlpha.coerceIn(0f, 0.90f))
+        val fallbackColor = resolvedTintColor.copy(alpha = effectiveTintAlpha.coerceIn(0f, 0.90f))
         val edgeBorder = if (lightDarkEdgesActive) {
             Modifier.border(width = 0.65.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
         } else {
@@ -203,34 +261,57 @@ fun Modifier.opticalFoldLiquidGlass(
     val captureScale = if (isCardsArea) 0.85f else 1.0f
     val exportedBackdrop = LocalNavGlassExport.current
 
-    val blurPx = (with(density) { preset.blurRadiusDp.dp.toPx() } * captureScale)
-        .let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
-    val backdropBlurRadiusPx = if (preset.backdropSigmaDp > 0f) {
-        val sigmaPx = with(density) { preset.backdropSigmaDp.dp.toPx() } * captureScale
-        ((sigmaPx - 0.5f) / 0.57735f).let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
-    } else {
-        0f
+    val maxBlurPx = with(density) { 16.dp.toPx() }
+    val effectiveBlurPx = (with(density) { (preset.blurRadiusDp * blurRatio).dp.toPx() } * captureScale)
+        .let { if (it.isFinite()) it.coerceIn(0f, maxBlurPx) else 0f }
+
+    val effectiveBackdropBlurRadiusPx = when {
+        config.glassStyle == GlassStyle.BLUR ->
+            (with(density) { (safeBlurRadius * 0.8f).dp.toPx() } * captureScale)
+                .let { if (it.isFinite()) it.coerceAtLeast(1f) else 1f }
+        preset.backdropSigmaDp > 0f -> {
+            val sigmaPx = with(density) { (preset.backdropSigmaDp * blurRatio).dp.toPx() } * captureScale
+            ((sigmaPx - 0.5f) / 0.57735f).let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
+        }
+        else -> 0f
     }
+
     val bevelPx = (with(density) { preset.bevelDp.dp.toPx() } * captureScale)
         .let { if (it.isFinite()) it.coerceAtLeast(0.5f) else 1f }
     val rimSoftPx = (0.75f * density.density * captureScale)
         .let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
+    val minRefractBandPx = with(density) { 9.dp.toPx() }
+    val maxRefractBandPx = with(density) { 30.dp.toPx() }
 
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            if (backdropBlurRadiusPx > 0.5f) {
-                blur(radius = backdropBlurRadiusPx, edgeTreatment = TileMode.Clamp)
+            if (config.vibrancy != 1f) {
+                colorControls(saturation = config.backdropSaturation)
+            }
+            if (effectiveBackdropBlurRadiusPx > 0.5f) {
+                blur(radius = effectiveBackdropBlurRadiusPx, edgeTreatment = TileMode.Clamp)
             }
             applyOpticalFoldEffect(
                 shape = shape,
                 preset = preset,
                 captureScale = captureScale,
-                blurPx = blurPx,
+                blurPx = effectiveBlurPx,
                 bevelPx = bevelPx,
                 rimSoftPx = rimSoftPx,
-                edgeShadow = if (lightDarkEdgesActive) 0.10f else 0f
+                edgeShadow = if (lightDarkEdgesActive) 0.10f else 0f,
+                refractEnabled = config.glassStyle != GlassStyle.BLUR,
+                lensBandRatio = lensBandRatio,
+                minRefractBandPx = minRefractBandPx,
+                maxRefractBandPx = maxRefractBandPx,
+                formation = effectiveFormation,
+                edgeFold = effectiveEdgeFold,
+                aberration = effectiveAberration,
+                tintColor = resolvedTintColor,
+                tintAlpha = effectiveTintAlpha,
+                specular = effectiveSpecular,
+                innerShadow = effectiveInnerShadow
             )
         },
         highlight = null,
@@ -268,7 +349,18 @@ private fun BackdropEffectScope.applyOpticalFoldEffect(
     blurPx: Float,
     bevelPx: Float,
     rimSoftPx: Float,
-    edgeShadow: Float
+    edgeShadow: Float,
+    refractEnabled: Boolean,
+    lensBandRatio: Float,
+    minRefractBandPx: Float,
+    maxRefractBandPx: Float,
+    formation: Float,
+    edgeFold: Float,
+    aberration: Float,
+    tintColor: Color,
+    tintAlpha: Float,
+    specular: Float,
+    innerShadow: Float
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     if (!isRuntimeShaderSupported()) return
@@ -304,7 +396,12 @@ private fun BackdropEffectScope.applyOpticalFoldEffect(
     val br = (rawBr * captureScale).coerceIn(0f, maxRadius)
     val bl = (rawBl * captureScale).coerceIn(0f, maxRadius)
     val maxCornerRadiusPx = maxOf(tl, tr, br, bl)
-    val refractBandPx = (0.6f * maxCornerRadiusPx).let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
+    val refractBandPx = if (refractEnabled) {
+        ((0.6f * maxCornerRadiusPx).coerceIn(minRefractBandPx, maxRefractBandPx) * lensBandRatio)
+            .let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
+    } else {
+        0f
+    }
 
     val lightX = -0.35f
     val lightY = -0.94f
@@ -317,29 +414,24 @@ private fun BackdropEffectScope.applyOpticalFoldEffect(
             setFloatUniform("uOffset", -padding, -padding)
             setFloatUniform("uRadii", tl, tr, br, bl)
             setFloatUniform("uRefractBand", refractBandPx)
-            setFloatUniform("uFormation", preset.formation)
-            setFloatUniform("uAberration", preset.aberration)
+            setFloatUniform("uFormation", formation)
+            setFloatUniform("uEdgeFold", edgeFold)
+            setFloatUniform("uAberration", aberration)
             setFloatUniform("uBlur", blurPx)
             setFloatUniform("uRimSoft", rimSoftPx)
-            setFloatUniform(
-                "uTint",
-                preset.tintColor.red,
-                preset.tintColor.green,
-                preset.tintColor.blue,
-                preset.tintAlpha
-            )
+            setFloatUniform("uTint", tintColor.red, tintColor.green, tintColor.blue, tintAlpha)
             setFloatUniform("uLift", preset.lift)
             setFloatUniform("uLegibility", preset.legibility)
             setFloatUniform("uBevel", bevelPx)
             setFloatUniform("uBevelPeak", preset.bevelPeak)
             setFloatUniform("uLight", lightX / lightLen, lightY / lightLen)
-            setFloatUniform("uSpecular", preset.specular)
+            setFloatUniform("uSpecular", specular)
             setFloatUniform("uSpecularPow", preset.specularPow)
             setFloatUniform("uCounterLight", preset.counterLight)
             setFloatUniform("uEdgeLight", preset.edgeLight)
-            setFloatUniform("uHiChroma", 0f)
+            setFloatUniform("uHiChroma", preset.hiChroma)
             setFloatUniform("uEdgeShadow", edgeShadow)
-            setFloatUniform("uInnerShadow", preset.innerShadow)
+            setFloatUniform("uInnerShadow", innerShadow)
         }
         effect(
             android.graphics.RenderEffect

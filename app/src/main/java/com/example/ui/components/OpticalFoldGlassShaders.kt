@@ -22,6 +22,7 @@ uniform float2 uOffset;
 uniform float4 uRadii;
 uniform float uRefractBand;
 uniform float uFormation;
+uniform float uEdgeFold;
 uniform float uAberration;
 uniform float uBlur;
 uniform float uRimSoft;
@@ -154,7 +155,7 @@ float foldSource(float u, float formation, float corner) {
         full = 0.71 + 1.2857 * (0.28 - u);
     }
     float v = 1.0 - u;
-    float straight = u + 0.06 * v * v;
+    float straight = (uEdgeFold > 0.0) ? (u + uEdgeFold * v * v * v) : (u + 0.06 * v * v);
     float rest = mix(straight, restSourceMeasured(u), clamp(corner, 0.0, 1.0));
     return mix(rest, full, clamp(formation, 0.0, 1.0));
 }
@@ -276,9 +277,9 @@ half3 applyHighlight(half3 col, float h, float hiChroma) {
     }
     float3 additive = float3(col) + float3(h);
     float3 lab = linearToOklab(srgbToLinear(float3(col)));
-    lab.x = clamp(lab.x + h * 0.65, 0.0, 1.0);
-    lab.yz *= mix(1.0, 1.0 + h * 0.5, hiChroma);
-    float3 chroma = linearToSrgb(oklabToLinear(lab));
+    lab.x = clamp(lab.x + h * 0.90, 0.0, 1.0);
+    lab.yz *= (1.0 + h * 1.20);
+    float3 chroma = linearToSrgb(clamp(oklabToLinear(lab), float3(0.0), float3(1.0)));
     return half3(mix(additive, chroma, hiChroma));
 }
 
@@ -305,7 +306,7 @@ half4 main(float2 coord) {
         float src = foldSource(u, uFormation, corner);
         float shift = (depth < W) ? max(src * W - depth, 0.0) : 0.0;
         shift *= axisFade * smoothstep(0.0, 1.5, depth);
-        float mirrorZone = (1.0 - smoothstep(0.24, 0.32, u)) * max(uFormation, corner * 0.65);
+        float mirrorZone = (1.0 - smoothstep(0.24, 0.32, u)) * max(uFormation, max(corner * 0.65, clamp(uEdgeFold * 0.55, 0.0, 0.65)));
         float delta = uAberration * W * 0.5 * mirrorZone;
         push = -n * shift;
         pushR = -n * (shift + delta);

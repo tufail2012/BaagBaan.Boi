@@ -320,7 +320,7 @@ fun LiquidGlassSettingsScreen(
                         SettingsRow(
                             icon = Icons.Default.AutoAwesome,
                             title = "Optical Fold Engine",
-                            subtitle = "Auto-calibrated glass defaults across the app (turn off to compare with the classic engine)",
+                            subtitle = "Calibrated edge-bending refraction, Oklab rim highlights, and dark-mode luminance lift",
                             accentColor = accentColor,
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
@@ -356,18 +356,6 @@ fun LiquidGlassSettingsScreen(
                                 }
                             },
                         )
-                        if (liveConfig.opticalFoldEngineEnabled) {
-                            Text(
-                                text = "Built-in calibrated defaults are active automatically — manual sliders apply only when switched off",
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = secondaryLabelColor,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 60.dp, end = 16.dp, bottom = 10.dp)
-                                    .testTag("optical_fold_defaults_note"),
-                            )
-                        }
                         SettingsRowDivider(separatorColor = separatorColor)
                         SettingsRow(
                             icon = Icons.Default.ZoomIn,
@@ -452,44 +440,42 @@ fun LiquidGlassSettingsScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                // 2. Blur strength row (shown only when classic engine is active)
-                if (!liveConfig.opticalFoldEngineEnabled) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Blur strength",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = labelColor,
-                        )
-                        Text(
-                            text = "${LiquidGlassSettings.blurRadius.roundToInt()}%",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = secondaryLabelColor,
-                            modifier = Modifier.testTag("liquid_glass_blur_strength_value"),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    GlassSlider(
-                        value = LiquidGlassSettings.blurRadius,
-                        onValueChange = { newVal ->
-                            LiquidGlassSettings.setBlurRadius(context, newVal)
-                        },
-                        valueRange = 0f..100f,
-                        activeColor = accentColor,
-                        inactiveColor = separatorColor,
-                        backdrop = pageKyantBackdrop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("liquid_glass_blur_strength_slider"),
+                // 2. Blur strength row (always visible and live for both engines)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Blur strength",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = labelColor,
                     )
-
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "${LiquidGlassSettings.blurRadius.roundToInt()}%",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = secondaryLabelColor,
+                        modifier = Modifier.testTag("liquid_glass_blur_strength_value"),
+                    )
                 }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GlassSlider(
+                    value = LiquidGlassSettings.blurRadius,
+                    onValueChange = { newVal ->
+                        LiquidGlassSettings.setBlurRadius(context, newVal)
+                    },
+                    valueRange = 0f..100f,
+                    activeColor = accentColor,
+                    inactiveColor = separatorColor,
+                    backdrop = pageKyantBackdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("liquid_glass_blur_strength_slider"),
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 if (!showAdvancedPage) {
                     val haptic = LocalHapticFeedback.current
@@ -772,24 +758,13 @@ fun LiquidGlassSettingsScreen(
                 } else {
                     // 3. On the advanced page: text "Advanced glass controls" (titleMedium,
                     // secondary label, 4dp start, 12dp bottom), then the three groups below.
-                    val manualControlsEnabled = !liveConfig.opticalFoldEngineEnabled
+                    val manualControlsEnabled = true
                     Text(
                         text = "Advanced glass controls",
                         style = MaterialTheme.typography.titleMedium,
                         color = secondaryLabelColor,
-                        modifier = Modifier.padding(start = 4.dp, bottom = if (manualControlsEnabled) 12.dp else 6.dp),
+                        modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
                     )
-                    if (!manualControlsEnabled) {
-                        Text(
-                            text = "Built-in calibrated defaults are active automatically — manual sliders apply only when Optical Fold Engine is switched off",
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = secondaryLabelColor,
-                            modifier = Modifier
-                                .padding(start = 4.dp, end = 4.dp, bottom = 12.dp)
-                                .testTag("advanced_optical_fold_defaults_note"),
-                        )
-                    }
 
                     // Group 1: "Effects"
                     SettingsGroupTitle(
