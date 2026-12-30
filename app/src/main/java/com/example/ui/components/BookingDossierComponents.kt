@@ -6,9 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -310,11 +308,6 @@ fun WalletBookingHeroPassCard(
 
     val isSettled = remainingBalance <= 0.01 && !isCancelled
     val rawRatio = if (totalAmount > 0.0) (amountPaid / totalAmount).toFloat().coerceIn(0f, 1f) else if (isSettled) 1f else 0f
-    val animatedProgress by animateFloatAsState(
-        targetValue = rawRatio,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-        label = "walletHeroPayProgress"
-    )
     val paidPercent = (rawRatio * 100f).toInt().coerceIn(0, 100)
     val progressTint by animateColorAsState(
         targetValue = when {
@@ -618,21 +611,14 @@ fun WalletBookingHeroPassCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     val trackColor = if (isDarkOrAmoled) Color.White.copy(alpha = 0.12f) else Color(0xFF0F172A).copy(alpha = 0.08f)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(trackColor)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(animatedProgress)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(progressTint)
-                        )
-                    }
+                    LiquidMercuryPaymentBar(
+                        targetProgress = rawRatio,
+                        fillColor = progressTint,
+                        trackColor = trackColor,
+                        barHeight = 6.dp,
+                        animationKey = "${serviceCategory}_${serialNumber}_${farmerName}",
+                        modifier = Modifier.weight(1f)
+                    )
                     Text(
                         text = if (isCancelled) "Cancelled" else "$paidPercent% Paid",
                         fontSize = 11.5.sp,

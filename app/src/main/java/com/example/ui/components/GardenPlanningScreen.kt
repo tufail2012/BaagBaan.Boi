@@ -42,6 +42,7 @@ import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.iosSwipeBack
+import com.example.ui.animation.scrollCardEntrance
 import com.example.ui.animation.waterDropRipple
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
@@ -104,7 +105,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -3780,7 +3780,6 @@ fun GardenPlanningRecordsTab(
         )
     }
 
-    val animatedItemIds = remember(selectedPaymentFilter, searchQuery, selectedRootstockFilter, extraStatusChip) { mutableSetOf<Any>() }
     val selectedEntries = remember(displayedEntries, selectedIds) {
         if (selectedIds.isEmpty()) emptyList() else displayedEntries.filter { it.id in selectedIds }
     }
@@ -4091,14 +4090,13 @@ fun GardenPlanningRecordsTab(
                             contentType = { _, _ -> if (isCompactView) "compact_garden_row" else "garden_record_card" }
                         ) { index, entry ->
                             val isSelected = entry.id in selectedIds
-                            StaggeredEntranceWrapper(
-                                itemId = entry.id,
-                                index = index,
-                                animatedItemIds = animatedItemIds,
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = tween(160),
-                                    placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .animateItem(
+                                        fadeInSpec = tween(160),
+                                        placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                    )
+                                    .scrollCardEntrance(itemKey = entry.id)
                             ) {
                                 if (isCompactView) {
                                     CompactGardenRecordRow(
@@ -5639,11 +5637,6 @@ private fun GardenPlanningRecordCard(
             (entry.amountPaid / totalAmount).toFloat().coerceIn(0f, 1f)
         } else 0f
     }
-    val animatedPaidRatio by animateFloatAsState(
-        targetValue = rawPaidRatio,
-        animationSpec = tween(durationMillis = 420),
-        label = "gardenCardPaidRatio_${entry.id}"
-    )
 
     val emerald = if (isDarkOrAmoled) Color(0xFF34D399) else Color(0xFF059669)
     val red = if (isDarkOrAmoled) Color(0xFFF87171) else Color(0xFFDC2626)
@@ -6175,24 +6168,13 @@ private fun GardenPlanningRecordCard(
                 }
 
                     if (!isCancelled) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(
-                                    if (isDark || isAmoled) Color.White.copy(alpha = 0.12f)
-                                    else Color.Black.copy(alpha = 0.08f)
-                                )
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(animatedPaidRatio)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .background(emerald)
-                            )
-                        }
+                        LiquidMercuryPaymentBar(
+                            targetProgress = rawPaidRatio,
+                            fillColor = emerald,
+                            barHeight = 4.dp,
+                            animationKey = entry.id,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         if (remBalance > 0.01 && entry.amountPaid > 0.01) {
                             val lastPaymentHint = remember(entry.id, entry.installmentHistoryJson, entry.amountPaid, entry.bookingDate) {
                                 formatLastPaymentHint(entry.installmentHistoryJson, entry.amountPaid, entry.bookingDate)

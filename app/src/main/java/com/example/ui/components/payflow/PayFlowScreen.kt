@@ -149,6 +149,7 @@ import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.iosSwipeBack
+import com.example.ui.animation.scrollCardEntrance
 import com.example.ui.animation.waterDropRipple
 import com.example.ui.components.AgriSegmentedControl
 import com.example.ui.components.AppFormatter
@@ -862,10 +863,12 @@ fun PayFlowScreen(
                                             contentType = { "payment_thread_card" }
                                         ) { thread ->
                                             Box(
-                                                modifier = Modifier.animateItem(
-                                                    fadeInSpec = tween(150),
-                                                    placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
-                                                )
+                                                modifier = Modifier
+                                                    .animateItem(
+                                                        fadeInSpec = tween(150),
+                                                        placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                                    )
+                                                    .scrollCardEntrance(itemKey = thread.party.id)
                                             ) {
                                                 PaymentPersonThreadCard(
                                                     thread = thread,
@@ -1048,10 +1051,12 @@ fun PayFlowScreen(
                                             contentType = { "udhaar_party_card" }
                                         ) { summary ->
                                             Box(
-                                                modifier = Modifier.animateItem(
-                                                    fadeInSpec = tween(150),
-                                                    placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
-                                                )
+                                                modifier = Modifier
+                                                    .animateItem(
+                                                        fadeInSpec = tween(150),
+                                                        placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                                    )
+                                                    .scrollCardEntrance(itemKey = summary.party.id)
                                             ) {
                                                 UdhaarPartyCard(
                                                     summary = summary,

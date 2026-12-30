@@ -8,7 +8,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -150,6 +149,7 @@ import com.example.ui.animation.IosMotion
 import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
+import com.example.ui.animation.scrollCardEntrance
 import com.example.ui.animation.waterDropRipple
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
@@ -1007,14 +1007,13 @@ fun FarmerRecordsScreen(
                                 contentType = { _, _ -> if (isCompactView) "compact_record_row" else "farmer_record_card" }
                             ) { index, record ->
                                 val isSelected = record.id in selectedIds
-                                StaggeredEntranceWrapper(
-                                    itemId = record.id,
-                                    index = index,
-                                    animatedItemIds = animatedItemIds,
-                                    modifier = Modifier.animateItem(
-                                        fadeInSpec = tween(160),
-                                        placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .animateItem(
+                                            fadeInSpec = tween(160),
+                                            placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                        )
+                                        .scrollCardEntrance(itemKey = record.id)
                                 ) {
                                     if (isCompactView) {
                                         CompactFarmerRecordRow(
@@ -1823,11 +1822,6 @@ private fun FarmerRecordCard(
             (record.amountPaid / totalAmount).toFloat().coerceIn(0f, 1f)
         } else if (record.isPaymentCleared()) 1f else 0f
     }
-    val animatedPaidRatio by animateFloatAsState(
-        targetValue = paidRatio,
-        animationSpec = tween(durationMillis = 420),
-        label = "recordCardPaymentRatio_${record.id}"
-    )
 
     val initial = remember(record.farmerName) {
         record.farmerName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "F"
@@ -2399,24 +2393,13 @@ private fun FarmerRecordCard(
                     }
 
                     if (!record.isCancelled) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(
-                                    if (isDark || isAmoled) Color.White.copy(alpha = 0.12f)
-                                    else Color.Black.copy(alpha = 0.08f)
-                                )
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(animatedPaidRatio)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .background(emerald)
-                            )
-                        }
+                        LiquidMercuryPaymentBar(
+                            targetProgress = paidRatio,
+                            fillColor = emerald,
+                            barHeight = 4.dp,
+                            animationKey = record.id,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         if (remBalance > 0.01 && record.amountPaid > 0.01) {
                             val lastPaymentHint = remember(record.id, record.paymentHistoryJson, record.amountPaid, record.bookingDate) {
                                 formatLastPaymentHint(record.paymentHistoryJson, record.amountPaid, record.bookingDate)

@@ -88,7 +88,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.PayFlowParty
 import com.example.data.PayFlowPartySummary
 import com.example.data.PayFlowTransaction
-import com.example.ui.animation.RollingCurrencyText
+import com.example.ui.animation.RollingOdometerText
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.waterDropRipple
@@ -364,8 +364,8 @@ internal fun PaymentsTabHeroCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                RollingCurrencyText(
-                    formattedAmount = if (totalPaidOut <= 0.01) "₹0" else AppFormatter.formatMoneyWhole(totalPaidOut),
+                RollingOdometerText(
+                    text = if (totalPaidOut <= 0.01) "₹0" else AppFormatter.formatMoneyWhole(totalPaidOut),
                     numericValue = totalPaidOut,
                     style = TextStyle(
                         fontSize = 31.sp,
@@ -893,8 +893,8 @@ internal fun UdhaarTabHeroCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                RollingCurrencyText(
-                    formattedAmount = if (isAllSettled) "₹0" else AppFormatter.formatMoneyWhole(totalWapasLena),
+                RollingOdometerText(
+                    text = if (isAllSettled) "₹0" else AppFormatter.formatMoneyWhole(totalWapasLena),
                     numericValue = totalWapasLena.coerceAtLeast(0.0),
                     style = TextStyle(
                         fontSize = 31.sp,
@@ -979,14 +979,14 @@ internal fun UdhaarTabHeroCard(
                                 maxLines = 1
                             )
                         }
-                        Text(
+                        RollingOdometerText(
                             text = AppFormatter.formatMoneyWhole(totalUdhaarDiya),
+                            numericValue = totalUdhaarDiya,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = amber,
                             style = TextStyle(fontFeatureSettings = "tnum"),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = 1
                         )
                     }
                 }
@@ -1019,14 +1019,14 @@ internal fun UdhaarTabHeroCard(
                                 maxLines = 1
                             )
                         }
-                        Text(
+                        RollingOdometerText(
                             text = AppFormatter.formatMoneyWhole(totalWapasMila),
+                            numericValue = totalWapasMila,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = emerald,
                             style = TextStyle(fontFeatureSettings = "tnum"),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            maxLines = 1
                         )
                     }
                 }

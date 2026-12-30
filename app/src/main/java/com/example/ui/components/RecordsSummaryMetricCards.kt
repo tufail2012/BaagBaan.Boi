@@ -42,9 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.animation.RollingOdometerText
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
-import com.example.ui.theme.ExpressiveDigitRoll
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
@@ -121,6 +121,7 @@ fun RecordsSummaryMetricCards(
             SummaryMetricCardItem(
                 title = "Total Payment",
                 value = AppFormatter.formatMoneyWhole(totalPayment),
+                numericValue = totalPayment,
                 icon = Icons.Default.AccountBalanceWallet,
                 cardAccent = totalColor,
                 isDark = isDark,
@@ -139,6 +140,7 @@ fun RecordsSummaryMetricCards(
             SummaryMetricCardItem(
                 title = "Received Payment",
                 value = AppFormatter.formatMoneyWhole(receivedPayment),
+                numericValue = receivedPayment,
                 icon = Icons.Default.CheckCircle,
                 cardAccent = receivedColor,
                 isDark = isDark,
@@ -165,6 +167,7 @@ fun RecordsSummaryMetricCards(
             SummaryMetricCardItem(
                 title = "Pending Payment",
                 value = AppFormatter.formatMoneyWhole(pendingPayment),
+                numericValue = pendingPayment,
                 icon = Icons.Default.HourglassTop,
                 cardAccent = pendingColor,
                 isDark = isDark,
@@ -185,6 +188,7 @@ fun RecordsSummaryMetricCards(
             SummaryMetricCardItem(
                 title = "Total Quantity",
                 value = "${AppFormatter.formatNumber(totalQuantity)} $quantityLabel",
+                numericValue = totalQuantity.toDouble(),
                 subtitle = resolvedQuantitySubtitle,
                 icon = Icons.Default.Inventory2,
                 cardAccent = quantityColor,
@@ -460,6 +464,7 @@ private fun CompactMetricItem(
 private fun SummaryMetricCardItem(
     title: String,
     value: String,
+    numericValue: Double = 0.0,
     subtitle: String? = null,
     icon: ImageVector,
     cardAccent: Color,
@@ -593,8 +598,9 @@ private fun SummaryMetricCardItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                ExpressiveDigitRoll(
+                RollingOdometerText(
                     text = value,
+                    numericValue = numericValue,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = if (hasSubtitle) 12.sp else 13.sp,
                         lineHeight = if (hasSubtitle) 14.sp else 16.sp,
@@ -602,8 +608,7 @@ private fun SummaryMetricCardItem(
                         fontFeatureSettings = "tnum"
                     ),
                     color = cardAccent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 1
                 )
                 if (hasSubtitle) {
                     Text(

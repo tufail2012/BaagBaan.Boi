@@ -111,18 +111,18 @@ import com.example.data.Worker
 import com.example.ui.AttendanceViewModel
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.IosMotion
+import com.example.ui.animation.RollingOdometerText
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
+import com.example.ui.animation.scrollCardEntrance
 import com.example.ui.components.AppDefaultWordKeyboardOptions
 import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.components.FloatingLeafRefreshIndicator
-import com.example.ui.components.CountUpText
 import com.example.ui.components.IosCompactFloatingTopBar
 import com.example.ui.components.IosLargeTitleBlock
 import com.example.ui.components.MorphAlertDialog
-import com.example.ui.components.StaggeredEntranceWrapper
 import com.example.ui.components.ThemedIcon
 import com.example.ui.components.VoiceSearchIconButton
 import com.example.ui.components.capitalizeWordsNaturally
@@ -378,7 +378,6 @@ fun AttendanceHomeScreen(
     val hazeState = remember { HazeState() }
     val attendanceHomeListState = listState
     attendanceHomeListState.rememberScrollHapticFeedback()
-    val animatedWorkerIds = remember { mutableSetOf<Any>() }
 
     val attendancePaintBackdrop: ContentDrawScope.() -> Unit = remember(canvasBg) {
         {
@@ -851,14 +850,13 @@ fun AttendanceHomeScreen(
                                     key = { _, item -> item.worker.workerId },
                                     contentType = { _, _ -> "worker_summary_card" }
                                 ) { idx, metrics ->
-                                    StaggeredEntranceWrapper(
-                                        itemId = metrics.worker.workerId,
-                                        index = idx,
-                                        animatedItemIds = animatedWorkerIds,
-                                        modifier = Modifier.animateItem(
-                                            fadeInSpec = tween(150),
-                                            placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .animateItem(
+                                                fadeInSpec = tween(150),
+                                                placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
+                                            )
+                                            .scrollCardEntrance(itemKey = metrics.worker.workerId)
                                     ) {
                                         WorkerSummaryCard(
                                             metrics = metrics,
@@ -1423,9 +1421,9 @@ private fun WorkforcePayrollHeroCard(
                 ),
                 modifier = Modifier.weight(1f)
             ) {
-                CountUpText(
-                    targetValue = totalEarnedMonth,
-                    formatter = { formatRupees(it) },
+                RollingOdometerText(
+                    text = formatRupees(totalEarnedMonth),
+                    numericValue = totalEarnedMonth,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -1438,9 +1436,9 @@ private fun WorkforcePayrollHeroCard(
                 containerColor = palette.halfDayContainer.copy(alpha = if (palette.isDarkOrAmoled) 0.48f else 0.65f),
                 modifier = Modifier.weight(1f)
             ) {
-                CountUpText(
-                    targetValue = totalAdvances,
-                    formatter = { formatRupees(it) },
+                RollingOdometerText(
+                    text = formatRupees(totalAdvances),
+                    numericValue = totalAdvances,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.halfDayColor
@@ -1464,9 +1462,10 @@ private fun WorkforcePayrollHeroCard(
                 containerColor = netTileBg,
                 modifier = Modifier.weight(1f)
             ) {
-                CountUpText(
-                    targetValue = if (isOverAdvancedTotal) -totalNetPayable else totalNetPayable,
-                    formatter = { formatRupees(it) },
+                val netDisplay = if (isOverAdvancedTotal) -totalNetPayable else totalNetPayable
+                RollingOdometerText(
+                    text = formatRupees(netDisplay),
+                    numericValue = netDisplay,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = netTileColor

@@ -457,6 +457,8 @@ object DisplayPreferences {
     private const val KEY_KRAFT_EFFECTS = "kraft_effects_enabled"
     private const val KEY_RUBBER_TEXT = "rubber_text_enabled"
     private const val KEY_SHARED_ELEMENT_CARD_MORPH = "shared_element_card_morph_enabled"
+    private const val KEY_PAYMENT_BAR_ANIMATION = "payment_bar_animation_enabled"
+    private const val KEY_SCROLL_CARD_ANIMATION = "scroll_card_animation_enabled"
     private const val KEY_PROGRESSIVE_EDGE_BLUR = "progressive_edge_blur_enabled"
     private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
     private const val KEY_NAV_SHOW_LABELS = "nav_show_labels"
@@ -610,6 +612,12 @@ object DisplayPreferences {
     var sharedElementCardMorphEnabled by mutableStateOf(true)
         private set
 
+    var paymentBarAnimationEnabled by mutableStateOf(true)
+        private set
+
+    var scrollCardAnimationEnabled by mutableStateOf(true)
+        private set
+
     var progressiveEdgeBlurEnabled by mutableStateOf(true)
         private set
 
@@ -743,6 +751,8 @@ object DisplayPreferences {
         kraftEffectsEnabled = prefs.getBoolean(KEY_KRAFT_EFFECTS, true)
         rubberTextEnabled = prefs.getBoolean(KEY_RUBBER_TEXT, true)
         sharedElementCardMorphEnabled = prefs.getBoolean(KEY_SHARED_ELEMENT_CARD_MORPH, true)
+        paymentBarAnimationEnabled = prefs.getBoolean(KEY_PAYMENT_BAR_ANIMATION, true)
+        scrollCardAnimationEnabled = prefs.getBoolean(KEY_SCROLL_CARD_ANIMATION, true)
         progressiveEdgeBlurEnabled = prefs.getBoolean(KEY_PROGRESSIVE_EDGE_BLUR, true)
         customAccentArgb = prefs.getInt(KEY_CUSTOM_ACCENT_ARGB, 0)
         navShowLabels = prefs.getBoolean(KEY_NAV_SHOW_LABELS, true)
@@ -1116,6 +1126,24 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_SHARED_ELEMENT_CARD_MORPH, enabled)
+            .apply()
+    }
+
+    fun setPaymentBarAnimationEnabled(context: Context, enabled: Boolean) {
+        paymentBarAnimationEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_PAYMENT_BAR_ANIMATION, enabled)
+            .apply()
+    }
+
+    fun setScrollCardAnimationEnabled(context: Context, enabled: Boolean) {
+        scrollCardAnimationEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SCROLL_CARD_ANIMATION, enabled)
             .apply()
     }
 

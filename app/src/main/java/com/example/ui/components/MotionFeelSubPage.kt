@@ -205,6 +205,8 @@ fun MotionFeelSubPage(
     val kraftEffectsEnabled = DisplayPreferences.kraftEffectsEnabled
     val rubberTextEnabled = DisplayPreferences.rubberTextEnabled
     val sharedElementCardMorphEnabled = DisplayPreferences.sharedElementCardMorphEnabled
+    val paymentBarAnimationEnabled = DisplayPreferences.paymentBarAnimationEnabled
+    val scrollCardAnimationEnabled = DisplayPreferences.scrollCardAnimationEnabled
     val progressiveEdgeBlurEnabled = DisplayPreferences.progressiveEdgeBlurEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
@@ -1066,6 +1068,78 @@ fun MotionFeelSubPage(
                             null
                         },
                         testTag = "card_to_detail_morph_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Animation,
+                        tileColor = Color(0xFF059669),
+                        title = "Payment Bar Animation",
+                        subtitle = "Liquid fill from 0% to paid status on booking cards",
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = paymentBarAnimationEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setPaymentBarAnimationEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("payment_bar_animation_switch"),
+                                description = "Payment Bar Animation",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setPaymentBarAnimationEnabled(context, !paymentBarAnimationEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "payment_bar_animation_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Animation,
+                        tileColor = Color(0xFF8B5CF6),
+                        title = "Scroll Card Entrance",
+                        subtitle = "Smooth spring scale & fade-in while scrolling Records & lists",
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = scrollCardAnimationEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setScrollCardAnimationEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("scroll_card_animation_switch"),
+                                description = "Scroll Card Entrance",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setScrollCardAnimationEnabled(context, !scrollCardAnimationEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "scroll_card_animation_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
 

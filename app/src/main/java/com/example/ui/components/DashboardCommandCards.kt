@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.animation.IosMotion
+import com.example.ui.animation.RollingOdometerText
 import com.example.ui.animation.iosPressable
 import com.example.ui.haptics.Haptic
 import com.example.ui.haptics.rememberHaptics
@@ -391,28 +392,17 @@ private fun HeroMiniMetric(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        if (MaterialLookPreference.enabled) {
-            ExpressiveDigitRoll(
-                text = value,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = valueColor
-            )
-        } else {
-            com.example.ui.animation.RollingCurrencyText(
-                formattedAmount = value,
-                numericValue = numericValue,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = valueColor
-            )
-        }
+        RollingOdometerText(
+            text = value,
+            numericValue = numericValue,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = valueColor,
+            maxLines = 1
+        )
     }
 }
 
