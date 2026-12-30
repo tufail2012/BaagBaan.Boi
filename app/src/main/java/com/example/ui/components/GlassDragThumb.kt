@@ -41,6 +41,7 @@ import com.example.ui.components.backdrop.drawBackdrop
 import com.example.ui.components.backdrop.effects.blur
 import com.example.ui.components.backdrop.shadow.InnerShadow
 import com.example.ui.components.backdrop.shadow.Shadow
+import com.example.ui.theme.LocalLiquidGlassConfig
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -271,6 +272,7 @@ internal fun BoxScope.GlassDragThumb(
     extraTranslationX: () -> Float = { 0f },
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val config = LocalLiquidGlassConfig.current
     val capsuleShape = remember { RoundedCornerShape(percent = 50) }
 
     val scaledTrackBackdrop = rememberBackdrop(trackBackdrop) { drawBackdrop ->
@@ -311,6 +313,7 @@ internal fun BoxScope.GlassDragThumb(
                             magnification = 0.11f,
                             aberration = 0.07f,
                             specular = 0.24f,
+                            highlightColor = config.highlightColor,
                         )
                     }
                 },

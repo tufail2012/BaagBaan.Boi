@@ -325,7 +325,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
     // Smooth 1.0x-centered relative multipliers derived from LiquidGlassConfig
     val safeBlurRadius = if (config.blurRadius.isFinite()) config.blurRadius.coerceAtLeast(0f) else LiquidGlassSettings.DEFAULT_BLUR_RADIUS
     val blurRatio = (safeBlurRadius / LiquidGlassSettings.DEFAULT_BLUR_RADIUS)
-        .let { if (it.isFinite()) it.coerceIn(0f, 3f) else 1f }
+        .let { if (it.isFinite()) it.coerceIn(0f, 8f) else 1f }
 
     val safeLensHeight = if (config.lensHeight.isFinite()) config.lensHeight else LiquidGlassSettings.DEFAULT_LENS_HEIGHT
     val lensBandRatio = (safeLensHeight / LiquidGlassSettings.DEFAULT_LENS_HEIGHT)
@@ -355,7 +355,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
     }
     val safeHighlight = if (config.highlightOpacity.isFinite()) config.highlightOpacity else defaultHighlightRef
     val highlightRatio = (safeHighlight / defaultHighlightRef)
-        .let { if (it.isFinite()) it.coerceIn(0f, 2.2f) else 1f }
+        .let { if (it.isFinite()) it.coerceIn(0f, 4f) else 1f }
     val effectiveSpecular = (preset.specular * highlightRatio).coerceIn(0f, 0.90f)
 
     val resolvedTintColor = if (LiquidGlassSettings.surfaceTintColor != 0) {
@@ -382,7 +382,12 @@ internal fun Modifier.opticalFoldLiquidGlass(
 
     val density = LocalDensity.current
     val isCardsArea = area == LiquidGlassArea.RECORDS_AND_CARDS && !isSheet
-    val captureScale = if (isCardsArea) 0.85f else 1.0f
+    val isMenuArea = isMenu || area == LiquidGlassArea.MENUS_AND_DIALOGS
+    val captureScale = when {
+        isMenuArea -> config.menuBackdropResolution.coerceIn(0.3f, 1.0f)
+        isCardsArea -> 0.85f
+        else -> 1.0f
+    }
     val exportedBackdrop = LocalNavGlassExport.current
 
     val maxBlurPx = with(density) { 16.dp.toPx() }
@@ -435,6 +440,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 tintColor = resolvedTintColor,
                 tintAlpha = effectiveTintAlpha,
                 specular = effectiveSpecular,
+                highlightColor = config.highlightColor,
                 innerShadow = effectiveInnerShadow,
                 touchState = effectiveTouch,
                 fuseNeighbor = fuseNeighbor
@@ -515,6 +521,7 @@ private fun BackdropEffectScope.applyOpticalFoldEffect(
     tintColor: Color,
     tintAlpha: Float,
     specular: Float,
+    highlightColor: Color,
     innerShadow: Float,
     touchState: OpticalTouchState,
     fuseNeighbor: OpticalFuseNeighbor?
@@ -585,6 +592,7 @@ private fun BackdropEffectScope.applyOpticalFoldEffect(
             setFloatUniform("uTouchAmt", safeTouchAmt)
             setFloatUniform("uFuse", fuseCx, fuseCy, fuseHw, fuseHh)
             setFloatUniform("uFuseShape", fuseR, fuseW)
+            setFloatUniform("uHighlightColor", highlightColor.red, highlightColor.green, highlightColor.blue)
         }
         effect(
             android.graphics.RenderEffect
@@ -604,7 +612,8 @@ internal fun BackdropEffectScope.applyOpticalFoldHeldLensEffect(
     heldLens: Float,
     magnification: Float = 0.11f,
     aberration: Float = 0.07f,
-    specular: Float = 0.24f
+    specular: Float = 0.24f,
+    highlightColor: Color = Color.White
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     if (!isRuntimeShaderSupported()) return
@@ -645,6 +654,7 @@ internal fun BackdropEffectScope.applyOpticalFoldHeldLensEffect(
             setFloatUniform("uAberration", safeAb)
             setFloatUniform("uLight", lightX / lightLen, lightY / lightLen)
             setFloatUniform("uSpecular", safeSpec)
+            setFloatUniform("uHighlightColor", highlightColor.red, highlightColor.green, highlightColor.blue)
         }
         effect(
             android.graphics.RenderEffect

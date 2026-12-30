@@ -55,6 +55,7 @@ import com.example.ui.theme.HapticArea
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -125,6 +126,7 @@ fun GlassToggle(
         }
     }
 
+    val config = LocalLiquidGlassConfig.current
     val useGlassThumb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         LiquidGlassPreference.enabled &&
         !MaterialLookPreference.enabled &&
@@ -246,6 +248,7 @@ fun GlassToggle(
                                         magnification = 0.11f,
                                         aberration = 0.07f,
                                         specular = 0.24f,
+                                        highlightColor = config.highlightColor,
                                     )
                                 }
                             },

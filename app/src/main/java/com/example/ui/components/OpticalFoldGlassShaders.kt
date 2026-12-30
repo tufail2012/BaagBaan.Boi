@@ -43,6 +43,7 @@ uniform float2 uTouch;
 uniform float uTouchAmt;
 uniform float4 uFuse;
 uniform float2 uFuseShape;
+uniform float3 uHighlightColor;
 
 float smin(float a, float b, float k) {
     float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
@@ -293,16 +294,19 @@ float3 oklabToLinear(float3 lab) {
     );
 }
 
-half3 applyHighlight(half3 col, float h, float hiChroma) {
+half3 applyHighlight(half3 col, float h, float hiChroma, half3 hiColor) {
+    float3 hc = float3(hiColor);
+    float3 additive = float3(col) + hc * h;
     if (hiChroma <= 0.001) {
-        return col + half3(half(h));
+        return half3(additive);
     }
-    float3 additive = float3(col) + float3(h);
     float3 lab = linearToOklab(srgbToLinear(float3(col)));
     lab.x = clamp(lab.x + h * 0.90, 0.0, 1.0);
     lab.yz *= (1.0 + h * 1.20);
-    float3 chroma = linearToSrgb(clamp(oklabToLinear(lab), float3(0.0), float3(1.0)));
-    return half3(mix(additive, chroma, hiChroma));
+    float3 whiteLift = linearToSrgb(clamp(oklabToLinear(lab), float3(0.0), float3(1.0)));
+    float colorAmt = clamp(1.0 - min(hc.r, min(hc.g, hc.b)), 0.0, 1.0);
+    float3 tintedLift = mix(whiteLift, additive, colorAmt);
+    return half3(mix(additive, tintedLift, hiChroma));
 }
 
 half4 main(float2 coord) {
@@ -389,7 +393,7 @@ half4 main(float2 coord) {
                    * exp(-max(depth - 0.67 * uBevel, 0.0) / max(uBevel, 1.0))
                    * (max(facing, 0.0) + uCounterLight * max(-facing, 0.0));
     float highlight = (key + counter) * uSpecular + edgeLine * uSpecular * uEdgeLight + heldGlow;
-    col = applyHighlight(col, highlight, uHiChroma);
+    col = applyHighlight(col, highlight, uHiChroma, half3(uHighlightColor));
 
     float rimDark = clamp(1.0 - abs(depth - 1.5) / 1.5, 0.0, 1.0);
     col -= half3(half(rimDark * uEdgeShadow));
@@ -419,6 +423,7 @@ uniform float uMagnification;
 uniform float uAberration;
 uniform float2 uLight;
 uniform float uSpecular;
+uniform float3 uHighlightColor;
 
 float pickCornerRadius(float2 p, float4 r) {
     if (p.x < 0.0) {
@@ -498,7 +503,7 @@ half4 main(float2 coord) {
 
     float bevel = clamp(W * 0.25, 1.5, 4.0);
     float spec = pow(max(dot(n, uLight), 0.0), 6.0) * smoothstep(bevel, 0.0, depth) * uSpecular * held;
-    rgb = clamp(rgb + half3(half(spec)) * alpha, half3(0.0), max(half3(alpha), half3(0.001)));
+    rgb = clamp(rgb + half3(uHighlightColor) * half(spec) * alpha, half3(0.0), max(half3(alpha), half3(0.001)));
 
     return half4(rgb, alpha);
 }

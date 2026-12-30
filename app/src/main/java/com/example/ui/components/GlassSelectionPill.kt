@@ -140,6 +140,7 @@ internal fun GlassSelectionPill(
                             magnification = 0.11f,
                             aberration = if (config.chromaticAberration) 0.07f else 0f,
                             specular = 0.26f,
+                            highlightColor = config.highlightColor,
                         )
                     }
                 },
