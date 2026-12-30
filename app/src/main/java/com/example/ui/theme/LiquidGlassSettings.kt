@@ -534,6 +534,14 @@ object LiquidGlassSettings {
         if (isDark) DARK_HIGHLIGHT_OPACITY_RESET else LIGHT_HIGHLIGHT_OPACITY_RESET
 
     fun reset(field: Field, isDark: Boolean = true, context: Context? = null) {
+        resetFieldInternal(field, isDark, context)
+    }
+
+    fun reset(context: Context, field: Field, isDark: Boolean = true) {
+        resetFieldInternal(field, isDark, context)
+    }
+
+    private fun resetFieldInternal(field: Field, isDark: Boolean, context: Context?) {
         if (context != null) ensureContext(context)
         when (field) {
             Field.VIBRANCY -> vibrancy = DEFAULT_VIBRANCY
@@ -559,11 +567,15 @@ object LiquidGlassSettings {
         }
     }
 
-    fun reset(context: Context, field: Field, isDark: Boolean = true) {
-        reset(field = field, isDark = isDark, context = context)
+    fun resetAll(isDark: Boolean = true, context: Context? = null) {
+        resetAllInternal(isDark, context)
     }
 
-    fun resetAll(isDark: Boolean = true, context: Context? = null) {
+    fun resetAll(context: Context, isDark: Boolean = true) {
+        resetAllInternal(isDark, context)
+    }
+
+    private fun resetAllInternal(isDark: Boolean, context: Context?) {
         if (context != null) {
             appContext = context.applicationContext
         }
@@ -618,10 +630,6 @@ object LiquidGlassSettings {
             putBoolean(KEY_MIGRATED_OPTICAL_DEFAULTS_V1, true)
             putBoolean(KEY_MIGRATED_CRYSTAL_CLEAR_V2, true)
         }?.commit()
-    }
-
-    fun resetAll(context: Context, isDark: Boolean = true) {
-        resetAll(isDark = isDark, context = context)
     }
 
     /**
