@@ -74,6 +74,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -317,6 +318,58 @@ fun LiquidGlassSettingsScreen(
                         }
                         SettingsRowDivider(separatorColor = separatorColor)
                         SettingsRow(
+                            icon = Icons.Default.AutoAwesome,
+                            title = "Optical Fold Engine",
+                            subtitle = "Auto-calibrated glass defaults across the app (turn off to compare with the classic engine)",
+                            accentColor = accentColor,
+                            labelColor = labelColor,
+                            secondaryLabelColor = secondaryLabelColor,
+                            isDark = isDark,
+                            onClick = {
+                                val next = !liveConfig.opticalFoldEngineEnabled
+                                haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                LiquidGlassSettings.setOpticalFoldEngineEnabled(context, next)
+                            },
+                            testTag = "row_optical_fold_engine",
+                            trailing = {
+                                if (useGlassEngineToggles) {
+                                    GlassRefractToggle(
+                                        checked = liveConfig.opticalFoldEngineEnabled,
+                                        onCheckedChange = {
+                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                            LiquidGlassSettings.setOpticalFoldEngineEnabled(context, it)
+                                        },
+                                        description = "Optical Fold Engine",
+                                        activeColor = accentColor,
+                                        backdrop = pageKyantBackdrop,
+                                        modifier = Modifier.testTag("toggle_optical_fold_engine"),
+                                    )
+                                } else {
+                                    IosSwitch(
+                                        checked = liveConfig.opticalFoldEngineEnabled,
+                                        isDark = isDark,
+                                        onCheckedChange = {
+                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
+                                            LiquidGlassSettings.setOpticalFoldEngineEnabled(context, it)
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                        if (liveConfig.opticalFoldEngineEnabled) {
+                            Text(
+                                text = "Built-in calibrated defaults are active automatically — manual sliders apply only when switched off",
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = secondaryLabelColor,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 60.dp, end = 16.dp, bottom = 10.dp)
+                                    .testTag("optical_fold_defaults_note"),
+                            )
+                        }
+                        SettingsRowDivider(separatorColor = separatorColor)
+                        SettingsRow(
                             icon = Icons.Default.ZoomIn,
                             title = "Glass Text Magnifier",
                             subtitle = "Liquid glass loupe while dragging text cursor",
@@ -399,45 +452,44 @@ fun LiquidGlassSettingsScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                // 2. Blur strength row: "Blur strength" on the left (titleMedium),
-                // value "${blurRadius.roundToInt()}%" on the right (secondary label).
-                // Below it, full-width GlassSlider, range 0..100, bound to blurRadius.
-                // 8dp above the slider, 16dp below it. Inline, no dialog.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Blur strength",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = labelColor,
+                // 2. Blur strength row (shown only when classic engine is active)
+                if (!liveConfig.opticalFoldEngineEnabled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Blur strength",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = labelColor,
+                        )
+                        Text(
+                            text = "${LiquidGlassSettings.blurRadius.roundToInt()}%",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = secondaryLabelColor,
+                            modifier = Modifier.testTag("liquid_glass_blur_strength_value"),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    GlassSlider(
+                        value = LiquidGlassSettings.blurRadius,
+                        onValueChange = { newVal ->
+                            LiquidGlassSettings.setBlurRadius(context, newVal)
+                        },
+                        valueRange = 0f..100f,
+                        activeColor = accentColor,
+                        inactiveColor = separatorColor,
+                        backdrop = pageKyantBackdrop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("liquid_glass_blur_strength_slider"),
                     )
-                    Text(
-                        text = "${LiquidGlassSettings.blurRadius.roundToInt()}%",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = secondaryLabelColor,
-                        modifier = Modifier.testTag("liquid_glass_blur_strength_value"),
-                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                GlassSlider(
-                    value = LiquidGlassSettings.blurRadius,
-                    onValueChange = { newVal ->
-                        LiquidGlassSettings.setBlurRadius(context, newVal)
-                    },
-                    valueRange = 0f..100f,
-                    activeColor = accentColor,
-                    inactiveColor = separatorColor,
-                    backdrop = pageKyantBackdrop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("liquid_glass_blur_strength_slider"),
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
 
                 if (!showAdvancedPage) {
                     val haptic = LocalHapticFeedback.current
@@ -720,12 +772,24 @@ fun LiquidGlassSettingsScreen(
                 } else {
                     // 3. On the advanced page: text "Advanced glass controls" (titleMedium,
                     // secondary label, 4dp start, 12dp bottom), then the three groups below.
+                    val manualControlsEnabled = !liveConfig.opticalFoldEngineEnabled
                     Text(
                         text = "Advanced glass controls",
                         style = MaterialTheme.typography.titleMedium,
                         color = secondaryLabelColor,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
+                        modifier = Modifier.padding(start = 4.dp, bottom = if (manualControlsEnabled) 12.dp else 6.dp),
                     )
+                    if (!manualControlsEnabled) {
+                        Text(
+                            text = "Built-in calibrated defaults are active automatically — manual sliders apply only when Optical Fold Engine is switched off",
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = secondaryLabelColor,
+                            modifier = Modifier
+                                .padding(start = 4.dp, end = 4.dp, bottom = 12.dp)
+                                .testTag("advanced_optical_fold_defaults_note"),
+                        )
+                    }
 
                     // Group 1: "Effects"
                     SettingsGroupTitle(
@@ -742,6 +806,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { activeValueDialog = ValueDialogType.VIBRANCY },
                             testTag = "row_vibrancy",
                             trailing = {
@@ -762,6 +827,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { activeValueDialog = ValueDialogType.BLUR_RADIUS },
                             testTag = "row_blur_radius",
                             trailing = {
@@ -782,6 +848,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { activeValueDialog = ValueDialogType.MENU_BACKDROP_QUALITY },
                             testTag = "row_menu_backdrop_quality",
                             trailing = {
@@ -802,6 +869,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { activeValueDialog = ValueDialogType.LENS_HEIGHT },
                             testTag = "row_lens_height",
                             trailing = {
@@ -822,6 +890,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { activeValueDialog = ValueDialogType.LENS_AMOUNT },
                             testTag = "row_lens_amount",
                             trailing = {
@@ -842,6 +911,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = {
                                 LiquidGlassSettings.setChromaticAberration(
                                     context,
@@ -853,8 +923,12 @@ fun LiquidGlassSettingsScreen(
                                 IosSwitch(
                                     checked = LiquidGlassSettings.chromaticAberration,
                                     isDark = isDark,
-                                    onCheckedChange = { newValue ->
-                                        LiquidGlassSettings.setChromaticAberration(context, newValue)
+                                    onCheckedChange = if (manualControlsEnabled) {
+                                        { newValue ->
+                                            LiquidGlassSettings.setChromaticAberration(context, newValue)
+                                        }
+                                    } else {
+                                        null
                                     },
                                 )
                             },
@@ -870,6 +944,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = {
                                 LiquidGlassSettings.setDepthEffect(
                                     context,
@@ -881,8 +956,12 @@ fun LiquidGlassSettingsScreen(
                                 IosSwitch(
                                     checked = LiquidGlassSettings.depthEffect,
                                     isDark = isDark,
-                                    onCheckedChange = { newValue ->
-                                        LiquidGlassSettings.setDepthEffect(context, newValue)
+                                    onCheckedChange = if (manualControlsEnabled) {
+                                        { newValue ->
+                                            LiquidGlassSettings.setDepthEffect(context, newValue)
+                                        }
+                                    } else {
+                                        null
                                     },
                                 )
                             },
@@ -904,6 +983,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { activeColorDialog = ColorDialogType.SURFACE_TINT },
                             testTag = "row_surface_tint",
                             trailing = {
@@ -924,6 +1004,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { activeValueDialog = ValueDialogType.SURFACE_OPACITY },
                             testTag = "row_surface_opacity",
                             trailing = {
@@ -944,6 +1025,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { showStyleDialog = true },
                             testTag = "row_glass_style",
                             trailing = {
@@ -1013,6 +1095,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { activeColorDialog = ColorDialogType.HIGHLIGHT },
                             testTag = "row_highlight_color",
                             trailing = {
@@ -1033,6 +1116,7 @@ fun LiquidGlassSettingsScreen(
                             labelColor = labelColor,
                             secondaryLabelColor = secondaryLabelColor,
                             isDark = isDark,
+                            enabled = manualControlsEnabled,
                             onClick = { activeValueDialog = ValueDialogType.HIGHLIGHT_OPACITY },
                             testTag = "row_highlight_opacity",
                             trailing = {
@@ -1448,11 +1532,12 @@ private fun SettingsRow(
     isDark: Boolean,
     onClick: () -> Unit,
     testTag: String,
+    enabled: Boolean = true,
     trailing: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressedBg = if (isPressed) {
+    val pressedBg = if (enabled && isPressed) {
         if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
     } else {
         Color.Transparent
@@ -1464,10 +1549,12 @@ private fun SettingsRow(
             .heightIn(min = 52.dp)
             .background(pressedBg)
             .clickable(
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             )
+            .alpha(if (enabled) 1f else 0.45f)
             .padding(horizontal = 16.dp, vertical = 11.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,

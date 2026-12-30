@@ -9,8 +9,9 @@ import com.example.ui.theme.LiquidGlassConfig
 import com.example.ui.theme.LocalLiquidGlassConfig
 
 /**
- * Primary Liquid Glass modifier delegating unconditionally to the 7-tap spectral
- * [higLiquidGlass] engine over the shared non-cyclic `drawBackdrop` capture pipeline.
+ * Primary Liquid Glass modifier routing between the auto-calibrated
+ * [opticalFoldLiquidGlass] engine and the classic [higLiquidGlass] engine
+ * over the shared non-cyclic `drawBackdrop` capture pipeline.
  */
 @Composable
 fun Modifier.kyant0LiquidGlass(
@@ -20,11 +21,22 @@ fun Modifier.kyant0LiquidGlass(
     isMenu: Boolean = false,
     area: LiquidGlassArea = if (isMenu) LiquidGlassArea.MENUS_AND_DIALOGS else LiquidGlassArea.NAV_AND_HEADER,
     isSheet: Boolean = false
-): Modifier = this.higLiquidGlass(
-    shape = shape,
-    backdrop = backdrop,
-    config = config,
-    isMenu = isMenu,
-    area = area,
-    isSheet = isSheet
-)
+): Modifier = if (config.opticalFoldEngineEnabled) {
+    this.opticalFoldLiquidGlass(
+        shape = shape,
+        backdrop = backdrop,
+        config = config,
+        isMenu = isMenu,
+        area = area,
+        isSheet = isSheet
+    )
+} else {
+    this.higLiquidGlass(
+        shape = shape,
+        backdrop = backdrop,
+        config = config,
+        isMenu = isMenu,
+        area = area,
+        isSheet = isSheet
+    )
+}
