@@ -42,7 +42,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.SquishyOverscrollRole
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.rememberIosElasticOverscrollState
+import com.example.ui.animation.squishyOverscrollItem
 import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosSheetUpwardRubberBand
 import com.example.ui.components.GlassToggle
@@ -755,6 +758,7 @@ fun SettingsScreen(
                 LocalAppGlassHazeState provides settingsHazeState
             ) {
             val overscrollTitleState = rememberIosOverscrollTitleState()
+            val settingsOverscrollState = rememberIosElasticOverscrollState()
             DisablePlatformOverscroll {
             LazyColumn(
                 state = settingsListState,
@@ -762,7 +766,10 @@ fun SettingsScreen(
                     .fillMaxSize()
                     .scrollEndHaptic()
                     .nestedScroll(overscrollTitleState.nestedScrollConnection)
-                    .iosElasticOverscroll(),
+                    .iosElasticOverscroll(
+                        state = settingsOverscrollState,
+                        containerEffect = !com.example.ui.theme.DisplayPreferences.squishyCardOverscrollEnabled
+                    ),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
@@ -778,12 +785,25 @@ fun SettingsScreen(
                         isCollapsed = isHeaderScrolled,
                         titleTestTag = "settings_large_title",
                         overscrollState = overscrollTitleState,
-                        modifier = Modifier.iosListEntrance(index = 0, key = "settings_title")
+                        modifier = Modifier
+                            .squishyOverscrollItem(
+                                state = settingsOverscrollState,
+                                index = 0,
+                                role = SquishyOverscrollRole.HEADER
+                            )
+                            .iosListEntrance(index = 0, key = "settings_title")
                     )
                 }
 
                 if (searchQuery.isNotBlank()) {
                     item(key = "search_results") {
+                        Box(
+                            modifier = Modifier.squishyOverscrollItem(
+                                state = settingsOverscrollState,
+                                index = 0,
+                                role = SquishyOverscrollRole.CARD
+                            )
+                        ) {
                         if (filteredEntries.isEmpty()) {
                             SettingsInsetGroup(
                                 isAmoled = isAmoled,
@@ -841,20 +861,29 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                        }
                     }
                 } else {
                     // ==========================================
                     // TOP PROFILE CARD
                     // ==========================================
                     item(key = "profile_card") {
-                        SettingsProfileCard(
-                            email = currentUserEmail,
-                            photoUrl = currentUserPhotoUrl,
-                            accentColor = accentTint,
-                            isDark = isDark,
-                            isAmoled = isAmoled,
-                            onClick = onNavigateToAccounts
-                        )
+                        Box(
+                            modifier = Modifier.squishyOverscrollItem(
+                                state = settingsOverscrollState,
+                                index = 0,
+                                role = SquishyOverscrollRole.CARD
+                            )
+                        ) {
+                            SettingsProfileCard(
+                                email = currentUserEmail,
+                                photoUrl = currentUserPhotoUrl,
+                                accentColor = accentTint,
+                                isDark = isDark,
+                                isAmoled = isAmoled,
+                                onClick = onNavigateToAccounts
+                            )
+                        }
                     }
 
                     // ==========================================
@@ -865,7 +894,13 @@ fun SettingsScreen(
                             title = "Appearance",
                             isAmoled = isAmoled,
                             isDark = isDark,
-                            modifier = Modifier.iosListEntrance(index = 1, key = "settings_appearance")
+                            modifier = Modifier
+                                .squishyOverscrollItem(
+                                    state = settingsOverscrollState,
+                                    index = 1,
+                                    role = SquishyOverscrollRole.CARD
+                                )
+                                .iosListEntrance(index = 1, key = "settings_appearance")
                         ) {
                             SettingsInsetRow(
                                 icon = Icons.Default.Palette,
@@ -886,7 +921,13 @@ fun SettingsScreen(
                             title = "Business",
                             isAmoled = isAmoled,
                             isDark = isDark,
-                            modifier = Modifier.iosListEntrance(index = 2, key = "settings_business")
+                            modifier = Modifier
+                                .squishyOverscrollItem(
+                                    state = settingsOverscrollState,
+                                    index = 2,
+                                    role = SquishyOverscrollRole.CARD
+                                )
+                                .iosListEntrance(index = 2, key = "settings_business")
                         ) {
                             SettingsInsetRow(
                                 icon = Icons.Default.Storefront,
@@ -916,7 +957,13 @@ fun SettingsScreen(
                             title = "Privacy & Security",
                             isAmoled = isAmoled,
                             isDark = isDark,
-                            modifier = Modifier.iosListEntrance(index = 3, key = "settings_security")
+                            modifier = Modifier
+                                .squishyOverscrollItem(
+                                    state = settingsOverscrollState,
+                                    index = 3,
+                                    role = SquishyOverscrollRole.CARD
+                                )
+                                .iosListEntrance(index = 3, key = "settings_security")
                         ) {
                             SettingsInsetRow(
                                 icon = if (isAppLockEnabled) Icons.Default.Lock else Icons.Default.LockOpen,
@@ -1032,7 +1079,12 @@ fun SettingsScreen(
                         SettingsInsetGroup(
                             title = "Data & Storage",
                             isAmoled = isAmoled,
-                            isDark = isDark
+                            isDark = isDark,
+                            modifier = Modifier.squishyOverscrollItem(
+                                state = settingsOverscrollState,
+                                index = 4,
+                                role = SquishyOverscrollRole.CARD
+                            )
                         ) {
                             SettingsInsetRow(
                                 icon = Icons.Default.CloudSync,
@@ -1071,7 +1123,12 @@ fun SettingsScreen(
                         item(key = "group_logout") {
                             SettingsInsetGroup(
                                 isAmoled = isAmoled,
-                                isDark = isDark
+                                isDark = isDark,
+                                modifier = Modifier.squishyOverscrollItem(
+                                    state = settingsOverscrollState,
+                                    index = 5,
+                                    role = SquishyOverscrollRole.CARD
+                                )
                             ) {
                                 SettingsInsetRow(
                                     icon = Icons.AutoMirrored.Filled.ExitToApp,

@@ -36,13 +36,16 @@ import com.example.ui.components.BrandedPullToRefreshBox
 import com.example.ui.animation.BaagBaanMotion
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.SpringMorphFab
+import com.example.ui.animation.SquishyOverscrollRole
 import com.example.ui.animation.expressiveExpand
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.iosSwipeBack
+import com.example.ui.animation.rememberIosElasticOverscrollState
 import com.example.ui.animation.scrollCardEntrance
+import com.example.ui.animation.squishyOverscrollItem
 import com.example.ui.animation.waterDropRipple
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1169,12 +1172,16 @@ fun GardenPlanningFormTab(
                 val innerBg = accordionInputBackgroundColor(isDark = isDark, isAmoled = isAmoled)
                 val innerBorder = accordionInnerBorderColor(isDark = isDark, isAmoled = isAmoled)
 
+                val formOverscrollState = rememberIosElasticOverscrollState()
                 DisablePlatformOverscroll {
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .iosElasticOverscroll()
+                        .iosElasticOverscroll(
+                            state = formOverscrollState,
+                            containerEffect = !com.example.ui.theme.DisplayPreferences.squishyCardOverscrollEnabled
+                        )
                         .scrollGlassSource()
                         .imePadding(),
                     contentPadding = PaddingValues(
@@ -1187,16 +1194,24 @@ fun GardenPlanningFormTab(
                 ) {
                     if (isEditingGarden) {
                         item(key = "section_edit_banner", contentType = "edit_banner") {
-                            InsetEditModeBanner(
-                                serialNumber = serialNumber,
-                                accentColor = gardenAccent,
-                                isDark = isDark,
-                                isAmoled = isAmoled,
-                                onCancelEdit = {
-                                    viewModel.clearForm()
-                                    expandedFieldKey = null
-                                }
-                            )
+                            Box(
+                                modifier = Modifier.squishyOverscrollItem(
+                                    state = formOverscrollState,
+                                    index = 0,
+                                    role = SquishyOverscrollRole.HEADER
+                                )
+                            ) {
+                                InsetEditModeBanner(
+                                    serialNumber = serialNumber,
+                                    accentColor = gardenAccent,
+                                    isDark = isDark,
+                                    isAmoled = isAmoled,
+                                    onCancelEdit = {
+                                        viewModel.clearForm()
+                                        expandedFieldKey = null
+                                    }
+                                )
+                            }
                         }
                     }
 
@@ -1214,11 +1229,14 @@ fun GardenPlanningFormTab(
 
                     // ── BOOKING ──────────────────────────────────────────────
                     item(key = "heading_booking", contentType = "section_heading") {
-                        NewEntrySectionHeading(title = "Booking", isDark = isDark, isAmoled = isAmoled)
+                        Box(modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 0, role = SquishyOverscrollRole.CARD)) {
+                            NewEntrySectionHeading(title = "Booking", isDark = isDark, isAmoled = isAmoled)
+                        }
                     }
 
                     item(key = "section_booking", contentType = "form_section") {
                         NewEntryGlassSectionBox(
+                            modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 0, role = SquishyOverscrollRole.CARD),
                             backdrop = backdrop,
                             isDark = isDark,
                             isAmoled = isAmoled
@@ -1262,11 +1280,14 @@ fun GardenPlanningFormTab(
 
                     // ── FARMER DETAILS ───────────────────────────────────────
                     item(key = "heading_farmer", contentType = "section_heading") {
-                        NewEntrySectionHeading(title = "Farmer Details", isDark = isDark, isAmoled = isAmoled)
+                        Box(modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 1, role = SquishyOverscrollRole.CARD)) {
+                            NewEntrySectionHeading(title = "Farmer Details", isDark = isDark, isAmoled = isAmoled)
+                        }
                     }
 
                     item(key = "section_farmer", contentType = "form_section") {
                         NewEntryGlassSectionBox(
+                            modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 1, role = SquishyOverscrollRole.CARD),
                             backdrop = backdrop,
                             isDark = isDark,
                             isAmoled = isAmoled
@@ -1458,11 +1479,14 @@ fun GardenPlanningFormTab(
 
                     // ── GARDEN SPECS & VARIETIES ─────────────────────────────
                     item(key = "heading_garden_specs", contentType = "section_heading") {
-                        NewEntrySectionHeading(title = "Garden Specs & Varieties", isDark = isDark, isAmoled = isAmoled)
+                        Box(modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 2, role = SquishyOverscrollRole.CARD)) {
+                            NewEntrySectionHeading(title = "Garden Specs & Varieties", isDark = isDark, isAmoled = isAmoled)
+                        }
                     }
 
                     item(key = "section_garden_specs", contentType = "form_section") {
                         NewEntryGlassSectionBox(
+                            modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 2, role = SquishyOverscrollRole.CARD),
                             backdrop = backdrop,
                             isDark = isDark,
                             isAmoled = isAmoled
@@ -2199,11 +2223,14 @@ fun GardenPlanningFormTab(
 
                     // ── PAYMENT & BILLING ────────────────────────────────────
                     item(key = "heading_payment", contentType = "section_heading") {
-                        NewEntrySectionHeading(title = "Payment & Billing", isDark = isDark, isAmoled = isAmoled)
+                        Box(modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 3, role = SquishyOverscrollRole.CARD)) {
+                            NewEntrySectionHeading(title = "Payment & Billing", isDark = isDark, isAmoled = isAmoled)
+                        }
                     }
 
                     item(key = "section_payment", contentType = "form_section") {
                         NewEntryGlassSectionBox(
+                            modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 3, role = SquishyOverscrollRole.CARD),
                             backdrop = backdrop,
                             isDark = isDark,
                             isAmoled = isAmoled
@@ -2364,11 +2391,14 @@ fun GardenPlanningFormTab(
 
                     // ── DELIVERY & DATES ─────────────────────────────────────
                     item(key = "heading_dates", contentType = "section_heading") {
-                        NewEntrySectionHeading(title = "Delivery & Dates", isDark = isDark, isAmoled = isAmoled)
+                        Box(modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 4, role = SquishyOverscrollRole.CARD)) {
+                            NewEntrySectionHeading(title = "Delivery & Dates", isDark = isDark, isAmoled = isAmoled)
+                        }
                     }
 
                     item(key = "section_dates", contentType = "form_section") {
                         NewEntryGlassSectionBox(
+                            modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 4, role = SquishyOverscrollRole.CARD),
                             backdrop = backdrop,
                             isDark = isDark,
                             isAmoled = isAmoled
@@ -2509,11 +2539,14 @@ fun GardenPlanningFormTab(
 
                     // ── ADDITIONAL DETAILS ───────────────────────────────────
                     item(key = "heading_additional", contentType = "section_heading") {
-                        NewEntrySectionHeading(title = "Additional Details", isDark = isDark, isAmoled = isAmoled)
+                        Box(modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 5, role = SquishyOverscrollRole.CARD)) {
+                            NewEntrySectionHeading(title = "Additional Details", isDark = isDark, isAmoled = isAmoled)
+                        }
                     }
 
                     item(key = "section_additional", contentType = "form_section") {
                         NewEntryGlassSectionBox(
+                            modifier = Modifier.squishyOverscrollItem(formOverscrollState, index = 5, role = SquishyOverscrollRole.CARD),
                             backdrop = backdrop,
                             isDark = isDark,
                             isAmoled = isAmoled
@@ -2624,6 +2657,11 @@ fun GardenPlanningFormTab(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .squishyOverscrollItem(
+                                    state = formOverscrollState,
+                                    index = 6,
+                                    role = SquishyOverscrollRole.CARD
+                                )
                                 .padding(top = 6.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -3840,13 +3878,18 @@ fun GardenPlanningRecordsTab(
                     .fillMaxSize()
                     .layerBackdrop(localGardenScrollBackdrop)
             ) {
+                val gardenRecordsOverscrollState = rememberIosElasticOverscrollState()
                 DisablePlatformOverscroll {
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .iosElasticOverscroll(allowTopPull = false)
+                        .iosElasticOverscroll(
+                            allowTopPull = false,
+                            state = gardenRecordsOverscrollState,
+                            containerEffect = !com.example.ui.theme.DisplayPreferences.squishyCardOverscrollEnabled
+                        )
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (isCompactView) 8.dp else 12.dp),
                     contentPadding = PaddingValues(
@@ -3859,6 +3902,11 @@ fun GardenPlanningRecordsTab(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .squishyOverscrollItem(
+                                    state = gardenRecordsOverscrollState,
+                                    index = 0,
+                                    role = SquishyOverscrollRole.HEADER
+                                )
                                 .iosListEntrance(index = 0, key = "garden_records_header_controls")
                                 .animateContentSize(),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -4097,6 +4145,11 @@ fun GardenPlanningRecordsTab(
                                         placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
                                     )
                                     .scrollCardEntrance(itemKey = entry.id)
+                                    .squishyOverscrollItem(
+                                        state = gardenRecordsOverscrollState,
+                                        index = index,
+                                        role = SquishyOverscrollRole.CARD
+                                    )
                             ) {
                                 if (isCompactView) {
                                     CompactGardenRecordRow(
@@ -6781,6 +6834,7 @@ fun GardenBookingRecordDetailDialog(
                     }
 
                 val detailOverscrollTitleState = rememberIosOverscrollTitleState()
+                val dossierOverscrollState = rememberIosElasticOverscrollState()
                 DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
@@ -6788,7 +6842,10 @@ fun GardenBookingRecordDetailDialog(
                         .fillMaxSize()
                         .scrollEndHaptic()
                         .nestedScroll(detailOverscrollTitleState.nestedScrollConnection)
-                        .iosElasticOverscroll()
+                        .iosElasticOverscroll(
+                            state = dossierOverscrollState,
+                            containerEffect = !com.example.ui.theme.DisplayPreferences.squishyCardOverscrollEnabled
+                        )
                         .imePadding(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -6808,12 +6865,18 @@ fun GardenBookingRecordDetailDialog(
                                 }
                             },
                             isCollapsed = isLargeTitleCollapsed,
-                            overscrollState = detailOverscrollTitleState
+                            overscrollState = detailOverscrollTitleState,
+                            modifier = Modifier.squishyOverscrollItem(
+                                state = dossierOverscrollState,
+                                index = 0,
+                                role = SquishyOverscrollRole.HEADER
+                            )
                         )
                     }
 
                     // 1. Apple Wallet-Style Booking Hero Pass Card
                     item(key = "garden_wallet_hero_pass", contentType = "garden_wallet_hero_pass") {
+                        Box(modifier = Modifier.squishyOverscrollItem(dossierOverscrollState, index = 0, role = SquishyOverscrollRole.CARD)) {
                         WalletBookingHeroPassCard(
                             serviceCategory = "Garden Planning",
                             serialNumber = currentEntry.serialNumber,
@@ -6836,6 +6899,7 @@ fun GardenBookingRecordDetailDialog(
                             onQuickPayClick = { showQuickPayDialog = true },
                             onCopyClick = copyGardenSummaryAction
                         )
+                        }
                     }
 
                     // 2. Visual Order Journey Stepper Card (4-stage: Booked -> Payment -> Trellis -> Delivered)
@@ -6884,6 +6948,7 @@ fun GardenBookingRecordDetailDialog(
                             )
                             )
                         }
+                        Box(modifier = Modifier.squishyOverscrollItem(dossierOverscrollState, index = 1, role = SquishyOverscrollRole.CARD)) {
                         DossierJourneyStepperCard(
                             steps = gardenLifecycleSteps,
                             isCancelled = isEntryCancelled,
@@ -6897,6 +6962,7 @@ fun GardenBookingRecordDetailDialog(
                             cancelledDate = if (isEntryCancelled) storedCancelledDate else "",
                             onToggleDelivered = toggleGardenReceivedAction
                         )
+                        }
                     }
 
                     // 3. Grouped iOS Garden Plan & Varieties Breakdown Card
@@ -7041,6 +7107,7 @@ fun GardenBookingRecordDetailDialog(
                             }
                         }
 
+                        Box(modifier = Modifier.squishyOverscrollItem(dossierOverscrollState, index = 2, role = SquishyOverscrollRole.CARD)) {
                         DossierGroupedDetailCard(
                             headerTitle = "Garden Plan & Varieties",
                             rows = gardenDetailRows,
@@ -7070,6 +7137,7 @@ fun GardenBookingRecordDetailDialog(
                                 }
                             } else null
                         )
+                        }
                     }
 
                     // 3B. Site Trellis Work Status Card (strictly NO date shown)
@@ -7086,6 +7154,11 @@ fun GardenBookingRecordDetailDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .squishyOverscrollItem(
+                                    state = dossierOverscrollState,
+                                    index = 3,
+                                    role = SquishyOverscrollRole.CARD
+                                )
                                 .bookingDetailLiquidGlass(
                                     backdrop = detailAmbientBackdrop,
                                     shape = RoundedCornerShape(24.dp)
@@ -7187,6 +7260,7 @@ fun GardenBookingRecordDetailDialog(
                                 )
                             }
                         }
+                        Box(modifier = Modifier.squishyOverscrollItem(dossierOverscrollState, index = 4, role = SquishyOverscrollRole.CARD)) {
                         DossierPaymentTimelineCard(
                             installments = timelineItems,
                             totalPaid = totalPaidSoFar,
@@ -7198,6 +7272,7 @@ fun GardenBookingRecordDetailDialog(
                             onAddPaymentClick = { showQuickPayDialog = true },
                             onDeleteInstallment = { idx -> installmentToDeleteIndex = idx }
                         )
+                        }
                     }
 
                     // 5. Collapsible Messaging Hub (Collapsed by default)
@@ -7205,6 +7280,7 @@ fun GardenBookingRecordDetailDialog(
                         val generatedRecordMsg = remember(currentEntry, selectedTemplate) {
                             generateGardenMessageForEntry(currentEntry, selectedTemplate)
                         }
+                        Box(modifier = Modifier.squishyOverscrollItem(dossierOverscrollState, index = 5, role = SquishyOverscrollRole.CARD)) {
                         CollapsibleMessagingHub(
                             selectedTemplate = selectedTemplate,
                             onSelectTemplate = { selectedTemplate = it },
@@ -7214,6 +7290,7 @@ fun GardenBookingRecordDetailDialog(
                             isDarkOrAmoled = isDarkOrAmoled,
                             backdrop = detailAmbientBackdrop
                         )
+                        }
                     }
                 }
                 }

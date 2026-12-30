@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -144,12 +145,15 @@ import com.example.ui.PayFlowViewModel
 import com.example.ui.animation.DisablePlatformOverscroll
 import com.example.ui.animation.IosMotion
 import com.example.ui.animation.RollingCurrencyText
+import com.example.ui.animation.SquishyOverscrollRole
 import com.example.ui.animation.iosElasticOverscroll
 import com.example.ui.animation.iosListEntrance
 import com.example.ui.animation.iosPressScale
 import com.example.ui.animation.iosPressable
 import com.example.ui.animation.iosSwipeBack
+import com.example.ui.animation.rememberIosElasticOverscrollState
 import com.example.ui.animation.scrollCardEntrance
+import com.example.ui.animation.squishyOverscrollItem
 import com.example.ui.animation.waterDropRipple
 import com.example.ui.components.AgriSegmentedControl
 import com.example.ui.components.AppFormatter
@@ -656,6 +660,7 @@ fun PayFlowScreen(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         val overscrollTitleState = rememberIosOverscrollTitleState()
+                        val payflowOverscrollState = rememberIosElasticOverscrollState()
                         DisablePlatformOverscroll {
                             LazyColumn(
                                 state = listState,
@@ -665,7 +670,11 @@ fun PayFlowScreen(
                                     .align(Alignment.TopCenter)
                                     .scrollEndHaptic()
                                     .nestedScroll(overscrollTitleState.nestedScrollConnection)
-                                    .iosElasticOverscroll(allowTopPull = false),
+                                    .iosElasticOverscroll(
+                                        allowTopPull = false,
+                                        state = payflowOverscrollState,
+                                        containerEffect = !com.example.ui.theme.DisplayPreferences.squishyCardOverscrollEnabled
+                                    ),
                                 contentPadding = PaddingValues(
                                     start = 16.dp,
                                     end = 16.dp,
@@ -682,14 +691,26 @@ fun PayFlowScreen(
                                         isCollapsed = isLargeTitleCollapsed,
                                         titleTestTag = "payflow_large_title",
                                         overscrollState = overscrollTitleState,
-                                        modifier = Modifier.iosListEntrance(index = 0, key = "payflow_title")
+                                        modifier = Modifier
+                                            .squishyOverscrollItem(
+                                                state = payflowOverscrollState,
+                                                index = 0,
+                                                role = SquishyOverscrollRole.HEADER
+                                            )
+                                            .iosListEntrance(index = 0, key = "payflow_title")
                                     )
                                 }
 
                                 // Top 2-Tab System Switcher (100% isolated Payments vs Receivables)
                                 item(key = "payflow_dual_tab_switcher", contentType = "dual_tab_switcher") {
                                     Column(
-                                        modifier = Modifier.iosListEntrance(index = 1, key = "payflow_tabs"),
+                                        modifier = Modifier
+                                            .squishyOverscrollItem(
+                                                state = payflowOverscrollState,
+                                                index = 0,
+                                                role = SquishyOverscrollRole.HEADER
+                                            )
+                                            .iosListEntrance(index = 1, key = "payflow_tabs"),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         AgriSegmentedControl(
@@ -726,7 +747,15 @@ fun PayFlowScreen(
                                 if (activeTab == 0) {
                                     // ==================== TAB 0: PAYMENTS (PAID ONLY) ====================
                                     item(key = "payments_hero_card", contentType = "hero_card") {
-                                        Box(modifier = Modifier.iosListEntrance(index = 2, key = "payments_hero")) {
+                                        Box(
+                                            modifier = Modifier
+                                                .squishyOverscrollItem(
+                                                    state = payflowOverscrollState,
+                                                    index = 0,
+                                                    role = SquishyOverscrollRole.HEADER
+                                                )
+                                                .iosListEntrance(index = 2, key = "payments_hero")
+                                        ) {
                                             PaymentsTabHeroCard(
                                                 selectedPeriod = paymentsPeriod,
                                                 onPeriodSelect = { next ->
@@ -747,7 +776,15 @@ fun PayFlowScreen(
 
                                     if (periodPaidTransactions.isNotEmpty()) {
                                         item(key = "payments_spending_breakdown", contentType = "breakdown_card") {
-                                            Box(modifier = Modifier.iosListEntrance(index = 3, key = "payments_breakdown")) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .squishyOverscrollItem(
+                                                        state = payflowOverscrollState,
+                                                        index = 0,
+                                                        role = SquishyOverscrollRole.CARD
+                                                    )
+                                                    .iosListEntrance(index = 3, key = "payments_breakdown")
+                                            ) {
                                                 PaymentsSpendingBreakdownCard(
                                                     categories = periodCategoryBreakdown,
                                                     modeTotals = periodModeTotals,
@@ -764,7 +801,13 @@ fun PayFlowScreen(
                                     item(key = "payments_category_chips", contentType = "filter_chips") {
                                         val chipRippleShape = remember { RoundedCornerShape(percent = 50) }
                                         LazyRow(
-                                            modifier = Modifier.iosListEntrance(index = 4, key = "payments_chips"),
+                                            modifier = Modifier
+                                                .squishyOverscrollItem(
+                                                    state = payflowOverscrollState,
+                                                    index = 0,
+                                                    role = SquishyOverscrollRole.HEADER
+                                                )
+                                                .iosListEntrance(index = 4, key = "payments_chips"),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -857,11 +900,11 @@ fun PayFlowScreen(
                                             }
                                         }
                                     } else {
-                                        items(
+                                        itemsIndexed(
                                             items = paymentThreads,
-                                            key = { "pay_thread_${it.party.id}" },
-                                            contentType = { "payment_thread_card" }
-                                        ) { thread ->
+                                            key = { _, it -> "pay_thread_${it.party.id}" },
+                                            contentType = { _, _ -> "payment_thread_card" }
+                                        ) { index, thread ->
                                             Box(
                                                 modifier = Modifier
                                                     .animateItem(
@@ -869,6 +912,11 @@ fun PayFlowScreen(
                                                         placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
                                                     )
                                                     .scrollCardEntrance(itemKey = thread.party.id)
+                                                    .squishyOverscrollItem(
+                                                        state = payflowOverscrollState,
+                                                        index = index + 1,
+                                                        role = SquishyOverscrollRole.CARD
+                                                    )
                                             ) {
                                                 PaymentPersonThreadCard(
                                                     thread = thread,
@@ -894,7 +942,15 @@ fun PayFlowScreen(
                                 } else {
                                     // ==================== TAB 1: RECEIVABLES (GAVE & GOT ONLY) ====================
                                     item(key = "udhaar_hero_card", contentType = "hero_card") {
-                                        Box(modifier = Modifier.iosListEntrance(index = 2, key = "udhaar_hero")) {
+                                        Box(
+                                            modifier = Modifier
+                                                .squishyOverscrollItem(
+                                                    state = payflowOverscrollState,
+                                                    index = 0,
+                                                    role = SquishyOverscrollRole.HEADER
+                                                )
+                                                .iosListEntrance(index = 2, key = "udhaar_hero")
+                                        ) {
                                             UdhaarTabHeroCard(
                                                 totalWapasLena = receivablesDisplayToReceive,
                                                 totalUdhaarDiya = receivablesDisplayLent,
@@ -919,7 +975,15 @@ fun PayFlowScreen(
 
                                     if (udhaarSummaries.isNotEmpty()) {
                                         item(key = "receivables_recovery_progress", contentType = "breakdown_card") {
-                                            Box(modifier = Modifier.iosListEntrance(index = 3, key = "udhaar_progress")) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .squishyOverscrollItem(
+                                                        state = payflowOverscrollState,
+                                                        index = 0,
+                                                        role = SquishyOverscrollRole.CARD
+                                                    )
+                                                    .iosListEntrance(index = 3, key = "udhaar_progress")
+                                            ) {
                                                 ReceivablesRecoveryProgressCard(
                                                     totalLent = receivablesDisplayLent,
                                                     totalRecovered = receivablesDisplayRecovered,
@@ -952,7 +1016,13 @@ fun PayFlowScreen(
                                             )
                                         }
                                         LazyRow(
-                                            modifier = Modifier.iosListEntrance(index = 4, key = "udhaar_chips"),
+                                            modifier = Modifier
+                                                .squishyOverscrollItem(
+                                                    state = payflowOverscrollState,
+                                                    index = 0,
+                                                    role = SquishyOverscrollRole.HEADER
+                                                )
+                                                .iosListEntrance(index = 4, key = "udhaar_chips"),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -1045,11 +1115,11 @@ fun PayFlowScreen(
                                             }
                                         }
                                     } else {
-                                        items(
+                                        itemsIndexed(
                                             items = filteredUdhaarSummaries,
-                                            key = { "udhaar_${it.party.id}" },
-                                            contentType = { "udhaar_party_card" }
-                                        ) { summary ->
+                                            key = { _, it -> "udhaar_${it.party.id}" },
+                                            contentType = { _, _ -> "udhaar_party_card" }
+                                        ) { index, summary ->
                                             Box(
                                                 modifier = Modifier
                                                     .animateItem(
@@ -1057,6 +1127,11 @@ fun PayFlowScreen(
                                                         placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
                                                     )
                                                     .scrollCardEntrance(itemKey = summary.party.id)
+                                                    .squishyOverscrollItem(
+                                                        state = payflowOverscrollState,
+                                                        index = index + 1,
+                                                        role = SquishyOverscrollRole.CARD
+                                                    )
                                             ) {
                                                 UdhaarPartyCard(
                                                     summary = summary,

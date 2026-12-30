@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -291,6 +292,36 @@ fun DisablePlatformOverscroll(content: @Composable () -> Unit) {
 }
 
 /**
+ * Role assigned to children participating in Squishy-inspired staggered elastic
+ * overscroll separation driven by [IosElasticOverscrollState].
+ */
+enum class SquishyOverscrollRole {
+    HEADER,
+    CARD
+}
+
+/**
+ * Draw-phase shared state backing [iosElasticOverscroll] and [squishyOverscrollItem].
+ * Writes and reads happen inside scroll callbacks / `graphicsLayer` with zero recomposition.
+ */
+@Stable
+class IosElasticOverscrollState {
+    val offsetPxState = mutableFloatStateOf(0f)
+    val maxPullPxState = mutableFloatStateOf(1f)
+
+    val offsetPx: Float
+        get() = offsetPxState.floatValue
+
+    val progress: Float
+        get() = (abs(offsetPx) / maxPullPxState.floatValue.coerceAtLeast(1f)).coerceIn(0f, 1f)
+}
+
+@Composable
+fun rememberIosElasticOverscrollState(): IosElasticOverscrollState = remember {
+    IosElasticOverscrollState()
+}
+
+/**
  * Authentic iOS 27 non-blocking, instant-interruptible rubber-band overscroll rebound
  * for vertical `LazyColumn` / `verticalScroll` containers.
  *
@@ -302,12 +333,18 @@ fun DisablePlatformOverscroll(content: @Composable () -> Unit) {
  * - Renders strictly inside `graphicsLayer { translationY = ... }`.
  * - Set `allowTopPull = false` on lists wrapped inside PullToRefresh so top pulls
  *   never compete with the refresh gesture.
+ * - When [state] is supplied and `containerEffect = false` (while
+ *   [DisplayPreferences.squishyCardOverscrollEnabled] is true), the container skips rigid
+ *   whole-list translation so child items drive staggered elastic separation via
+ *   [squishyOverscrollItem].
  */
 @Composable
 fun Modifier.iosElasticOverscroll(
     enabled: Boolean = true,
     allowTopPull: Boolean = true,
     allowBottomPull: Boolean = true,
+    state: IosElasticOverscrollState? = null,
+    containerEffect: Boolean = true,
 ): Modifier {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -317,23 +354,39 @@ fun Modifier.iosElasticOverscroll(
     val reduceMotion = remember(context) { IosMotion.isReducedMotion(context) }
     val skipMotion = reduceMotion || !DisplayPreferences.animationsEnabled
 
-    if (!enabled || skipMotion) return this
+    if (!enabled || skipMotion) {
+        if (state != null && state.offsetPxState.floatValue != 0f) {
+            state.offsetPxState.floatValue = 0f
+        }
+        return this
+    }
 
     val maxPullPx = with(density) { 96.dp.toPx() }
     val maxBouncePx = with(density) { 42.dp.toPx() }
+    if (state != null && state.maxPullPxState.floatValue != maxPullPx) {
+        state.maxPullPxState.floatValue = maxPullPx
+    }
     val visualOffsetState = remember { mutableFloatStateOf(0f) }
     val rawPullHolder = remember { floatArrayOf(0f) }
     val pullHapticFired = remember { booleanArrayOf(false) }
     val reboundJob = remember { arrayOfNulls<Job>(1) }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(state) {
         onDispose {
             reboundJob[0]?.cancel()
             reboundJob[0] = null
+            state?.offsetPxState?.floatValue = 0f
         }
     }
 
-    val connection = remember(maxPullPx, maxBouncePx, allowTopPull, allowBottomPull) {
+    val connection = remember(maxPullPx, maxBouncePx, allowTopPull, allowBottomPull, state) {
+        fun setVisualOffset(value: Float) {
+            visualOffsetState.floatValue = value
+            if (state != null) {
+                state.maxPullPxState.floatValue = maxPullPx
+                state.offsetPxState.floatValue = value
+            }
+        }
         fun cancelReboundAndSyncRaw() {
             val active = reboundJob[0]
             if (active != null) {
@@ -352,7 +405,7 @@ fun Modifier.iosElasticOverscroll(
             reboundJob[0]?.cancel()
             val start = visualOffsetState.floatValue
             if (abs(start) <= 0.5f) {
-                visualOffsetState.floatValue = 0f
+                setVisualOffset(0f)
                 reboundJob[0] = null
                 return
             }
@@ -368,9 +421,9 @@ fun Modifier.iosElasticOverscroll(
                             visibilityThreshold = 0.5f
                         )
                     ) { value, _ ->
-                        visualOffsetState.floatValue = value
+                        setVisualOffset(value)
                     }
-                    visualOffsetState.floatValue = 0f
+                    setVisualOffset(0f)
                     pullHapticFired[0] = false
                 } finally {
                     if (reboundJob[0] === job) reboundJob[0] = null
@@ -397,7 +450,7 @@ fun Modifier.iosElasticOverscroll(
                             easing = FastOutSlowInEasing
                         )
                     ) { value, _ ->
-                        visualOffsetState.floatValue = value
+                        setVisualOffset(value)
                     }
                     animate(
                         initialValue = visualOffsetState.floatValue,
@@ -408,9 +461,9 @@ fun Modifier.iosElasticOverscroll(
                             visibilityThreshold = 0.5f
                         )
                     ) { value, _ ->
-                        visualOffsetState.floatValue = value
+                        setVisualOffset(value)
                     }
-                    visualOffsetState.floatValue = 0f
+                    setVisualOffset(0f)
                     pullHapticFired[0] = false
                 } finally {
                     if (reboundJob[0] === job) reboundJob[0] = null
@@ -428,7 +481,7 @@ fun Modifier.iosElasticOverscroll(
                         val nextRaw = if (abs(available.y) >= abs(raw)) 0f else raw + available.y
                         val consumedY = nextRaw - raw
                         rawPullHolder[0] = nextRaw
-                        visualOffsetState.floatValue = if (nextRaw == 0f) 0f else applyRubberBand(nextRaw, maxPullPx)
+                        setVisualOffset(if (nextRaw == 0f) 0f else applyRubberBand(nextRaw, maxPullPx))
                         return Offset(0f, consumedY)
                     }
                 }
@@ -451,7 +504,7 @@ fun Modifier.iosElasticOverscroll(
                 val nextRaw = (rawPullHolder[0] + available.y).coerceIn(-maxPullPx * 6f, maxPullPx * 6f)
                 rawPullHolder[0] = nextRaw
                 val visual = applyRubberBand(nextRaw, maxPullPx)
-                visualOffsetState.floatValue = visual
+                setVisualOffset(visual)
                 if (!pullHapticFired[0] && abs(visual) >= maxPullPx * 0.60f) {
                     pullHapticFired[0] = true
                     currentHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -468,7 +521,7 @@ fun Modifier.iosElasticOverscroll(
                     reboundJob[0]?.cancel()
                     reboundJob[0] = null
                     rawPullHolder[0] = 0f
-                    visualOffsetState.floatValue = 0f
+                    setVisualOffset(0f)
                     return Velocity.Zero
                 }
                 val effectiveOffset = if (abs(visual) > 4f) visual else raw
@@ -500,12 +553,61 @@ fun Modifier.iosElasticOverscroll(
         }
     }
 
+    val applyContainerTranslation = containerEffect || !DisplayPreferences.squishyCardOverscrollEnabled
     return this
         .nestedScroll(connection)
         .graphicsLayer {
             val visualOffset = visualOffsetState.floatValue
-            translationY = if (abs(visualOffset) <= 0.1f) 0f else visualOffset
+            translationY = if (!applyContainerTranslation || abs(visualOffset) <= 0.1f) {
+                0f
+            } else {
+                visualOffset
+            }
         }
+}
+
+/**
+ * Pure draw-phase zero-recomposition modifier that drives Squishy-inspired staggered
+ * per-card elastic separation during vertical rubber-band overscroll.
+ *
+ * - Reads [state] and [DisplayPreferences] strictly inside `graphicsLayer`.
+ * - [SquishyOverscrollRole.HEADER] gently anchors the top title/summary (`0.24f`).
+ * - [SquishyOverscrollRole.CARD] separates cards progressively with subtle `scaleX` compression.
+ */
+fun Modifier.squishyOverscrollItem(
+    state: IosElasticOverscrollState,
+    index: Int = 0,
+    role: SquishyOverscrollRole = SquishyOverscrollRole.CARD,
+    enabled: Boolean = true
+): Modifier = this.graphicsLayer {
+    if (!enabled || !DisplayPreferences.animationsEnabled || !DisplayPreferences.squishyCardOverscrollEnabled) {
+        translationY = 0f
+        scaleX = 1f
+        return@graphicsLayer
+    }
+    val offset = state.offsetPx
+    val progress = state.progress
+    if (abs(offset) <= 0.1f) {
+        translationY = 0f
+        scaleX = 1f
+        return@graphicsLayer
+    }
+    when (role) {
+        SquishyOverscrollRole.HEADER -> {
+            translationY = offset * 0.24f
+            scaleX = 1f
+        }
+        SquishyOverscrollRole.CARD -> {
+            val step = index.coerceIn(0, 8)
+            val factor = if (offset > 0f) {
+                0.42f + (step * 0.068f)
+            } else {
+                0.42f + ((8 - step) * 0.068f)
+            }
+            translationY = offset * factor
+            scaleX = 1f - (progress * 0.008f)
+        }
+    }
 }
 
 /**

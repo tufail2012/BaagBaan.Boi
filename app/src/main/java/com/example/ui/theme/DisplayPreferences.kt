@@ -460,6 +460,7 @@ object DisplayPreferences {
     private const val KEY_PAYMENT_BAR_ANIMATION = "payment_bar_animation_enabled"
     private const val KEY_SCROLL_CARD_ANIMATION = "scroll_card_animation_enabled"
     private const val KEY_COMPLETION_BURST_ANIMATION = "completion_burst_animation_enabled"
+    private const val KEY_SQUISHY_CARD_OVERSCROLL = "squishy_card_overscroll_enabled"
     private const val KEY_PROGRESSIVE_EDGE_BLUR = "progressive_edge_blur_enabled"
     private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
     private const val KEY_NAV_SHOW_LABELS = "nav_show_labels"
@@ -622,6 +623,9 @@ object DisplayPreferences {
     var completionBurstAnimationEnabled by mutableStateOf(true)
         private set
 
+    var squishyCardOverscrollEnabled by mutableStateOf(true)
+        private set
+
     var progressiveEdgeBlurEnabled by mutableStateOf(true)
         private set
 
@@ -758,6 +762,7 @@ object DisplayPreferences {
         paymentBarAnimationEnabled = prefs.getBoolean(KEY_PAYMENT_BAR_ANIMATION, true)
         scrollCardAnimationEnabled = prefs.getBoolean(KEY_SCROLL_CARD_ANIMATION, true)
         completionBurstAnimationEnabled = prefs.getBoolean(KEY_COMPLETION_BURST_ANIMATION, true)
+        squishyCardOverscrollEnabled = prefs.getBoolean(KEY_SQUISHY_CARD_OVERSCROLL, true)
         progressiveEdgeBlurEnabled = prefs.getBoolean(KEY_PROGRESSIVE_EDGE_BLUR, true)
         customAccentArgb = prefs.getInt(KEY_CUSTOM_ACCENT_ARGB, 0)
         navShowLabels = prefs.getBoolean(KEY_NAV_SHOW_LABELS, true)
@@ -1158,6 +1163,15 @@ object DisplayPreferences {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_COMPLETION_BURST_ANIMATION, enabled)
+            .apply()
+    }
+
+    fun setSquishyCardOverscrollEnabled(context: Context, enabled: Boolean) {
+        squishyCardOverscrollEnabled = enabled
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SQUISHY_CARD_OVERSCROLL, enabled)
             .apply()
     }
 

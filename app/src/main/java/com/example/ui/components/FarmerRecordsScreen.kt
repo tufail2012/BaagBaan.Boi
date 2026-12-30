@@ -46,7 +46,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.example.ui.animation.DisablePlatformOverscroll
+import com.example.ui.animation.SquishyOverscrollRole
 import com.example.ui.animation.iosElasticOverscroll
+import com.example.ui.animation.rememberIosElasticOverscrollState
+import com.example.ui.animation.squishyOverscrollItem
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -724,13 +727,18 @@ fun FarmerRecordsScreen(
                     .fillMaxSize()
                     .layerBackdrop(localRecordsScrollBackdrop)
             ) {
+                val recordsOverscrollState = rememberIosElasticOverscrollState()
                 DisablePlatformOverscroll {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .iosElasticOverscroll(allowTopPull = false)
+                        .iosElasticOverscroll(
+                            allowTopPull = false,
+                            state = recordsOverscrollState,
+                            containerEffect = !com.example.ui.theme.DisplayPreferences.squishyCardOverscrollEnabled
+                        )
                         .graphicsLayer {
                             translationX = subTabOffsetX.value
                             alpha = subTabAlpha.value
@@ -747,6 +755,11 @@ fun FarmerRecordsScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .squishyOverscrollItem(
+                                    state = recordsOverscrollState,
+                                    index = 0,
+                                    role = SquishyOverscrollRole.HEADER
+                                )
                                 .iosListEntrance(index = 0, key = "records_header_controls"),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -1019,6 +1032,11 @@ fun FarmerRecordsScreen(
                                             placementSpec = spring(stiffness = 420f, dampingRatio = 0.92f)
                                         )
                                         .scrollCardEntrance(itemKey = record.id)
+                                        .squishyOverscrollItem(
+                                            state = recordsOverscrollState,
+                                            index = index,
+                                            role = SquishyOverscrollRole.CARD
+                                        )
                                 ) {
                                     if (isCompactView) {
                                         CompactFarmerRecordRow(

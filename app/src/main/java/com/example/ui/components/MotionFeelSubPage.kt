@@ -208,6 +208,7 @@ fun MotionFeelSubPage(
     val paymentBarAnimationEnabled = DisplayPreferences.paymentBarAnimationEnabled
     val scrollCardAnimationEnabled = DisplayPreferences.scrollCardAnimationEnabled
     val completionBurstAnimationEnabled = DisplayPreferences.completionBurstAnimationEnabled
+    val squishyCardOverscrollEnabled = DisplayPreferences.squishyCardOverscrollEnabled
     val progressiveEdgeBlurEnabled = DisplayPreferences.progressiveEdgeBlurEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
@@ -1177,6 +1178,42 @@ fun MotionFeelSubPage(
                             null
                         },
                         testTag = "completion_burst_animation_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Animation,
+                        tileColor = Color(0xFF06B6D4),
+                        title = "Elastic Card Overscroll",
+                        subtitle = "iOS-style staggered rubber-band gap between cards when pulling past list edges",
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = squishyCardOverscrollEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setSquishyCardOverscrollEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("squishy_card_overscroll_switch"),
+                                description = "Elastic Card Overscroll",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setSquishyCardOverscrollEnabled(context, !squishyCardOverscrollEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "squishy_card_overscroll_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
 

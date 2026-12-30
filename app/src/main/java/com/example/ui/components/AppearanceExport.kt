@@ -61,6 +61,7 @@ object AppearanceExport {
     const val KEY_PAYMENT_BAR_ANIMATION = "paymentBarAnimationEnabled"
     const val KEY_SCROLL_CARD_ANIMATION = "scrollCardAnimationEnabled"
     const val KEY_COMPLETION_BURST_ANIMATION = "completionBurstAnimationEnabled"
+    const val KEY_SQUISHY_CARD_OVERSCROLL = "squishyCardOverscrollEnabled"
     const val KEY_PROGRESSIVE_EDGE_BLUR = "progressiveEdgeBlurEnabled"
     const val KEY_GLASS_TEXT_MAGNIFIER = LiquidGlassSettings.KEY_GLASS_TEXT_MAGNIFIER
     const val KEY_IOS27_DARK_EDGES_ENABLED = LiquidGlassSettings.KEY_IOS27_DARK_EDGES_ENABLED
@@ -127,6 +128,7 @@ object AppearanceExport {
         val paymentBarAnimationEnabled: Boolean = true,
         val scrollCardAnimationEnabled: Boolean = true,
         val completionBurstAnimationEnabled: Boolean = true,
+        val squishyCardOverscrollEnabled: Boolean = true,
         val progressiveEdgeBlurEnabled: Boolean = true,
         val glassTextMagnifierEnabled: Boolean = true,
         val ios27DarkEdgesEnabled: Boolean = true
@@ -196,6 +198,7 @@ object AppearanceExport {
         json.put(KEY_PAYMENT_BAR_ANIMATION, DisplayPreferences.paymentBarAnimationEnabled)
         json.put(KEY_SCROLL_CARD_ANIMATION, DisplayPreferences.scrollCardAnimationEnabled)
         json.put(KEY_COMPLETION_BURST_ANIMATION, DisplayPreferences.completionBurstAnimationEnabled)
+        json.put(KEY_SQUISHY_CARD_OVERSCROLL, DisplayPreferences.squishyCardOverscrollEnabled)
         json.put(KEY_PROGRESSIVE_EDGE_BLUR, DisplayPreferences.progressiveEdgeBlurEnabled)
         json.put(KEY_GLASS_TEXT_MAGNIFIER, LiquidGlassSettings.glassTextMagnifierEnabled)
         json.put(KEY_IOS27_DARK_EDGES_ENABLED, LiquidGlassSettings.ios27DarkEdgesEnabled)
@@ -302,6 +305,7 @@ object AppearanceExport {
             paymentBarAnimationEnabled = json.optBoolean(KEY_PAYMENT_BAR_ANIMATION, true),
             scrollCardAnimationEnabled = json.optBoolean(KEY_SCROLL_CARD_ANIMATION, true),
             completionBurstAnimationEnabled = json.optBoolean(KEY_COMPLETION_BURST_ANIMATION, true),
+            squishyCardOverscrollEnabled = json.optBoolean(KEY_SQUISHY_CARD_OVERSCROLL, true),
             progressiveEdgeBlurEnabled = json.optBoolean(KEY_PROGRESSIVE_EDGE_BLUR, true),
             glassTextMagnifierEnabled = json.optBoolean(KEY_GLASS_TEXT_MAGNIFIER, true),
             ios27DarkEdgesEnabled = json.optBoolean(KEY_IOS27_DARK_EDGES_ENABLED, true)
@@ -367,6 +371,7 @@ object AppearanceExport {
         DisplayPreferences.setPaymentBarAnimationEnabled(context, look.paymentBarAnimationEnabled)
         DisplayPreferences.setScrollCardAnimationEnabled(context, look.scrollCardAnimationEnabled)
         DisplayPreferences.setCompletionBurstAnimationEnabled(context, look.completionBurstAnimationEnabled)
+        DisplayPreferences.setSquishyCardOverscrollEnabled(context, look.squishyCardOverscrollEnabled)
         DisplayPreferences.setProgressiveEdgeBlurEnabled(context, look.progressiveEdgeBlurEnabled)
         LiquidGlassSettings.setGlassTextMagnifierEnabled(context, look.glassTextMagnifierEnabled)
         LiquidGlassSettings.setIos27DarkEdgesEnabled(context, look.ios27DarkEdgesEnabled)
