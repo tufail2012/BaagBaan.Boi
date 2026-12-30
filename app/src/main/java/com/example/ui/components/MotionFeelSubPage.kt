@@ -207,6 +207,7 @@ fun MotionFeelSubPage(
     val sharedElementCardMorphEnabled = DisplayPreferences.sharedElementCardMorphEnabled
     val paymentBarAnimationEnabled = DisplayPreferences.paymentBarAnimationEnabled
     val scrollCardAnimationEnabled = DisplayPreferences.scrollCardAnimationEnabled
+    val completionBurstAnimationEnabled = DisplayPreferences.completionBurstAnimationEnabled
     val progressiveEdgeBlurEnabled = DisplayPreferences.progressiveEdgeBlurEnabled
 
     var isDraggingSpeed by remember { mutableStateOf(false) }
@@ -1140,6 +1141,42 @@ fun MotionFeelSubPage(
                             null
                         },
                         testTag = "scroll_card_animation_row",
+                        modifier = Modifier.alpha(perAreaAlpha)
+                    )
+
+                    SettingsInsetDivider()
+
+                    SettingsInsetRow(
+                        icon = Icons.Default.Animation,
+                        tileColor = Color(0xFF10B981),
+                        title = "Completion Burst Animation",
+                        subtitle = "Liquid rise & checkmark celebration on paid bookings, settled payroll, and backup restore",
+                        trailingContent = {
+                            GlassRefractToggle(
+                                checked = completionBurstAnimationEnabled,
+                                onCheckedChange = if (animationsEnabled) {
+                                    { enabled ->
+                                        DisplayPreferences.setCompletionBurstAnimationEnabled(context, enabled)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = animationsEnabled,
+                                modifier = Modifier.testTag("completion_burst_animation_switch"),
+                                description = "Completion Burst Animation",
+                                activeColor = currentAccentColor,
+                                backdrop = controlsBackdrop
+                            )
+                        },
+                        onClick = if (animationsEnabled) {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                DisplayPreferences.setCompletionBurstAnimationEnabled(context, !completionBurstAnimationEnabled)
+                            }
+                        } else {
+                            null
+                        },
+                        testTag = "completion_burst_animation_row",
                         modifier = Modifier.alpha(perAreaAlpha)
                     )
 

@@ -137,6 +137,7 @@ fun WorkerDetailCalendarScreen(
 
     val context = LocalContext.current
     val haptics = rememberHaptics()
+    val completionBurst = com.example.ui.components.LocalCompletionBurstController.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     listState.rememberScrollHapticFeedback()
@@ -1358,6 +1359,10 @@ fun WorkerDetailCalendarScreen(
                     onConfirmed = {
                         viewModel.settleWorkerMonthSalary(worker, breakdown.netPayable, selectedMonthYear)
                         showSettleSalaryDialog = false
+                        completionBurst?.trigger(
+                            title = "Salary Settled",
+                            subtitle = worker.name
+                        )
                     },
                     modifier = Modifier.testTag("confirm_settle_salary_button")
                 )

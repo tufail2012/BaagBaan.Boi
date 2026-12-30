@@ -50,11 +50,22 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.collectAsState
@@ -129,6 +140,7 @@ import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.shape.CornerBasedShape
 import com.example.ui.components.backdrop.Backdrop
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AgriHeader(
     title: String,
@@ -247,7 +259,31 @@ fun AgriHeader(
                     vertical = 6.dp
                 )
         ) {
-        if (activeSearchMode) {
+        val headerContext = LocalContext.current
+        val animateHeaderSearch = com.example.ui.theme.DisplayPreferences.animationsEnabled &&
+            !com.example.ui.animation.IosMotion.isReducedMotion(headerContext)
+        val searchBoundsTransform = { _: Rect, _: Rect ->
+            if (animateHeaderSearch) {
+                spring<Rect>(dampingRatio = 0.85f, stiffness = 420f)
+            } else {
+                snap<Rect>()
+            }
+        }
+        SharedTransitionLayout {
+            AnimatedContent(
+                targetState = activeSearchMode,
+                transitionSpec = {
+                    if (animateHeaderSearch) {
+                        val speedFactor = com.example.ui.theme.DisplayPreferences.animationSpeed.coerceIn(0.5f, 2f)
+                        val dur = (180f / speedFactor).toInt().coerceIn(80, 320)
+                        fadeIn(tween(dur)) togetherWith fadeOut(tween((dur * 0.75f).toInt().coerceAtLeast(60)))
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
+                },
+                label = "agri_header_search_morph"
+            ) { isSearching ->
+        if (isSearching) {
             // Global Search Bar active in Header
             Row(
                 modifier = Modifier
@@ -293,7 +329,12 @@ fun AgriHeader(
                             imageVector = Icons.Default.Search,
                             contentDescription = null,
                             tint = animatedAccentColor,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier
+                                .size(18.dp)
+                                .sharedElement(
+                                    sharedContentState = rememberSharedContentState(key = "agri_header_search_icon"),
+                                    animatedVisibilityScope = this@AnimatedContent
+                                )
                         )
                     },
                     trailingIcon = {
@@ -346,6 +387,12 @@ fun AgriHeader(
                     modifier = Modifier
                         .weight(1f)
                         .height(46.dp)
+                        .sharedBounds(
+                            sharedContentState = rememberSharedContentState(key = "agri_header_search_toolbar"),
+                            animatedVisibilityScope = this@AnimatedContent,
+                            boundsTransform = searchBoundsTransform,
+                            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds
+                        )
                         .focusRequester(focusRequester)
                         .testTag("global_header_search_input")
                 )
@@ -606,13 +653,23 @@ fun AgriHeader(
                             },
                             modifier = Modifier
                                 .size(38.dp)
+                                .sharedBounds(
+                                    sharedContentState = rememberSharedContentState(key = "agri_header_search_toolbar"),
+                                    animatedVisibilityScope = this@AnimatedContent,
+                                    boundsTransform = searchBoundsTransform,
+                                    resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds
+                                )
                                 .interactiveLiquidPress(shape = CircleShape)
                                 .testTag("header_search_button")
                         ) {
                             ThemedIcon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = "Search Records",
-                                tint = glassContentColor()
+                                tint = glassContentColor(),
+                                modifier = Modifier.sharedElement(
+                                    sharedContentState = rememberSharedContentState(key = "agri_header_search_icon"),
+                                    animatedVisibilityScope = this@AnimatedContent
+                                )
                             )
                         }
 
@@ -877,12 +934,22 @@ fun AgriHeader(
                                 },
                                 modifier = Modifier
                                     .size(38.dp)
+                                    .sharedBounds(
+                                        sharedContentState = rememberSharedContentState(key = "agri_header_search_toolbar"),
+                                        animatedVisibilityScope = this@AnimatedContent,
+                                        boundsTransform = searchBoundsTransform,
+                                        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds
+                                    )
                                     .testTag("header_search_button")
                             ) {
                                 ThemedIcon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = "Search Records",
-                                    tint = glassContentColor()
+                                    tint = glassContentColor(),
+                                    modifier = Modifier.sharedElement(
+                                        sharedContentState = rememberSharedContentState(key = "agri_header_search_icon"),
+                                        animatedVisibilityScope = this@AnimatedContent
+                                    )
                                 )
                             }
 
@@ -943,6 +1010,8 @@ fun AgriHeader(
                         }
                     }
                 }
+            }
+        }
             }
         }
         }

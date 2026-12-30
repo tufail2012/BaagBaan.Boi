@@ -93,6 +93,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -102,6 +103,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -232,6 +234,9 @@ fun FarmerRecordsScreen(
     val density = LocalDensity.current
     val context = LocalContext.current
     val haptics = rememberHaptics()
+    val bottomBarMorphController = LocalBottomBarMorphController.current
+    val completionBurst = LocalCompletionBurstController.current
+    val bottomBarMorphOwner = remember { Any() }
     var floatingControlsHeightPx by remember { mutableStateOf(0) }
     val floatingControlsHeightDp = with(density) { floatingControlsHeightPx.toDp() }
     val recordsBackdrop = backdrop
@@ -1166,57 +1171,131 @@ fun FarmerRecordsScreen(
                 }
             }
 
-            // Floating Multi-Select Action Bar (above bottom nav)
-            AnimatedVisibility(
-                visible = inSelectionMode,
-                enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
-                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
-                    .zIndex(10f)
-            ) {
-                FloatingMultiSelectBar(
-                    selectedRecords = selectedRecordsList,
-                    totalVisibleCount = displayedRecords.size,
-                    onSelectAllOrClear = {
-                        selectedIds = if (selectedRecordsList.size >= displayedRecords.size && displayedRecords.isNotEmpty()) {
-                            emptySet()
-                        } else {
-                            displayedRecords.mapTo(HashSet()) { it.id }
-                        }
-                    },
-                    onMarkPaidSelected = { showBulkMarkPaidConfirm = true },
-                    onMarkReceivedSelected = { showBulkMarkReceivedConfirm = true },
-                    onExportPdfSelected = {
-                        val toExport = selectedRecordsList.toList()
-                        coroutineScope.launch {
-                            val rows = toExport.map { cropRecordToExportRow(it, bookTitleName, quantityUnitLabel) }
-                            generateAndShareRegisterPdf(
-                                context = context,
-                                businessInfo = businessInfo,
-                                bookTitle = "$bookTitle (${toExport.size} Selected)",
-                                filterLabel = "Selected Records",
-                                rows = rows,
-                                filePrefix = "${bookTitleName}_selected"
-                            )
-                        }
-                    },
-                    onShareSelected = {
-                        val shareText = buildRecordsLedgerShareText(
-                            title = "$bookTitle (${selectedRecordsList.size} Selected)",
-                            records = selectedRecordsList,
-                            unitLabel = quantityUnitLabel
+            // Publish Multi-Select Action Bar to the shared BottomBarMorphHost (morphing AgriBottomNav in-place)
+            val currentSelectedRecords by rememberUpdatedState(selectedRecordsList)
+            val currentDisplayedRecords by rememberUpdatedState(displayedRecords)
+            val currentBookTitle by rememberUpdatedState(bookTitle)
+            val currentBookTitleName by rememberUpdatedState(bookTitleName)
+            val currentQuantityUnitLabel by rememberUpdatedState(quantityUnitLabel)
+            val currentBusinessInfo by rememberUpdatedState(businessInfo)
+            val currentFabBackdrop by rememberUpdatedState(fabEffectiveBackdrop)
+            val currentPaletteColor by rememberUpdatedState(paletteColor)
+            val currentIsDark by rememberUpdatedState(isDark)
+            val currentIsAmoled by rememberUpdatedState(isAmoled)
+
+            LaunchedEffect(inSelectionMode, bottomBarMorphController) {
+                val controller = bottomBarMorphController ?: return@LaunchedEffect
+                if (inSelectionMode) {
+                    controller.setExpandedContent(
+                        owner = bottomBarMorphOwner,
+                        cornerRadiusDp = 22f
+                    ) {
+                        FloatingMultiSelectBar(
+                            selectedRecords = currentSelectedRecords,
+                            totalVisibleCount = currentDisplayedRecords.size,
+                            onSelectAllOrClear = {
+                                selectedIds = if (currentSelectedRecords.size >= currentDisplayedRecords.size && currentDisplayedRecords.isNotEmpty()) {
+                                    emptySet()
+                                } else {
+                                    currentDisplayedRecords.mapTo(HashSet()) { it.id }
+                                }
+                            },
+                            onMarkPaidSelected = { showBulkMarkPaidConfirm = true },
+                            onMarkReceivedSelected = { showBulkMarkReceivedConfirm = true },
+                            onExportPdfSelected = {
+                                val toExport = currentSelectedRecords.toList()
+                                coroutineScope.launch {
+                                    val rows = toExport.map { cropRecordToExportRow(it, currentBookTitleName, currentQuantityUnitLabel) }
+                                    generateAndShareRegisterPdf(
+                                        context = context,
+                                        businessInfo = currentBusinessInfo,
+                                        bookTitle = "$currentBookTitle (${toExport.size} Selected)",
+                                        filterLabel = "Selected Records",
+                                        rows = rows,
+                                        filePrefix = "${currentBookTitleName}_selected"
+                                    )
+                                }
+                            },
+                            onShareSelected = {
+                                val shareText = buildRecordsLedgerShareText(
+                                    title = "$currentBookTitle (${currentSelectedRecords.size} Selected)",
+                                    records = currentSelectedRecords,
+                                    unitLabel = currentQuantityUnitLabel
+                                )
+                                shareTextPlain(context, "Selected Bookings", shareText)
+                            },
+                            onDeleteSelected = { showBulkDeleteConfirm = true },
+                            onExitSelection = { selectedIds = emptySet() },
+                            backdrop = currentFabBackdrop,
+                            accentColor = currentPaletteColor,
+                            isDark = currentIsDark,
+                            isAmoled = currentIsAmoled
                         )
-                        shareTextPlain(context, "Selected Bookings", shareText)
-                    },
-                    onDeleteSelected = { showBulkDeleteConfirm = true },
-                    onExitSelection = { selectedIds = emptySet() },
-                    backdrop = fabEffectiveBackdrop,
-                    accentColor = paletteColor,
-                    isDark = isDark,
-                    isAmoled = isAmoled
-                )
+                    }
+                } else {
+                    controller.clearExpandedContent(owner = bottomBarMorphOwner)
+                }
+            }
+
+            DisposableEffect(bottomBarMorphController) {
+                onDispose {
+                    bottomBarMorphController?.clearExpandedContent(owner = bottomBarMorphOwner)
+                }
+            }
+
+            // Fallback Floating Multi-Select Bar only when no BottomBarMorphHost is provided
+            if (bottomBarMorphController == null) {
+                AnimatedVisibility(
+                    visible = inSelectionMode,
+                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
+                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
+                        .zIndex(10f)
+                ) {
+                    FloatingMultiSelectBar(
+                        selectedRecords = selectedRecordsList,
+                        totalVisibleCount = displayedRecords.size,
+                        onSelectAllOrClear = {
+                            selectedIds = if (selectedRecordsList.size >= displayedRecords.size && displayedRecords.isNotEmpty()) {
+                                emptySet()
+                            } else {
+                                displayedRecords.mapTo(HashSet()) { it.id }
+                            }
+                        },
+                        onMarkPaidSelected = { showBulkMarkPaidConfirm = true },
+                        onMarkReceivedSelected = { showBulkMarkReceivedConfirm = true },
+                        onExportPdfSelected = {
+                            val toExport = selectedRecordsList.toList()
+                            coroutineScope.launch {
+                                val rows = toExport.map { cropRecordToExportRow(it, bookTitleName, quantityUnitLabel) }
+                                generateAndShareRegisterPdf(
+                                    context = context,
+                                    businessInfo = businessInfo,
+                                    bookTitle = "$bookTitle (${toExport.size} Selected)",
+                                    filterLabel = "Selected Records",
+                                    rows = rows,
+                                    filePrefix = "${bookTitleName}_selected"
+                                )
+                            }
+                        },
+                        onShareSelected = {
+                            val shareText = buildRecordsLedgerShareText(
+                                title = "$bookTitle (${selectedRecordsList.size} Selected)",
+                                records = selectedRecordsList,
+                                unitLabel = quantityUnitLabel
+                            )
+                            shareTextPlain(context, "Selected Bookings", shareText)
+                        },
+                        onDeleteSelected = { showBulkDeleteConfirm = true },
+                        onExitSelection = { selectedIds = emptySet() },
+                        backdrop = fabEffectiveBackdrop,
+                        accentColor = paletteColor,
+                        isDark = isDark,
+                        isAmoled = isAmoled
+                    )
+                }
             }
 
             // Floating Action Button ("+") + Expandable Circular Search Button (hidden while multi-selecting)
@@ -1700,6 +1779,12 @@ fun FarmerRecordsScreen(
                     }
                     withContext(Dispatchers.Main) {
                         haptics.play(Haptic.Success, HapticArea.SUCCESS_AND_ALERTS)
+                        if (toSettle.isNotEmpty()) {
+                            completionBurst?.trigger(
+                                title = "Payments Settled",
+                                subtitle = "${toSettle.size} booking${if (toSettle.size == 1) "" else "s"} marked paid"
+                            )
+                        }
                         Toast.makeText(
                             context,
                             "Marked ${toSettle.size} booking${if (toSettle.size == 1) "" else "s"} Fully Paid",

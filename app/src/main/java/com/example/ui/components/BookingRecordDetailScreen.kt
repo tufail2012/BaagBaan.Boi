@@ -333,6 +333,7 @@ fun BookingRecordDetailDialog(
     backdrop: Backdrop? = null
 ) {
     val context = LocalContext.current
+    val completionBurst = LocalCompletionBurstController.current
     val coroutineScope = rememberCoroutineScope()
     var isSavingInstallment by remember { mutableStateOf(false) }
     val isDark = isAppInDarkMode()
@@ -1310,11 +1311,18 @@ fun BookingRecordDetailDialog(
                             paymentHistoryJson = jsonStr,
                             timestamp = System.currentTimeMillis()
                         )
+                        val wasSettled = isSettledPayment
                         withTimeout(15000) {
                             onUpdateRecord(updatedRecord)
                         }
                         installments = updatedList
                         showQuickPayDialog = false
+                        if (newStatus == "Fully Paid" && !wasSettled) {
+                            completionBurst?.trigger(
+                                title = "Fully Paid",
+                                subtitle = record.farmerName
+                            )
+                        }
                         Toast.makeText(context, "Payment recorded successfully!", Toast.LENGTH_SHORT).show()
                     } catch (e: TimeoutCancellationException) {
                         Toast.makeText(context, "Save timed out - check connection", Toast.LENGTH_LONG).show()

@@ -110,6 +110,12 @@ import com.example.ui.components.LoginScreen
 import com.example.ui.components.BackupRestoreDialog
 import com.example.ui.components.ContactDirectoryDialog
 import com.example.ui.components.BookingConfirmationOverlay
+import com.example.ui.components.BottomBarMorphController
+import com.example.ui.components.BottomBarMorphHost
+import com.example.ui.components.CompletionBurstController
+import com.example.ui.components.CompletionBurstHost
+import com.example.ui.components.LocalBottomBarMorphController
+import com.example.ui.components.LocalCompletionBurstController
 import com.example.ui.components.PaymentRemindersDialog
 import com.example.ui.components.BusinessInfoDialog
 import com.example.ui.components.MessageTemplateManagerScreen
@@ -326,6 +332,8 @@ fun AgriCropMainScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val morphMenuOverlayController = remember { MorphMenuOverlayController() }
     val recordCardMorphController = remember { com.example.ui.animation.RecordCardMorphController() }
+    val bottomBarMorphController = remember { BottomBarMorphController() }
+    val completionBurstController = remember { CompletionBurstController() }
 
     val userDashboardViewModel = remember { UserDashboardViewModel() }
     val dashboardUserMsg by userDashboardViewModel.userMessage.collectAsState()
@@ -455,7 +463,9 @@ fun AgriCropMainScreen(
     CompositionLocalProvider(
         com.example.ui.components.LocalAppGlassHazeState provides (if (com.example.ui.theme.MaterialLookPreference.enabled) null else hazeState),
         LocalMorphMenuOverlayController provides morphMenuOverlayController,
-        com.example.ui.animation.LocalRecordCardMorphController provides recordCardMorphController
+        com.example.ui.animation.LocalRecordCardMorphController provides recordCardMorphController,
+        LocalBottomBarMorphController provides bottomBarMorphController,
+        LocalCompletionBurstController provides completionBurstController
     ) {
     if (showNotificationCenter && notificationViewModel != null) {
         NotificationCenterSheet(
@@ -1542,15 +1552,20 @@ fun AgriCropMainScreen(
                                     }
                                 }
                             }
-                            // Floating Bottom Navigation Bar with Liquid-Glass Lens
-                            AgriBottomNav(
-                                selectedCategory = selectedService,
-                                onCategorySelected = onBottomNavCategorySelected,
-                                hazeState = hazeState,
-                                accentColor = sectionAccentColor,
-                                glassBackdrop = navGlassBackdrop,
-                                meniscusGlassBackdrop = if (useMeniscusGlass) meniscusGlassBackdrop else null,
-                                pagerState = pagerState,
+                            // Floating Bottom Navigation Bar with Liquid-Glass Lens + contextual Bottom Bar Morph
+                            BottomBarMorphHost(
+                                controller = bottomBarMorphController,
+                                collapsedContent = {
+                                    AgriBottomNav(
+                                        selectedCategory = selectedService,
+                                        onCategorySelected = onBottomNavCategorySelected,
+                                        hazeState = hazeState,
+                                        accentColor = sectionAccentColor,
+                                        glassBackdrop = navGlassBackdrop,
+                                        meniscusGlassBackdrop = if (useMeniscusGlass) meniscusGlassBackdrop else null,
+                                        pagerState = pagerState
+                                    )
+                                },
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .zIndex(10f)
@@ -1558,6 +1573,14 @@ fun AgriCropMainScreen(
 
                             // Full-screen booking confirmation overlay
                             BookingConfirmationOverlay()
+
+                            // Centered milestone Completion Burst celebration badge
+                            CompletionBurstHost(
+                                controller = completionBurstController,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .zIndex(25f)
+                            )
 
                             val onPostSaveNewEntry = remember(gardenPlanningViewModel, viewModel) {
                                 { snapshot: com.example.ui.components.PostSaveBookingSnapshot ->

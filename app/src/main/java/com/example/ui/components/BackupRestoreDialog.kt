@@ -156,6 +156,7 @@ fun BackupRestoreDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
+    val completionBurst = LocalCompletionBurstController.current
     val database = remember { AppDatabase.getDatabase(context, scope) }
     val backupManager = remember { BackupRestoreManager() }
     val driveManager = remember { GoogleDriveBackupManager() }
@@ -398,6 +399,10 @@ fun BackupRestoreDialog(
             result.onSuccess { summary ->
                 haptics.play(Haptic.Success)
                 restoreSummaryResult = summary
+                completionBurst?.trigger(
+                    title = "Backup Restored",
+                    subtitle = "All records synced"
+                )
                 Toast.makeText(context, "Data Restore Completed Successfully!", Toast.LENGTH_LONG).show()
             }.onFailure { err ->
                 haptics.play(Haptic.Error)
