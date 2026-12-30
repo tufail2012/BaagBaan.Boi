@@ -127,19 +127,19 @@ internal fun GlassSelectionPill(
                 scaleX = motion.squashScaleX
                 scaleY = motion.squashScaleY
             }
+            .opticalGlassElasticPull(enabled = isLiquid)
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { shape },
                 effects = {
                     if (isLiftedLens && isLiquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val activeLift = motion.lift.coerceIn(0f, 1f)
-                        applyHigLensEffect(
+                        applyOpticalFoldHeldLensEffect(
                             shape = shape,
-                            captureScale = 1f,
-                            lensHeightPx = (6.1.dp * activeLift).toPx(),
-                            lensAmountPx = (-3.1.dp * activeLift).toPx(),
-                            centerBias = 0f,
-                            dispersion = 1.0f,
+                            heldLens = activeLift,
+                            magnification = 0.11f,
+                            aberration = if (config.chromaticAberration) 0.07f else 0f,
+                            specular = 0.26f,
                         )
                     }
                 },
@@ -155,9 +155,9 @@ internal fun GlassSelectionPill(
                 onDrawSurface = if (isLiftedLens && isLiquid) {
                     {
                         val activeLift = motion.lift.coerceIn(0f, 1f)
-                        drawHigRimStroke(
+                        drawGlassRimStroke(
                             shape = shape,
-                            style = HigRimStyle.LitOver,
+                            style = GlassRimStyle.LitOver,
                             width = 1.25.dp,
                             alpha = (0.37f * activeLift).coerceIn(0f, 0.37f),
                             isLightSurface = isLightMode,

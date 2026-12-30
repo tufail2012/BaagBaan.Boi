@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -331,7 +332,7 @@ internal fun RealGlassPillBar(
                         .background(segBg, segShape)
                         .clickable(
                             interactionSource = segInteraction,
-                            indication = androidx.compose.material3.ripple()
+                            indication = LocalIndication.current
                         ) {
                             if (index != clampedSelected) {
                                 haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)

@@ -1,4 +1,4 @@
-// Optical Fold AGSL panel shader adapted from the Apache-2.0 measured optical model
+// Optical Fold AGSL shaders adapted from the Apache-2.0 measured optical model
 // (GlassShaderSource, GlassSourceMapSource, GlassRestMapTable, GlassNormalSource,
 // GlassOklabSource, GlassMaterial, GlassStyle).
 package com.example.ui.components
@@ -6,11 +6,11 @@ package com.example.ui.components
 /**
  * Pure Kotlin AGSL shader source for the Optical Fold Liquid Glass engine.
  *
- * Implements the 12-knot measured resting-corner source map, straight-run parabolic
+ * Implements the 12-knot measured resting-corner source map, straight-run edge-folding
  * refraction, smooth wide-pill dome normals, inward-only dispersion with rim clamping,
  * sharp-rim 19-tap interior scatter, local-contrast legibility tinting, fixed dark
- * luminance lift, bead bevel specular lighting, inward shadow, and optional light-mode
- * dark edge contour.
+ * luminance lift, bead bevel specular lighting, inward shadow, optional light-mode
+ * dark edge contour, fingertip illumination + micro-swell, and liquid neck fusion (`smin`).
  *
  * Adapted to `drawBackdrop`'s `(uSize, uOffset)` coordinate space where `uOffset` is
  * `(-padding, -padding)` in pixels.
@@ -39,6 +39,15 @@ uniform float uEdgeLight;
 uniform float uHiChroma;
 uniform float uEdgeShadow;
 uniform float uInnerShadow;
+uniform float2 uTouch;
+uniform float uTouchAmt;
+uniform float4 uFuse;
+uniform float2 uFuseShape;
+
+float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
 
 float pickCornerRadius(float2 p, float4 r) {
     if (p.x < 0.0) {
@@ -52,6 +61,15 @@ float sdRoundRect(float2 p, float2 halfSize, float4 r) {
     float radius = clamp(pickCornerRadius(p, r), 0.0, maxR);
     float2 q = abs(p) - halfSize + radius;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+float sdShape(float2 p, float2 halfSize, float4 r) {
+    float d = sdRoundRect(p, halfSize, r);
+    if (uFuseShape.y > 0.0) {
+        float dNeighbor = sdRoundRect(p - uFuse.xy, uFuse.zw, float4(uFuseShape.x));
+        return smin(d, dNeighbor, uFuseShape.y);
+    }
+    return d;
 }
 
 float3 gradRoundRect(float2 p, float2 halfSize, float4 r) {
@@ -69,19 +87,23 @@ float3 gradRoundRect(float2 p, float2 halfSize, float4 r) {
         nClosed = float2(0.0, s.y);
     }
 
-    if (uRefractBand < inradius * 0.75) {
+    if (uFuseShape.y <= 0.0 && uRefractBand < inradius * 0.75) {
         return float3(nClosed, 1.0);
     }
 
-    float eps = clamp(uRefractBand * 0.3, 1.0, 16.0);
-    float dx = sdRoundRect(p + float2(eps, 0.0), halfSize, r)
-             - sdRoundRect(p - float2(eps, 0.0), halfSize, r);
-    float dy = sdRoundRect(p + float2(0.0, eps), halfSize, r)
-             - sdRoundRect(p - float2(0.0, eps), halfSize, r);
+    float eps = clamp(max(uRefractBand, 3.0) * 0.3, 1.0, 16.0);
+    float dx = sdShape(p + float2(eps, 0.0), halfSize, r)
+             - sdShape(p - float2(eps, 0.0), halfSize, r);
+    float dy = sdShape(p + float2(0.0, eps), halfSize, r)
+             - sdShape(p - float2(0.0, eps), halfSize, r);
     float2 g = float2(dx, dy);
     float gLen = length(g);
     float axisFade = smoothstep(0.15, 0.80, gLen / max(2.0 * eps, 0.0001));
     float2 nDiff = (gLen > 0.0001) ? (g / gLen) : nClosed;
+
+    if (uFuseShape.y > 0.0) {
+        return float3(nDiff, axisFade);
+    }
 
     float aspect = max(halfSize.x, halfSize.y) / max(inradius, 0.0001);
     float domeWeight = smoothstep(1.5, 3.0, aspect)
@@ -289,7 +311,13 @@ half4 main(float2 coord) {
     float2 minBound = -uOffset + float2(0.5);
     float2 maxBound = (uSize - uOffset) - float2(0.5);
 
-    float d = sdRoundRect(p, halfSize, uRadii);
+    float2 local = p + halfSize;
+    float2 touchDelta = local - uTouch;
+    float touchSigma = max(min(uSize.x, uSize.y), 1.0);
+    float touchFall = exp(-dot(touchDelta, touchDelta) / (touchSigma * touchSigma)) * clamp(uTouchAmt, 0.0, 1.0);
+    float2 pSample = p - touchDelta * (touchFall * 0.17);
+
+    float d = sdShape(p, halfSize, uRadii);
     float depth = max(-d, 0.0);
     float3 ga = gradRoundRect(p, halfSize, uRadii);
     float2 n = ga.xy;
@@ -317,27 +345,27 @@ half4 main(float2 coord) {
     float rimSoftPx = max(uRimSoft, 0.0);
     float2 softOff = n * rimSoftPx;
     half3 baseR = (rimSoftPx > 0.05)
-        ? (backdropAt(p + pushR, halfSize, minBound, maxBound) * half(0.5)
-           + backdropAt(p + pushR + softOff, halfSize, minBound, maxBound) * half(0.25)
-           + backdropAt(p + pushR - softOff, halfSize, minBound, maxBound) * half(0.25))
-        : backdropAt(p + pushR, halfSize, minBound, maxBound);
+        ? (backdropAt(pSample + pushR, halfSize, minBound, maxBound) * half(0.5)
+           + backdropAt(pSample + pushR + softOff, halfSize, minBound, maxBound) * half(0.25)
+           + backdropAt(pSample + pushR - softOff, halfSize, minBound, maxBound) * half(0.25))
+        : backdropAt(pSample + pushR, halfSize, minBound, maxBound);
     half3 baseG = (rimSoftPx > 0.05)
-        ? (backdropAt(p + push, halfSize, minBound, maxBound) * half(0.5)
-           + backdropAt(p + push + softOff, halfSize, minBound, maxBound) * half(0.25)
-           + backdropAt(p + push - softOff, halfSize, minBound, maxBound) * half(0.25))
-        : backdropAt(p + push, halfSize, minBound, maxBound);
+        ? (backdropAt(pSample + push, halfSize, minBound, maxBound) * half(0.5)
+           + backdropAt(pSample + push + softOff, halfSize, minBound, maxBound) * half(0.25)
+           + backdropAt(pSample + push - softOff, halfSize, minBound, maxBound) * half(0.25))
+        : backdropAt(pSample + push, halfSize, minBound, maxBound);
     half3 baseB = (rimSoftPx > 0.05)
-        ? (backdropAt(p + pushB, halfSize, minBound, maxBound) * half(0.5)
-           + backdropAt(p + pushB + softOff, halfSize, minBound, maxBound) * half(0.25)
-           + backdropAt(p + pushB - softOff, halfSize, minBound, maxBound) * half(0.25))
-        : backdropAt(p + pushB, halfSize, minBound, maxBound);
+        ? (backdropAt(pSample + pushB, halfSize, minBound, maxBound) * half(0.5)
+           + backdropAt(pSample + pushB + softOff, halfSize, minBound, maxBound) * half(0.25)
+           + backdropAt(pSample + pushB - softOff, halfSize, minBound, maxBound) * half(0.25))
+        : backdropAt(pSample + pushB, halfSize, minBound, maxBound);
     half3 sharp = half3(baseR.r, baseG.g, baseB.b);
 
     float e = (uRefractBand > 0.5)
         ? clamp(depth / max(uRefractBand, 1.0), 0.0, 1.0)
         : 1.0;
     float2 rot = tapRotation(coord);
-    half3 soft = blurredAt(p + push, uBlur * e, rot, halfSize, minBound, maxBound);
+    half3 soft = blurredAt(pSample + push, uBlur * e, rot, halfSize, minBound, maxBound);
     float rimSharp = (1.0 - e) * (1.0 - e) * (1.0 - bend * 0.25);
     half3 bg = mix(soft, sharp, half(clamp(rimSharp, 0.0, 1.0)));
 
@@ -366,6 +394,112 @@ half4 main(float2 coord) {
     float rimDark = clamp(1.0 - abs(depth - 1.5) / 1.5, 0.0, 1.0);
     col -= half3(half(rimDark * uEdgeShadow));
 
+    col += half3(half(touchFall * 0.06));
+
     return half4(clamp(col, half3(0.0), half3(1.0)), 1.0);
+}
+"""
+
+/**
+ * Pure Kotlin AGSL shader source for held/sliding clear magnifying lenses
+ * (bottom nav selection pill, toggle thumb, and slider drag thumb).
+ *
+ * Uses a continuous held-lens source map, gentle interior magnification,
+ * chromatic separation (blue outermost, red deeper), and a directional specular
+ * rim with zero tint, dimming, or blur so underlying icons and text stay sharp.
+ */
+internal const val OPTICAL_HELD_LENS_SHADER_SOURCE: String = """
+uniform shader content;
+uniform float2 uSize;
+uniform float2 uOffset;
+uniform float4 uRadii;
+uniform float uRefractBand;
+uniform float uHeldLens;
+uniform float uMagnification;
+uniform float uAberration;
+uniform float2 uLight;
+uniform float uSpecular;
+
+float pickCornerRadius(float2 p, float4 r) {
+    if (p.x < 0.0) {
+        return p.y < 0.0 ? r.x : r.w;
+    }
+    return p.y < 0.0 ? r.y : r.z;
+}
+
+float sdRoundRect(float2 p, float2 halfSize, float4 r) {
+    float maxR = min(halfSize.x, halfSize.y);
+    float radius = clamp(pickCornerRadius(p, r), 0.0, maxR);
+    float2 q = abs(p) - halfSize + radius;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+float2 lensNormal(float2 p, float2 halfSize, float4 r) {
+    float maxR = min(halfSize.x, halfSize.y);
+    float radius = clamp(pickCornerRadius(p, r), 0.0, maxR);
+    float2 q = abs(p) - halfSize + radius;
+    float2 s = float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+    if (q.x > 0.0 && q.y > 0.0) {
+        float qLen = length(q);
+        return (qLen > 0.0001) ? (q / qLen) * s : normalize(s);
+    }
+    if (q.x > q.y) {
+        return float2(s.x, 0.0);
+    }
+    return float2(0.0, s.y);
+}
+
+float2 clearLensDelta(float2 p, float2 halfSize, float mag) {
+    float2 q = p / max(halfSize, float2(0.001));
+    float r2 = clamp(dot(q, q), 0.0, 1.0);
+    float shoulder = 1.0 - r2;
+    return -p * (clamp(mag, 0.0, 0.6) * shoulder * shoulder);
+}
+
+float heldSourceContinuous(float u) {
+    float w = 1.0 - smoothstep(0.45, 0.55, u);
+    return u + w * (0.3 * u - 0.29);
+}
+
+half4 sampleClamped(float2 p, float2 halfSize, float2 minBound, float2 maxBound) {
+    return content.eval(clamp(p + halfSize - uOffset, minBound, maxBound));
+}
+
+half4 main(float2 coord) {
+    float2 halfSize = uSize * 0.5;
+    float2 p = (coord + uOffset) - halfSize;
+    float2 minBound = -uOffset + float2(0.5);
+    float2 maxBound = (uSize - uOffset) - float2(0.5);
+
+    float d = sdRoundRect(p, halfSize, uRadii);
+    float depth = max(-d, 0.0);
+    float2 n = lensNormal(p, halfSize, uRadii);
+
+    float W = max(uRefractBand, 1.0);
+    float held = clamp(uHeldLens, 0.0, 1.0);
+    float u = clamp(depth / W, 0.0, 1.0);
+    float src = mix(u, heldSourceContinuous(u), held);
+    float shift = (depth < W) ? (src * W - depth) * smoothstep(0.0, 1.5, depth) : 0.0;
+
+    float outerZone = (1.0 - smoothstep(0.45, 0.55, u)) * held;
+    float delta = uAberration * W * 0.5 * outerZone;
+    float2 base = p + clearLensDelta(p, halfSize, uMagnification * held);
+
+    float2 pR = base - n * (shift - delta);
+    float2 pG = base - n * shift;
+    float2 pB = base - n * (shift + delta);
+
+    half4 cR = sampleClamped(pR, halfSize, minBound, maxBound);
+    half4 cG = sampleClamped(pG, halfSize, minBound, maxBound);
+    half4 cB = sampleClamped(pB, halfSize, minBound, maxBound);
+
+    half alpha = (cR.a + cG.a + cB.a) / half(3.0);
+    half3 rgb = half3(cR.r, cG.g, cB.b);
+
+    float bevel = clamp(W * 0.25, 1.5, 4.0);
+    float spec = pow(max(dot(n, uLight), 0.0), 6.0) * smoothstep(bevel, 0.0, depth) * uSpecular * held;
+    rgb = clamp(rgb + half3(half(spec)) * alpha, half3(0.0), max(half3(alpha), half3(0.001)));
+
+    return half4(rgb, alpha);
 }
 """

@@ -3,6 +3,7 @@ package com.example.ui.components.security
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -385,7 +386,7 @@ fun SettingsInsetRow(
                         )
                         .clickable(
                         interactionSource = interactionSource,
-                        indication = androidx.compose.material3.ripple(),
+                        indication = LocalIndication.current,
                         onClick = {
                             if (enableClickHaptic) {
                                 haptics.play(

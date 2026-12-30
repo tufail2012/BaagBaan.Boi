@@ -453,6 +453,7 @@ fun AgriBottomNav(
         CompositionLocalProvider(LocalNavGlassExport provides barGlass) {
             Box(
                 modifier = containerModifier
+                    .opticalGlassElasticPull(enabled = useGlass)
                     .drawWithContent {
                         drawContent()
                         val glowP = pressGlowProgress.value
@@ -773,6 +774,7 @@ private fun ExpressiveExpandNavBar(
     ) {
         Box(
             modifier = containerModifier
+                .opticalGlassElasticPull(enabled = useGlass)
                 .then(interactiveHighlight.passiveGestureModifier(useGlass))
                 .then(interactiveHighlight.drawModifier(isDark = isDarkOrAmoled, enabled = useGlass))
                 .padding(PILL_INSET)

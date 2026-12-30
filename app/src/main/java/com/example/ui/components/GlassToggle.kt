@@ -57,7 +57,6 @@ import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassScopePreferences
 import com.example.ui.theme.MaterialLookPreference
 import kotlinx.coroutines.launch
-import kotlin.math.PI
 import kotlin.math.roundToInt
 
 private val TOUCH_WIDTH = 56.dp
@@ -229,6 +228,7 @@ fun GlassToggle(
                     modifier = Modifier
                         .offset { IntOffset((padPx + travelPx * progress.value.coerceIn(0f, 1f)).roundToInt(), 0) }
                         .size(THUMB_SIZE)
+                        .opticalGlassElasticPull(enabled = interactive)
                         .shadow(elevation = 4.dp, shape = CircleShape)
                         .drawBackdrop(
                             backdrop = trackBackdrop,
@@ -240,13 +240,12 @@ fun GlassToggle(
                                     blur(blurRadius)
                                 }
                                 if (p > 0.01f) {
-                                    applyHigLensEffect(
+                                    applyOpticalFoldHeldLensEffect(
                                         shape = CircleShape,
-                                        captureScale = 1f,
-                                        lensHeightPx = ((5f * PI.toFloat()).dp * p).toPx(),
-                                        lensAmountPx = ((7f * PI.toFloat()).dp * p).toPx(),
-                                        centerBias = 0f,
-                                        dispersion = 1.0f,
+                                        heldLens = p,
+                                        magnification = 0.11f,
+                                        aberration = 0.07f,
+                                        specular = 0.24f,
                                     )
                                 }
                             },
@@ -260,9 +259,9 @@ fun GlassToggle(
                                 val p = pressAmount.coerceIn(0f, 1f)
                                 drawRect(Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f)))
                                 if (p > 0.01f) {
-                                    drawHigRimStroke(
+                                    drawGlassRimStroke(
                                         shape = CircleShape,
-                                        style = HigRimStyle.Ambient,
+                                        style = GlassRimStyle.Ambient,
                                         width = 0.5.dp,
                                         alpha = 0.42f * p,
                                         isLightSurface = false,

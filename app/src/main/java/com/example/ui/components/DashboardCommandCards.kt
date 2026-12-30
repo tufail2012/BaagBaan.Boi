@@ -11,6 +11,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -961,7 +962,7 @@ internal fun PayFlowUdhaarSnapshotCard(
             )
             .clickable(
                 interactionSource = cardInteraction,
-                indication = androidx.compose.material3.ripple()
+                indication = LocalIndication.current
             ) {
                 haptics.play(Haptic.Tap, HapticArea.CARDS_AND_GESTURES)
                 onOpenPayFlow()

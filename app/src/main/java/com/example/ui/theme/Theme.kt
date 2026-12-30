@@ -2,8 +2,11 @@ package com.example.ui.theme
 
 import android.app.Activity
 import android.os.Build
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -38,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.font.FontWeight
 import com.example.ui.animation.IosMotion
+import com.example.ui.components.ScalePressIndication
 import com.example.ui.haptics.playSystemScaledHaptic
 
 private val NoOpHapticFeedback = object : HapticFeedback {
@@ -155,6 +159,7 @@ fun Color.toHexRgb(): String {
     return String.format("#%02X%02X%02X", r, g, b)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyApplicationTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
@@ -629,9 +634,14 @@ fun MyApplicationTheme(
         MaterialTheme(
             colorScheme = finalColorScheme,
             shapes = dynamicShapes,
-            typography = appTypography,
-            content = content
-        )
+            typography = appTypography
+        ) {
+            CompositionLocalProvider(
+                LocalRippleConfiguration provides null,
+                LocalIndication provides ScalePressIndication,
+                content = content
+            )
+        }
     }
 }
 

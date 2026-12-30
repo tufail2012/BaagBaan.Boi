@@ -41,7 +41,6 @@ import com.example.ui.components.backdrop.drawBackdrop
 import com.example.ui.components.backdrop.effects.blur
 import com.example.ui.components.backdrop.shadow.InnerShadow
 import com.example.ui.components.backdrop.shadow.Shadow
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -295,6 +294,7 @@ internal fun BoxScope.GlassDragThumb(
         modifier = modifier
             .align(Alignment.CenterStart)
             .size(thumbSize)
+            .opticalGlassElasticPull(enabled = enabled)
             .drawBackdrop(
                 backdrop = thumbBackdrop,
                 shape = { capsuleShape },
@@ -305,13 +305,12 @@ internal fun BoxScope.GlassDragThumb(
                         blur(blurRadius)
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && p > 0.01f) {
-                        applyHigLensEffect(
+                        applyOpticalFoldHeldLensEffect(
                             shape = capsuleShape,
-                            captureScale = 1f,
-                            lensHeightPx = ((5f * PI.toFloat()).dp * p).toPx(),
-                            lensAmountPx = ((7f * PI.toFloat()).dp * p).toPx(),
-                            centerBias = 0f,
-                            dispersion = 1.0f,
+                            heldLens = p,
+                            magnification = 0.11f,
+                            aberration = 0.07f,
+                            specular = 0.24f,
                         )
                     }
                 },
@@ -347,9 +346,9 @@ internal fun BoxScope.GlassDragThumb(
                     val p = state.pressProgress.value.coerceIn(0f, 1f)
                     drawRect(Color.White.copy(alpha = (1f - 0.86f * p).coerceIn(0f, 1f)))
                     if (p > 0.01f) {
-                        drawHigRimStroke(
+                        drawGlassRimStroke(
                             shape = capsuleShape,
-                            style = HigRimStyle.Ambient,
+                            style = GlassRimStyle.Ambient,
                             width = 0.5.dp,
                             alpha = 0.42f * p,
                             isLightSurface = false,

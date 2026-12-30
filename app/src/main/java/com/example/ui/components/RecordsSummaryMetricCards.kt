@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -533,7 +534,7 @@ private fun SummaryMetricCardItem(
                 if (onClick != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
-                        indication = androidx.compose.material3.ripple()
+                        indication = LocalIndication.current
                     ) {
                         haptics.play(Haptic.Select)
                         onClick()

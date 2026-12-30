@@ -318,46 +318,6 @@ fun LiquidGlassSettingsScreen(
                         }
                         SettingsRowDivider(separatorColor = separatorColor)
                         SettingsRow(
-                            icon = Icons.Default.AutoAwesome,
-                            title = "Optical Fold Engine",
-                            subtitle = "Calibrated edge-bending refraction, Oklab rim highlights, and dark-mode luminance lift",
-                            accentColor = accentColor,
-                            labelColor = labelColor,
-                            secondaryLabelColor = secondaryLabelColor,
-                            isDark = isDark,
-                            onClick = {
-                                val next = !liveConfig.opticalFoldEngineEnabled
-                                haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
-                                LiquidGlassSettings.setOpticalFoldEngineEnabled(context, next)
-                            },
-                            testTag = "row_optical_fold_engine",
-                            trailing = {
-                                if (useGlassEngineToggles) {
-                                    GlassRefractToggle(
-                                        checked = liveConfig.opticalFoldEngineEnabled,
-                                        onCheckedChange = {
-                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
-                                            LiquidGlassSettings.setOpticalFoldEngineEnabled(context, it)
-                                        },
-                                        description = "Optical Fold Engine",
-                                        activeColor = accentColor,
-                                        backdrop = pageKyantBackdrop,
-                                        modifier = Modifier.testTag("toggle_optical_fold_engine"),
-                                    )
-                                } else {
-                                    IosSwitch(
-                                        checked = liveConfig.opticalFoldEngineEnabled,
-                                        isDark = isDark,
-                                        onCheckedChange = {
-                                            haptics.play(Haptic.Select, HapticArea.BUTTONS_AND_ACTIONS)
-                                            LiquidGlassSettings.setOpticalFoldEngineEnabled(context, it)
-                                        },
-                                    )
-                                }
-                            },
-                        )
-                        SettingsRowDivider(separatorColor = separatorColor)
-                        SettingsRow(
                             icon = Icons.Default.ZoomIn,
                             title = "Glass Text Magnifier",
                             subtitle = "Liquid glass loupe while dragging text cursor",
