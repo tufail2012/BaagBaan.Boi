@@ -370,7 +370,7 @@ half4 main(float2 coord) {
         : 1.0;
     float2 rot = tapRotation(coord);
     half3 soft = blurredAt(pSample + push, uBlur * e, rot, halfSize, minBound, maxBound);
-    float rimSharp = (1.0 - e) * (1.0 - e) * (1.0 - bend * 0.25);
+    float rimSharp = (1.0 - e) * (1.0 - e);
     half3 bg = mix(soft, sharp, half(clamp(rimSharp, 0.0, 1.0)));
 
     float contrast = clamp(abs(luma(sharp) - luma(soft)) * 4.0, 0.0, 1.0);

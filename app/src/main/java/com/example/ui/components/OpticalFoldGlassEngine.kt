@@ -32,6 +32,8 @@ import com.example.ui.components.backdrop.drawBackdrop
 import com.example.ui.components.backdrop.effects.blur
 import com.example.ui.components.backdrop.effects.colorControls
 import com.example.ui.components.backdrop.effects.effect
+import com.example.ui.components.backdrop.highlight.Highlight
+import com.example.ui.components.backdrop.highlight.HighlightStyle
 import com.example.ui.components.backdrop.isRuntimeShaderSupported
 import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
@@ -185,9 +187,9 @@ private fun resolveOpticalFoldPreset(
 ): OpticalFoldPreset = when {
     // Bottom sheets
     isSheet -> OpticalFoldPreset(
-        tintColor = if (isDark) Color.Black else Color(0xFFF1F1F1),
-        tintAlpha = if (isDark) 0.54f else 0.62f,
-        lift = if (isDark) 35f / 255f else 0f,
+        tintColor = if (isDark) Color.Black else Color.White,
+        tintAlpha = if (isDark) 0.30f else 0.44f,
+        lift = 0f,
         blurRadiusDp = 1.46f,
         backdropSigmaDp = 6.0f,
         formation = 0.25f,
@@ -201,18 +203,18 @@ private fun resolveOpticalFoldPreset(
         edgeLight = 0.8f,
         hiChroma = 0.45f,
         innerShadow = 0.04f,
-        legibility = 0.6f,
+        legibility = 0.08f,
         shadow = Shadow(
             radius = 24.dp,
             offset = DpOffset(0.dp, 4.dp),
             color = Color.Black.copy(alpha = 0.10f)
         )
     )
-    // Menus & dialogs — exact GlassStyle.menu() base with calibrated edge fold
+    // Menus & dialogs
     isMenu || area == LiquidGlassArea.MENUS_AND_DIALOGS -> OpticalFoldPreset(
-        tintColor = if (isDark) Color.Black else Color(0xFFF1F1F1),
-        tintAlpha = 0.76f,
-        lift = if (isDark) 48f / 255f else 0f,
+        tintColor = if (isDark) Color.Black else Color.White,
+        tintAlpha = if (isDark) 0.44f else 0.56f,
+        lift = 0f,
         blurRadiusDp = 0f,
         backdropSigmaDp = 9.5f,
         formation = 0.20f,
@@ -220,38 +222,38 @@ private fun resolveOpticalFoldPreset(
         aberration = 0.07f,
         bevelDp = 1.0f,
         bevelPeak = 0f,
-        specular = 0.18f,
+        specular = 0.20f,
         specularPow = 6f,
         counterLight = 1f,
         edgeLight = 1.5f,
         hiChroma = 0.40f,
         innerShadow = 0f,
-        legibility = 0.6f,
+        legibility = 0.08f,
         shadow = Shadow(
             radius = 24.dp,
             offset = DpOffset(0.dp, 4.dp),
             color = Color.Black.copy(alpha = 0.10f)
         )
     )
-    // Toolbar / nav bar / header — measured tint/lift with visible edge-folding refraction
+    // Toolbar / nav bar / header — crystal transparency with visible edge-folding refraction
     area == LiquidGlassArea.NAV_AND_HEADER -> OpticalFoldPreset(
         tintColor = if (isDark) Color.Black else Color.White,
-        tintAlpha = if (isDark) 0.408f else 0.579f,
-        lift = if (isDark) 35f / 255f else 0f,
+        tintAlpha = if (isDark) 0.14f else 0.24f,
+        lift = 0f,
         blurRadiusDp = 1.46f,
         backdropSigmaDp = 0f,
         formation = 0.35f,
         edgeFold = 0.55f,
         aberration = 0.07f,
-        bevelDp = 1.33f,
+        bevelDp = 1.8f,
         bevelPeak = 0.25f,
-        specular = 0.28f,
+        specular = 0.26f,
         specularPow = 6f,
         counterLight = 1f,
         edgeLight = 0.45f,
         hiChroma = 0.55f,
         innerShadow = 0f,
-        legibility = 0.6f,
+        legibility = 0f,
         shadow = Shadow(
             radius = 13.dp,
             offset = DpOffset(0.dp, 10.dp),
@@ -260,23 +262,23 @@ private fun resolveOpticalFoldPreset(
     )
     // All other in-app glass surfaces (cards, chips, controls, pills)
     else -> OpticalFoldPreset(
-        tintColor = if (isDark) Color.Black else Color(0xFFF1F1F1),
-        tintAlpha = if (isDark) 0.451f else 0.565f,
-        lift = if (isDark) 35f / 255f else 0f,
+        tintColor = if (isDark) Color.Black else Color.White,
+        tintAlpha = if (isDark) 0.16f else 0.28f,
+        lift = 0f,
         blurRadiusDp = 1.46f,
         backdropSigmaDp = 0f,
         formation = 0.25f,
         edgeFold = 0.35f,
         aberration = 0.07f,
-        bevelDp = 1.33f,
+        bevelDp = 1.8f,
         bevelPeak = 0.25f,
-        specular = 0.25f,
+        specular = 0.24f,
         specularPow = 6f,
         counterLight = 1f,
         edgeLight = 0.35f,
         hiChroma = 0.50f,
         innerShadow = 0f,
-        legibility = 0.6f,
+        legibility = 0f,
         shadow = Shadow(
             radius = 12.dp,
             offset = DpOffset(0.dp, 4.dp),
@@ -416,7 +418,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            if (config.vibrancy != 1f) {
+            if (config.backdropSaturation != 1f) {
                 colorControls(saturation = config.backdropSaturation)
             }
             if (effectiveBackdropBlurRadiusPx > 0.5f) {
@@ -446,7 +448,18 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 fuseNeighbor = fuseNeighbor
             )
         },
-        highlight = null,
+        highlight = {
+            val alpha = config.highlightOpacity.coerceIn(0f, 1f)
+            if (alpha > 0.005f) {
+                Highlight(
+                    width = 0.75.dp,
+                    alpha = alpha,
+                    style = HighlightStyle.Default(color = config.highlightColor.copy(alpha = 0.55f))
+                )
+            } else {
+                null
+            }
+        },
         innerShadow = null,
         shadow = { preset.shadow },
         onDrawSurface = {

@@ -65,6 +65,7 @@ object LiquidGlassSettings {
     private const val KEY_MIGRATED_FROM_TUNING = "migrated_from_glass_tuning"
     private const val KEY_MIGRATED_NEUTRAL_PILL_V1 = "kyant_neutral_pill_migrated_v1"
     private const val KEY_MIGRATED_OPTICAL_DEFAULTS_V1 = "optical_fold_defaults_migrated_v1"
+    private const val KEY_MIGRATED_CRYSTAL_CLEAR_V2 = "optical_fold_crystal_clear_v2"
 
     private const val KEY_VIBRANCY = "vibrancy"
     private const val KEY_BLUR_RADIUS = "blur_radius"
@@ -88,19 +89,19 @@ object LiquidGlassSettings {
     const val KEY_IOS27_DARK_EDGES_ENABLED = "ios27_dark_edges_enabled"
 
     const val DEFAULT_VIBRANCY = 1.0f
-    const val DEFAULT_BLUR_RADIUS = 1.5f
+    const val DEFAULT_BLUR_RADIUS = 3.0f
     const val DEFAULT_MENU_BACKDROP_RESOLUTION = 1.0f
     const val DEFAULT_LENS_HEIGHT = 16f / 48f
     const val DEFAULT_LENS_AMOUNT = 32f / 48f
     const val DEFAULT_CHROMATIC_ABERRATION = true
     const val DEFAULT_DEPTH_EFFECT = true
     const val DEFAULT_SURFACE_TINT_COLOR = 0
-    const val DEFAULT_SURFACE_OPACITY = 0.45f
+    const val DEFAULT_SURFACE_OPACITY = 0.18f
     val DEFAULT_GLASS_STYLE = GlassStyle.LIQUID
     const val DEFAULT_SELECTION_PILL_COLOR = 0
     const val DEFAULT_SELECTION_PILL_OPACITY = 0.10f
     const val DEFAULT_HIGHLIGHT_COLOR = 0
-    const val DEFAULT_HIGHLIGHT_OPACITY = 0.25f
+    const val DEFAULT_HIGHLIGHT_OPACITY = 0.50f
     const val DEFAULT_ADAPTIVE_CONTRAST = true
     const val DEFAULT_GLASS_TEXT_COLOR = 0
     const val DEFAULT_NAV_BAR_GLASS_ENABLED = true
@@ -117,12 +118,12 @@ object LiquidGlassSettings {
     const val DARK_GLASS_TEXT_ARGB = 0xFFFFFFFF.toInt()
     const val LIGHT_GLASS_TEXT_ARGB = 0xFF1A1A1A.toInt()
 
-    const val DARK_SURFACE_OPACITY_RESET = 0.45f
-    const val LIGHT_SURFACE_OPACITY_RESET = 0.57f
+    const val DARK_SURFACE_OPACITY_RESET = 0.18f
+    const val LIGHT_SURFACE_OPACITY_RESET = 0.30f
     const val DARK_SELECTION_PILL_OPACITY_RESET = 0.10f
     const val LIGHT_SELECTION_PILL_OPACITY_RESET = 0.10f
-    const val DARK_HIGHLIGHT_OPACITY_RESET = 0.25f
-    const val LIGHT_HIGHLIGHT_OPACITY_RESET = 0.25f
+    const val DARK_HIGHLIGHT_OPACITY_RESET = 0.50f
+    const val LIGHT_HIGHLIGHT_OPACITY_RESET = 0.60f
 
     enum class Field {
         VIBRANCY,
@@ -350,6 +351,14 @@ object LiquidGlassSettings {
                 editor.putFloat(KEY_HIGHLIGHT_OPACITY, DEFAULT_HIGHLIGHT_OPACITY)
             }
             editor.putBoolean(KEY_MIGRATED_OPTICAL_DEFAULTS_V1, true).apply()
+        }
+        if (!prefs.getBoolean(KEY_MIGRATED_CRYSTAL_CLEAR_V2, false)) {
+            prefs.edit()
+                .putFloat(KEY_BLUR_RADIUS, DEFAULT_BLUR_RADIUS)
+                .putFloat(KEY_SURFACE_OPACITY, DARK_SURFACE_OPACITY_RESET)
+                .putFloat(KEY_HIGHLIGHT_OPACITY, DARK_HIGHLIGHT_OPACITY_RESET)
+                .putBoolean(KEY_MIGRATED_CRYSTAL_CLEAR_V2, true)
+                .apply()
         }
 
         _vibrancy = safeFloat(prefs.getFloat(KEY_VIBRANCY, DEFAULT_VIBRANCY), DEFAULT_VIBRANCY, 0.0f, 2.0f)
