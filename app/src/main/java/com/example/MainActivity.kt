@@ -143,20 +143,49 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        setContent {
-            var activeCrashLog by androidx.compose.runtime.remember {
-                androidx.compose.runtime.mutableStateOf<String?>(null)
+        // Rapid-crash loop detector: if >= 2 consecutive launches crashed within 6s,
+        // reset Liquid Glass settings to a safe BLUR fallback so the app always opens.
+        val safetyPrefs = applicationContext.getSharedPreferences("startup_safety_prefs", android.content.Context.MODE_PRIVATE)
+        val previousQuickCrashes = safetyPrefs.getInt("consecutive_quick_crashes", 0)
+        if (previousQuickCrashes >= 2) {
+            runCatching {
+                com.example.ui.theme.LiquidGlassSettings.resetAll(isDark = false, context = applicationContext)
+                com.example.ui.theme.LiquidGlassSettings.setGlassStyle(applicationContext, com.example.ui.theme.GlassStyle.BLUR)
             }
-
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                if (com.example.util.CrashReporter.hasCrashLog(this@MainActivity)) {
-                    val log = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        com.example.util.CrashReporter.readCrashLog(this@MainActivity)
-                    }
-                    if (log != null) {
-                        activeCrashLog = log
+            runCatching {
+                val existing = com.example.util.CrashReporter.readCrashLog(this)
+                val note = buildString {
+                    appendLine("=== AUTO-RECOVERY TRIGGERED ===")
+                    appendLine("Detected $previousQuickCrashes consecutive rapid crashes (<6s).")
+                    appendLine("Liquid Glass settings were safely reset to defaults (Blur fallback).")
+                    appendLine("You can re-enable Liquid Glass anytime in Appearance settings.")
+                    if (!existing.isNullOrBlank()) {
+                        appendLine()
+                        append(existing)
                     }
                 }
+                com.example.util.CrashReporter.writeCrashLog(this, note)
+            }
+        }
+        safetyPrefs.edit()
+            .putInt("consecutive_quick_crashes", previousQuickCrashes + 1)
+            .apply()
+
+        val initialCrashLog = runCatching {
+            com.example.util.CrashReporter.readCrashLog(this)
+        }.getOrNull()
+
+        setContent {
+            var activeCrashLog by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(initialCrashLog)
+            }
+
+            // Once UI stays alive for 6 seconds, clear the rapid-crash counter.
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(6000L)
+                safetyPrefs.edit()
+                    .putInt("consecutive_quick_crashes", 0)
+                    .apply()
             }
 
             val crashLogSnapshot = activeCrashLog
@@ -164,6 +193,14 @@ class MainActivity : FragmentActivity() {
                 com.example.util.CrashDiagnosticScreen(
                     context = this@MainActivity,
                     crashLog = crashLogSnapshot,
+                    onResetGlassSettings = {
+                        runCatching {
+                            com.example.ui.theme.LiquidGlassSettings.resetAll(isDark = false, context = applicationContext)
+                        }
+                        safetyPrefs.edit().putInt("consecutive_quick_crashes", 0).apply()
+                        com.example.util.CrashReporter.clearCrashLog(this@MainActivity)
+                        activeCrashLog = null
+                    },
                     onDismiss = {
                         activeCrashLog = null
                     }

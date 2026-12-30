@@ -474,19 +474,24 @@ fun Modifier.modernFormCardSurface(
     accentColor: Color = MaterialTheme.colorScheme.primary
 ): Modifier {
     val resolvedBackdrop = LocalNewEntryGlassBackdrop.current ?: backdrop
+    val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
     if (isNewEntryLiquidGlassEnabled() && resolvedBackdrop != null) {
         val glassVeil = if (isDark || isAmoled) {
             Color(0xFF0F1420).copy(alpha = 0.36f)
         } else {
             Color.White.copy(alpha = 0.48f)
         }
-        val rimBrush = Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.65f),
-                accentColor.copy(alpha = if (isDark || isAmoled) 0.16f else 0.12f),
-                Color.White.copy(alpha = if (isDark || isAmoled) 0.05f else 0.18f)
+        val rimBrush = if (useLightDarkEdge) {
+            lightDarkGlassEdgeBrush()
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isDark || isAmoled) 0.28f else 0.65f),
+                    accentColor.copy(alpha = if (isDark || isAmoled) 0.16f else 0.12f),
+                    Color.White.copy(alpha = if (isDark || isAmoled) 0.05f else 0.18f)
+                )
             )
-        )
+        }
         return this
             .clip(shape)
             .liquidGlassNav(
@@ -495,14 +500,19 @@ fun Modifier.modernFormCardSurface(
                 area = com.example.ui.theme.LiquidGlassArea.NEW_ENTRY_FORMS
             )
             .background(glassVeil, shape)
-            .border(0.9.dp, rimBrush, shape)
+            .border(if (useLightDarkEdge) 0.85.dp else 0.9.dp, rimBrush, shape)
     }
     val bg = matteStudioCardColor(isDark = isDark, isAmoled = isAmoled)
     val borderColor = matteStudioCardBorderColor(isDark = isDark, isAmoled = isAmoled, accentColor = accentColor)
+    val borderModifier = if (useLightDarkEdge) {
+        Modifier.border(0.85.dp, lightDarkGlassEdgeBrush(), shape)
+    } else {
+        Modifier.border(0.9.dp, borderColor, shape)
+    }
     return this
         .clip(shape)
         .background(bg, shape)
-        .border(0.9.dp, borderColor, shape)
+        .then(borderModifier)
 }
 
 /**

@@ -38,8 +38,26 @@ import com.example.ui.components.backdrop.shadow.Shadow
 import com.example.ui.theme.GlassStyle
 import com.example.ui.theme.LiquidGlassArea
 import com.example.ui.theme.LiquidGlassConfig
+import com.example.ui.theme.LiquidGlassPreference
 import com.example.ui.theme.LiquidGlassSettings
+import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.MaterialLookPreference
 import kotlin.math.abs
+
+@Composable
+internal fun isLightDarkGlassEdgeActive(isDark: Boolean, isAmoled: Boolean): Boolean =
+    !isDark && !isAmoled &&
+        LiquidGlassPreference.enabled &&
+        !MaterialLookPreference.enabled &&
+        LocalLiquidGlassConfig.current.ios27DarkEdgesEnabled
+
+internal fun lightDarkGlassEdgeBrush(): Brush = Brush.verticalGradient(
+    colors = listOf(
+        Color.Black.copy(alpha = 0.14f),
+        Color.Black.copy(alpha = 0.07f),
+        Color.Black.copy(alpha = 0.18f)
+    )
+)
 
 internal enum class HigRimStyle {
     Lit,
@@ -189,40 +207,40 @@ internal fun Modifier.higLiquidGlass(
         isLightMode = isLightMode
     )
 
-    val blurScale = config.blurRadius.coerceIn(0f, 32f) / LiquidGlassSettings.DEFAULT_BLUR_RADIUS
-    val lensHeightScale = config.lensHeight.coerceIn(0f, 2f) / LiquidGlassSettings.DEFAULT_LENS_HEIGHT
-    val lensAmountScale = config.lensAmount.coerceIn(0f, 2f) / LiquidGlassSettings.DEFAULT_LENS_AMOUNT
+    val safeBlurRadius = if (config.blurRadius.isFinite()) config.blurRadius.coerceIn(0f, 32f) else LiquidGlassSettings.DEFAULT_BLUR_RADIUS
+    val safeLensHeight = if (config.lensHeight.isFinite()) config.lensHeight.coerceIn(0f, 2f) else LiquidGlassSettings.DEFAULT_LENS_HEIGHT
+    val safeLensAmount = if (config.lensAmount.isFinite()) config.lensAmount.coerceIn(0f, 2f) else LiquidGlassSettings.DEFAULT_LENS_AMOUNT
+    val safeVibrancy = if (config.vibrancy.isFinite()) config.vibrancy.coerceIn(0f, 2f) else LiquidGlassSettings.DEFAULT_VIBRANCY
 
-    val resolvedBlurDp = (preset.blurDp * blurScale).coerceIn(0f, 32f)
-    val resolvedLensHeightDp = (preset.lensDepthDp * lensHeightScale).coerceIn(0f, 48f)
-    val resolvedLensAmountDp = (preset.lensAmountDp * lensAmountScale).coerceIn(0f, 64f)
-    val resolvedSaturation = (1f + (preset.saturation - 1f) * config.vibrancy.coerceIn(0f, 2f)).coerceIn(0f, 3f)
+    val blurScale = (safeBlurRadius / LiquidGlassSettings.DEFAULT_BLUR_RADIUS).let { if (it.isFinite()) it else 1f }
+    val lensHeightScale = (safeLensHeight / LiquidGlassSettings.DEFAULT_LENS_HEIGHT).let { if (it.isFinite()) it else 1f }
+    val lensAmountScale = (safeLensAmount / LiquidGlassSettings.DEFAULT_LENS_AMOUNT).let { if (it.isFinite()) it else 1f }
+
+    val resolvedBlurDp = (preset.blurDp * blurScale).let { if (it.isFinite()) it.coerceIn(0f, 32f) else preset.blurDp }
+    val resolvedLensHeightDp = (preset.lensDepthDp * lensHeightScale).let { if (it.isFinite()) it.coerceIn(0f, 48f) else preset.lensDepthDp }
+    val resolvedLensAmountDp = (preset.lensAmountDp * lensAmountScale).let { if (it.isFinite()) it.coerceIn(0f, 64f) else preset.lensAmountDp }
+    val resolvedSaturation = (1f + (preset.saturation - 1f) * safeVibrancy).let { if (it.isFinite()) it.coerceIn(0f, 3f) else preset.saturation }
     val resolvedCenterBias = if (config.depthEffect) preset.centerBias else 0f
 
     val defaultHighlightAlpha = LiquidGlassSettings.defaultHighlightOpacity(isDark = !isLightSurface)
+    val safeHighlightOpacity = if (config.highlightOpacity.isFinite()) config.highlightOpacity else defaultHighlightAlpha
     val highlightScale = if (defaultHighlightAlpha > 0f) {
-        (config.highlightOpacity / defaultHighlightAlpha).coerceIn(0f, 1.5f)
+        (safeHighlightOpacity / defaultHighlightAlpha).let { if (it.isFinite()) it.coerceIn(0f, 1.5f) else 1f }
     } else {
         1f
     }
     val baseRimAlpha = if (isLightSurface) preset.rimAlphaLight else preset.rimAlphaDark
-    val resolvedRimAlpha = (baseRimAlpha * highlightScale).coerceIn(0f, 0.85f)
+    val resolvedRimAlpha = (baseRimAlpha * highlightScale).let { if (it.isFinite()) it.coerceIn(0f, 0.85f) else baseRimAlpha }
 
-    val blurPx = with(density) { resolvedBlurDp.dp.toPx() } * captureScale
-    val lensHeightPx = with(density) { resolvedLensHeightDp.dp.toPx() } * captureScale
-    val lensAmountPx = with(density) { resolvedLensAmountDp.dp.toPx() } * captureScale
+    val blurPx = (with(density) { resolvedBlurDp.dp.toPx() } * captureScale).let { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
+    val lensHeightPx = (with(density) { resolvedLensHeightDp.dp.toPx() } * captureScale).let { if (it.isFinite()) it else 0f }
+    val lensAmountPx = (with(density) { resolvedLensAmountDp.dp.toPx() } * captureScale).let { if (it.isFinite()) it else 0f }
     val exportedBackdrop = LocalNavGlassExport.current
     val showDarkEdge = isLiquid && isLightMode && config.ios27DarkEdgesEnabled
     val darkEdgeModifier = if (showDarkEdge) {
         Modifier.border(
             width = 0.85.dp,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.Black.copy(alpha = 0.14f),
-                    Color.Black.copy(alpha = 0.07f),
-                    Color.Black.copy(alpha = 0.18f)
-                )
-            ),
+            brush = lightDarkGlassEdgeBrush(),
             shape = shape
         )
     } else {
@@ -419,13 +437,15 @@ internal fun BackdropEffectScope.applyHigLensEffect(
         (rawBl * captureScale).coerceIn(0f, maxRadius)
     )
 
-    val shader = obtainRuntimeShader("HigLensShader", HIG_LENS_SHADER_SOURCE)
-    shader.apply {
-        setFloatUniform("size", size.width, size.height)
-        setFloatUniform("offset", -padding, -padding)
-        setFloatUniform("cornerRadii", cornerRadii)
-        setFloatUniform("lens", lensHeightPx, lensAmountPx, centerBias)
-        setFloatUniform("dispersion", dispersion.coerceIn(0f, 2f))
+    runCatching {
+        val shader = obtainRuntimeShader("HigLensShader", HIG_LENS_SHADER_SOURCE)
+        shader.apply {
+            setFloatUniform("size", size.width, size.height)
+            setFloatUniform("offset", -padding, -padding)
+            setFloatUniform("cornerRadii", cornerRadii)
+            setFloatUniform("lens", lensHeightPx, lensAmountPx, centerBias)
+            setFloatUniform("dispersion", dispersion.coerceIn(0f, 2f))
+        }
+        effect(RuntimeShaderEffect(shader, "content"))
     }
-    effect(RuntimeShaderEffect(shader, "content"))
 }

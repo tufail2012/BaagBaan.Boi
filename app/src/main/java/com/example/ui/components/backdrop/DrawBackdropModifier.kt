@@ -422,9 +422,14 @@ private class DrawBackdropNode(
     private fun updateEffects() {
         if (!isRenderEffectSupported()) return
 
-        effectScope.apply(effects)
-        graphicsLayer?.renderEffect = effectScope.renderEffect
-        padding = effectScope.padding
+        runCatching {
+            effectScope.apply(effects)
+            graphicsLayer?.renderEffect = effectScope.renderEffect
+            padding = effectScope.padding
+        }.onFailure {
+            graphicsLayer?.renderEffect = null
+            padding = 0f
+        }
     }
 
     override fun onAttach() {

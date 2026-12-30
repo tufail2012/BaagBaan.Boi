@@ -168,7 +168,13 @@ fun Modifier.studio2CardSurface(
         isDark -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
         else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     }
+    val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
     val elevation = if (isAmoled) 0.dp else if (isDark) 0.dp else 1.dp
+    val borderModifier = if (useLightDarkEdge) {
+        Modifier.border(0.85.dp, lightDarkGlassEdgeBrush(), shape)
+    } else {
+        Modifier.border(0.75.dp, borderColor, shape)
+    }
     return this
         .then(
             if (elevation > 0.dp) {
@@ -185,7 +191,7 @@ fun Modifier.studio2CardSurface(
         )
         .clip(shape)
         .background(cardColor, shape)
-        .border(0.75.dp, borderColor, shape)
+        .then(borderModifier)
 }
 
 /**

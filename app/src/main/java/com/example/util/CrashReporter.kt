@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -506,7 +507,8 @@ object CrashReporter {
 fun CrashDiagnosticScreen(
     context: Context,
     crashLog: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onResetGlassSettings: (() -> Unit)? = null
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -640,6 +642,30 @@ fun CrashDiagnosticScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("CLEAR LOG", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+                    }
+                }
+
+                if (onResetGlassSettings != null) {
+                    OutlinedButton(
+                        onClick = {
+                            onResetGlassSettings()
+                            Toast.makeText(context, "Glass settings reset to defaults", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("crash_diagnostic_reset_glass_button"),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFBBF24))
+                    ) {
+                        ThemedIcon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Reset Glass Settings",
+                            modifier = Modifier.size(16.dp),
+                            tint = Color(0xFFFBBF24)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("RESET GLASS SETTINGS", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFBBF24))
                     }
                 }
 

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.Color
 
 enum class GlassStyle {
@@ -334,21 +335,21 @@ object LiquidGlassSettings {
                 .apply()
         }
 
-        _vibrancy = prefs.getFloat(KEY_VIBRANCY, DEFAULT_VIBRANCY).coerceIn(0.0f, 2.0f)
-        _blurRadius = prefs.getFloat(KEY_BLUR_RADIUS, DEFAULT_BLUR_RADIUS).coerceIn(0.0f, 100.0f)
-        _menuBackdropResolution = prefs.getFloat(KEY_MENU_BACKDROP_RESOLUTION, DEFAULT_MENU_BACKDROP_RESOLUTION).coerceIn(0.3f, 1.0f)
-        _lensHeight = prefs.getFloat(KEY_LENS_HEIGHT, DEFAULT_LENS_HEIGHT).coerceIn(0.0f, 2.0f)
-        _lensAmount = prefs.getFloat(KEY_LENS_AMOUNT, DEFAULT_LENS_AMOUNT).coerceIn(0.0f, 2.0f)
+        _vibrancy = safeFloat(prefs.getFloat(KEY_VIBRANCY, DEFAULT_VIBRANCY), DEFAULT_VIBRANCY, 0.0f, 2.0f)
+        _blurRadius = safeFloat(prefs.getFloat(KEY_BLUR_RADIUS, DEFAULT_BLUR_RADIUS), DEFAULT_BLUR_RADIUS, 0.0f, 100.0f)
+        _menuBackdropResolution = safeFloat(prefs.getFloat(KEY_MENU_BACKDROP_RESOLUTION, DEFAULT_MENU_BACKDROP_RESOLUTION), DEFAULT_MENU_BACKDROP_RESOLUTION, 0.3f, 1.0f)
+        _lensHeight = safeFloat(prefs.getFloat(KEY_LENS_HEIGHT, DEFAULT_LENS_HEIGHT), DEFAULT_LENS_HEIGHT, 0.0f, 2.0f)
+        _lensAmount = safeFloat(prefs.getFloat(KEY_LENS_AMOUNT, DEFAULT_LENS_AMOUNT), DEFAULT_LENS_AMOUNT, 0.0f, 2.0f)
         _chromaticAberration = prefs.getBoolean(KEY_CHROMATIC_ABERRATION, DEFAULT_CHROMATIC_ABERRATION)
         _depthEffect = prefs.getBoolean(KEY_DEPTH_EFFECT, DEFAULT_DEPTH_EFFECT)
         _surfaceTintColor = prefs.getInt(KEY_SURFACE_TINT_COLOR, DEFAULT_SURFACE_TINT_COLOR)
-        _surfaceOpacity = prefs.getFloat(KEY_SURFACE_OPACITY, DEFAULT_SURFACE_OPACITY).coerceIn(0.0f, 1.0f)
+        _surfaceOpacity = safeFloat(prefs.getFloat(KEY_SURFACE_OPACITY, DEFAULT_SURFACE_OPACITY), DEFAULT_SURFACE_OPACITY, 0.0f, 1.0f)
         val styleName = prefs.getString(KEY_GLASS_STYLE, DEFAULT_GLASS_STYLE.name) ?: DEFAULT_GLASS_STYLE.name
         _glassStyle = runCatching { GlassStyle.valueOf(styleName) }.getOrDefault(DEFAULT_GLASS_STYLE)
         _selectionPillColor = prefs.getInt(KEY_SELECTION_PILL_COLOR, DEFAULT_SELECTION_PILL_COLOR)
-        _selectionPillOpacity = prefs.getFloat(KEY_SELECTION_PILL_OPACITY, DEFAULT_SELECTION_PILL_OPACITY).coerceIn(0.0f, 1.0f)
+        _selectionPillOpacity = safeFloat(prefs.getFloat(KEY_SELECTION_PILL_OPACITY, DEFAULT_SELECTION_PILL_OPACITY), DEFAULT_SELECTION_PILL_OPACITY, 0.0f, 1.0f)
         _highlightColor = prefs.getInt(KEY_HIGHLIGHT_COLOR, DEFAULT_HIGHLIGHT_COLOR)
-        _highlightOpacity = prefs.getFloat(KEY_HIGHLIGHT_OPACITY, DEFAULT_HIGHLIGHT_OPACITY).coerceIn(0.0f, 1.0f)
+        _highlightOpacity = safeFloat(prefs.getFloat(KEY_HIGHLIGHT_OPACITY, DEFAULT_HIGHLIGHT_OPACITY), DEFAULT_HIGHLIGHT_OPACITY, 0.0f, 1.0f)
         _adaptiveContrast = prefs.getBoolean(KEY_ADAPTIVE_CONTRAST, DEFAULT_ADAPTIVE_CONTRAST)
         _glassTextColor = prefs.getInt(KEY_GLASS_TEXT_COLOR, DEFAULT_GLASS_TEXT_COLOR)
         _navBarGlassEnabled = prefs.getBoolean(KEY_NAV_BAR_GLASS_ENABLED, DEFAULT_NAV_BAR_GLASS_ENABLED)
@@ -356,6 +357,9 @@ object LiquidGlassSettings {
         _glassTextMagnifierEnabled = prefs.getBoolean(KEY_GLASS_TEXT_MAGNIFIER, DEFAULT_GLASS_TEXT_MAGNIFIER)
         _ios27DarkEdgesEnabled = prefs.getBoolean(KEY_IOS27_DARK_EDGES_ENABLED, DEFAULT_IOS27_DARK_EDGES_ENABLED)
     }
+
+    private fun safeFloat(value: Float, fallback: Float, min: Float, max: Float): Float =
+        (if (value.isFinite()) value else fallback).coerceIn(min, max)
 
     private fun migrateFromGlassTuning(context: Context, targetPrefs: SharedPreferences) {
         val legacyPrefs = context.applicationContext.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
@@ -536,9 +540,55 @@ object LiquidGlassSettings {
 
     fun resetAll(isDark: Boolean = true, context: Context? = null) {
         if (context != null) ensureContext(context)
-        Field.entries.forEach { field ->
-            reset(field = field, isDark = isDark)
+        val surfaceOp = defaultSurfaceOpacity(isDark)
+        val pillOp = defaultSelectionPillOpacity(isDark)
+        val highlightOp = defaultHighlightOpacity(isDark)
+
+        Snapshot.withMutableSnapshot {
+            _vibrancy = DEFAULT_VIBRANCY
+            _blurRadius = DEFAULT_BLUR_RADIUS
+            _menuBackdropResolution = DEFAULT_MENU_BACKDROP_RESOLUTION
+            _lensHeight = DEFAULT_LENS_HEIGHT
+            _lensAmount = DEFAULT_LENS_AMOUNT
+            _chromaticAberration = DEFAULT_CHROMATIC_ABERRATION
+            _depthEffect = DEFAULT_DEPTH_EFFECT
+            _surfaceTintColor = DEFAULT_SURFACE_TINT_COLOR
+            _surfaceOpacity = surfaceOp
+            _glassStyle = DEFAULT_GLASS_STYLE
+            _selectionPillColor = DEFAULT_SELECTION_PILL_COLOR
+            _selectionPillOpacity = pillOp
+            _highlightColor = DEFAULT_HIGHLIGHT_COLOR
+            _highlightOpacity = highlightOp
+            _adaptiveContrast = DEFAULT_ADAPTIVE_CONTRAST
+            _glassTextColor = DEFAULT_GLASS_TEXT_COLOR
+            _navBarGlassEnabled = DEFAULT_NAV_BAR_GLASS_ENABLED
+            _chatGlassEnabled = DEFAULT_CHAT_GLASS_ENABLED
+            _glassTextMagnifierEnabled = DEFAULT_GLASS_TEXT_MAGNIFIER
+            _ios27DarkEdgesEnabled = DEFAULT_IOS27_DARK_EDGES_ENABLED
         }
+
+        prefs(context ?: appContext)?.edit()?.apply {
+            putFloat(KEY_VIBRANCY, DEFAULT_VIBRANCY)
+            putFloat(KEY_BLUR_RADIUS, DEFAULT_BLUR_RADIUS)
+            putFloat(KEY_MENU_BACKDROP_RESOLUTION, DEFAULT_MENU_BACKDROP_RESOLUTION)
+            putFloat(KEY_LENS_HEIGHT, DEFAULT_LENS_HEIGHT)
+            putFloat(KEY_LENS_AMOUNT, DEFAULT_LENS_AMOUNT)
+            putBoolean(KEY_CHROMATIC_ABERRATION, DEFAULT_CHROMATIC_ABERRATION)
+            putBoolean(KEY_DEPTH_EFFECT, DEFAULT_DEPTH_EFFECT)
+            putInt(KEY_SURFACE_TINT_COLOR, DEFAULT_SURFACE_TINT_COLOR)
+            putFloat(KEY_SURFACE_OPACITY, surfaceOp)
+            putString(KEY_GLASS_STYLE, DEFAULT_GLASS_STYLE.name)
+            putInt(KEY_SELECTION_PILL_COLOR, DEFAULT_SELECTION_PILL_COLOR)
+            putFloat(KEY_SELECTION_PILL_OPACITY, pillOp)
+            putInt(KEY_HIGHLIGHT_COLOR, DEFAULT_HIGHLIGHT_COLOR)
+            putFloat(KEY_HIGHLIGHT_OPACITY, highlightOp)
+            putBoolean(KEY_ADAPTIVE_CONTRAST, DEFAULT_ADAPTIVE_CONTRAST)
+            putInt(KEY_GLASS_TEXT_COLOR, DEFAULT_GLASS_TEXT_COLOR)
+            putBoolean(KEY_NAV_BAR_GLASS_ENABLED, DEFAULT_NAV_BAR_GLASS_ENABLED)
+            putBoolean(KEY_CHAT_GLASS_ENABLED, DEFAULT_CHAT_GLASS_ENABLED)
+            putBoolean(KEY_GLASS_TEXT_MAGNIFIER, DEFAULT_GLASS_TEXT_MAGNIFIER)
+            putBoolean(KEY_IOS27_DARK_EDGES_ENABLED, DEFAULT_IOS27_DARK_EDGES_ENABLED)
+        }?.apply()
     }
 
     fun resetAll(context: Context, isDark: Boolean = true) {
@@ -567,21 +617,25 @@ object LiquidGlassSettings {
             Color(glassTextColor)
         }
 
+        val defaultSurfOp = defaultSurfaceOpacity(isDark)
+        val defaultPillOp = defaultSelectionPillOpacity(isDark)
+        val defaultHlOp = defaultHighlightOpacity(isDark)
+
         return LiquidGlassConfig(
-            vibrancy = vibrancy,
-            blurRadius = blurRadius,
-            menuBackdropResolution = menuBackdropResolution,
-            lensHeight = lensHeight,
-            lensAmount = lensAmount,
+            vibrancy = safeFloat(vibrancy, DEFAULT_VIBRANCY, 0.0f, 2.0f),
+            blurRadius = safeFloat(blurRadius, DEFAULT_BLUR_RADIUS, 0.0f, 100.0f),
+            menuBackdropResolution = safeFloat(menuBackdropResolution, DEFAULT_MENU_BACKDROP_RESOLUTION, 0.3f, 1.0f),
+            lensHeight = safeFloat(lensHeight, DEFAULT_LENS_HEIGHT, 0.0f, 2.0f),
+            lensAmount = safeFloat(lensAmount, DEFAULT_LENS_AMOUNT, 0.0f, 2.0f),
             chromaticAberration = chromaticAberration,
             depthEffect = depthEffect,
             surfaceTintColor = resolvedSurfaceTint,
-            surfaceOpacity = surfaceOpacity,
+            surfaceOpacity = safeFloat(surfaceOpacity, defaultSurfOp, 0.0f, 1.0f),
             glassStyle = glassStyle,
             selectionPillColor = resolvedSelectionPill,
-            selectionPillOpacity = selectionPillOpacity,
+            selectionPillOpacity = safeFloat(selectionPillOpacity, defaultPillOp, 0.0f, 1.0f),
             highlightColor = resolvedHighlight,
-            highlightOpacity = highlightOpacity,
+            highlightOpacity = safeFloat(highlightOpacity, defaultHlOp, 0.0f, 1.0f),
             adaptiveContrast = adaptiveContrast,
             glassTextColor = resolvedGlassText,
             navBarGlassEnabled = navBarGlassEnabled,

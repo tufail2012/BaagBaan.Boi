@@ -272,15 +272,17 @@ fun NewEntryGlassSectionBox(
     val cardShape = remember { RoundedCornerShape(22.dp) }
     val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
     val isMaterialBlur = MaterialLookPreference.enabled
+    val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
     val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
     val borderColor = when {
+        useLightDarkEdge -> Color.Black.copy(alpha = 0.16f)
         isLiquidGlass || isMaterialBlur -> {
             if (isDarkOrAmoled) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
         }
         isDarkOrAmoled -> Color.White.copy(alpha = 0.08f)
         else -> Color.Black.copy(alpha = 0.06f)
     }
-    val borderWidth = if (isLiquidGlass || isMaterialBlur) 0.75.dp else 0.75.dp
+    val borderWidth = if (useLightDarkEdge) 0.85.dp else 0.75.dp
 
     val groupState = remember { VerticalMeniscusGroupState() }
     val cutoutEnabled = DisplayPreferences.fieldLiquidCutoutEnabled
@@ -309,6 +311,7 @@ fun NewEntryGlassSectionBox(
         else -> containerColor
     }
     val cutoutBorderColor = when {
+        useLightDarkEdge -> Color.Black.copy(alpha = 0.16f)
         isLiquidGlass -> {
             val hl = if (liquidConfig.highlightColor != Color.Unspecified && liquidConfig.highlightColor.alpha > 0f) {
                 liquidConfig.highlightColor.copy(alpha = 1f)
@@ -367,10 +370,24 @@ fun NewEntryGlassSectionBox(
                                     shape = cardShape,
                                     area = LiquidGlassArea.NEW_ENTRY_FORMS
                                 )
-                                .border(
-                                    width = if (segment.isAccent) 1.dp else borderWidth,
-                                    color = if (segment.isAccent) activeAccentBorder else cutoutBorderColor,
-                                    shape = cardShape
+                                .then(
+                                    when {
+                                        segment.isAccent -> Modifier.border(
+                                            width = 1.dp,
+                                            color = activeAccentBorder,
+                                            shape = cardShape
+                                        )
+                                        useLightDarkEdge -> Modifier.border(
+                                            width = 0.85.dp,
+                                            brush = lightDarkGlassEdgeBrush(),
+                                            shape = cardShape
+                                        )
+                                        else -> Modifier.border(
+                                            width = borderWidth,
+                                            color = cutoutBorderColor,
+                                            shape = cardShape
+                                        )
+                                    }
                                 )
                         )
                     }
@@ -454,7 +471,11 @@ fun NewEntryGlassSectionBox(
                                 }
                             }
                         } else {
-                            surfaceModifier.border(borderWidth, borderColor, cardShape)
+                            when {
+                                useLightDarkEdge && isLiquidGlass -> surfaceModifier
+                                useLightDarkEdge -> surfaceModifier.border(0.85.dp, lightDarkGlassEdgeBrush(), cardShape)
+                                else -> surfaceModifier.border(borderWidth, borderColor, cardShape)
+                            }
                         }
                     )
                     .animateContentSize(
@@ -1077,12 +1098,14 @@ fun NewEntryAccordionCard(
     val cardShape = remember(cornerRadiusDp) { RoundedCornerShape(cornerRadiusDp) }
     val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
     val isMaterialBlur = MaterialLookPreference.enabled
+    val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
     val containerColor = accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val borderTarget = when {
         isExpanded -> iconBgColor.copy(alpha = if (isLiquidGlass) 0.42f else 0.34f)
+        useLightDarkEdge -> Color.Black.copy(alpha = 0.16f)
         isLiquidGlass || isMaterialBlur -> {
             if (isDarkOrAmoled) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
         }
@@ -1148,7 +1171,7 @@ fun NewEntryAccordionCard(
             .clip(cardShape)
             .background(containerColor, cardShape)
     }
-    val borderWidth = if (isExpanded) 1.dp else if (isLiquidGlass || isMaterialBlur) 0.75.dp else 0.5.dp
+    val borderWidth = if (isExpanded) 1.dp else if (useLightDarkEdge) 0.85.dp else if (isLiquidGlass || isMaterialBlur) 0.75.dp else 0.5.dp
 
     Column(
         modifier = modifier
@@ -1158,7 +1181,13 @@ fun NewEntryAccordionCard(
                 scaleY = pressScale
             }
             .then(surfaceModifier)
-            .border(borderWidth, borderColor, cardShape)
+            .then(
+                when {
+                    useLightDarkEdge && !isExpanded && isLiquidGlass -> Modifier
+                    useLightDarkEdge && !isExpanded -> Modifier.border(0.85.dp, lightDarkGlassEdgeBrush(), cardShape)
+                    else -> Modifier.border(borderWidth, borderColor, cardShape)
+                }
+            )
             .animateContentSize(
                 animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.84f, stiffness = 360f)
             )
@@ -1722,12 +1751,14 @@ fun NewEntrySettingsSummaryCard(
     val isMaterialBlur = MaterialLookPreference.enabled
     val cardShape = remember(isMaterialBlur) { RoundedCornerShape(if (isMaterialBlur) 22.dp else 18.dp) }
     val isLiquidGlass = isNewEntryLiquidGlassActive(backdrop = backdrop)
+    val useLightDarkEdge = isLightDarkGlassEdgeActive(isDark = isDark, isAmoled = isAmoled)
     val containerColor = if (isMaterialBlur) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
         accordionCardBackgroundColor(isDark = isDark, isAmoled = isAmoled)
     }
     val borderColor = when {
+        useLightDarkEdge -> Color.Black.copy(alpha = 0.16f)
         isLiquidGlass -> {
             if (isDarkOrAmoled) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
         }
@@ -1782,7 +1813,12 @@ fun NewEntrySettingsSummaryCard(
             .fillMaxWidth()
             .then(surfaceModifier)
             .then(
-                if (!isMaterialBlur) Modifier.border(borderWidth, borderColor, cardShape) else Modifier
+                when {
+                    isMaterialBlur -> Modifier
+                    useLightDarkEdge && isLiquidGlass -> Modifier
+                    useLightDarkEdge -> Modifier.border(0.85.dp, lightDarkGlassEdgeBrush(), cardShape)
+                    else -> Modifier.border(borderWidth, borderColor, cardShape)
+                }
             )
             .padding(horizontal = 14.dp, vertical = 14.dp)
             .testTag("new_entry_summary_card"),
