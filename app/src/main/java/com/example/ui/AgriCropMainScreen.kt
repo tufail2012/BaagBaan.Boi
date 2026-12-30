@@ -128,6 +128,8 @@ import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.example.ui.components.rememberPopupBackdrop
+import com.slaviboy.liquidglass.backdrop.liquidGlassBackdrop
+import com.slaviboy.liquidglass.backdrop.rememberLiquidGlassBackdrop
 import com.example.data.BusinessInfoRepository
 import com.example.data.MessageTemplateRepository
 import com.example.security.AppLockManager
@@ -1063,6 +1065,18 @@ fun AgriCropMainScreen(
                         com.example.ui.theme.LiquidGlassPreference.enabled &&
                         com.example.ui.theme.LiquidGlassScopePreferences.navAndHeaderEnabled &&
                         !com.example.ui.theme.MaterialLookPreference.enabled
+                    val isPrismGlassStyle = DisplayPreferences.navBarStyle == com.example.ui.theme.NavBarStyle.PRISM_GLASS
+                    val usePrismGlass = isPrismGlassStyle &&
+                        com.example.ui.theme.LiquidGlassPreference.enabled &&
+                        com.example.ui.theme.LiquidGlassScopePreferences.navAndHeaderEnabled &&
+                        !com.example.ui.theme.MaterialLookPreference.enabled
+                    val prismGlassBackdrop = if (usePrismGlass) {
+                        rememberLiquidGlassBackdrop(
+                            backgroundColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.background
+                        )
+                    } else {
+                        null
+                    }
 
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
@@ -1222,6 +1236,10 @@ fun AgriCropMainScreen(
                                             if (useMeniscusGlass && meniscusGlassBackdrop != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                                                 Modifier
                                                     .meniscusGlassSourceApi33(meniscusGlassBackdrop)
+                                                    .background(rootBgBrush)
+                                            } else if (usePrismGlass && prismGlassBackdrop != null) {
+                                                Modifier
+                                                    .liquidGlassBackdrop(prismGlassBackdrop)
                                                     .background(rootBgBrush)
                                             } else {
                                                 Modifier
@@ -1563,6 +1581,7 @@ fun AgriCropMainScreen(
                                         accentColor = sectionAccentColor,
                                         glassBackdrop = navGlassBackdrop,
                                         meniscusGlassBackdrop = if (useMeniscusGlass) meniscusGlassBackdrop else null,
+                                        prismBackdrop = if (usePrismGlass) prismGlassBackdrop else null,
                                         pagerState = pagerState
                                     )
                                 },

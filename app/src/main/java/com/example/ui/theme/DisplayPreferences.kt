@@ -405,7 +405,8 @@ enum class NavBarStyle(val id: String, val label: String) {
     CLASSIC_PILL("classic_pill", "Classic Pill"),
     EXPRESSIVE_EXPAND("expressive_expand", "Expressive"),
     LIQUID_MORPH("liquid_morph", "Liquid Morph"),
-    MENISCUS("meniscus", "Droplet");
+    MENISCUS("meniscus", "Droplet"),
+    PRISM_GLASS("prism_glass", "Prism Glass");
 
     companion object {
         fun fromId(id: String?): NavBarStyle =

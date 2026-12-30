@@ -106,6 +106,7 @@ dependencies {
   implementation(libs.compose.cloudy)
   // io.github.zainbits:meniscus:0.2.0 & cohesion:0.1.0 (Apache-2.0) are vendored under
   // app/src/main/java/io/github/zainbits/ because their Maven AARs use Kotlin 2.4.0 metadata.
+  implementation("com.github.slaviboy:iOSGlassNavigation:1.0.1")
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)

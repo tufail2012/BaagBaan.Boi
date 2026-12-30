@@ -101,6 +101,14 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
+import com.slaviboy.liquidglass.backdrop.LiquidGlassBackdrop
+import com.slaviboy.liquidglass.config.GlassColorScheme
+import com.slaviboy.liquidglass.config.LiquidGlassSettings as SlaviboyGlassSettings
+import com.slaviboy.liquidglass.tabbar.LiquidGlassTabBar
+import com.slaviboy.liquidglass.tabbar.LiquidGlassTabBarDefaults
+import com.slaviboy.liquidglass.tabbar.LiquidGlassTabItem
+import com.slaviboy.liquidglass.tabbar.TabBarMinimizeBehavior
+import com.slaviboy.liquidglass.tabbar.rememberLiquidGlassTabBarState
 import io.github.zainbits.cohesion.GlassBackdrop
 import io.github.zainbits.cohesion.GlassStyle
 import io.github.zainbits.meniscus.MeniscusGlass
@@ -156,7 +164,8 @@ fun AgriBottomNav(
     accentColor: Color? = null,
     pagerState: PagerState? = null,
     glassBackdrop: Backdrop? = null,
-    meniscusGlassBackdrop: Any? = null
+    meniscusGlassBackdrop: Any? = null,
+    prismBackdrop: Any? = null
 ) {
     val navItems = remember {
         listOf(
@@ -316,6 +325,25 @@ fun AgriBottomNav(
                 )
                 return
             }
+        }
+        NavBarStyle.PRISM_GLASS -> {
+            PrismGlassAgriBottomNav(
+                navItems = navItems,
+                selectedIndex = selectedIndex,
+                currentSelectedIndex = currentSelectedIndex,
+                resolvedAccent = resolvedAccent,
+                unselectedColor = unselectedColor,
+                showLabels = showLabels,
+                useGlass = navGlassEnabled && prismBackdrop is LiquidGlassBackdrop,
+                isDark = isDark,
+                isAmoled = isAmoled,
+                prismBackdrop = prismBackdrop,
+                pagerState = pagerState,
+                haptics = haptics,
+                onCategorySelected = onCategorySelected,
+                modifier = modifier
+            )
+            return
         }
         NavBarStyle.CLASSIC_PILL -> Unit
     }
@@ -1554,4 +1582,148 @@ private fun MeniscusAgriBottomNav(
             .testTag("meniscus_bottom_nav")
     )
 }
+
+@Composable
+private fun PrismGlassAgriBottomNav(
+    navItems: List<AgriNavItem>,
+    selectedIndex: Int,
+    currentSelectedIndex: Int,
+    resolvedAccent: Color,
+    unselectedColor: Color,
+    showLabels: Boolean,
+    useGlass: Boolean,
+    isDark: Boolean,
+    isAmoled: Boolean,
+    prismBackdrop: Any?,
+    pagerState: PagerState?,
+    haptics: com.example.ui.haptics.Haptics,
+    onCategorySelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val safeSelected = selectedIndex.coerceIn(0, navItems.lastIndex)
+
+    if (useGlass && prismBackdrop is LiquidGlassBackdrop) {
+        val prismItems = remember(navItems, showLabels) {
+            navItems.map { item ->
+                LiquidGlassTabItem(
+                    label = if (showLabels) item.title else "",
+                    icon = item.icon,
+                    selectedIcon = item.selectedIcon,
+                    contentDescription = item.title
+                )
+            }
+        }
+        val tabBarState = rememberLiquidGlassTabBarState(initialSelectedIndex = safeSelected)
+
+        LaunchedEffect(safeSelected) {
+            if (tabBarState.selectedIndex != safeSelected && !tabBarState.isDragging) {
+                tabBarState.select(safeSelected, animate = true)
+            }
+        }
+        LaunchedEffect(pagerState) {
+            val ps = pagerState ?: return@LaunchedEffect
+            snapshotFlow { ps.settledPage }.collect { page ->
+                val target = page.coerceIn(0, navItems.lastIndex)
+                if (tabBarState.selectedIndex != target && !tabBarState.isDragging) {
+                    tabBarState.select(target, animate = true)
+                }
+            }
+        }
+
+        val glassColorScheme = if (isDark || isAmoled) GlassColorScheme.Dark else GlassColorScheme.Light
+        val prismSettings = remember(glassColorScheme) {
+            SlaviboyGlassSettings(
+                colorScheme = glassColorScheme,
+                haptics = false
+            )
+        }
+        val prismColors = LiquidGlassTabBarDefaults.colors(
+            selectedContentColor = resolvedAccent,
+            unselectedContentColor = unselectedColor.copy(alpha = 0.78f)
+        )
+        val prismDimensions = LiquidGlassTabBarDefaults.dimensions(
+            horizontalMargin = BAR_GUTTER,
+            bottomMargin = 2.dp
+        )
+
+        LiquidGlassTabBar(
+            items = prismItems,
+            backdrop = prismBackdrop,
+            modifier = modifier.testTag("prism_glass_bottom_nav"),
+            state = tabBarState,
+            settings = prismSettings,
+            colors = prismColors,
+            dimensions = prismDimensions,
+            windowInsets = navBarInsets,
+            minimizeBehavior = TabBarMinimizeBehavior.Never,
+            onTabSelected = { idx ->
+                if (idx in navItems.indices && idx != currentSelectedIndex) {
+                    haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                    onCategorySelected(navItems[idx].serviceCategory)
+                }
+            }
+        )
+        return
+    }
+
+    // Flat fallback surface (used when Liquid Glass is disabled or backdrop is unavailable)
+    val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val tabShape = remember { RoundedCornerShape(percent = 100) }
+    Row(
+        modifier = modifier
+            .windowInsetsPadding(navBarInsets)
+            .padding(horizontal = BAR_GUTTER, vertical = 2.dp)
+            .fillMaxWidth()
+            .clip(pillShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, pillShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, pillShape)
+            .padding(horizontal = PILL_INSET, vertical = 6.dp)
+            .testTag("prism_glass_bottom_nav_fallback"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        navItems.forEachIndexed { idx, item ->
+            val isSelected = idx == safeSelected
+            val itemTint = if (isSelected) resolvedAccent else unselectedColor.copy(alpha = 0.78f)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(tabShape)
+                    .background(
+                        if (isSelected) resolvedAccent.copy(alpha = if (isDark || isAmoled) 0.20f else 0.14f) else Color.Transparent,
+                        tabShape
+                    )
+                    .clickable {
+                        if (idx != currentSelectedIndex) {
+                            haptics.play(Haptic.Select, HapticArea.NAV_AND_PILLS)
+                            onCategorySelected(item.serviceCategory)
+                        }
+                    }
+                    .padding(vertical = 6.dp, horizontal = 2.dp)
+                    .testTag(item.testTag),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = if (isSelected) item.selectedIcon else item.icon,
+                    contentDescription = item.title,
+                    tint = itemTint,
+                    modifier = Modifier.size(20.dp)
+                )
+                if (showLabels) {
+                    Spacer(modifier = Modifier.size(2.dp))
+                    Text(
+                        text = item.title,
+                        color = itemTint,
+                        fontSize = 10.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
 
