@@ -184,8 +184,10 @@ fun RecycleBinDialog(
             "BOOKING" -> {
                 val restoredRecord = RecycleBinConverter.jsonToCropRecord(item.jsonPayload)
                 db.cropRecordDao().insertRecord(restoredRecord)
-                firestoreSyncManager.saveCropRecord(restoredRecord)
-                InventoryStockManager.applyBookingSave(db.inventoryDao(), firestoreSyncManager, restoredRecord, context)
+                runCatching { firestoreSyncManager.saveCropRecord(restoredRecord) }
+                runCatching {
+                    InventoryStockManager.applyBookingSave(db.inventoryDao(), firestoreSyncManager, restoredRecord, context)
+                }
             }
             "CONTACT" -> {
                 val restoredContact = RecycleBinConverter.jsonToContact(item.jsonPayload)
@@ -194,181 +196,11 @@ fun RecycleBinDialog(
             "GARDEN_PLANNING" -> {
                 val restoredEntry = RecycleBinConverter.jsonToGardenPlanning(item.jsonPayload)
                 db.gardenPlanningDao().insertEntry(restoredEntry)
-                firestoreSyncManager.saveGardenPlanningEntry(restoredEntry)
+                runCatching { firestoreSyncManager.saveGardenPlanningEntry(restoredEntry) }
             }
         }
-        db.recycleBinDao().delete(item)
-        firestoreSyncManager.deleteRecycleBinItem(item.id)
-    }
-
-    // Confirmation Dialog: Delete Single Item Forever
-    itemPendingDelete?.let { pending ->
-        MorphAlertDialog(
-            onDismissRequest = { itemPendingDelete = null },
-            icon = {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(BinRed.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.DeleteForever,
-                        contentDescription = null,
-                        tint = BinRed,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-            },
-            title = { Text("Delete Forever?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "\"${pending.title}\" will be permanently removed and cannot be recovered.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        itemPendingDelete = null
-                        scope.launch(Dispatchers.IO) {
-                            db.recycleBinDao().delete(pending)
-                            firestoreSyncManager.deleteRecycleBinItem(pending.id)
-                            withContext(Dispatchers.Main) {
-                                haptics.play(Haptic.Success)
-                                Toast.makeText(context, "Permanently deleted", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = BinRed)
-                ) {
-                    Text("Delete Forever", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { itemPendingDelete = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    // Confirmation Dialog: Empty Entire Bin
-    if (showEmptyConfirmDialog) {
-        MorphAlertDialog(
-            onDismissRequest = { showEmptyConfirmDialog = false },
-            icon = {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(BinRed.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = BinRed,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-            },
-            title = { Text("Empty Recycle Bin?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "All ${deletedItems.size} deleted item(s) will be permanently erased from local storage and cloud sync. This cannot be undone.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showEmptyConfirmDialog = false
-                        val snapshot = deletedItems.toList()
-                        scope.launch(Dispatchers.IO) {
-                            db.recycleBinDao().deleteAll()
-                            snapshot.forEach { firestoreSyncManager.deleteRecycleBinItem(it.id) }
-                            withContext(Dispatchers.Main) {
-                                haptics.play(Haptic.Success)
-                                Toast.makeText(context, "Recycle Bin emptied", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = BinRed)
-                ) {
-                    Text("Empty Bin", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEmptyConfirmDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    // Confirmation Dialog: Restore All
-    if (showRestoreAllConfirmDialog) {
-        MorphAlertDialog(
-            onDismissRequest = { showRestoreAllConfirmDialog = false },
-            icon = {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(BinEmerald.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.RestoreFromTrash,
-                        contentDescription = null,
-                        tint = BinEmerald,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-            },
-            title = { Text("Restore All Items?", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "Restore all ${filteredItems.size} visible item(s) back to your active records?",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showRestoreAllConfirmDialog = false
-                        val toRestore = filteredItems.toList()
-                        scope.launch(Dispatchers.IO) {
-                            var restoredCount = 0
-                            toRestore.forEach { item ->
-                                try {
-                                    restoreSingleItem(item)
-                                    restoredCount++
-                                } catch (_: Exception) {
-                                }
-                            }
-                            withContext(Dispatchers.Main) {
-                                haptics.play(Haptic.Success)
-                                Toast.makeText(context, "Restored $restoredCount item(s)", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = BinEmerald)
-                ) {
-                    Text("Restore All", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestoreAllConfirmDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
+        db.recycleBinDao().deleteById(item.id)
+        runCatching { firestoreSyncManager.deleteRecycleBinItem(item.id) }
     }
 
     Dialog(
@@ -866,6 +698,191 @@ fun RecycleBinDialog(
                     null
                 }
             )
+
+            // Confirmation Dialog: Delete Single Item Forever
+            itemPendingDelete?.let { pending ->
+                MorphAlertDialog(
+                    onDismissRequest = { itemPendingDelete = null },
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(BinRed.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.DeleteForever,
+                                contentDescription = null,
+                                tint = BinRed,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    },
+                    title = { Text("Delete Forever?", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Text(
+                            "\"${pending.title}\" will be permanently removed and cannot be recovered.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                itemPendingDelete = null
+                                scope.launch(Dispatchers.IO) {
+                                    try {
+                                        db.recycleBinDao().deleteById(pending.id)
+                                        runCatching { firestoreSyncManager.deleteRecycleBinItem(pending.id) }
+                                        withContext(Dispatchers.Main) {
+                                            haptics.play(Haptic.Success)
+                                            Toast.makeText(context, "Permanently deleted", Toast.LENGTH_SHORT).show()
+                                        }
+                                    } catch (e: Exception) {
+                                        withContext(Dispatchers.Main) {
+                                            haptics.play(Haptic.Error)
+                                            Toast.makeText(context, "Failed to delete: ${e.message}", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = BinRed)
+                        ) {
+                            Text("Delete Forever", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { itemPendingDelete = null }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+
+            // Confirmation Dialog: Empty Entire Bin
+            if (showEmptyConfirmDialog) {
+                MorphAlertDialog(
+                    onDismissRequest = { showEmptyConfirmDialog = false },
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(BinRed.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = BinRed,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    },
+                    title = { Text("Empty Recycle Bin?", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Text(
+                            "All ${deletedItems.size} deleted item(s) will be permanently erased from local storage and cloud sync. This cannot be undone.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val snapshot = deletedItems.toList()
+                                showEmptyConfirmDialog = false
+                                itemPendingDelete = null
+                                showRestoreAllConfirmDialog = false
+                                scope.launch(Dispatchers.IO) {
+                                    try {
+                                        db.recycleBinDao().deleteAll()
+                                        snapshot.forEach { item ->
+                                            runCatching { firestoreSyncManager.deleteRecycleBinItem(item.id) }
+                                        }
+                                        withContext(Dispatchers.Main) {
+                                            haptics.play(Haptic.Success)
+                                            Toast.makeText(context, "Recycle Bin emptied", Toast.LENGTH_SHORT).show()
+                                        }
+                                    } catch (e: Exception) {
+                                        withContext(Dispatchers.Main) {
+                                            haptics.play(Haptic.Error)
+                                            Toast.makeText(context, "Failed to empty bin: ${e.message}", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = BinRed)
+                        ) {
+                            Text("Empty Bin", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showEmptyConfirmDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+
+            // Confirmation Dialog: Restore All
+            if (showRestoreAllConfirmDialog) {
+                MorphAlertDialog(
+                    onDismissRequest = { showRestoreAllConfirmDialog = false },
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(BinEmerald.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.RestoreFromTrash,
+                                contentDescription = null,
+                                tint = BinEmerald,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    },
+                    title = { Text("Restore All Items?", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Text(
+                            "Restore all ${filteredItems.size} visible item(s) back to your active records?",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val toRestore = filteredItems.toList()
+                                showRestoreAllConfirmDialog = false
+                                scope.launch(Dispatchers.IO) {
+                                    var restoredCount = 0
+                                    toRestore.forEach { item ->
+                                        runCatching { restoreSingleItem(item) }
+                                            .onSuccess { restoredCount++ }
+                                    }
+                                    withContext(Dispatchers.Main) {
+                                        haptics.play(Haptic.Success)
+                                        Toast.makeText(context, "Restored $restoredCount item(s)", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = BinEmerald)
+                        ) {
+                            Text("Restore All", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showRestoreAllConfirmDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
         }
     }
 }

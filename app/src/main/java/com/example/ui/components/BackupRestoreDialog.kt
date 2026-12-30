@@ -456,174 +456,6 @@ fun BackupRestoreDialog(
         }
     }
 
-    if (showRestoreConfirmDialog && pendingRestoreJson != null) {
-        MorphAlertDialog(
-            onDismissRequest = { showRestoreConfirmDialog = false },
-            icon = {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(VaultAmber.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = VaultAmber,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            },
-            title = { Text("Confirm Data Restore", fontWeight = FontWeight.Bold) },
-            text = {
-                val preview = remember(pendingRestoreJson) {
-                    try {
-                        val raw = pendingRestoreJson.orEmpty()
-                        val root = JSONObject(raw)
-                        val data = if (root.has("data")) root.optJSONObject("data") ?: root else root
-                        listOf(
-                            "Bookings" to (data.optJSONArray("crop_records")?.length() ?: 0),
-                            "Garden Planning" to (data.optJSONArray("garden_planning_entries")?.length() ?: 0),
-                            "Inventory" to (data.optJSONArray("inventory_items")?.length() ?: 0),
-                            "Contacts" to (data.optJSONArray("farmer_contacts")?.length() ?: 0),
-                            "PayFlow Parties" to (data.optJSONArray("payflow_parties")?.length() ?: 0),
-                            "PayFlow Entries" to (data.optJSONArray("payflow_transactions")?.length() ?: 0),
-                            "Workers" to (data.optJSONArray("workers")?.length() ?: 0),
-                            "Attendance" to (data.optJSONArray("attendance_records")?.length() ?: 0)
-                        ).filter { it.second > 0 }
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        "Restoring from this backup will update your bookings, garden plans, inventory, contacts, PayFlow ledger, workers, attendance, and payments. Older backups without newer tables are handled safely.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    if (preview.isNotEmpty()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(wellBg)
-                                .border(0.5.dp, wellBorder, RoundedCornerShape(12.dp))
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            preview.forEach { (label, count) ->
-                                VaultSummaryRow(label, "$count", primaryText, secondaryText)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                GlassSlideToConfirm(
-                    label = "Slide to Restore Backup",
-                    accentColor = MaterialTheme.colorScheme.error,
-                    onConfirmed = {
-                        val json = pendingRestoreJson ?: ""
-                        showRestoreConfirmDialog = false
-                        pendingRestoreJson = null
-                        executeRestore(json)
-                    },
-                    modifier = Modifier.testTag("confirm_restore_backup_slider")
-                )
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showRestoreConfirmDialog = false
-                        pendingRestoreJson = null
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Cancel")
-                }
-            },
-            stackActions = true
-        )
-    }
-
-    restoreSummaryResult?.let { summary ->
-        MorphAlertDialog(
-            onDismissRequest = { restoreSummaryResult = null },
-            icon = {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(VaultEmerald.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThemedIcon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = VaultEmerald,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            },
-            title = {
-                Text(
-                    "Restore Complete",
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        "All records from the backup have been restored to Firestore and local storage:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryText
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(wellBg)
-                            .border(0.5.dp, wellBorder, RoundedCornerShape(14.dp))
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        VaultSummaryRow("Bookings", "${summary.cropRecordsCount}", primaryText, secondaryText)
-                        VaultSummaryRow("Garden Planning", "${summary.gardenPlanningCount}", primaryText, secondaryText)
-                        VaultSummaryRow("Inventory Items", "${summary.inventoryItemsCount}", primaryText, secondaryText)
-                        VaultSummaryRow("Contacts", "${summary.farmerContactsCount}", primaryText, secondaryText)
-                        VaultSummaryRow("PayFlow Parties", "${summary.payFlowPartiesCount}", primaryText, secondaryText)
-                        VaultSummaryRow("PayFlow Transactions", "${summary.payFlowTransactionsCount}", primaryText, secondaryText)
-                        VaultSummaryRow("Farm Workers", "${summary.workersCount}", primaryText, secondaryText)
-                        VaultSummaryRow("Attendance Log", "${summary.attendanceRecordsCount}", primaryText, secondaryText)
-                        VaultSummaryRow("Advance Payments", "${summary.advancePaymentsCount}", primaryText, secondaryText)
-                        if (summary.userBookingsCount > 0) {
-                            VaultSummaryRow("User Pre-Orders", "${summary.userBookingsCount}", primaryText, secondaryText)
-                        }
-                        if (summary.userAttendanceCount > 0) {
-                            VaultSummaryRow("User Attendance", "${summary.userAttendanceCount}", primaryText, secondaryText)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { restoreSummaryResult = null },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = accentColor)
-                ) {
-                    Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            }
-        )
-    }
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1573,6 +1405,174 @@ fun BackupRestoreDialog(
                         )
                     }
                 }
+            }
+
+            if (showRestoreConfirmDialog && pendingRestoreJson != null) {
+                MorphAlertDialog(
+                    onDismissRequest = { showRestoreConfirmDialog = false },
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(VaultAmber.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = VaultAmber,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    },
+                    title = { Text("Confirm Data Restore", fontWeight = FontWeight.Bold) },
+                    text = {
+                        val preview = remember(pendingRestoreJson) {
+                            try {
+                                val raw = pendingRestoreJson.orEmpty()
+                                val root = JSONObject(raw)
+                                val data = if (root.has("data")) root.optJSONObject("data") ?: root else root
+                                listOf(
+                                    "Bookings" to (data.optJSONArray("crop_records")?.length() ?: 0),
+                                    "Garden Planning" to (data.optJSONArray("garden_planning_entries")?.length() ?: 0),
+                                    "Inventory" to (data.optJSONArray("inventory_items")?.length() ?: 0),
+                                    "Contacts" to (data.optJSONArray("farmer_contacts")?.length() ?: 0),
+                                    "PayFlow Parties" to (data.optJSONArray("payflow_parties")?.length() ?: 0),
+                                    "PayFlow Entries" to (data.optJSONArray("payflow_transactions")?.length() ?: 0),
+                                    "Workers" to (data.optJSONArray("workers")?.length() ?: 0),
+                                    "Attendance" to (data.optJSONArray("attendance_records")?.length() ?: 0)
+                                ).filter { it.second > 0 }
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Restoring from this backup will update your bookings, garden plans, inventory, contacts, PayFlow ledger, workers, attendance, and payments. Older backups without newer tables are handled safely.",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            if (preview.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(wellBg)
+                                        .border(0.5.dp, wellBorder, RoundedCornerShape(12.dp))
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    preview.forEach { (label, count) ->
+                                        VaultSummaryRow(label, "$count", primaryText, secondaryText)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        GlassSlideToConfirm(
+                            label = "Slide to Restore Backup",
+                            accentColor = MaterialTheme.colorScheme.error,
+                            onConfirmed = {
+                                val json = pendingRestoreJson ?: ""
+                                showRestoreConfirmDialog = false
+                                pendingRestoreJson = null
+                                executeRestore(json)
+                            },
+                            modifier = Modifier.testTag("confirm_restore_backup_slider")
+                        )
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                showRestoreConfirmDialog = false
+                                pendingRestoreJson = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Cancel")
+                        }
+                    },
+                    stackActions = true
+                )
+            }
+
+            restoreSummaryResult?.let { summary ->
+                MorphAlertDialog(
+                    onDismissRequest = { restoreSummaryResult = null },
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(VaultEmerald.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ThemedIcon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = VaultEmerald,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    },
+                    title = {
+                        Text(
+                            "Restore Complete",
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    },
+                    text = {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "All records from the backup have been restored to Firestore and local storage:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = secondaryText
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(wellBg)
+                                    .border(0.5.dp, wellBorder, RoundedCornerShape(14.dp))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                VaultSummaryRow("Bookings", "${summary.cropRecordsCount}", primaryText, secondaryText)
+                                VaultSummaryRow("Garden Planning", "${summary.gardenPlanningCount}", primaryText, secondaryText)
+                                VaultSummaryRow("Inventory Items", "${summary.inventoryItemsCount}", primaryText, secondaryText)
+                                VaultSummaryRow("Contacts", "${summary.farmerContactsCount}", primaryText, secondaryText)
+                                VaultSummaryRow("PayFlow Parties", "${summary.payFlowPartiesCount}", primaryText, secondaryText)
+                                VaultSummaryRow("PayFlow Transactions", "${summary.payFlowTransactionsCount}", primaryText, secondaryText)
+                                VaultSummaryRow("Farm Workers", "${summary.workersCount}", primaryText, secondaryText)
+                                VaultSummaryRow("Attendance Log", "${summary.attendanceRecordsCount}", primaryText, secondaryText)
+                                VaultSummaryRow("Advance Payments", "${summary.advancePaymentsCount}", primaryText, secondaryText)
+                                if (summary.userBookingsCount > 0) {
+                                    VaultSummaryRow("User Pre-Orders", "${summary.userBookingsCount}", primaryText, secondaryText)
+                                }
+                                if (summary.userAttendanceCount > 0) {
+                                    VaultSummaryRow("User Attendance", "${summary.userAttendanceCount}", primaryText, secondaryText)
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { restoreSummaryResult = null },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+                        ) {
+                            Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                )
             }
         }
     }
