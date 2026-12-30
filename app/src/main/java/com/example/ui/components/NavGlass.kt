@@ -67,7 +67,7 @@ fun Modifier.navLiquidGlass(
     } else {
         config
     }
-    return this.kyant0LiquidGlassVendored(
+    return this.kyant0LiquidGlass(
         shape = shape,
         backdrop = backdrop,
         config = resolvedConfig,

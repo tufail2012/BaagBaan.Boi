@@ -65,6 +65,7 @@ object AppearanceExport {
     const val KEY_PROGRESSIVE_EDGE_BLUR = "progressiveEdgeBlurEnabled"
     const val KEY_GLASS_TEXT_MAGNIFIER = LiquidGlassSettings.KEY_GLASS_TEXT_MAGNIFIER
     const val KEY_IOS27_DARK_EDGES_ENABLED = LiquidGlassSettings.KEY_IOS27_DARK_EDGES_ENABLED
+    const val KEY_HIG_GLASS_ENGINE = LiquidGlassSettings.KEY_HIG_GLASS_ENGINE
     // Phase 2
     const val KEY_CUSTOM_ACCENT_ARGB = "customAccentArgb"
     const val KEY_NAV_SHOW_LABELS = "navShowLabels"
@@ -131,7 +132,8 @@ object AppearanceExport {
         val squishyCardOverscrollEnabled: Boolean = true,
         val progressiveEdgeBlurEnabled: Boolean = true,
         val glassTextMagnifierEnabled: Boolean = true,
-        val ios27DarkEdgesEnabled: Boolean = true
+        val ios27DarkEdgesEnabled: Boolean = true,
+        val higGlassEngineEnabled: Boolean = false
     )
 
     sealed class ParseResult {
@@ -202,6 +204,7 @@ object AppearanceExport {
         json.put(KEY_PROGRESSIVE_EDGE_BLUR, DisplayPreferences.progressiveEdgeBlurEnabled)
         json.put(KEY_GLASS_TEXT_MAGNIFIER, LiquidGlassSettings.glassTextMagnifierEnabled)
         json.put(KEY_IOS27_DARK_EDGES_ENABLED, LiquidGlassSettings.ios27DarkEdgesEnabled)
+        json.put(KEY_HIG_GLASS_ENGINE, LiquidGlassSettings.higGlassEngineEnabled)
         return json.toString(2)
     }
 
@@ -308,7 +311,8 @@ object AppearanceExport {
             squishyCardOverscrollEnabled = json.optBoolean(KEY_SQUISHY_CARD_OVERSCROLL, true),
             progressiveEdgeBlurEnabled = json.optBoolean(KEY_PROGRESSIVE_EDGE_BLUR, true),
             glassTextMagnifierEnabled = json.optBoolean(KEY_GLASS_TEXT_MAGNIFIER, true),
-            ios27DarkEdgesEnabled = json.optBoolean(KEY_IOS27_DARK_EDGES_ENABLED, true)
+            ios27DarkEdgesEnabled = json.optBoolean(KEY_IOS27_DARK_EDGES_ENABLED, true),
+            higGlassEngineEnabled = json.optBoolean(KEY_HIG_GLASS_ENGINE, false)
         )
         return ParseResult.Success(parsed)
     }
@@ -375,6 +379,7 @@ object AppearanceExport {
         DisplayPreferences.setProgressiveEdgeBlurEnabled(context, look.progressiveEdgeBlurEnabled)
         LiquidGlassSettings.setGlassTextMagnifierEnabled(context, look.glassTextMagnifierEnabled)
         LiquidGlassSettings.setIos27DarkEdgesEnabled(context, look.ios27DarkEdgesEnabled)
+        LiquidGlassSettings.setHigGlassEngineEnabled(context, look.higGlassEngineEnabled)
     }
 
     private fun optNonBlankString(json: JSONObject, key: String): String? {

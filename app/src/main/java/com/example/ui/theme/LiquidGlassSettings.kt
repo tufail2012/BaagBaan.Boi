@@ -39,7 +39,8 @@ data class LiquidGlassConfig(
     val navBarGlassEnabled: Boolean,
     val chatGlassEnabled: Boolean,
     val glassTextMagnifierEnabled: Boolean = true,
-    val ios27DarkEdgesEnabled: Boolean = true
+    val ios27DarkEdgesEnabled: Boolean = true,
+    val higGlassEngineEnabled: Boolean = false
 ) {
     val normalCaptureScale: Float
         get() = 1f - (blurRadius / 2.5f).coerceIn(0f, 1f) * 0.7f
@@ -84,6 +85,7 @@ object LiquidGlassSettings {
     private const val KEY_CHAT_GLASS_ENABLED = "chat_glass_enabled"
     const val KEY_GLASS_TEXT_MAGNIFIER = "glass_text_magnifier_enabled"
     const val KEY_IOS27_DARK_EDGES_ENABLED = "ios27_dark_edges_enabled"
+    const val KEY_HIG_GLASS_ENGINE = "hig_glass_engine_enabled"
 
     const val DEFAULT_VIBRANCY = 1.0f
     const val DEFAULT_BLUR_RADIUS = 4.0f
@@ -105,6 +107,7 @@ object LiquidGlassSettings {
     const val DEFAULT_CHAT_GLASS_ENABLED = true
     const val DEFAULT_GLASS_TEXT_MAGNIFIER = true
     const val DEFAULT_IOS27_DARK_EDGES_ENABLED = true
+    const val DEFAULT_HIG_GLASS_ENGINE = false
 
     const val DARK_SURFACE_TINT_ARGB = 0xFF171717.toInt()
     const val LIGHT_SURFACE_TINT_ARGB = 0xFFFBFBFB.toInt()
@@ -142,7 +145,8 @@ object LiquidGlassSettings {
         NAV_BAR_GLASS_ENABLED,
         CHAT_GLASS_ENABLED,
         GLASS_TEXT_MAGNIFIER,
-        IOS27_DARK_EDGES_ENABLED
+        IOS27_DARK_EDGES_ENABLED,
+        HIG_GLASS_ENGINE
     }
 
     private var appContext: Context? = null
@@ -168,6 +172,7 @@ object LiquidGlassSettings {
     private var _chatGlassEnabled by mutableStateOf(DEFAULT_CHAT_GLASS_ENABLED)
     private var _glassTextMagnifierEnabled by mutableStateOf(DEFAULT_GLASS_TEXT_MAGNIFIER)
     private var _ios27DarkEdgesEnabled by mutableStateOf(DEFAULT_IOS27_DARK_EDGES_ENABLED)
+    private var _higGlassEngineEnabled by mutableStateOf(DEFAULT_HIG_GLASS_ENGINE)
 
     var vibrancy: Float
         get() = _vibrancy
@@ -317,6 +322,13 @@ object LiquidGlassSettings {
             saveBoolean(KEY_IOS27_DARK_EDGES_ENABLED, value)
         }
 
+    var higGlassEngineEnabled: Boolean
+        get() = _higGlassEngineEnabled
+        set(value) {
+            _higGlassEngineEnabled = value
+            saveBoolean(KEY_HIG_GLASS_ENGINE, value)
+        }
+
     fun init(context: Context) {
         appContext = context.applicationContext
         if (initialized) return
@@ -355,6 +367,7 @@ object LiquidGlassSettings {
         _chatGlassEnabled = prefs.getBoolean(KEY_CHAT_GLASS_ENABLED, DEFAULT_CHAT_GLASS_ENABLED)
         _glassTextMagnifierEnabled = prefs.getBoolean(KEY_GLASS_TEXT_MAGNIFIER, DEFAULT_GLASS_TEXT_MAGNIFIER)
         _ios27DarkEdgesEnabled = prefs.getBoolean(KEY_IOS27_DARK_EDGES_ENABLED, DEFAULT_IOS27_DARK_EDGES_ENABLED)
+        _higGlassEngineEnabled = prefs.getBoolean(KEY_HIG_GLASS_ENGINE, DEFAULT_HIG_GLASS_ENGINE)
     }
 
     private fun migrateFromGlassTuning(context: Context, targetPrefs: SharedPreferences) {
@@ -483,6 +496,11 @@ object LiquidGlassSettings {
         ios27DarkEdgesEnabled = enabled
     }
 
+    fun setHigGlassEngineEnabled(context: Context, value: Boolean) {
+        ensureContext(context)
+        higGlassEngineEnabled = value
+    }
+
     fun defaultSurfaceTintColor(isDark: Boolean): Color =
         if (isDark) Color(DARK_SURFACE_TINT_ARGB) else Color(LIGHT_SURFACE_TINT_ARGB)
 
@@ -527,6 +545,7 @@ object LiquidGlassSettings {
             Field.CHAT_GLASS_ENABLED -> chatGlassEnabled = DEFAULT_CHAT_GLASS_ENABLED
             Field.GLASS_TEXT_MAGNIFIER -> glassTextMagnifierEnabled = DEFAULT_GLASS_TEXT_MAGNIFIER
             Field.IOS27_DARK_EDGES_ENABLED -> ios27DarkEdgesEnabled = DEFAULT_IOS27_DARK_EDGES_ENABLED
+            Field.HIG_GLASS_ENGINE -> higGlassEngineEnabled = DEFAULT_HIG_GLASS_ENGINE
         }
     }
 
@@ -587,7 +606,8 @@ object LiquidGlassSettings {
             navBarGlassEnabled = navBarGlassEnabled,
             chatGlassEnabled = chatGlassEnabled,
             glassTextMagnifierEnabled = glassTextMagnifierEnabled,
-            ios27DarkEdgesEnabled = ios27DarkEdgesEnabled
+            ios27DarkEdgesEnabled = ios27DarkEdgesEnabled,
+            higGlassEngineEnabled = higGlassEngineEnabled
         )
     }
 
