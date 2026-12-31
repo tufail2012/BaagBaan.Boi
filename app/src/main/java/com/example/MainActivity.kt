@@ -405,17 +405,16 @@ class MainActivity : FragmentActivity() {
                             val glassConfig = com.example.ui.theme.LiquidGlassSettings.resolveConfig(
                                 isDark = effectiveIsDark
                             )
-                            val adaptiveRenderScale = com.example.ui.components.rememberAdaptiveGlassRenderScale(
-                                activity = this@MainActivity,
-                                enabled = useShayannGlassHost,
-                                isGestureActive = { isRootGestureActive }
-                            )
                             LiquidGlassTheme(
                                 dark = effectiveIsDark,
                                 background = rootBgColor,
-                                renderScale = adaptiveRenderScale,
-                                reduceTransparency = ((-glassConfig.glassClarity).coerceIn(0f, 1f)) * 0.45f,
-                                increaseContrast = if (glassConfig.adaptiveContrast) 0.12f else 0f
+                                renderScale = 1.0f,
+                                reduceTransparency = if (glassConfig.glassClarity < 0f) {
+                                    (-glassConfig.glassClarity).coerceIn(0f, 1f) * 0.35f
+                                } else {
+                                    0f
+                                },
+                                increaseContrast = 0f
                             ) {
                                 rootHostContent()
                             }

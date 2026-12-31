@@ -24,8 +24,6 @@ import com.example.ui.theme.DisplayPreferences
 import com.example.ui.theme.appCardShape
 import com.example.ui.theme.appMediumShape
 import com.example.ui.theme.cardShadowElevationDp
-import com.wexpa.liquidglass.Glass as WexpaGlass
-import com.wexpa.liquidglass.glassEffect
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -227,10 +225,34 @@ fun Modifier.material3SoftBlurSurface(
     val useWexpaGlass = com.example.ui.theme.LiquidGlassPreference.enabled &&
         !com.example.ui.theme.MaterialLookPreference.enabled
     if (useWexpaGlass) {
+        val lightDarkEdgesActive = isLightDarkGlassEdgeActive(isDark = isDarkOrAmoled, isAmoled = isAmoled)
+        val cardSurfaceColor = if (isDarkOrAmoled) {
+            Color(0xFF161A22).copy(alpha = if (isAmoled) 0.78f else 0.72f)
+        } else {
+            Color.White.copy(alpha = 0.84f)
+        }
+        val cardRimBrush = when {
+            isDarkOrAmoled -> Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.22f),
+                    Color.White.copy(alpha = 0.06f),
+                    Color.White.copy(alpha = 0.12f)
+                )
+            )
+            lightDarkEdgesActive -> lightDarkGlassEdgeBrush()
+            else -> Brush.verticalGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.10f),
+                    Color.Black.copy(alpha = 0.05f),
+                    Color.Black.copy(alpha = 0.12f)
+                )
+            )
+        }
         return this
             .then(shadowModifier)
-            .glassEffect(WexpaGlass.Regular.tint(surfaceTint), cornerShape)
-            .then(borderModifier)
+            .clip(cornerShape)
+            .background(cardSurfaceColor, cornerShape)
+            .border(width = 0.75.dp, brush = cardRimBrush, shape = cornerShape)
     }
     val fallbackTint = if (isDarkOrAmoled) {
         (if (isAmoled) Color.Black else MaterialTheme.colorScheme.surfaceContainerLow)

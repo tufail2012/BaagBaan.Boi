@@ -199,6 +199,38 @@ internal fun Modifier.opticalFoldLiquidGlass(
         !isMenu
 
     if (useWexpaGlass) {
+        // Scrolling cards, form sections, and input fields MUST render in-place (never hoisted
+        // into LiquidGlassTheme's root overlay) so input text stays razor-sharp and pager/tab
+        // animations stay locked cleanly inside their own containers.
+        if (area == LiquidGlassArea.RECORDS_AND_CARDS && !isSheet) {
+            val cardSurfaceColor = if (isDarkOrAmoled) {
+                Color(0xFF161A22).copy(alpha = if (isAppInAmoledMode()) 0.78f else 0.72f)
+            } else {
+                Color.White.copy(alpha = 0.84f)
+            }
+            val cardRimBrush = when {
+                isDarkOrAmoled -> Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.22f),
+                        Color.White.copy(alpha = 0.06f),
+                        Color.White.copy(alpha = 0.12f)
+                    )
+                )
+                lightDarkEdgesActive -> lightDarkGlassEdgeBrush()
+                else -> Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Black.copy(alpha = 0.10f),
+                        Color.Black.copy(alpha = 0.05f),
+                        Color.Black.copy(alpha = 0.12f)
+                    )
+                )
+            }
+            return this
+                .clip(shape)
+                .background(cardSurfaceColor, shape)
+                .border(width = 0.75.dp, brush = cardRimBrush, shape = shape)
+        }
+
         val clarity = config.glassClarity.coerceIn(-1f, 1f)
         val useClearGlass = !isSheet && (
             clarity >= 0.40f ||
@@ -218,19 +250,18 @@ internal fun Modifier.opticalFoldLiquidGlass(
             }
             else -> config.surfaceOpacity.coerceIn(0f, 0.85f)
         }
-        val tintedGlass = if (
+        val hasExplicitCustomTint = com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0 &&
             config.surfaceTintColor != Color.Unspecified &&
             config.surfaceTintColor.alpha > 0f &&
             effectiveTintAlpha > 0.01f
-        ) {
+        val tintedGlass = if (hasExplicitCustomTint) {
             baseGlass.tint(config.surfaceTintColor.copy(alpha = effectiveTintAlpha))
         } else {
             baseGlass
         }
         val isInteractiveArea = !isSheet && (
             area == LiquidGlassArea.NAV_AND_HEADER ||
-                area == LiquidGlassArea.CONTROLS_AND_SLIDERS ||
-                area == LiquidGlassArea.RECORDS_AND_CARDS
+                area == LiquidGlassArea.CONTROLS_AND_SLIDERS
             )
         val context = LocalContext.current
         val resolvedGlass = if (isInteractiveArea && DisplayPreferences.animationsEnabled) {

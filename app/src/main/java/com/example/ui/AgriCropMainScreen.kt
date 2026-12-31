@@ -1015,145 +1015,14 @@ fun AgriCropMainScreen(
                         Box(
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            // Floating Top Header with Progressive Scrim
-                            AgriHeader(
-                                title = displayHeaderTitle,
-                                isScrolling = isHeaderBlurActive,
-                                scrollOffset = 0f,
-                                themeMode = themeMode,
-                                accentColor = sectionAccentColor,
-                                selectedColorHex = effectiveAccentHex,
-                                onSelectThemeMode = { mode -> viewModel.setThemeMode(context, mode) },
-                                onSelectColorHex = { hex -> viewModel.setAccentColorHex(context, hex) },
-                                searchQuery = searchQuery,
-                                onSearchQueryChange = { newQuery ->
-                                    viewModel.setSearchQuery(newQuery)
-                                },
-                                isSearchActive = isGlobalSearchActive,
-                                onSearchActiveChange = { active ->
-                                    if (active) viewModel.openGlobalSearch() else viewModel.closeGlobalSearch()
-                                },
-                                onToggleSearch = {
-                                    viewModel.openGlobalSearch()
-                                },
-                                onNavigateToAttendance = {
-                                    coroutineScope.launch {
-                                        kotlinx.coroutines.yield()
-                                        isAttendanceActive = true
-                                    }
-                                },
-                                onNavigateToBookings = {
-                                    viewModel.selectServiceCategory("Bookings")
-                                },
-                                onNavigateToBackupRestore = {
-                                    showBackupRestoreDialog = true
-                                },
-                                onNavigateToContactDirectory = {
-                                    showContactDirectoryDialog = true
-                                },
-                                onNavigateToPaymentReminders = {
-                                    showPaymentRemindersDialog = true
-                                },
-                                onNavigateToSeasonalReminders = {
-                                    showSeasonalRemindersDialog = true
-                                },
-                                onNavigateToInventory = {
-                                    showInventoryDialog = true
-                                },
-                                onOpenRecycleBin = {
-                                    showRecycleBinDialog = true
-                                },
-                                onOpenThemeDialog = {
-                                    showThemePreferencesDialog = true
-                                },
-                                onNavigateToDashboard = {
-                                    coroutineScope.launch {
-                                        kotlinx.coroutines.yield()
-                                        isDashboardActive = true
-                                    }
-                                },
-                                onNavigateToPayFlow = {
-                                    coroutineScope.launch {
-                                        kotlinx.coroutines.yield()
-                                        isDashboardActive = false
-                                        isAttendanceActive = false
-                                        isSettingsActive = false
-                                        isAccountSettingsActive = false
-                                        isMessageTemplatesActive = false
-                                        viewModel.closeGlobalSearch()
-                                        isPayFlowActive = true
-                                    }
-                                },
-                                onNavigateToLogin = {
-                                    coroutineScope.launch {
-                                        kotlinx.coroutines.yield()
-                                        isLoginActive = true
-                                    }
-                                },
-                                onNavigateToGardenPlanning = {
-                                    viewModel.selectServiceCategory("Garden Planning")
-                                    gardenPlanningViewModel.resetToNewEntry()
-                                },
-                                onNavigateToSettings = {
-                                    coroutineScope.launch {
-                                        kotlinx.coroutines.yield()
-                                        isSettingsActive = true
-                                    }
-                                },
-                                onNavigateToBusinessInfo = {
-                                    showBusinessInfoDialog = true
-                                },
-                                onNavigateToMessageTemplates = {
-                                    coroutineScope.launch {
-                                        kotlinx.coroutines.yield()
-                                        isMessageTemplatesActive = true
-                                    }
-                                },
-                                unreadNotificationCount = unreadCount,
-                                onOpenNotifications = {
-                                    showNotificationCenter = true
-                                },
-                                currentUserEmail = currentUser?.email,
-                                currentUserPhotoUrl = currentUser?.photoUrl?.toString(),
-                                onLogout = performLogout,
-                                onManualSync = {
-                                    coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                        com.example.data.FirestoreSyncManager().syncFromCloudToLocal(db.cropRecordDao(), db.attendanceDao(), db.gardenPlanningDao())
-                                    }
-                                },
-                                onBack = if (isAttendanceActive) ({ isAttendanceActive = false }) else if (selectedService.equals("Attendance", ignoreCase = true)) ({ viewModel.selectServiceCategory("Local Plants") }) else null,
-                                hazeState = hazeState,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .zIndex(20f)
-                            )
-
-                            if (floatingRefreshOverlay.entries.isNotEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .zIndex(100f)
-                                ) {
-                                    floatingRefreshOverlay.entries.forEach { entry ->
-                                        com.example.ui.components.FloatingLeafRefreshIndicator(
-                                            state = entry.state,
-                                            isRefreshing = entry.isRefreshing,
-                                            modifier = Modifier.align(Alignment.TopCenter)
-                                        )
-                                    }
-                                }
-                            }
-
                             CompositionLocalProvider(
                                 com.example.ui.components.LocalFloatingRefreshOverlay provides floatingRefreshOverlay
                             ) {
-                                val isPureFlatBackdrop = !com.example.ui.theme.LiquidGlassPreference.enabled &&
-                                    !com.example.ui.theme.MaterialLookPreference.enabled
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .then(
-                                            if (!com.example.ui.theme.LiquidGlassPreference.enabled && !com.example.ui.theme.MaterialLookPreference.enabled && !isPureFlatBackdrop) {
+                                            if (com.example.ui.theme.MaterialLookPreference.enabled) {
                                                 Modifier.hazeSource(state = hazeState)
                                             } else {
                                                 Modifier
@@ -1411,6 +1280,136 @@ fun AgriCropMainScreen(
                                 }
                             }
                         }
+
+                            // Floating Top Header with Progressive Scrim — composed AFTER scrolling content so
+                            // both Compose draw order and LiquidGlassTheme overlay order always keep it on top.
+                            AgriHeader(
+                                title = displayHeaderTitle,
+                                isScrolling = isHeaderBlurActive,
+                                scrollOffset = 0f,
+                                themeMode = themeMode,
+                                accentColor = sectionAccentColor,
+                                selectedColorHex = effectiveAccentHex,
+                                onSelectThemeMode = { mode -> viewModel.setThemeMode(context, mode) },
+                                onSelectColorHex = { hex -> viewModel.setAccentColorHex(context, hex) },
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { newQuery ->
+                                    viewModel.setSearchQuery(newQuery)
+                                },
+                                isSearchActive = isGlobalSearchActive,
+                                onSearchActiveChange = { active ->
+                                    if (active) viewModel.openGlobalSearch() else viewModel.closeGlobalSearch()
+                                },
+                                onToggleSearch = {
+                                    viewModel.openGlobalSearch()
+                                },
+                                onNavigateToAttendance = {
+                                    coroutineScope.launch {
+                                        kotlinx.coroutines.yield()
+                                        isAttendanceActive = true
+                                    }
+                                },
+                                onNavigateToBookings = {
+                                    viewModel.selectServiceCategory("Bookings")
+                                },
+                                onNavigateToBackupRestore = {
+                                    showBackupRestoreDialog = true
+                                },
+                                onNavigateToContactDirectory = {
+                                    showContactDirectoryDialog = true
+                                },
+                                onNavigateToPaymentReminders = {
+                                    showPaymentRemindersDialog = true
+                                },
+                                onNavigateToSeasonalReminders = {
+                                    showSeasonalRemindersDialog = true
+                                },
+                                onNavigateToInventory = {
+                                    showInventoryDialog = true
+                                },
+                                onOpenRecycleBin = {
+                                    showRecycleBinDialog = true
+                                },
+                                onOpenThemeDialog = {
+                                    showThemePreferencesDialog = true
+                                },
+                                onNavigateToDashboard = {
+                                    coroutineScope.launch {
+                                        kotlinx.coroutines.yield()
+                                        isDashboardActive = true
+                                    }
+                                },
+                                onNavigateToPayFlow = {
+                                    coroutineScope.launch {
+                                        kotlinx.coroutines.yield()
+                                        isDashboardActive = false
+                                        isAttendanceActive = false
+                                        isSettingsActive = false
+                                        isAccountSettingsActive = false
+                                        isMessageTemplatesActive = false
+                                        viewModel.closeGlobalSearch()
+                                        isPayFlowActive = true
+                                    }
+                                },
+                                onNavigateToLogin = {
+                                    coroutineScope.launch {
+                                        kotlinx.coroutines.yield()
+                                        isLoginActive = true
+                                    }
+                                },
+                                onNavigateToGardenPlanning = {
+                                    viewModel.selectServiceCategory("Garden Planning")
+                                    gardenPlanningViewModel.resetToNewEntry()
+                                },
+                                onNavigateToSettings = {
+                                    coroutineScope.launch {
+                                        kotlinx.coroutines.yield()
+                                        isSettingsActive = true
+                                    }
+                                },
+                                onNavigateToBusinessInfo = {
+                                    showBusinessInfoDialog = true
+                                },
+                                onNavigateToMessageTemplates = {
+                                    coroutineScope.launch {
+                                        kotlinx.coroutines.yield()
+                                        isMessageTemplatesActive = true
+                                    }
+                                },
+                                unreadNotificationCount = unreadCount,
+                                onOpenNotifications = {
+                                    showNotificationCenter = true
+                                },
+                                currentUserEmail = currentUser?.email,
+                                currentUserPhotoUrl = currentUser?.photoUrl?.toString(),
+                                onLogout = performLogout,
+                                onManualSync = {
+                                    coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        com.example.data.FirestoreSyncManager().syncFromCloudToLocal(db.cropRecordDao(), db.attendanceDao(), db.gardenPlanningDao())
+                                    }
+                                },
+                                onBack = if (isAttendanceActive) ({ isAttendanceActive = false }) else if (selectedService.equals("Attendance", ignoreCase = true)) ({ viewModel.selectServiceCategory("Local Plants") }) else null,
+                                hazeState = hazeState,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .zIndex(20f)
+                            )
+
+                            if (floatingRefreshOverlay.entries.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .zIndex(100f)
+                                ) {
+                                    floatingRefreshOverlay.entries.forEach { entry ->
+                                        com.example.ui.components.FloatingLeafRefreshIndicator(
+                                            state = entry.state,
+                                            isRefreshing = entry.isRefreshing,
+                                            modifier = Modifier.align(Alignment.TopCenter)
+                                        )
+                                    }
+                                }
+                            }
 
                             // Matching Bottom Progressive Edge Blur directly behind AgriBottomNav
                             // (skipped in Liquid Glass mode so the nav bar refracts the live screen directly with zero double blur)

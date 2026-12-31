@@ -286,20 +286,10 @@ fun AgriHeader(
                 targetState = activeSearchMode,
                 transitionSpec = {
                     when {
-                        !animateHeaderSearch -> {
+                        !animateHeaderSearch || isHeaderLiquidGlass -> {
+                            // Never wrap glassEffect in an ancestor alpha fade or dual-mounted scale transition;
+                            // GlassEffectContainer + glassEffectID morphs the search pill cleanly with zero ghosting.
                             EnterTransition.None togetherWith ExitTransition.None
-                        }
-                        isHeaderLiquidGlass -> {
-                            // Never wrap glassEffect in an ancestor alpha fade; morph via scale/bounds instead.
-                            val speedFactor = com.example.ui.theme.DisplayPreferences.animationSpeed.coerceIn(0.5f, 2f)
-                            val dur = (220f / speedFactor).toInt().coerceIn(90, 360)
-                            (scaleIn(
-                                initialScale = 0.94f,
-                                animationSpec = tween(dur)
-                            ) togetherWith scaleOut(
-                                targetScale = 0.94f,
-                                animationSpec = tween((dur * 0.75f).toInt().coerceAtLeast(60))
-                            )).using(androidx.compose.animation.SizeTransform(clip = false))
                         }
                         else -> {
                             val speedFactor = com.example.ui.theme.DisplayPreferences.animationSpeed.coerceIn(0.5f, 2f)
