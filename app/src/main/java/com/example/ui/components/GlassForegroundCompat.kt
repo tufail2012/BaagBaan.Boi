@@ -1,20 +1,12 @@
 package com.example.ui.components
 
-import android.app.Activity
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.os.Handler
-import android.os.Looper
-import android.view.Display
-import android.view.FrameMetrics
-import android.view.Window
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +23,7 @@ import com.example.ui.theme.LocalLiquidGlassConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
+import java.util.LinkedHashMap
 import kotlin.math.roundToInt
 
 private enum class WallpaperBand(val startFraction: Float, val endFraction: Float) {
@@ -46,7 +38,19 @@ private data class BandSampleKey(
     val band: WallpaperBand,
 )
 
-private val wallpaperBandColorCache = ConcurrentHashMap<BandSampleKey, Color>()
+private const val MAX_WALLPAPER_BAND_CACHE_ENTRIES = 8
+
+private val wallpaperBandColorCache = object : LinkedHashMap<BandSampleKey, Color>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<BandSampleKey, Color>?): Boolean =
+        size > MAX_WALLPAPER_BAND_CACHE_ENTRIES
+}
+
+private fun getCachedBandColor(key: BandSampleKey): Color? =
+    synchronized(wallpaperBandColorCache) { wallpaperBandColorCache[key] }
+
+private fun putCachedBandColor(key: BandSampleKey, color: Color) {
+    synchronized(wallpaperBandColorCache) { wallpaperBandColorCache[key] = color }
+}
 
 private fun sampleWallpaperBandColor(file: File, band: WallpaperBand): Color? {
     if (!file.exists()) return null
@@ -152,10 +156,15 @@ fun GlassForeground(
     val fallbackBg = MaterialTheme.colorScheme.background
 
     var band by remember { mutableStateOf(WallpaperBand.MIDDLE) }
-    val wallpaperEntry = activeWallpaperFile(context, isDarkSurface)
+    val bgEnabled = CustomBackgroundPreference.enabled
+    val lightVersion = CustomBackgroundPreference.lightVersion
+    val darkVersion = CustomBackgroundPreference.darkVersion
+    val wallpaperEntry = remember(context, isDarkSurface, bgEnabled, lightVersion, darkVersion) {
+        activeWallpaperFile(context, isDarkSurface)
+    }
     var sampledWallpaperColor by remember(wallpaperEntry?.first?.absolutePath, wallpaperEntry?.second, band) {
         val key = wallpaperEntry?.let { BandSampleKey(it.first.absolutePath, it.second, band) }
-        mutableStateOf(key?.let { wallpaperBandColorCache[it] })
+        mutableStateOf(key?.let { getCachedBandColor(it) })
     }
 
     LaunchedEffect(wallpaperEntry?.first?.absolutePath, wallpaperEntry?.second, band) {
@@ -164,7 +173,7 @@ fun GlassForeground(
             return@LaunchedEffect
         }
         val key = BandSampleKey(wallpaperEntry.first.absolutePath, wallpaperEntry.second, band)
-        val cached = wallpaperBandColorCache[key]
+        val cached = getCachedBandColor(key)
         if (cached != null) {
             sampledWallpaperColor = cached
         } else {
@@ -172,7 +181,7 @@ fun GlassForeground(
                 sampleWallpaperBandColor(wallpaperEntry.first, band)
             }
             if (measured != null) {
-                wallpaperBandColorCache[key] = measured
+                putCachedBandColor(key, measured)
                 sampledWallpaperColor = measured
             }
         }
@@ -234,82 +243,4 @@ fun GlassForeground(
     ) {
         content(readable)
     }
-}
-
-/**
- * Adaptive 120fps render-scale guard for `com.wexpa.liquidglass:1.0.0`'s [LiquidGlassTheme]
- * `renderScale` parameter.
- *
- * Uses [Window.OnFrameMetricsAvailableListener] (API 24+, minSdk 26) to watch actual frame
- * durations against the display refresh budget. Steps `renderScale` down (`1.0f -> 0.85f -> 0.70f`)
- * after repeated missed frames and steps smoothly back up after 3 seconds of clean frames,
- * never changing mid-gesture.
- */
-@Composable
-fun rememberAdaptiveGlassRenderScale(
-    activity: Activity,
-    enabled: Boolean,
-    isGestureActive: () -> Boolean
-): Float {
-    var renderScale by remember { mutableFloatStateOf(1.0f) }
-
-    DisposableEffect(activity, enabled) {
-        if (!enabled) {
-            renderScale = 1.0f
-            return@DisposableEffect onDispose { }
-        }
-        val window: Window = activity.window
-        val display: Display? = activity.getSystemService(android.hardware.display.DisplayManager::class.java)
-            ?.getDisplay(Display.DEFAULT_DISPLAY)
-        val refreshRateHz = (display?.refreshRate ?: 60f).coerceIn(30f, 240f)
-        val budgetNs = (1_000_000_000f / refreshRateHz) * 1.18f
-        val tiers = floatArrayOf(1.0f, 0.85f, 0.70f)
-
-        var tierIndex = 0
-        var missedStreak = 0
-        var cleanSinceMs = System.currentTimeMillis()
-        val handler = Handler(Looper.getMainLooper())
-
-        val listener = Window.OnFrameMetricsAvailableListener { _, frameMetrics, dropCountSinceLastInvocation ->
-            val totalNs = frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION)
-            val nowMs = System.currentTimeMillis()
-            val missed = dropCountSinceLastInvocation > 0 || totalNs > budgetNs
-
-            if (missed) {
-                missedStreak++
-                cleanSinceMs = nowMs
-                if (!isGestureActive() && missedStreak >= 4 && tierIndex < tiers.lastIndex) {
-                    tierIndex++
-                    missedStreak = 0
-                    val nextScale = tiers[tierIndex]
-                    if (renderScale != nextScale) {
-                        renderScale = nextScale
-                    }
-                }
-            } else {
-                missedStreak = 0
-                if (!isGestureActive() && tierIndex > 0 && (nowMs - cleanSinceMs) >= 3_000L) {
-                    tierIndex--
-                    cleanSinceMs = nowMs
-                    val nextScale = tiers[tierIndex]
-                    if (renderScale != nextScale) {
-                        renderScale = nextScale
-                    }
-                }
-            }
-        }
-
-        val registered = runCatching {
-            window.addOnFrameMetricsAvailableListener(listener, handler)
-            true
-        }.getOrDefault(false)
-
-        onDispose {
-            if (registered) {
-                runCatching { window.removeOnFrameMetricsAvailableListener(listener) }
-            }
-        }
-    }
-
-    return renderScale
 }

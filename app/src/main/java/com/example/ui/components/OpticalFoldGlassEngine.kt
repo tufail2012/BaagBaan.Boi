@@ -197,7 +197,8 @@ internal fun Modifier.opticalFoldLiquidGlass(
 
     val useWexpaGlass = LiquidGlassPreference.enabled &&
         !MaterialLookPreference.enabled &&
-        !isMenu
+        !isMenu &&
+        isGlassSupported()
 
     if (useWexpaGlass) {
         // Scrolling cards, form sections, and input fields MUST render in-place (never hoisted
@@ -210,10 +211,31 @@ internal fun Modifier.opticalFoldLiquidGlass(
                 area == LiquidGlassArea.DASHBOARD_AND_TOOLS
             )
         if (useInPlaceSurface) {
-            val cardSurfaceColor = if (isDarkOrAmoled) {
-                Color(0xFF161A22).copy(alpha = if (isAppInAmoledMode()) 0.78f else 0.72f)
+            val isAmoled = isAppInAmoledMode()
+            val clarity = config.glassClarity.coerceIn(-1f, 1f)
+            val baseCardColor = if (isDarkOrAmoled) Color(0xFF161A22) else Color.White
+            val baseCardAlpha = when {
+                isAmoled -> 0.78f
+                isDarkOrAmoled -> 0.72f
+                else -> 0.84f
+            }
+            val clarityAdjustedAlpha = when {
+                clarity < 0f -> (baseCardAlpha + (-clarity) * 0.14f).coerceIn(0.45f, 0.94f)
+                clarity > 0f -> (baseCardAlpha * (1f - clarity * 0.34f)).coerceIn(0.42f, 0.92f)
+                else -> baseCardAlpha
+            }
+            val hasCustomCardTint = com.example.ui.theme.LiquidGlassSettings.surfaceTintColor != 0 &&
+                config.surfaceTintColor != Color.Unspecified &&
+                config.surfaceTintColor.alpha > 0f &&
+                config.surfaceOpacity > 0.01f
+            val cardSurfaceColor = if (hasCustomCardTint) {
+                androidx.compose.ui.graphics.lerp(
+                    baseCardColor,
+                    config.surfaceTintColor.copy(alpha = 1f),
+                    (config.surfaceOpacity * 0.25f).coerceIn(0f, 0.32f)
+                ).copy(alpha = clarityAdjustedAlpha)
             } else {
-                Color.White.copy(alpha = 0.84f)
+                baseCardColor.copy(alpha = clarityAdjustedAlpha)
             }
             val cardRimBrush = when {
                 isDarkOrAmoled -> Brush.verticalGradient(

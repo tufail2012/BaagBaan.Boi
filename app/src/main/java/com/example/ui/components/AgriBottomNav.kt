@@ -204,13 +204,13 @@ fun AgriBottomNav(
             val itemTint = if (isSelected) selectedTabColor else unselectedColor
             val iconVector = if (isSelected) item.selectedIcon else item.icon
             val labelStyle = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
+                fontSize = 9.5.sp,
+                lineHeight = 11.sp,
                 fontWeight = com.example.ui.theme.boostTextWeight(
                     if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     navVis
                 ),
-                letterSpacing = (-0.2).sp
+                letterSpacing = (-0.3).sp
             )
             Column(
                 verticalArrangement = Arrangement.Center,
@@ -246,7 +246,7 @@ fun AgriBottomNav(
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 2.dp, end = 2.dp)
+                                modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP)
                             )
                         }
                     } else {
@@ -257,7 +257,7 @@ fun AgriBottomNav(
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP, start = 2.dp, end = 2.dp)
+                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP)
                         )
                     }
                 }
