@@ -10,8 +10,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import com.wexpa.liquidglass.LiquidGlassTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -318,22 +320,26 @@ class MainActivity : FragmentActivity() {
                         label = "SheetPushBackProgress"
                     )
                     val activeToastState by com.example.ui.components.LiquidGlassToastController.currentToast.collectAsState()
+                    val useShayannGlassHost =
+                        com.example.ui.theme.LiquidGlassPreference.enabled &&
+                            !com.example.ui.theme.MaterialLookPreference.enabled
                     CompositionLocalProvider(
                         com.example.ui.components.LocalInWindowDialogHost provides inWindowDialogHost,
                         com.example.ui.components.LocalRootDialogBackdrop provides rootDialogBackdrop,
                         com.example.ui.components.LocalGlassMagnifierController provides glassMagnifierController,
                         com.example.ui.components.LocalSheetPushBackState provides sheetPushBackState
                     ) {
-                        val hasActiveInWindowDialog = inWindowDialogHost.entries.isNotEmpty()
-                        val hasActiveMagnifier = glassMagnifierController.isVisible
-                        val hasActiveToast = activeToastState != null
-                        val pushBackFrameColor = if (pushBackProgress > 0.005f) {
-                            if (effectiveIsDark || effectiveIsAmoled) Color.Black
-                            else Color.Black.copy(alpha = 0.22f * pushBackProgress)
-                        } else {
-                            Color.Transparent
-                        }
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        val rootHostContent: @Composable () -> Unit = {
+                            val hasActiveInWindowDialog = inWindowDialogHost.entries.isNotEmpty()
+                            val hasActiveMagnifier = glassMagnifierController.isVisible
+                            val hasActiveToast = activeToastState != null
+                            val pushBackFrameColor = if (pushBackProgress > 0.005f) {
+                                if (effectiveIsDark || effectiveIsAmoled) Color.Black
+                                else Color.Black.copy(alpha = 0.22f * pushBackProgress)
+                            } else {
+                                Color.Transparent
+                            }
+                            Box(modifier = Modifier.fillMaxSize()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -412,6 +418,17 @@ class MainActivity : FragmentActivity() {
                                     }
                                 )
                             }
+                            }
+                        }
+                        if (useShayannGlassHost) {
+                            LiquidGlassTheme(
+                                dark = effectiveIsDark,
+                                background = rootBgColor
+                            ) {
+                                rootHostContent()
+                            }
+                        } else {
+                            rootHostContent()
                         }
                     }
                 }
