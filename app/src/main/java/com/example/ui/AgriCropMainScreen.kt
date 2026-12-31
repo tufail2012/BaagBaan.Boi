@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
@@ -484,6 +485,21 @@ fun AgriCropMainScreen(
         else -> "MAIN"
     }
 
+    val isLockedNow = isAppLockEnabled && isAppLocked
+    val shouldShowSetupWizard = !isLoginActive && !isLockedNow && (
+        showSetupWizardReplay || !com.example.ui.theme.OnboardingPreferences.hasCompletedSetup
+    )
+    val isMainChromeVisible = currentRootScreen == "MAIN" &&
+        !isPayFlowActive &&
+        activeVarietyQuantityRequest == null &&
+        selectedDetailCropRecord == null &&
+        selectedDetailGardenEntry == null &&
+        !shouldShowSetupWizard &&
+        !isLockedNow &&
+        !showNotificationCenter &&
+        !showBackupRestoreDialog &&
+        !showRecycleBinDialog
+
     val crashScreenLabel = when (currentRootScreen) {
         "LOGIN" -> "Login"
         "THEME" -> "Appearance & Theme"
@@ -519,6 +535,9 @@ fun AgriCropMainScreen(
         AnimatedContent(
             targetState = currentRootScreen,
         transitionSpec = {
+            if (com.example.ui.theme.LiquidGlassPreference.enabled && !com.example.ui.theme.MaterialLookPreference.enabled) {
+                return@AnimatedContent fadeIn(tween(120)) togetherWith ExitTransition.None
+            }
             val isReduced = IosMotion.isReducedMotion(context)
             val topLevelScreens = setOf("MAIN", "DASHBOARD", "ATTENDANCE")
             val isTopLevelTransition = initialState in topLevelScreens && targetState in topLevelScreens
@@ -1281,6 +1300,7 @@ fun AgriCropMainScreen(
                             }
                         }
 
+                            if (isMainChromeVisible) {
                             // Floating Top Header with Progressive Scrim — composed AFTER scrolling content so
                             // both Compose draw order and LiquidGlassTheme overlay order always keep it on top.
                             AgriHeader(
@@ -1394,6 +1414,7 @@ fun AgriCropMainScreen(
                                     .align(Alignment.TopCenter)
                                     .zIndex(20f)
                             )
+                            }
 
                             if (floatingRefreshOverlay.entries.isNotEmpty()) {
                                 Box(
@@ -1463,6 +1484,7 @@ fun AgriCropMainScreen(
                                     }
                                 }
                             }
+                            if (isMainChromeVisible) {
                             // Floating Bottom Navigation Bar with Liquid-Glass Lens + contextual Bottom Bar Morph
                             BottomBarMorphHost(
                                 controller = bottomBarMorphController,
@@ -1479,6 +1501,7 @@ fun AgriCropMainScreen(
                                     .align(Alignment.BottomCenter)
                                     .zIndex(10f)
                             )
+                            }
 
                             // Full-screen booking confirmation overlay
                             BookingConfirmationOverlay()
@@ -1711,10 +1734,6 @@ fun AgriCropMainScreen(
 
         // First-time Setup Wizard (shown right after login when not yet completed, or replayed from Appearance).
         // Strictly placed BELOW AppLockScreen so App Lock is NEVER bypassed.
-        val isLockedNow = isAppLockEnabled && isAppLocked
-        val shouldShowSetupWizard = !isLoginActive && !isLockedNow && (
-            showSetupWizardReplay || !com.example.ui.theme.OnboardingPreferences.hasCompletedSetup
-        )
         AnimatedVisibility(
             visible = shouldShowSetupWizard,
             enter = fadeIn(tween(240)),

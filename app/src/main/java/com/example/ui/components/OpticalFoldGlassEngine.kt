@@ -261,7 +261,7 @@ internal fun Modifier.opticalFoldLiquidGlass(
         }
 
         val clarity = config.glassClarity.coerceIn(-1f, 1f)
-        val useClearGlass = !isSheet && clarity >= 0.70f
+        val useClearGlass = !isSheet && clarity >= 0.85f
         val baseGlass = if (useClearGlass) WexpaGlass.Clear else WexpaGlass.Regular
         val effectiveTintAlpha = when {
             clarity < 0f -> {
@@ -283,14 +283,21 @@ internal fun Modifier.opticalFoldLiquidGlass(
         val tintedGlass = if (hasExplicitCustomTint) {
             baseGlass.tint(config.surfaceTintColor.copy(alpha = effectiveTintAlpha))
         } else if (clarity < 0.90f) {
-            val baseAlpha = if (isDarkOrAmoled) 0.26f else 0.24f
-            val resolvedDefaultAlpha = when {
-                clarity < 0f -> (baseAlpha + (-clarity) * 0.30f).coerceIn(0.18f, 0.62f)
-                clarity > 0f -> (baseAlpha * (1f - clarity * 0.72f)).coerceIn(0.06f, 0.35f)
-                else -> baseAlpha
+            val baseAlpha = if (isDarkOrAmoled) 0.08f else 0.36f
+            val resolvedDefaultAlpha = if (isDarkOrAmoled) {
+                when {
+                    clarity < 0f -> (baseAlpha + (-clarity) * (0.22f - baseAlpha)).coerceIn(0.08f, 0.22f)
+                    clarity > 0f -> (baseAlpha - clarity * (baseAlpha - 0.02f)).coerceIn(0.02f, 0.08f)
+                    else -> baseAlpha
+                }
+            } else {
+                when {
+                    clarity < 0f -> (baseAlpha + (-clarity) * (0.62f - baseAlpha)).coerceIn(0.36f, 0.62f)
+                    clarity > 0f -> (baseAlpha - clarity * (baseAlpha - 0.10f)).coerceIn(0.10f, 0.36f)
+                    else -> baseAlpha
+                }
             }
-            val defaultTintColor = if (isDarkOrAmoled) Color(0xFF1E2430) else Color.White
-            baseGlass.tint(defaultTintColor.copy(alpha = resolvedDefaultAlpha))
+            baseGlass.tint(Color.White.copy(alpha = resolvedDefaultAlpha))
         } else {
             baseGlass
         }
@@ -311,7 +318,22 @@ internal fun Modifier.opticalFoldLiquidGlass(
         val edgeBorder = if (lightDarkEdgesActive) {
             Modifier.border(width = 0.65.dp, brush = lightDarkGlassEdgeBrush(), shape = shape)
         } else {
-            Modifier
+            val rimBrush = if (isDarkOrAmoled) {
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.26f),
+                        Color.White.copy(alpha = 0.08f)
+                    )
+                )
+            } else {
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.85f),
+                        Color.Black.copy(alpha = 0.10f)
+                    )
+                )
+            }
+            Modifier.border(width = 0.85.dp, brush = rimBrush, shape = shape)
         }
         return this
             .glassEffect(resolvedGlass, shape)

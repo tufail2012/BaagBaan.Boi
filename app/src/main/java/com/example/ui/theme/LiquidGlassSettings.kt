@@ -66,6 +66,7 @@ object LiquidGlassSettings {
     private const val KEY_MIGRATED_NEUTRAL_PILL_V1 = "kyant_neutral_pill_migrated_v1"
     private const val KEY_MIGRATED_OPTICAL_DEFAULTS_V1 = "optical_fold_defaults_migrated_v1"
     private const val KEY_MIGRATED_CRYSTAL_CLEAR_V2 = "optical_fold_crystal_clear_v2"
+    private const val KEY_MIGRATED_WEXPA_CLARITY_V3 = "migrated_wexpa_clarity_v3"
 
     private const val KEY_VIBRANCY = "vibrancy"
     private const val KEY_BLUR_RADIUS = "blur_radius"
@@ -370,6 +371,13 @@ object LiquidGlassSettings {
                 .putFloat(KEY_SURFACE_OPACITY, DARK_SURFACE_OPACITY_RESET)
                 .putFloat(KEY_HIGHLIGHT_OPACITY, DARK_HIGHLIGHT_OPACITY_RESET)
                 .putBoolean(KEY_MIGRATED_CRYSTAL_CLEAR_V2, true)
+                .apply()
+        }
+        if (!prefs.getBoolean(KEY_MIGRATED_WEXPA_CLARITY_V3, false)) {
+            prefs.edit()
+                .putFloat(KEY_GLASS_CLARITY, DEFAULT_GLASS_CLARITY)
+                .putInt(KEY_SURFACE_TINT_COLOR, DEFAULT_SURFACE_TINT_COLOR)
+                .putBoolean(KEY_MIGRATED_WEXPA_CLARITY_V3, true)
                 .apply()
         }
 

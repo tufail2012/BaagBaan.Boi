@@ -408,13 +408,13 @@ class MainActivity : FragmentActivity() {
                             LiquidGlassTheme(
                                 dark = effectiveIsDark,
                                 background = rootBgColor,
-                                renderScale = 1.0f,
+                                renderScale = 0.72f,
                                 reduceTransparency = if (glassConfig.glassClarity < 0f) {
                                     (-glassConfig.glassClarity).coerceIn(0f, 1f) * 0.35f
                                 } else {
                                     0f
                                 },
-                                increaseContrast = 0.04f
+                                increaseContrast = 0f
                             ) {
                                 rootHostContent()
                             }
